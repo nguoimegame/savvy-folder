@@ -28,7 +28,7 @@ thread_local! {
 }
 
 /// Bỏ dấu và chữ hoa vào bộ đệm có sẵn; kết quả khớp tuyệt đối với `crate::text::fold`.
-fn fold_into(s: &str, buf: &mut String) {
+pub(crate) fn fold_into(s: &str, buf: &mut String) {
     buf.clear();
     if s.is_ascii() {
         buf.push_str(s);
@@ -305,7 +305,7 @@ fn invalid(token: &str) -> SfeError {
 }
 
 /// So khớp mẫu có `*` và `?` trên cả chuỗi bằng vòng lặp quay lui một dấu `*`, không đệ quy.
-fn glob_match(pat: &[char], text: &str) -> bool {
+pub(crate) fn glob_match(pat: &[char], text: &str) -> bool {
     let mut p = 0;
     let mut t = 0;
     let mut star_p: Option<usize> = None;

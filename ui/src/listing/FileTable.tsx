@@ -19,6 +19,10 @@ export interface FileTableProps {
   onSort(key: SortKey): void;
   /** Vị trí cần đưa con trỏ tới trong thứ tự `version`, ví dụ thư mục vừa rời khi đi lên cha. */
   reveal?: { at: number; version: number };
+  /** Kết quả tìm kiếm: thêm cột Thư mục. */
+  showFolder?: boolean;
+  /** Mở thư mục chứa một dòng. */
+  onReveal?(row: Row): void;
 }
 
 export const ROW_HEIGHT = 37;
@@ -32,7 +36,7 @@ export function taken(e: KeyboardEvent) {
   return (e.key === "Enter" || e.key === " ") && !!target.closest?.("button, summary, a");
 }
 
-export function FileTable({ listing, scroller: given, selected, onSelect, onOpen, onContextMenu, onDragOut, sort, onSort, reveal }: FileTableProps) {
+export function FileTable({ listing, scroller: given, selected, onSelect, onOpen, onContextMenu, onDragOut, sort, onSort, reveal, showFolder, onReveal }: FileTableProps) {
   const own = useRef<HTMLDivElement>(null);
   const scroller = given ?? own;
   const marked = useRef<number>(undefined);
@@ -58,22 +62,40 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
   const [cursor, setCursor] = useState<number>();
   const anchor = useRef<number>(undefined);
   const asked = useRef(0);
+  // Kết quả tìm kiếm đổi liên tục trong lúc đọc, nên con trỏ đi theo mục nó đang chỉ.
+  const pointed = useRef<number>(undefined);
+  const point = (at: number) => {
+    pointed.current = listing.row(at)?.id;
+    setCursor(at);
+  };
   useEffect(() => {
     setCursor(undefined);
     anchor.current = undefined;
     asked.current++;
   }, [listing.session, listing.version]);
+  useEffect(() => void (pointed.current = undefined), [listing.session]);
+  const followed = useRef(false);
+  useEffect(() => {
+    if (cursor !== undefined || pointed.current === undefined) return;
+    const at = listing.locate?.(pointed.current);
+    if (at === undefined) return;
+    followed.current = true;
+    anchor.current = at;
+    setCursor(at);
+  });
   // Bảng bị gỡ (lọc không còn gì) thì câu trả lời đang chờ cũng hết hạn.
   useEffect(() => () => void asked.current++, []);
 
   useEffect(() => {
     if (!reveal || reveal.version !== listing.version) return;
-    setCursor(reveal.at);
+    point(reveal.at);
     anchor.current = reveal.at;
   }, [reveal]);
 
   useEffect(() => {
-    if (cursor !== undefined) virtual.scrollToIndex(cursor);
+    // Con trỏ tự đi theo mục thì không kéo màn hình khỏi chỗ người dùng đang xem.
+    if (cursor !== undefined && !followed.current) virtual.scrollToIndex(cursor);
+    followed.current = false;
   }, [cursor]);
 
   /** Chọn các vị trí giữa `from` và `to`. Câu trả lời về muộn hơn thao tác mới thì bỏ. */
@@ -81,11 +103,20 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     const turn = ++asked.current;
     const one = from === to ? listing.row(from) : undefined;
     if (one) return onSelect(new Set([one.id]));
-    void listing.idsIn(Math.min(from, to), Math.max(from, to)).then((ids) => asked.current === turn && onSelect(new Set(ids)));
+    void listing.idsIn(Math.min(from, to), Math.max(from, to)).then(
+      (ids) => asked.current === turn && onSelect(new Set(ids)),
+      () => {}, // phiên vừa đóng thì không còn gì để chọn
+    );
   };
 
+  // Danh sách có thể dịch dòng giữa hai lần bấm, nên bấm đúp chỉ mở mục đã nhận cả hai.
+  const clicked = useRef<{ session?: number; id: number }>(undefined);
+  const doubleClick = (row: Row) => {
+    if (clicked.current?.session === listing.session && clicked.current?.id === row.id) onOpen(row);
+  };
   const click = (row: Row, index: number, e: MouseEvent) => {
-    setCursor(index);
+    if (e.detail < 2) clicked.current = { session: listing.session, id: row.id };
+    point(index);
     if (e.shiftKey && anchor.current !== undefined) return selectRange(anchor.current, index);
     anchor.current = index;
     asked.current++;
@@ -112,7 +143,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     if (to[e.key]) {
       e.preventDefault();
       const next = Math.min(last, Math.max(0, to[e.key]()));
-      setCursor(next);
+      point(next);
       if (!e.shiftKey || anchor.current === undefined) anchor.current = next;
       selectRange(anchor.current, next);
     } else if ((e.ctrlKey && e.key.toLowerCase() === "a")) {
@@ -125,7 +156,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
       const [id] = selected;
       const at = cursor === undefined ? undefined : listing.row(cursor);
       const row = at?.id === id ? at : listing.find(id);
-      if (row) onOpen(row);
+      if (row) (e.ctrlKey && onReveal ? onReveal : onOpen)(row);
     }
   };
   const latest = useRef(keys);
@@ -141,7 +172,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     e.preventDefault();
     e.stopPropagation();
     asked.current++;
-    setCursor(index);
+    point(index);
     anchor.current = index;
     if (selected.has(row.id)) return onContextMenu([...selected]);
     onSelect(new Set([row.id]));
@@ -173,11 +204,12 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     </div>
   );
 
+  const cols = showFolder ? "cols found" : "cols";
   return (
     <div
       className="table"
       role="grid"
-      aria-label="File trong thư mục"
+      aria-label={showFolder ? "Kết quả tìm kiếm" : "File trong thư mục"}
       aria-multiselectable="true"
       aria-rowcount={listing.total + 1}
       tabIndex={0}
@@ -188,8 +220,9 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
         if (selected.size && !(e.target as HTMLElement).closest(".head")) onContextMenu([...selected]);
       }}
     >
-      <div className="cols head" role="row">
+      <div className={`${cols} head`} role="row">
         {header("name", "Tên")}
+        {showFolder && <div role="columnheader">Thư mục</div>}
         {header("modified", "Sửa lần cuối", "c-date")}
         <div role="columnheader" className="c-type">Loại</div>
         {header("size", "Dung lượng", "num")}
@@ -199,7 +232,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
           {items.map((item) => {
             const row = listing.row(item.index);
             const style = { transform: `translateY(${item.start}px)`, height: ROW_HEIGHT };
-            if (!row) return <div key={item.key} className="cols row placeholder" style={style} aria-hidden="true" />;
+            if (!row) return <div key={item.key} className={`${cols} row placeholder`} style={style} aria-hidden="true" />;
             return (
               <div
                 key={item.key}
@@ -207,17 +240,35 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
                 role="row"
                 aria-rowindex={item.index + 2}
                 aria-selected={selected.has(row.id)}
-                className={`cols row${cursor === item.index ? " cursor" : ""}`}
+                className={`${cols} row${cursor === item.index ? " cursor" : ""}`}
                 style={style}
                 onMouseDown={(e) => press(row, e)}
                 onClick={(e) => click(row, item.index, e)}
-                onDoubleClick={() => onOpen(row)}
+                onDoubleClick={() => doubleClick(row)}
                 onContextMenu={(e) => menu(row, item.index, e)}
               >
                 <div role="gridcell" className="name" title={row.name}>
                   <Icon name={iconOf(row)} />
                   <span>{row.name}</span>
                 </div>
+                {showFolder && (
+                  <div role="gridcell" className="mute">
+                    <button
+                      type="button"
+                      className="folder"
+                      // Từ bàn phím thì dùng Ctrl Enter.
+                      tabIndex={-1}
+                      title={`Mở thư mục chứa (Ctrl Enter)${row.folder ? `: ${row.folder}` : ""}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onReveal?.(row);
+                      }}
+                      onDoubleClick={(e) => e.stopPropagation()}
+                    >
+                      {row.folder || "."}
+                    </button>
+                  </div>
+                )}
                 <div role="gridcell" className="mute c-date">{formatDate(row.modifiedMs)}</div>
                 <div role="gridcell" className="mute c-type">{typeName(row)}</div>
                 <div role="gridcell" className="num">{formatSize(row.size)}</div>

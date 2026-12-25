@@ -1,15 +1,27 @@
-import type { AiView, Ipc, ListEvent, Manifest, Page, Places, Row, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
+import type { AiView, Ipc, ListEvent, Manifest, Page, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
 
 const folder: SpaceRow = { id: 0, name: "x", ext: "", kind: "folder", size: 0, files: 0, modifiedMs: 0, unreadable: false };
 
 export const view = (over: Partial<View> = {}): View => ({ key: "name", desc: false, filter: "", showHidden: false, ...over });
 
+export const searchView = (over: Partial<SearchView> = {}): SearchView => ({ query: "", key: "name", desc: false, showHidden: false, ...over });
+
+/** Phiên tìm kiếm giả có số từ đây trở lên. */
+const SEARCHES = 1000;
+
 /** IPC giả: giữ danh sách trong bộ nhớ, có thể giữ lại câu trả lời của rows() để thử trang về muộn. */
-export function fakeIpc(names: string[], opts: { fail?: SfeError } = {}) {
-  const files: Row[] = names.map((name, id) => ({ id, name, ext: "txt", kind: "file", size: 10, modifiedMs: 0, cloudOnly: false }));
+export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: string[] } = {}) {
+  const files: Row[] = names.map((name, id) => ({ id, name, ext: "txt", kind: opts.folders?.includes(name) ? "folder" : "file", size: 10, modifiedMs: 0, cloudOnly: false }));
   let order = files;
   let version = 1;
   let held: Array<() => void> = [];
+  // Kết quả tìm kiếm có danh sách và phiên bản riêng.
+  let found: Row[] = [];
+  let foundVersion = 0;
+  const seek = (query: string) => {
+    found = query ? files.filter((f) => f.name.includes(query)).map((f) => ({ ...f, folder: "Con" })) : [];
+    return ++foundVersion;
+  };
   const ipc = {
     holdRows: false,
     opened: 0,
@@ -24,8 +36,33 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError } = {}) {
       queueMicrotask(() => onEvent(opts.fail ? { type: "failed", error: opts.fail } : { type: "done", version, total: order.length }));
       return ipc.opened;
     },
-    rows(_session: number, start: number, len: number): Promise<Page> {
-      const page = { version, total: order.length, rows: order.slice(start, start + len) };
+    /** Các lần gọi `searchOpen`. */
+    searches: [] as { path: string; force: boolean; query: string }[],
+    /** Phần của `SearchOpened` cho lần mở sau. */
+    reopen: {} as Partial<SearchOpened>,
+    searchEvent: (_e: SearchEvent) => {},
+    /** Phát trạng thái của phiên tìm kiếm mới nhất. */
+    searchStatus(over: Partial<SearchStatus> = {}) {
+      const status = { version: foundVersion, total: found.length, hidden: 0, read: files.length, unreadable: 0, phase: "done" as const, stale: false, finishedMs: 0 };
+      ipc.searchEvent({ type: "status", ...status, ...over });
+    },
+    async searchOpen(path: string, force: boolean, next: SearchView, onEvent: (e: SearchEvent) => void): Promise<SearchOpened> {
+      ipc.searches.push({ path, force, query: next.query });
+      seek(next.query);
+      ipc.searchEvent = onEvent;
+      queueMicrotask(() => ipc.searchStatus());
+      return { session: SEARCHES + ipc.searches.length, tree: ipc.searches.length, gap: false, error: null, ...ipc.reopen };
+    },
+    async searchSetView(_session: number, next: SearchView) {
+      const now = seek(next.query);
+      queueMicrotask(() => ipc.searchStatus());
+      return now;
+    },
+    searchStop: async (_session: number) => {},
+    rows(session: number, start: number, len: number): Promise<Page> {
+      const searching = session >= SEARCHES;
+      const list = searching ? found : order;
+      const page = { version: searching ? foundVersion : version, total: list.length, rows: list.slice(start, start + len) };
       if (!ipc.holdRows) return Promise.resolve(page);
       return new Promise((resolve) => held.push(() => resolve(page)));
     },
@@ -39,12 +76,12 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError } = {}) {
     startDrag: async () => "cancelled" as const,
     openItem: async (_session: number, _id: number) => {},
     findIds: async (_session: number, _names: string[]): Promise<number[]> => [],
-    idsIn: async (_session: number, start: number, end: number) => order.slice(start, end + 1).map((f) => f.id),
-    visibleIds: async (_session: number, ids: number[]) => ids.filter((id) => order.some((f) => f.id === id)),
+    idsIn: async (session: number, start: number, end: number) => (session >= SEARCHES ? found : order).slice(start, end + 1).map((f) => f.id),
+    visibleIds: async (session: number, ids: number[]) => ids.filter((id) => (session >= SEARCHES ? found : order).some((f) => f.id === id)),
     namesOf: async (_session: number, ids: number[]) => ids.map((id) => files[id].name),
     places: async (): Promise<Places> => ({ folders: [], drives: [] }),
     extensionProblems: async (): Promise<ThemeList["problems"]> => [],
-    closeDir: async () => {},
+    closeDir: async (_session: number) => {},
     themes: async (): Promise<ThemeList> => ({ selected: "system", themes: [], problems: [] }),
     setTheme: async (_id: string) => {},
     ai: { enabled: false, roots: [], mcpCommand: "C:\\app\\sfe.exe" } as AiView,

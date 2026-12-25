@@ -9,8 +9,9 @@ use serde::Serialize;
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::extension::{ExtensionStore, Manifest};
 use sfe_core::listing::{ListEvent, Listing, Page, View};
-use sfe_core::path::is_ambiguous;
+use sfe_core::path::{MIXED_FOLDERS, is_ambiguous, same_folder};
 use sfe_core::places::Drive;
+use sfe_core::search::Search;
 use sfe_core::settings::{AiSettings, broken_copy, data_dir, load_settings, update_settings};
 use sfe_core::theme::{Issue, Theme, load_themes};
 use sfe_shell::{MenuOutcome, ShellHost};
@@ -18,29 +19,152 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 use crate::drag_out;
+use crate::space::Spaces;
 
 pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+/// Nơi bảng file lấy các dòng: một thư mục, hoặc kết quả tìm kiếm.
+#[derive(Clone)]
+pub enum Source {
+    Folder(Arc<Listing>),
+    Found(Arc<Search>),
+}
+
+impl Source {
+    pub fn page(&self, start: u32, len: u32) -> Page {
+        match self {
+            Source::Folder(listing) => listing.page(start, len),
+            Source::Found(search) => search.page(start, len),
+        }
+    }
+
+    pub fn path_of(&self, id: u32) -> Option<PathBuf> {
+        match self {
+            Source::Folder(listing) => listing.path_of(id),
+            Source::Found(search) => search.path_of(id),
+        }
+    }
+
+    pub fn ids_in(&self, start: u32, end: u32) -> Vec<u32> {
+        match self {
+            Source::Folder(listing) => listing.ids_in(start, end),
+            Source::Found(search) => search.ids_in(start, end),
+        }
+    }
+
+    pub fn visible(&self, ids: &[u32]) -> Vec<u32> {
+        match self {
+            Source::Folder(listing) => listing.visible(ids),
+            Source::Found(search) => search.visible(ids),
+        }
+    }
+
+    pub fn names_of(&self, ids: &[u32]) -> Vec<String> {
+        match self {
+            Source::Folder(listing) => listing.names_of(ids),
+            Source::Found(search) => search.names_of(ids),
+        }
+    }
+
+    /// Trong kết quả tìm kiếm thì tên không xác định được một mục.
+    pub fn ids_of(&self, names: &[String]) -> Vec<u32> {
+        match self {
+            Source::Folder(listing) => listing.ids_of(names),
+            Source::Found(_) => Vec::new(),
+        }
+    }
+
+    /// Dừng việc đọc của phiên này. Cây mà tìm kiếm dùng thì do `Spaces` lo.
+    fn close(&self) {
+        match self {
+            Source::Folder(listing) => listing.cancel(),
+            Source::Found(search) => search.close(),
+        }
+    }
+}
+
+struct Open {
+    source: Source,
+    /// Số thứ tự của lệnh mở, cấp bởi `Spaces::arrive`; phiên thư mục thì là 0.
+    order: u32,
+}
+
 #[derive(Default)]
 pub struct Sessions {
     next: AtomicU32,
-    open: Mutex<HashMap<u32, Arc<Listing>>>,
+    open: Mutex<HashMap<u32, Open>>,
     /// Đường dẫn có tên không biểu diễn được bằng Unicode: chuỗi hiện ra -> đường dẫn thật.
     exotic: Mutex<HashMap<String, PathBuf>>,
 }
 
 impl Sessions {
-    pub fn get(&self, session: u32) -> Result<Arc<Listing>, SfeError> {
-        lock(&self.open)
-            .get(&session)
-            .cloned()
-            .ok_or_else(|| SfeError::new(ErrorCode::NotFound, "Thư mục này đã đóng."))
+    pub fn get(&self, session: u32) -> Result<Source, SfeError> {
+        let open = lock(&self.open);
+        open.get(&session).map(|open| open.source.clone()).ok_or_else(closed)
     }
 
-    fn collect_paths(listing: &Listing, ids: &[u32]) -> Result<Vec<PathBuf>, SfeError> {
-        let paths: Vec<PathBuf> = ids.iter().filter_map(|&id| listing.path_of(id)).collect();
+    pub fn folder(&self, session: u32) -> Result<Arc<Listing>, SfeError> {
+        match self.get(session)? {
+            Source::Folder(listing) => Ok(listing),
+            Source::Found(_) => Err(closed()),
+        }
+    }
+
+    pub fn found(&self, session: u32) -> Result<Arc<Search>, SfeError> {
+        match self.get(session)? {
+            Source::Found(search) => Ok(search),
+            Source::Folder(_) => Err(closed()),
+        }
+    }
+
+    /// Mở một thư mục, thay thư mục đang mở; phiên tìm kiếm vẫn còn.
+    pub fn open_folder(&self, dir: &Path, view: View, on_event: impl Fn(ListEvent) + Send + 'static) -> u32 {
+        let source = Source::Folder(Listing::open(dir, view, on_event));
+        let mut open = lock(&self.open);
+        open.retain(|_, old| {
+            let keep = matches!(old.source, Source::Found(_));
+            if !keep {
+                old.source.close();
+            }
+            keep
+        });
+        let id = self.next.fetch_add(1, Ordering::Relaxed) + 1;
+        open.insert(id, Open { source, order: 0 });
+        id
+    }
+
+    /// Nhận một phiên tìm kiếm, thay phiên trước; phiên thư mục vẫn còn. `None` nếu đã có phiên
+    /// của lệnh mở đến sau `order`.
+    pub fn add_found(&self, search: Arc<Search>, order: u32) -> Option<u32> {
+        let mut open = lock(&self.open);
+        if open.values().any(|other| other.order > order) {
+            return None;
+        }
+        open.retain(|_, old| {
+            let keep = matches!(old.source, Source::Folder(_));
+            if !keep {
+                old.source.close();
+            }
+            keep
+        });
+        let id = self.next.fetch_add(1, Ordering::Relaxed) + 1;
+        open.insert(id, Open { source: Source::Found(search), order });
+        Some(id)
+    }
+
+    /// Đóng một phiên. Tìm kiếm thì trả luôn cây, trừ khi đã có lệnh mở khác dùng nó.
+    pub fn close(&self, spaces: &Arc<Spaces>, session: u32) {
+        let Some(Open { source, order }) = lock(&self.open).remove(&session) else { return };
+        source.close();
+        if let Source::Found(_) = source {
+            spaces.close_own(order);
+        }
+    }
+
+    fn collect_paths(source: &Source, ids: &[u32]) -> Result<Vec<PathBuf>, SfeError> {
+        let paths: Vec<PathBuf> = ids.iter().filter_map(|&id| source.path_of(id)).collect();
         if paths.is_empty() {
             return Err(SfeError::new(ErrorCode::NotFound, "Không tìm thấy mục này."));
         }
@@ -49,14 +173,22 @@ impl Sessions {
 
     /// Đường dẫn thật của các dòng; giao diện chỉ gửi `id`.
     fn paths(&self, session: u32, ids: &[u32]) -> Result<Vec<PathBuf>, SfeError> {
-        let listing = self.get(session)?;
-        Self::collect_paths(&listing, ids)
+        Self::collect_paths(&self.get(session)?, ids)
     }
 
     fn shell_paths(&self, session: u32, ids: &[u32]) -> Result<Vec<PathBuf>, SfeError> {
-        let listing = self.get(session)?;
-        let paths = Self::collect_paths(&listing, &listing.visible(ids))?;
+        let source = self.get(session)?;
+        let paths = Self::collect_paths(&source, &source.visible(ids))?;
         refuse_ambiguous(&paths)?;
+        Ok(paths)
+    }
+
+    /// Đường dẫn để mở menu của Windows: phải nằm chung một thư mục.
+    pub(crate) fn menu_paths(&self, session: u32, ids: &[u32]) -> Result<Vec<PathBuf>, SfeError> {
+        let paths = self.shell_paths(session, ids)?;
+        if !same_folder(&paths) {
+            return Err(SfeError::new(ErrorCode::Unsupported, MIXED_FOLDERS));
+        }
         Ok(paths)
     }
 
@@ -74,6 +206,10 @@ impl Sessions {
     pub(crate) fn resolve(&self, shown: &str) -> PathBuf {
         lock(&self.exotic).get(shown).cloned().unwrap_or_else(|| PathBuf::from(shown))
     }
+}
+
+fn closed() -> SfeError {
+    SfeError::new(ErrorCode::NotFound, "Thư mục này đã đóng.")
 }
 
 /// Shell của Windows bỏ dấu chấm, dấu cách ở cuối tên: lệnh Xóa sẽ trúng file khác.
@@ -101,15 +237,9 @@ pub fn initial_path() -> String {
 /// Đồng bộ để các lần mở chạy đúng thứ tự; việc đọc nằm ở luồng nền.
 #[tauri::command]
 pub fn open_dir(sessions: State<'_, Sessions>, path: String, view: View, on_event: Channel<ListEvent>) -> u32 {
-    let listing = Listing::open(&sessions.resolve(&path), view, move |event| {
+    sessions.open_folder(&sessions.resolve(&path), view, move |event| {
         let _ = on_event.send(event);
-    });
-    let id = sessions.next.fetch_add(1, Ordering::Relaxed) + 1;
-    let mut open = lock(&sessions.open);
-    open.values().for_each(|old| old.cancel());
-    open.clear();
-    open.insert(id, listing);
-    id
+    })
 }
 
 #[tauri::command(async)]
@@ -119,7 +249,7 @@ pub fn rows(sessions: State<'_, Sessions>, session: u32, start: u32, len: u32) -
 
 #[tauri::command(async)]
 pub fn set_view(sessions: State<'_, Sessions>, session: u32, view: View) -> Result<u64, SfeError> {
-    Ok(sessions.get(session)?.set_view(view))
+    Ok(sessions.folder(session)?.set_view(view))
 }
 
 #[tauri::command]
@@ -139,9 +269,18 @@ pub async fn show_context_menu(
     session: u32,
     ids: Vec<u32>,
 ) -> Result<MenuOutcome, SfeError> {
-    let paths = sessions.shell_paths(session, &ids)?;
+    let paths = sessions.menu_paths(session, &ids)?;
+    let source = sessions.get(session)?;
     let shell = shell.inner().clone();
-    blocking(move || shell.show(&paths, None)).await
+    blocking(move || {
+        let outcome = shell.show(&paths, None)?;
+        // Người dùng đã chọn một lệnh: xem lại các mục này ngay, không chờ Windows báo thay đổi.
+        if let (MenuOutcome::Invoked, Source::Found(search)) = (&outcome, &source) {
+            ids.iter().for_each(|&id| search.space().refresh(id));
+        }
+        Ok(outcome)
+    })
+    .await
 }
 
 /// Lời gọi có thể đứng chờ lâu thì chạy trên luồng riêng, không chiếm luồng phục vụ giao diện.
@@ -369,10 +508,8 @@ pub fn remove_ai_root(path: String) -> Result<AiView, SfeError> {
 }
 
 #[tauri::command]
-pub fn close_dir(sessions: State<'_, Sessions>, session: u32) {
-    if let Some(listing) = lock(&sessions.open).remove(&session) {
-        listing.cancel();
-    }
+pub fn close_dir(sessions: State<'_, Sessions>, spaces: State<'_, Arc<Spaces>>, session: u32) {
+    sessions.close(&spaces, session);
 }
 
 #[cfg(test)]
@@ -420,7 +557,7 @@ mod tests {
         listing.set_view(View { filter: "alpha".into(), ..View::default() });
 
         let sessions = Sessions::default();
-        lock(&sessions.open).insert(1, listing);
+        lock(&sessions.open).insert(1, Open { source: Source::Folder(listing), order: 0 });
 
         let err = sessions.shell_paths(1, &[beta]).unwrap_err();
         assert_eq!(err.code, ErrorCode::NotFound);
@@ -446,7 +583,7 @@ mod tests {
         while !matches!(rx.recv().unwrap(), ListEvent::Done { .. } | ListEvent::Failed { .. }) {}
         let sessions = Sessions::default();
         let rows = listing.page(0, 9).rows;
-        lock(&sessions.open).insert(1, listing);
+        lock(&sessions.open).insert(1, Open { source: Source::Folder(listing), order: 0 });
         for row in &rows {
             assert!(sessions.paths(1, &[row.id]).is_ok());
             assert_eq!(sessions.shell_paths(1, &[row.id]).is_ok(), row.name == "note.txt", "{}", row.name);

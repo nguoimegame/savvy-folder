@@ -3,11 +3,14 @@ import "./app.css";
 import { Details } from "./details/Details";
 import type { Ipc, Row, SfeError, SortKey, SpaceRow, Theme, View } from "./ipc";
 import { FileTable } from "./listing/FileTable";
-import { useListing } from "./listing/useListing";
+import { type ListingApi, useListing } from "./listing/useListing";
 import { crumbs, parentOf, samePath } from "./nav/path";
 import { Sidebar } from "./nav/Sidebar";
 import { type Mode, TopBar } from "./nav/TopBar";
 import { useHistory } from "./nav/useHistory";
+import { SearchHints } from "./search/SearchHints";
+import { SearchStatus } from "./search/SearchStatus";
+import { useSearch } from "./search/useSearch";
 import { SettingsPanel } from "./settings/SettingsPanel";
 import { SpaceMap } from "./space/SpaceMap";
 
@@ -20,81 +23,148 @@ interface Restore {
   top?: number;
 }
 
+/** Phiên đóng trong lúc hỏi thì câu trả lời không còn cần nữa. */
+const ignore = () => {};
+
+/** Chỗ đang đứng trong Danh sách. */
+interface Left {
+  session?: number;
+  ids: number[];
+  top: number;
+}
+
 export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
   const history = useHistory(initialPath);
   const { path } = history;
+  const searching = !!history.search;
+  const query = history.search?.query ?? "";
   const [view, setView] = useState<View>({ key: "name", desc: false, filter: "", showHidden: false });
   const [selected, setSelected] = useState(new Set<number>());
   const [reveal, setReveal] = useState<{ at: number; version: number }>();
+  const scroller = useRef<HTMLDivElement>(null);
+  // Danh sách vẫn mở trong lúc tìm, để đóng tìm kiếm là thấy ngay.
   const listing = useListing(ipc, path, view);
+  const found = useSearch(ipc, searching ? path : undefined, { query, key: view.key, desc: view.desc, showHidden: view.showHidden });
+  const rows: ListingApi = searching ? found : listing;
+
+  /** Lần mở, mục đang chọn và vị trí cuộn của Danh sách lúc sang Bản đồ hay tìm kiếm. */
+  const left = useRef<Left>({ ids: [], top: 0 });
+  /** Chỗ của Danh sách cần trả lại khi đóng tìm kiếm mà không phải đọc lại. */
+  const stay = useRef<Left>(undefined);
 
   // id chỉ có nghĩa trong một lần mở.
   useEffect(() => {
-    setSelected(new Set());
+    const kept = stay.current?.session === rows.session ? stay.current : undefined;
+    stay.current = undefined;
+    setSelected(new Set(kept?.ids));
     setReveal(undefined);
-  }, [listing.session]);
+    if (kept && scroller.current) scroller.current.scrollTop = kept.top;
+  }, [rows.session]);
 
   const [theme, setTheme] = useState<Theme>();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editRequest, setEditRequest] = useState(0);
   const [filterRequest, setFilterRequest] = useState(0);
+  const [searchRequest, setSearchRequest] = useState(0);
   // Nhớ dòng đang xem để khung xem không chớp khi danh sách được sắp xếp lại.
   const picked = useRef<{ session: number; row: Row }>(undefined);
   const only = selected.size === 1 ? [...selected][0] : undefined;
-  const found = only === undefined ? undefined : listing.find(only);
-  if (found && listing.session !== undefined) picked.current = { session: listing.session, row: found };
-  const viewed = picked.current?.row.id === only && picked.current?.session === listing.session ? picked.current : undefined;
+  const seen = only === undefined ? undefined : rows.find(only);
+  if (seen && rows.session !== undefined) picked.current = { session: rows.session, row: seen };
+  const viewed = picked.current?.row.id === only && picked.current?.session === rows.session ? picked.current : undefined;
 
   const [problem, setProblem] = useState("");
 
   // Chỉ Bản đồ mới quét, nên app luôn mở ở Danh sách và không nhớ kiểu xem.
   const [mode, setMode] = useState<Mode>("list");
+  // Tìm kiếm phủ lên kiểu xem đang dùng: Bản đồ phải đóng, để hai màn không cùng giữ một cây.
+  const onMap = mode === "map" && !searching;
   // Mỗi kiểu xem một bộ lọc: cú pháp của Bản đồ không phải lọc theo tên.
   const [mapFilter, setMapFilter] = useState("");
   const [spaceRow, setSpaceRow] = useState<SpaceRow>();
   const [mapReload, setMapReload] = useState(0);
   const [mapFocus, setMapFocus] = useState(0);
-  const current = useRef(listing.session);
-  current.current = listing.session;
-  const scroller = useRef<HTMLDivElement>(null);
+  const current = useRef(rows.session);
+  current.current = rows.session;
+  const listed = useRef(listing.session);
+  listed.current = listing.session;
   const restore = useRef<Restore>(undefined);
-  /** Lần mở và vị trí cuộn của Danh sách lúc sang Bản đồ. */
-  const left = useRef<{ session?: number; top: number }>({ top: 0 });
+  /** Phiên của Danh sách mà một lệnh trong menu của kết quả tìm kiếm có thể đã làm cũ. */
+  const outdated = useRef<number>(undefined);
 
   /** Rời thư mục đang xem: ô lọc chỉ có nghĩa cho thư mục đó. */
   const leave = () => {
     setProblem("");
+    setSearchRequest(0); // Quay lại tìm kiếm thì con trỏ không nhảy vào ô tìm
+    if (searching) history.update({ query, top: scroller.current?.scrollTop, id: only, tree: found.opened?.tree });
     setView((v) => (v.filter ? { ...v, filter: "" } : v));
     setMapFilter("");
     setSpaceRow(undefined);
   };
-  /** Đọc lại thư mục đang xem mà vẫn giữ mục đang chọn và vị trí cuộn `top`. */
-  const reread = (top: number) => {
+  /** Đọc lại thư mục đang xem mà vẫn chọn các mục `ids` và cuộn ở `top`. */
+  const reread = (ids: number[], top: number) => {
     const session = listing.session;
     const again = () => listing.reload();
     if (session === undefined) return again();
     const kept = (names: string[]) => {
-      if (current.current !== session) return;
+      if (listed.current !== session) return;
       restore.current = { path, session, top, names };
       again();
     };
-    if (!selected.size) return kept([]);
-    void ipc.namesOf(session, [...selected]).then(kept, () => kept([]));
+    if (!ids.length) return kept([]);
+    void ipc.namesOf(session, ids).then(kept, () => kept([]));
   };
   const reload = () => {
     setProblem("");
-    if (mode === "map") return setMapReload((n) => n + 1);
-    reread(scroller.current?.scrollTop ?? 0);
+    if (searching) return found.reload();
+    if (onMap) return setMapReload((n) => n + 1);
+    reread([...selected], scroller.current?.scrollTop ?? 0);
   };
+  // Bảng bị gỡ khi sang chỗ khác, nên phải nhớ chỗ đang đứng từ trước.
+  const remember = () => {
+    left.current = { session: listing.session, ids: [...selected], top: scroller.current?.scrollTop ?? 0 };
+  };
+  const search = () => {
+    setProblem("");
+    setSearchRequest((n) => n + 1);
+    if (searching) return;
+    if (!onMap) remember();
+    setSpaceRow(undefined);
+    history.update({ query: "" });
+  };
+  const show = (next: Mode) => {
+    if (next === "map") setMapFocus((n) => n + 1);
+    if (next === mode && !searching) return;
+    if (next === "map" && !searching) remember();
+    setMode(next);
+    setProblem("");
+    setSpaceRow(undefined);
+    if (searching) history.update(undefined);
+    if (next === "map") return;
+    const session = listing.session;
+    // Menu của Windows trên Bản đồ hay kết quả tìm kiếm có thể đã xóa, đổi tên file, nên về là đọc lại.
+    const changed = mode === "map" || (outdated.current !== undefined && outdated.current === session);
+    outdated.current = undefined;
+    const pending = restore.current;
+    if (pending?.path === path) {
+      // Lần đọc lại trước chưa kịp trả chỗ cũ: để lần này trả.
+      pending.session = session;
+      listing.reload();
+    } else if (session === left.current.session) {
+      if (changed) reread(left.current.ids, left.current.top);
+      else stay.current = left.current;
+    } else if (changed) listing.reload();
+  };
+  const closeSearch = () => show(mode);
   const go = (next: string) => {
-    if (samePath(next, path)) return reload();
+    if (samePath(next, path)) return searching ? closeSearch() : reload();
     leave();
     history.push(next);
   };
   const up = () => {
     const parent = parentOf(path);
     if (!parent) return;
-    if (mode === "list") restore.current = { path: parent, names: [crumbs(path).at(-1)!.label] };
+    if (!onMap) restore.current = { path: parent, names: [crumbs(path).at(-1)!.label] };
     leave();
     history.push(parent);
   };
@@ -109,31 +179,12 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     history.forward();
   };
 
-  const show = (next: Mode) => {
-    if (next === "map") setMapFocus((n) => n + 1);
-    if (next === mode) return;
-    setMode(next);
-    setProblem("");
-    setSpaceRow(undefined);
-    const session = listing.session;
-    // Bảng bị gỡ khi sang Bản đồ, nên phải nhớ vị trí cuộn từ trước.
-    if (next === "map") return void (left.current = { session, top: scroller.current?.scrollTop ?? 0 });
-    // Menu của Windows trên Bản đồ có thể đã xóa, đổi tên file, nên về là đọc lại.
-    const pending = restore.current;
-    if (pending?.path === path) {
-      // Lần đọc lại trước chưa kịp trả chỗ cũ: để lần này trả.
-      pending.session = session;
-      listing.reload();
-    } else if (session === left.current.session) reread(left.current.top);
-    else listing.reload();
-  };
-
   // Đọc lại sau một lệnh trong menu không được làm người dùng mất chỗ đang đứng.
   useEffect(() => {
     const kept = restore.current;
     const session = listing.session;
-    // Ở Bản đồ không có bảng để trả vị trí cuộn; `show` lo việc đó lúc về.
-    if (mode !== "list" || !kept || !listing.done || session === undefined || session === kept.session) return;
+    // Ở Bản đồ hay tìm kiếm không có bảng để trả vị trí cuộn; `show` lo việc đó lúc về.
+    if (mode !== "list" || searching || !kept || !listing.done || session === undefined || session === kept.session) return;
     restore.current = undefined;
     if (kept.path !== path) return;
     if (scroller.current && kept.top !== undefined) scroller.current.scrollTop = kept.top;
@@ -149,12 +200,27 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
       const order = await listing.idsIn(0, Math.max(0, listing.total - 1));
       const at = order.indexOf(ids[0]);
       if (current.current === session && at >= 0) setReveal({ at, version });
-    });
+    }).catch(ignore);
   }, [listing.done, listing.session]);
+
+  // Quay lại một lần tìm: về chỗ cũ, nếu vẫn là lần đọc đó nên `id` còn đúng.
+  const returned = useRef<number>(undefined);
+  useEffect(() => {
+    const { session, opened, status } = found;
+    if (session === undefined || !status || returned.current === session) return;
+    returned.current = session;
+    const { top, id, tree } = history.search ?? {};
+    if (tree === undefined || tree !== opened?.tree) return;
+    if (scroller.current && top !== undefined) scroller.current.scrollTop = top;
+    if (id === undefined) return;
+    void ipc.visibleIds(session, [id]).then((ids) => {
+      if (current.current === session) setSelected((now) => (now.size ? now : new Set(ids)));
+    }, ignore);
+  }, [found.session, found.status]);
 
   // Bộ lọc hay chế độ ẩn file che mất mục nào thì bỏ chọn mục đó.
   useEffect(() => {
-    const session = listing.session;
+    const session = rows.session;
     if (session === undefined || !selected.size) return;
     const asked = [...selected];
     let stale = false;
@@ -163,19 +229,47 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
       const shown = new Set(ids);
       const hidden = new Set(asked.filter((id) => !shown.has(id)));
       setSelected((now) => new Set([...now].filter((id) => !hidden.has(id))));
-    });
+    }, ignore);
     return () => void (stale = true);
-  }, [listing.version]);
+  }, [rows.version]);
 
+  const failed = (e: SfeError) => setProblem(e.message);
   const open = (row: Row) => {
-    if (listing.session === undefined) return;
+    if (rows.session === undefined) return;
     setProblem("");
-    const failed = (e: SfeError) => setProblem(e.message);
-    if (row.kind === "folder") ipc.rowPath(listing.session, row.id).then(go, failed);
-    else ipc.openItem(listing.session, row.id).catch(failed);
+    if (row.kind === "folder")
+      ipc.rowPath(rows.session, row.id).then((full) => {
+        if (searching) setMode("list");
+        go(full);
+      }, failed);
+    else ipc.openItem(rows.session, row.id).catch(failed);
+  };
+  /** Mở thư mục chứa một kết quả và chọn sẵn nó. */
+  const openContaining = (row: Row) => {
+    const session = rows.session;
+    if (session === undefined) return;
+    setProblem("");
+    ipc.rowPath(session, row.id).then((full) => {
+      const parent = parentOf(full);
+      if (!parent || current.current !== session) return;
+      restore.current = { path: parent, names: [crumbs(full).at(-1)!.label] };
+      setMode("list");
+      leave();
+      history.push(parent);
+      // Danh sách của chính thư mục đang tìm vẫn đang mở, phải đọc lại thì mới chọn được.
+      if (parent === path) listing.reload();
+    }, failed);
+  };
+  /** Từ ô tìm sang kết quả đầu tiên. */
+  const enterResults = () => {
+    const { session, version } = rows;
+    if (session === undefined || !rows.total) return;
+    scroller.current?.closest<HTMLElement>("[role=grid]")?.focus();
+    setReveal({ at: 0, version });
+    void rows.idsIn(0, 0).then((ids) => current.current === session && setSelected(new Set(ids)), () => {});
   };
   const contextMenu = (ids: number[]) => {
-    const session = listing.session;
+    const session = rows.session;
     if (session === undefined) return;
     setProblem("");
     const top = () => scroller.current?.scrollTop ?? 0;
@@ -183,25 +277,28 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
       // Lệnh trong menu có thể đã đổi thư mục, nên đọc lại.
       async (outcome) => {
         if (outcome !== "invoked" || current.current !== session) return;
+        // Kết quả tìm kiếm tự cập nhật; chỉ Danh sách đang mở phía sau là có thể cũ.
+        if (searching) return void (outdated.current = listing.session);
         const names = await ipc.namesOf(session, ids).catch(() => []);
         if (current.current !== session) return;
         restore.current = { path, session, top: top(), names };
         listing.reload();
       },
-      (e: SfeError) => setProblem(e.message),
+      failed,
     );
   };
   const dragOut = (ids: number[]) => {
-    if (listing.session === undefined) return;
+    if (rows.session === undefined) return;
     setProblem("");
-    ipc.startDrag(listing.session, ids).catch((e: SfeError) => setProblem(e.message));
+    ipc.startDrag(rows.session, ids).catch(failed);
   };
   const sortBy = (key: SortKey) => setView((v) => ({ ...v, key, desc: v.key === key ? !v.desc : key !== "name" }));
 
   // Phím tắt chung. Chặn cả phím của WebView2: F5 tải lại trang, Ctrl F mở ô tìm của trình duyệt.
   const shortcut = (e: KeyboardEvent) => {
     const key = e.key.toLowerCase();
-    const typing = !!(e.target as HTMLElement).closest?.("input, textarea, select, [role=dialog]");
+    const target = e.target as HTMLElement;
+    const typing = !!target.closest?.("input, textarea, select, [role=dialog]");
     // Windows gửi AltGr thành Ctrl+Alt; đó là gõ ký tự, không phải phím tắt.
     const ctrl = e.ctrlKey && !e.altKey;
     const alt = e.altKey && !e.ctrlKey;
@@ -211,7 +308,8 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
       if (!settingsOpen) action();
     };
     if (key === "f5" || (ctrl && key === "r")) run(reload);
-    else if ((ctrl && (key === "f" || key === "e")) || key === "f3") run(() => setFilterRequest((n) => n + 1));
+    else if ((ctrl && (key === "f" || key === "e")) || key === "f3") run(searching ? search : () => setFilterRequest((n) => n + 1));
+    else if (ctrl && key === "k") run(search);
     else if ((ctrl && key === "l") || (alt && key === "d")) run(() => setEditRequest((n) => n + 1));
     else if (alt && key === "arrowleft") run(back);
     else if (alt && key === "arrowright") run(forward);
@@ -219,7 +317,8 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     else if (key === "escape" && settingsOpen) {
       e.preventDefault();
       setSettingsOpen(false);
-    } else if (key === "backspace" && !typing && !settingsOpen) run(up);
+    } else if (key === "escape" && searching && !e.isComposing && (!typing || target.closest(".search"))) run(closeSearch);
+    else if (key === "backspace" && !typing && !settingsOpen) run(up);
   };
   const latest = useRef(shortcut);
   latest.current = shortcut;
@@ -231,6 +330,26 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
   }, []);
 
   const empty = listing.done && listing.total === 0;
+  const { error } = rows;
+  // Câu tìm sai ngay từ lúc mở thì chưa có kết quả nào, nên cũng coi như trống.
+  const blank = !query.trim() || (!!found.queryError && !found.total);
+  const table = (
+    <FileTable
+      key={searching ? "search" : "list"}
+      listing={rows}
+      scroller={scroller}
+      selected={selected}
+      onSelect={setSelected}
+      onOpen={open}
+      onContextMenu={contextMenu}
+      onDragOut={dragOut}
+      sort={view}
+      onSort={sortBy}
+      reveal={reveal}
+      showFolder={searching}
+      onReveal={searching ? openContaining : undefined}
+    />
+  );
   return (
     <div
       className="app"
@@ -241,16 +360,29 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
         path={path}
         canBack={history.canBack}
         canForward={history.canForward}
-        filter={mode === "map" ? mapFilter : view.filter}
+        filter={onMap ? mapFilter : view.filter}
         showHidden={view.showHidden}
-        mode={mode}
+        mode={searching ? undefined : mode}
         editRequest={editRequest}
         filterRequest={filterRequest}
         onBack={back}
         onForward={forward}
         onUp={up}
         onGo={go}
-        onFilter={(filter) => (mode === "map" ? setMapFilter(filter) : setView((v) => ({ ...v, filter })))}
+        search={
+          searching
+            ? {
+                query,
+                error: found.queryError,
+                focusRequest: searchRequest,
+                onQuery: (query) => history.update({ query }),
+                onDown: enterResults,
+                onClose: closeSearch,
+              }
+            : undefined
+        }
+        onSearch={search}
+        onFilter={(filter) => (onMap ? setMapFilter(filter) : setView((v) => ({ ...v, filter })))}
         onToggleHidden={() => setView((v) => ({ ...v, showHidden: !v.showHidden }))}
         onReload={reload}
         onSettings={() => setSettingsOpen((v) => !v)}
@@ -258,34 +390,50 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
       />
       <main>
         <Sidebar ipc={ipc} path={path} onGo={go} />
-        {mode === "map" ? (
+        {onMap ? (
           // Cả hai đều nghe phím trên `window`, nên không bao giờ gắn cùng lúc.
           <SpaceMap ipc={ipc} path={path} filter={mapFilter} theme={theme} reload={mapReload} focus={mapFocus} onGo={go} onSelect={setSpaceRow} onProblem={setProblem} />
-        ) : listing.error ? (
+        ) : error ? (
           <div className="state">
-            <p>{listing.error.message}</p>
-            <button type="button" className="primary" onClick={listing.reload}>
-              Thử lại
-            </button>
+            <p>{error.message}</p>
+            <div className="actions">
+              <button type="button" className="primary" onClick={rows.reload}>
+                Thử lại
+              </button>
+              {searching && parentOf(path) && (
+                <button type="button" className="secondary" onClick={up}>
+                  Lên thư mục cha
+                </button>
+              )}
+            </div>
+          </div>
+        ) : searching ? (
+          <div className="results">
+            <SearchStatus found={found} blank={blank} onShowHidden={() => setView((v) => ({ ...v, showHidden: true }))} />
+            {blank ? (
+              <SearchHints />
+            ) : found.total ? (
+              table
+            ) : (
+              <div className="state">
+                <p>{found.done ? `Không có mục nào khớp “${query}”` : "Đang đọc, chưa thấy mục nào khớp"}</p>
+              </div>
+            )}
           </div>
         ) : empty ? (
           <div className="state">
             <p>{view.filter ? `Không có mục nào khớp “${view.filter}”` : "Thư mục này đang trống"}</p>
           </div>
         ) : (
-          <FileTable listing={listing} scroller={scroller} selected={selected} onSelect={setSelected} onOpen={open} onContextMenu={contextMenu} onDragOut={dragOut} sort={view} onSort={sortBy} reveal={reveal} />
+          table
         )}
-        <Details ipc={ipc} theme={theme} one={viewed} count={selected.size} space={spaceRow} map={mode === "map"} />
+        <Details ipc={ipc} theme={theme} one={viewed} count={selected.size} space={spaceRow} map={onMap} />
       </main>
       <SettingsPanel ipc={ipc} open={settingsOpen} currentFolder={path} onClose={() => setSettingsOpen(false)} onTheme={setTheme} />
       <footer>
-        {/* Bản đồ có dòng trạng thái riêng. */}
-        {mode === "list" && (
-          <>
-            {listing.total.toLocaleString("vi-VN")} mục{listing.done || listing.error ? "" : ", đang đọc..."}
-            {selected.size > 0 && <span> · đã chọn {selected.size.toLocaleString("vi-VN")}</span>}
-          </>
-        )}
+        {/* Số kết quả đã có ở dòng trạng thái của tìm kiếm, Bản đồ cũng có dòng trạng thái riêng. */}
+        {searching ? "Tìm kiếm" : !onMap && `${listing.total.toLocaleString("vi-VN")} mục${listing.done || listing.error ? "" : ", đang đọc..."}`}
+        {!onMap && selected.size > 0 && <span> · đã chọn {selected.size.toLocaleString("vi-VN")}</span>}
         <span role="status"> {problem}</span>
       </footer>
     </div>

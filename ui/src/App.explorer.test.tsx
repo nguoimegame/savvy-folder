@@ -5,14 +5,20 @@ import { fakeIpc } from "./listing/fakeIpc";
 
 const rowOf = (name: string) => screen.getByRole("row", { name: new RegExp(`^${name}`) });
 
+const doubleClick = (el: HTMLElement) => {
+  fireEvent.click(el, { detail: 1 });
+  fireEvent.click(el, { detail: 2 });
+  fireEvent.doubleClick(el, { detail: 2 });
+};
+
 it("bấm đúp file thì mở nó, lỗi thì báo", async () => {
   const ipc = fakeIpc(["f0", "f1"]);
   ipc.openItem = vi.fn(async () => {});
   render(<App ipc={ipc} initialPath="C:\x" />);
-  fireEvent.doubleClick(await screen.findByText("f1"));
+  doubleClick(await screen.findByText("f1"));
   expect(ipc.openItem).toHaveBeenCalledExactlyOnceWith(1, 1);
   ipc.openItem = async () => Promise.reject({ code: "io", message: "Không mở được." });
-  fireEvent.doubleClick(screen.getByText("f0"));
+  doubleClick(screen.getByText("f0"));
   expect(await screen.findByText("Không mở được.")).toBeTruthy();
 });
 

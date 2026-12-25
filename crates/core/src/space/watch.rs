@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering as Atomic};
 use std::time::{Duration, Instant};
 
 use super::scan::{Found, Phase, Space, SpaceEvent, list, lock};
-use super::tree::{DIR, ROOT, Tree, UNREADABLE};
+use super::tree::{ATTRIBUTES, DIR, LINK, ROOT, Tree, UNREADABLE};
 use crate::error::{ErrorCode, SfeError};
 use crate::path::exact;
 use crate::win::{lower_thread_priority, unix_ms};
@@ -302,7 +302,7 @@ fn gather(dir: &Path, new: Vec<Found>, halt: &AtomicBool) -> Option<Vec<Added>> 
     let mut all: Vec<Added> = Vec::with_capacity(new.len());
     let mut dirs = VecDeque::new();
     let take = |all: &mut Vec<Added>, dirs: &mut VecDeque<(usize, PathBuf)>, dir: &Path, found: Found, parent| {
-        if found.dir {
+        if found.enters() {
             dirs.push_back((all.len(), exact(&dir.join(OsString::from_wide(&found.name)))));
         }
         all.push(Added { found, parent, unreadable: false });
@@ -325,9 +325,9 @@ fn gather(dir: &Path, new: Vec<Found>, halt: &AtomicBool) -> Option<Vec<Added>> 
 struct Diff {
     removed: HashSet<u32>,
     new: Vec<Found>,
-    /// (nút, cỡ, ngày sửa)
-    updated: Vec<(u32, u64, i64)>,
-    /// Có file đổi, không chỉ ngày sửa của thư mục con.
+    /// (nút, cờ, cỡ, ngày sửa)
+    updated: Vec<(u32, u8, u64, i64)>,
+    /// Có file đổi hoặc cờ đổi, không chỉ ngày sửa của thư mục con.
     files: bool,
 }
 
@@ -335,17 +335,18 @@ struct Diff {
 /// nếu không, mục vắng mặt có thể vẫn còn. Thư mục con có tên trong `fresh` được coi là mới.
 fn compare(tree: &Tree, id: u32, found: Vec<Found>, whole: bool, fresh: &Fresh) -> Diff {
     let mut diff = Diff::default();
-    let mut old: HashMap<&[u16], u32> = tree.children(id).map(|c| (tree.name(c), c)).collect();
+    let mut old: HashMap<&[u16], u32> = tree.all_children(id).map(|c| (tree.name(c), c)).collect();
     for item in found {
         let same = old.remove(item.name.as_slice()).and_then(|child| Some((child, tree.node(child)?)));
         match same {
             Some((child, node))
-                if (node.flags & DIR != 0) == item.dir && !(item.dir && fresh.contains(&item.name)) =>
+                if (node.flags ^ item.flags()) & (DIR | LINK) == 0 && !(item.dir && fresh.contains(&item.name)) =>
             {
-                let resized = !item.dir && node.size != item.size;
-                if resized || node.modified_ms != item.modified_ms {
-                    diff.files |= !item.dir;
-                    diff.updated.push((child, item.size, item.modified_ms));
+                let marked = node.flags & ATTRIBUTES != item.attributes;
+                let resized = !item.dir && tree.full_size(child) != item.size;
+                if marked || resized || node.modified_ms != item.modified_ms {
+                    diff.files |= marked || !item.dir;
+                    diff.updated.push((child, item.attributes, item.size, item.modified_ms));
                 }
             }
             other => {
@@ -497,7 +498,7 @@ impl Space {
         for &id in requests {
             let Some(at) = state.tree.living(id) else { continue };
             let Some(node) = state.tree.node(at) else { continue };
-            if node.flags & DIR != 0 {
+            if node.flags & (DIR | LINK) == DIR {
                 folders.insert(at, Fresh::new());
             }
             if at == id && at != ROOT {
@@ -602,19 +603,15 @@ impl Space {
         let state = &mut *guard;
         let mut changed = diff.files || !diff.removed.is_empty() || !added.is_empty();
         state.tree.remove(id, &diff.removed);
-        for &(child, size, modified_ms) in &diff.updated {
-            // Cỡ của thư mục là tổng các con, không phải thứ vừa đọc.
-            if state.tree.node(child).is_some_and(|n| n.flags & DIR == 0) {
-                state.tree.resize(child, size);
-            }
+        for &(child, attributes, size, modified_ms) in &diff.updated {
+            state.tree.update(child, attributes, size);
             state.tree.set_modified(child, modified_ms);
         }
         state.tree.reserve(added.len(), added.iter().map(|a| a.found.name.len()).sum());
         let mut ids: Vec<u32> = Vec::with_capacity(added.len());
         for Added { found, parent, unreadable } in added {
             let parent = parent.map_or(id, |at| ids[at]);
-            let flags = if found.dir { DIR } else { 0 };
-            let child = state.tree.add(parent, &found.name, flags, found.size, found.modified_ms);
+            let child = state.tree.add(parent, &found.name, found.flags(), found.size, found.modified_ms);
             if unreadable {
                 state.tree.set_unreadable(child, true);
             }
@@ -715,9 +712,9 @@ mod tests {
         let mut tree = Tree::new(&wide("r"));
         let file = tree.add(ROOT, &wide("a"), 0, 1, 5);
         let dir = tree.add(ROOT, &wide("d"), DIR, 0, 5);
-        let found = |name: &str, dir, size| Found { name: wide(name), dir, size, modified_ms: 5 };
+        let found = |name: &str, dir, size| Found { name: wide(name), dir, attributes: 0, size, modified_ms: 5 };
         let diff = compare(&tree, ROOT, vec![found("a", false, 2)], false, &Fresh::new());
-        assert_eq!((diff.updated, diff.files), (vec![(file, 2, 5)], true));
+        assert_eq!((diff.updated, diff.files), (vec![(file, 0, 2, 5)], true));
         assert!(diff.removed.is_empty() && diff.new.is_empty());
 
         // Thư mục đổi thành file cùng tên là gỡ rồi thêm.

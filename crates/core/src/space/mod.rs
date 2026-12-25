@@ -2,8 +2,8 @@
 
 pub mod filter;
 mod layout;
-mod scan;
-mod tree;
+pub(crate) mod scan;
+pub(crate) mod tree;
 mod watch;
 
 pub use filter::Filter;

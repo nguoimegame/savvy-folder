@@ -15,6 +15,8 @@ export interface Row {
   size: number | null;
   modifiedMs: number;
   cloudOnly: boolean;
+  /** Thư mục chứa, tính từ thư mục đang tìm. Chỉ có trong kết quả tìm kiếm. */
+  folder?: string | null;
 }
 export interface Page {
   version: number;
@@ -127,6 +129,36 @@ export type SpaceEvent =
   | { type: "stale" }
   | { type: "failed"; error: SfeError };
 
+export interface SearchView {
+  query: string;
+  key: SortKey;
+  desc: boolean;
+  showHidden: boolean;
+}
+export interface SearchStatus {
+  version: number;
+  total: number;
+  /** Số mục khớp đang bị ẩn. */
+  hidden: number;
+  /** Số mục đã đọc trong thư mục đang tìm. */
+  read: number;
+  unreadable: number;
+  phase: "reading" | "done" | "stopped";
+  /** Kết quả có thể đã cũ. */
+  stale: boolean;
+  finishedMs: number | null;
+}
+export type SearchEvent = ({ type: "status" } & SearchStatus) | { type: "failed"; error: SfeError };
+export interface SearchOpened {
+  session: number;
+  /** Số của lần đọc. `id` của một mục chỉ có nghĩa trong cùng một lần đọc. */
+  tree: number;
+  /** Đã từng ngừng theo dõi, nên có thể sót thay đổi. */
+  gap: boolean;
+  /** Câu tìm viết sai nên được coi như trống. */
+  error: SfeError | null;
+}
+
 export interface Ipc {
   initialPath(): Promise<string>;
   openDir(path: string, view: View, onEvent: (e: ListEvent) => void): Promise<number>;
@@ -145,6 +177,10 @@ export interface Ipc {
   extensionProblems(): Promise<ThemeList["problems"]>;
   startDrag(session: number, ids: number[]): Promise<"dropped" | "cancelled">;
   closeDir(session: number): Promise<void>;
+  /** Tìm trong `path` và mọi cấp bên dưới. Phiên trả về dùng được với `rows`, `openItem`… */
+  searchOpen(path: string, force: boolean, view: SearchView, onEvent: (e: SearchEvent) => void): Promise<SearchOpened>;
+  searchSetView(session: number, view: SearchView): Promise<number>;
+  searchStop(session: number): Promise<void>;
   themes(): Promise<ThemeList>;
   viewerFor(ext: string): Promise<Manifest | null>;
   readRange(session: number, id: number, offset: number, len: number): Promise<ArrayBuffer>;
@@ -184,6 +220,13 @@ export const tauriIpc: Ipc = {
   extensionProblems: () => invoke("extension_problems"),
   startDrag: (session, ids) => invoke("start_drag", { session, ids }),
   closeDir: (session) => invoke("close_dir", { session }),
+  searchOpen(path, force, view, onEvent) {
+    const channel = new Channel<SearchEvent>();
+    channel.onmessage = onEvent;
+    return invoke("search_open", { path, force, view, onEvent: channel });
+  },
+  searchSetView: (session, view) => invoke("search_set_view", { session, view }),
+  searchStop: (session) => invoke("search_stop", { session }),
   themes: () => invoke("themes"),
   viewerFor: (ext) => invoke("viewer_for", { ext }),
   readRange: (session, id, offset, len) => invoke("read_range", { session, id, offset, len }),

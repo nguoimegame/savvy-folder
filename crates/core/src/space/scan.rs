@@ -12,12 +12,13 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
-use super::tree::{DIR, ROOT, SpaceRow, Tree};
+use super::tree::{CLOUD, DIR, HIDDEN, LINK, ROOT, SpaceRow, Tree};
 use super::watch::Event;
 use crate::error::{ErrorCode, SfeError};
 use crate::listing::{is_cloud_only, normalize};
 use crate::path::{exact, plain};
-use crate::win::{ATTR_DIRECTORY, lower_thread_priority, same_name_ignoring_case, unix_ms};
+use crate::search::index::Index;
+use crate::win::{ATTR_DIRECTORY, ATTR_HIDDEN, lower_thread_priority, same_name_ignoring_case, unix_ms};
 
 const PROGRESS_EVERY: Duration = Duration::from_millis(250);
 const MAX_THREADS: usize = 8;
@@ -33,34 +34,34 @@ pub enum SpaceEvent {
     Failed { error: SfeError },
 }
 
-pub(super) enum Phase {
+pub(crate) enum Phase {
     Scanning,
     Done,
     Stopped,
     Failed(SfeError),
 }
 
-pub(super) struct State {
-    pub(super) tree: Tree,
+pub(crate) struct State {
+    pub(crate) tree: Tree,
     /// Tăng mỗi khi cây đổi.
-    pub(super) version: u64,
-    pub(super) phase: Phase,
+    pub(crate) version: u64,
+    pub(crate) phase: Phase,
     /// Đã phát `Stale`.
-    pub(super) stale: bool,
-    finished_ms: Option<i64>,
+    pub(crate) stale: bool,
+    pub(crate) finished_ms: Option<i64>,
     /// Lúc phát `Progress` gần nhất.
     progressed: Option<Instant>,
 }
 
 impl State {
     /// Phiên bản, số file, số byte.
-    pub(super) fn totals(&self) -> (u64, u64, u64) {
+    pub(crate) fn totals(&self) -> (u64, u64, u64) {
         let (bytes, files) = self.tree.totals();
         (self.version, u64::from(files), bytes)
     }
 
     /// Trạng thái hiện tại dưới dạng một sự kiện.
-    pub(super) fn event(&self) -> SpaceEvent {
+    pub(crate) fn event(&self) -> SpaceEvent {
         let (version, files, bytes) = self.totals();
         match &self.phase {
             Phase::Scanning => SpaceEvent::Progress { version, files, bytes },
@@ -93,27 +94,40 @@ type Listener = Box<dyn Fn(SpaceEvent) + Send + Sync>;
 pub(super) struct Found {
     pub(super) name: Vec<u16>,
     pub(super) dir: bool,
+    /// Các cờ `tree::ATTRIBUTES`.
+    pub(super) attributes: u8,
+    /// Độ dài file, kể cả khi file chỉ có trên đám mây.
     pub(super) size: u64,
     pub(super) modified_ms: i64,
 }
 
 impl Found {
-    /// `None` với junction và liên kết mềm: không đi theo. Reparse point khác, như thư mục
+    /// Junction và liên kết mềm mang cờ `LINK`: không đi theo. Reparse point khác, như thư mục
     /// OneDrive, vẫn là thư mục thường.
     fn read(entry: &DirEntry) -> Option<Self> {
         // Trên Windows, metadata lấy từ kết quả liệt kê nên không tốn thêm lời gọi.
         let meta = entry.metadata().ok()?;
-        if meta.file_type().is_symlink() {
-            return None;
-        }
         let attributes = meta.file_attributes();
+        let dir = attributes & ATTR_DIRECTORY != 0;
+        let flag = |on: bool, flag: u8| if on { flag } else { 0 };
         Some(Self {
             name: entry.file_name().encode_wide().collect(),
-            dir: attributes & ATTR_DIRECTORY != 0,
-            // File chỉ có trên đám mây không chiếm chỗ trên ổ.
-            size: if attributes & ATTR_DIRECTORY != 0 || is_cloud_only(attributes) { 0 } else { meta.file_size() },
+            dir,
+            attributes: flag(meta.file_type().is_symlink(), LINK)
+                | flag(attributes & ATTR_HIDDEN != 0, HIDDEN)
+                | flag(!dir && is_cloud_only(attributes), CLOUD),
+            size: if dir { 0 } else { meta.file_size() },
             modified_ms: unix_ms(meta.last_write_time()),
         })
+    }
+
+    pub(super) fn flags(&self) -> u8 {
+        if self.dir { DIR | self.attributes } else { self.attributes }
+    }
+
+    /// Thư mục cần đọc tiếp bên trong.
+    pub(super) fn enters(&self) -> bool {
+        self.dir && self.attributes & LINK == 0
     }
 }
 
@@ -145,6 +159,8 @@ pub struct Space {
     /// Đường dẫn gốc, không có `\\?\`.
     pub(super) root: PathBuf,
     state: Mutex<State>,
+    /// Chỉ mục tên cho tìm kiếm; trống cho tới lần tìm đầu tiên. Khóa này được lấy trước `state`.
+    pub(crate) index: Mutex<Index>,
     /// Khóa này được lấy trước `state`, để sự kiện đến đúng thứ tự.
     listener: Mutex<Listener>,
     queue: Mutex<Queue>,
@@ -162,7 +178,7 @@ pub struct Space {
     pub(super) requests: Mutex<Vec<u32>>,
 }
 
-pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
@@ -208,6 +224,7 @@ impl Space {
                 finished_ms: None,
                 progressed: None,
             }),
+            index: Mutex::new(Index::new()),
             listener: Mutex::new(on_event),
             queue: Mutex::new(Queue { dirs: VecDeque::from([ROOT]), busy: 0, closed: false, held: false }),
             ready: Condvar::new(),
@@ -221,13 +238,13 @@ impl Space {
         }
     }
 
-    pub(super) fn lock(&self) -> MutexGuard<'_, State> {
+    pub(crate) fn lock(&self) -> MutexGuard<'_, State> {
         lock(&self.state)
     }
 
     /// Gọi `make` khi đang giữ khóa người nghe, nên việc đổi trạng thái và phát sự kiện
     /// của nó không bị luồng khác chen vào giữa.
-    pub(super) fn emit(&self, make: impl FnOnce(&mut State) -> Option<SpaceEvent>) {
+    pub(crate) fn emit(&self, make: impl FnOnce(&mut State) -> Option<SpaceEvent>) {
         let listener = lock(&self.listener);
         let event = make(&mut self.lock());
         if let Some(event) = event {
@@ -452,9 +469,8 @@ impl Space {
                 state.tree.set_modified(ROOT, unix_ms(meta.last_write_time()));
             }
             for item in found {
-                let flags = if item.dir { DIR } else { 0 };
-                let child = state.tree.add(id, &item.name, flags, item.size, item.modified_ms);
-                if item.dir {
+                let child = state.tree.add(id, &item.name, item.flags(), item.size, item.modified_ms);
+                if item.enters() {
                     subdirs.push(child);
                 }
             }
@@ -505,6 +521,66 @@ mod tests {
         stopper.join().unwrap();
         assert!(space.cancelled.load(Atomic::Relaxed));
         assert!(lock(&space.queue).closed);
+    }
+
+    fn wait_for(rx: &mpsc::Receiver<SpaceEvent>, wanted: impl Fn(&SpaceEvent) -> bool) {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !wanted(&rx.recv_timeout(deadline.saturating_duration_since(Instant::now())).expect("không có sự kiện")) {}
+    }
+
+    fn command(program: &str, args: &[&str], paths: &[&Path]) {
+        let done = std::process::Command::new(program).args(args).args(paths).output().unwrap();
+        assert!(done.status.success(), "{done:?}");
+    }
+
+    /// Cờ của mục này trong thư mục gốc, kể cả khi nó là liên kết.
+    fn flags(space: &Space, name: &str) -> Option<u8> {
+        let state = space.lock();
+        let name: Vec<u16> = name.encode_utf16().collect();
+        let id = state.tree.all_children(ROOT).find(|&id| state.tree.name(id) == name)?;
+        state.tree.node(id).map(|n| n.flags)
+    }
+
+    #[test]
+    fn links_and_hidden_items_are_remembered() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(d.path().join(r"real\inner")).unwrap();
+        std::fs::write(d.path().join(r"real\1.bin"), [0; 10]).unwrap();
+        std::fs::write(d.path().join("secret.txt"), "x").unwrap();
+        command("attrib", &["+h"], &[&d.path().join("secret.txt")]);
+        let link = d.path().join("link");
+        command("cmd", &["/c", "mklink", "/J"], &[&link, &d.path().join("real")]);
+
+        let (tx, rx) = mpsc::channel();
+        let space = Space::open(d.path(), move |e| {
+            let _ = tx.send(e);
+        });
+        wait_for(&rx, |e| matches!(e, SpaceEvent::Done { files: 2, bytes: 11, .. }));
+        assert_eq!(flags(&space, "link"), Some(DIR | LINK));
+        assert_eq!(flags(&space, "secret.txt"), Some(HIDDEN));
+        assert_eq!(flags(&space, "real"), Some(DIR));
+        // Mở một chỗ đi qua liên kết thì phải đọc mới, vì cây không có gì bên trong nó.
+        assert!(space.find(&link).is_none() && space.find(&link.join("inner")).is_none());
+
+        // Đọc lại theo yêu cầu cũng không được đi vào liên kết.
+        let link_id = {
+            let state = space.lock();
+            state.tree.all_children(ROOT).find(|&id| state.tree.node(id).unwrap().flags & LINK != 0).unwrap()
+        };
+        space.refresh(link_id);
+        std::fs::write(d.path().join("new.txt"), "x").unwrap();
+        wait_for(&rx, |e| matches!(e, SpaceEvent::Changed { files: 3, bytes: 12, .. }));
+        assert_eq!(space.lock().tree.all_children(link_id).count(), 0);
+        assert_eq!(flags(&space, "link"), Some(DIR | LINK));
+
+        // Đổi thuộc tính ẩn cũng là một thay đổi.
+        command("attrib", &["-h"], &[&d.path().join("secret.txt")]);
+        wait_for(&rx, |e| matches!(e, SpaceEvent::Changed { .. }) && flags(&space, "secret.txt") == Some(0));
+        command("attrib", &["+h"], &[&d.path().join("real")]);
+        wait_for(&rx, |e| matches!(e, SpaceEvent::Changed { .. }) && flags(&space, "real") == Some(DIR | HIDDEN));
+        std::fs::remove_dir(&link).unwrap();
+        wait_for(&rx, |e| matches!(e, SpaceEvent::Changed { .. }) && flags(&space, "link").is_none());
+        space.suspend();
     }
 
     #[test]

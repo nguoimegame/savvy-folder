@@ -6,6 +6,7 @@ pub mod extension;
 pub mod listing;
 pub mod path;
 pub mod places;
+pub mod search;
 pub mod settings;
 pub mod space;
 pub mod text;
