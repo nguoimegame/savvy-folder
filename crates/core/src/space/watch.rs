@@ -534,8 +534,13 @@ impl Space {
         if whole || !folder.contains(&u16::from(b'~')) {
             return at;
         }
-        let long = long_path(&self.root.join(OsString::from_wide(folder)));
-        long.and_then(|path| self.find(&PathBuf::from(OsString::from_wide(&path)))).unwrap_or(at)
+        let Some(long) = long_path(&self.root.join(OsString::from_wide(folder))) else { return at };
+        // Gốc cũng có thể được mở bằng tên ngắn, nên chỉ lấy phần dưới gốc: số cấp không đổi.
+        let is_sep = |c: &u16| *c == u16::from(b'\\');
+        let depth = folder.split(is_sep).filter(|name| !name.is_empty()).count();
+        let names: Vec<&[u16]> = long.split(is_sep).filter(|name| !name.is_empty()).collect();
+        let below = &names[names.len().saturating_sub(depth)..];
+        self.descend(&below.join(&u16::from(b'\\'))).0
     }
 
     /// Đi theo `folder` từ gốc, chừng nào còn gặp thư mục; `true` nếu đi được hết.
