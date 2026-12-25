@@ -1,4 +1,6 @@
-import type { AiView, Ipc, ListEvent, Manifest, Page, Places, Row, SfeError, ThemeList, View } from "../ipc";
+import type { AiView, Ipc, ListEvent, Manifest, Page, Places, Row, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
+
+const folder: SpaceRow = { id: 0, name: "x", ext: "", kind: "folder", size: 0, files: 0, modifiedMs: 0, unreadable: false };
 
 export const view = (over: Partial<View> = {}): View => ({ key: "name", desc: false, filter: "", showHidden: false, ...over });
 
@@ -52,6 +54,14 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError } = {}) {
     removeAiRoot: async (path: string): Promise<AiView> => (ipc.ai = { ...ipc.ai, roots: ipc.ai.roots.filter((r) => r !== path) }),
     viewerFor: async (_ext: string): Promise<Manifest | null> => null,
     readRange: async (_session: number, _id: number, _offset: number, len: number) => new ArrayBuffer(len),
+    spaceOpen: async (_path: string, _force: boolean, _onEvent: (e: SpaceEvent) => void): Promise<SpaceOpened> => ({ session: 1, focus: 0, scannedMs: null, gap: false }),
+    spaceTiles: async (_session: number, _request: TileRequest): Promise<TileMap> => ({ version: 1, focus: folder, tiles: [] }),
+    spaceRow: async (_session: number, id: number): Promise<SpaceRow> => ({ ...folder, id }),
+    spacePath: async (_session: number, id: number) => `C:\\x\\${id}`,
+    spaceMenu: async (_session: number, _id: number) => "cancelled" as const,
+    spaceOpenItem: async (_session: number, _id: number) => {},
+    spaceStop: async (_session: number) => {},
+    spaceClose: async () => {},
   };
   return ipc satisfies Ipc;
 }

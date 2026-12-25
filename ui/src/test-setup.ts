@@ -6,6 +6,13 @@ Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: tru
 Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 1000 });
 afterEach(cleanup);
 
+// jsdom không có ResizeObserver; kích thước ở trên không đổi nên không cần báo gì.
+window.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 // jsdom không có matchMedia; test muốn giả Windows ở chế độ tối thì gán đè.
 window.matchMedia ??= (query: string) =>
   ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList;

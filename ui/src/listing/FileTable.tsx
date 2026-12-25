@@ -24,7 +24,7 @@ export interface FileTableProps {
 export const ROW_HEIGHT = 37;
 
 /** Phím đang dành cho ô nhập, hộp thoại, khung chi tiết hoặc nút thì danh sách không nhận. */
-function taken(e: KeyboardEvent) {
+export function taken(e: KeyboardEvent) {
   const target = e.target as HTMLElement;
   if (e.defaultPrevented || e.altKey || e.metaKey || target.closest?.("input, textarea, select, iframe, aside[aria-label='Chi tiết']")) return true;
   // Hộp thoại đang mở thì con trỏ có thể vẫn nằm ngoài nó.
