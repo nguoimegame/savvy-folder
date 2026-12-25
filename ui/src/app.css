@@ -42,6 +42,10 @@ button:disabled { cursor: default; opacity: 0.4; }
 .crumb button:hover { background: var(--hover); }
 .rest { flex: 1 0 24px; align-self: stretch; cursor: text; }
 .address input { flex: 1; min-width: 0; height: 100%; padding: 0 6px; background: none; border: 0; outline: 0; caret-color: var(--acc); }
+.modes { flex: none; display: flex; gap: 2px; height: 34px; margin-right: 4px; padding: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.modes button { display: flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 6px; white-space: nowrap; }
+.modes button:hover { background: var(--hover); }
+.modes button[aria-pressed="true"] { background: var(--sel); }
 .filter { flex: 0 1 220px; gap: 6px; margin-right: 4px; padding: 0 8px; }
 .filter > .ic { color: var(--mute); }
 .filter input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; caret-color: var(--acc); }
@@ -152,7 +156,7 @@ footer { padding: 8px 16px; background: var(--panel); border-top: 1px solid var(
   aside { display: none; }
 }
 @media (max-width: 760px) {
-  .side, .c-date, .c-type { display: none; }
+  .side, .c-date, .c-type, .modes span { display: none; }
   .cols { grid-template-columns: minmax(0, 1fr) 88px; }
   .cols.found { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 88px; }
   .filter { flex-basis: 130px; }

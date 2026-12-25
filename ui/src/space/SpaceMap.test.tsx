@@ -460,3 +460,61 @@ it("lỗi khi mở file hay menu được báo ra", async () => {
   await rightClick(150);
   expect(onProblem).toHaveBeenLastCalledWith("Không tìm thấy mục này.");
 });
+
+it("lọc khớp toàn file 0 byte thì báo không chiếm dung lượng, không báo là không khớp", async () => {
+  const { ipc, change } = setup();
+  await flush();
+  await emit(done(1));
+  ipc.spaceTiles.mockImplementation(async () => mapOf(version, [], row(0, { size: 0, files: 40 })));
+  await change({ filter: "*.txt" });
+  await flush(50);
+  screen.getByText("Thư mục này không chiếm dung lượng");
+  expect(screen.queryByText(/Không có file nào khớp/)).toBeNull();
+});
+
+it("mở file hay menu không xóa mất lỗi của bộ lọc còn sai trong ô", async () => {
+  const { ipc, onProblem, change } = setup();
+  await flush();
+  ipc.spaceTiles.mockImplementation(async (_s, r) => {
+    if (r.filter === ">abc") throw { code: "invalid", message: "Không hiểu “>abc”." };
+    return mapOf(version);
+  });
+  await change({ filter: ">abc" });
+  await flush(50);
+  await doubleClick(150);
+  expect(ipc.spaceOpenItem).toHaveBeenCalledTimes(1);
+  expect(onProblem).toHaveBeenLastCalledWith("Không hiểu “>abc”.");
+  await rightClick(150);
+  expect(ipc.spaceMenu).toHaveBeenCalledTimes(1);
+  expect(onProblem).toHaveBeenLastCalledWith("Không hiểu “>abc”.");
+  // Sửa bộ lọc rồi thì lỗi cũ không quay lại.
+  await change({ filter: "" });
+  await doubleClick(150);
+  expect(onProblem).toHaveBeenLastCalledWith("");
+});
+
+it("câu trả lời có trước `changed` không làm mất cái nháy", async () => {
+  const { ipc } = setup();
+  await flush();
+  await emit(done(1));
+  const before = deferred<TileMap>();
+  ipc.spaceTiles.mockReturnValueOnce(before.promise);
+  fireEvent.click(screen.getByRole("button", { name: "Thêm cấp" }));
+  await flush(50);
+  ipc.spaceTiles.mockResolvedValue(mapOf(2, [TILES[0], { ...TILES[1], size: 5000 }]));
+  await emit({ type: "changed", version: 2, files: 1, bytes: 1, unreadable: 0, ids: [0] });
+  drawn = [];
+  await act(async () => before.resolve(mapOf(1)));
+  expect(boxes("acc")).toHaveLength(0);
+  await flush(50);
+  expect(boxes("acc")).toHaveLength(1);
+});
+
+it("lấy con trỏ vào canvas khi gắn vào và mỗi lần được yêu cầu", async () => {
+  const { change } = setup({ focus: 1 });
+  await flush();
+  expect(document.activeElement).toBe(canvas());
+  canvas().blur();
+  await change({ focus: 2 });
+  expect(document.activeElement).toBe(canvas());
+});

@@ -3,12 +3,22 @@ import { Icon, type IconName } from "../Icon";
 import { SearchBox, type SearchBoxProps } from "../search/SearchBox";
 import { crumbs, parentOf } from "./path";
 
+/** Kiểu xem của thư mục đang mở. */
+export type Mode = "list" | "map";
+
+const MODES: [Mode, IconName, string][] = [
+  ["list", "list", "Danh sách"],
+  ["map", "map", "Bản đồ"],
+];
+
 export interface TopBarProps {
   path: string;
   canBack: boolean;
   canForward: boolean;
   filter: string;
   showHidden: boolean;
+  /** Không có khi đang tìm. */
+  mode?: Mode;
   /** Mỗi lần đổi thì mở ô gõ đường dẫn hoặc đưa con trỏ vào ô lọc (phím tắt). */
   editRequest: number;
   filterRequest: number;
@@ -23,6 +33,7 @@ export interface TopBarProps {
   onToggleHidden(): void;
   onReload(): void;
   onSettings(): void;
+  onMode(mode: Mode): void;
 }
 
 function Tool({ icon, label, ...rest }: { icon: IconName; label: string } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
@@ -80,6 +91,14 @@ export function TopBar(p: TopBarProps) {
           />
         </form>
       )}
+      <div className="modes" role="group" aria-label="Kiểu xem">
+        {MODES.map(([mode, icon, label]) => (
+          <button key={mode} type="button" aria-label={label} title={label} aria-pressed={p.mode === mode} onClick={() => p.onMode(mode)}>
+            <Icon name={icon} />
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>
       {p.search ? (
         <SearchBox folder={parts.at(-1)?.label ?? p.path} {...p.search} />
       ) : (
@@ -89,8 +108,8 @@ export function TopBar(p: TopBarProps) {
             <input
               ref={filterBox}
               type="search"
-              aria-label="Lọc theo tên"
-              placeholder="Lọc theo tên (Ctrl F)"
+              aria-label={p.mode === "map" ? "Lọc bản đồ" : "Lọc theo tên"}
+              placeholder={p.mode === "map" ? "*.jpg;>1mb;<3months" : "Lọc theo tên (Ctrl F)"}
               value={p.filter}
               spellCheck={false}
               onChange={(e) => p.onFilter(e.target.value)}
@@ -106,7 +125,8 @@ export function TopBar(p: TopBarProps) {
           </button>
         </>
       )}
-      <Tool icon="eye" label="Hiện file ẩn" aria-pressed={p.showHidden} onClick={p.onToggleHidden} />
+      {/* File ẩn vẫn chiếm chỗ nên Bản đồ luôn tính. */}
+      <Tool icon="eye" label="Hiện file ẩn" aria-pressed={p.showHidden} disabled={p.mode === "map"} onClick={p.onToggleHidden} />
       <Tool icon="reload" label="Đọc lại (F5)" onClick={p.onReload} />
       <Tool icon="settings" label="Cài đặt" onClick={p.onSettings} />
     </div>

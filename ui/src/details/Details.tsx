@@ -1,5 +1,6 @@
+import type { ReactNode } from "react";
 import { Icon } from "../Icon";
-import type { Ipc, Row, Theme } from "../ipc";
+import type { Ipc, Row, SpaceRow, Theme } from "../ipc";
 import { formatDate, formatSize } from "../listing/format";
 import { iconOf, typeName } from "../listing/kinds";
 import { ViewerHost } from "../viewer/ViewerHost";
@@ -13,9 +14,34 @@ interface Props {
   /** Dòng duy nhất đang chọn. */
   one?: { session: number; row: Row };
   count: number;
+  /** Ô đang chọn trên Bản đồ; không có khung xem trước. */
+  space?: SpaceRow;
 }
 
-export function Details({ ipc, theme, one, count }: Props) {
+function About({ row, children }: { row: Pick<Row, "name" | "kind" | "ext" | "size" | "modifiedMs">; children?: ReactNode }) {
+  return (
+    <header className="about">
+      <Icon name={iconOf(row)} />
+      <div>
+        <h2>{row.name}</h2>
+        <p className="mute">
+          {typeName(row)}
+          {row.size !== null && ` · ${formatSize(row.size)}`}
+        </p>
+        {children}
+        <p className="mute">Sửa {formatDate(row.modifiedMs)}</p>
+      </div>
+    </header>
+  );
+}
+
+export function Details({ ipc, theme, one, count, space }: Props) {
+  if (space)
+    return (
+      <aside {...pane}>
+        <About row={space}>{space.kind === "folder" && <p className="mute">{space.files.toLocaleString("vi-VN")} file</p>}</About>
+      </aside>
+    );
   if (!one)
     return (
       <aside {...pane}>
@@ -25,17 +51,7 @@ export function Details({ ipc, theme, one, count }: Props) {
   const { row, session } = one;
   return (
     <aside {...pane}>
-      <header className="about">
-        <Icon name={iconOf(row)} />
-        <div>
-          <h2>{row.name}</h2>
-          <p className="mute">
-            {typeName(row)}
-            {row.size !== null && ` · ${formatSize(row.size)}`}
-          </p>
-          <p className="mute">Sửa {formatDate(row.modifiedMs)}</p>
-        </div>
-      </header>
+      <About row={row} />
       {row.kind === "file" && <ViewerHost ipc={ipc} session={session} row={row} theme={theme} />}
     </aside>
   );

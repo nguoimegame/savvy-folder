@@ -1,7 +1,9 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { fakeIpc } from "./listing/fakeIpc";
+
+afterEach(() => vi.restoreAllMocks());
 
 const X = "C:\\x";
 const names = ["ke hoach", "ke khai", "khac"];
@@ -287,4 +289,85 @@ it("không đọc được thư mục: Thử lại và Lên thư mục cha", asy
   act(() => ipc.searchEvent({ type: "failed", error: { code: "notFound", message: "Thư mục không còn." } }));
   fireEvent.click(screen.getAllByRole("button", { name: "Lên thư mục cha" }).at(-1)!);
   expect(opened.at(-1)).toBe("C:\\");
+});
+
+/** Mở Bản đồ với các lệnh của nó được ghi lại theo thứ tự gọi. */
+async function onMap() {
+  const ctx = new Proxy({ measureText: () => ({ width: 0 }) } as Record<string, unknown>, { get: (target, name: string) => target[name] ?? (() => {}) });
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation((() => ctx) as never);
+  const app = start({ folders: ["ke khai"] });
+  const calls: string[] = [];
+  const { spaceOpen, spaceClose, searchOpen, closeDir } = app.ipc;
+  app.ipc.spaceOpen = (path, force, on) => (calls.push(`mở bản đồ ${path} ${force}`), spaceOpen(path, force, on));
+  app.ipc.spaceClose = () => (calls.push("đóng bản đồ"), spaceClose());
+  app.ipc.searchOpen = (path, force, view, on) => (calls.push(`tìm ${path}`), searchOpen(path, force, view, on));
+  app.ipc.closeDir = (session) => (session > 1000 && calls.push("đóng tìm"), closeDir(session));
+  await screen.findByText("khac");
+  fireEvent.click(button("Bản đồ"));
+  await waitFor(() => expect(calls).toHaveLength(1));
+  return { ...app, calls };
+}
+const map = () => screen.queryByRole("application", { name: "Bản đồ dung lượng" });
+const pressed = () => ["Danh sách", "Bản đồ"].filter((name) => button(name).getAttribute("aria-pressed") === "true");
+
+it("Ctrl K ở Bản đồ: đóng Bản đồ trước rồi mới tìm, Esc về lại Bản đồ", async () => {
+  const { calls } = await onMap();
+  key("k", { ctrlKey: true });
+  await waitFor(() => expect(calls).toEqual([`mở bản đồ ${X} false`, "đóng bản đồ", `tìm ${X}`]));
+  expect(map()).toBeNull();
+  expect(pressed()).toEqual([]);
+  expect(document.activeElement).toBe(box());
+  expect(button("Hiện file ẩn").disabled).toBe(false);
+  fireEvent.change(box(), { target: { value: "ke" } });
+  await screen.findByText("ke hoach");
+  key("Escape", {}, box());
+  await waitFor(() => expect(calls.slice(3)).toEqual(["đóng tìm", `mở bản đồ ${X} false`]));
+  noBox();
+  expect(document.activeElement).toBe(map());
+  expect(pressed()).toEqual(["Bản đồ"]);
+});
+
+it("đang tìm mà bấm Danh sách hay Bản đồ thì rời tìm kiếm", async () => {
+  const { calls } = await onMap();
+  key("k", { ctrlKey: true });
+  await waitFor(() => expect(calls).toHaveLength(3));
+  fireEvent.click(button("Danh sách"));
+  noBox();
+  await screen.findByText("khac");
+  expect(pressed()).toEqual(["Danh sách"]);
+  key("k", { ctrlKey: true });
+  await waitFor(() => expect(calls.at(-1)).toBe(`tìm ${X}`));
+  fireEvent.click(button("Bản đồ"));
+  noBox();
+  expect(map()).toBeTruthy();
+  await waitFor(() => expect(calls.slice(-2)).toEqual(["đóng tìm", `mở bản đồ ${X} false`]));
+});
+
+it("mở kết quả khi tìm từ Bản đồ thì sang Danh sách", async () => {
+  const { ipc, opened } = await onMap();
+  key("k", { ctrlKey: true });
+  fireEvent.change(box(), { target: { value: "ke" } });
+  ipc.rowPath = async () => "C:\\x\\ke khai";
+  fireEvent.doubleClick(await screen.findByText("ke khai"));
+  await waitFor(() => expect(opened.at(-1)).toBe("C:\\x\\ke khai"));
+  expect(pressed()).toEqual(["Danh sách"]);
+  expect(map()).toBeNull();
+  // Mở thư mục chứa cũng vậy, kể cả khi đó là thư mục đang tìm.
+  fireEvent.click(button("Bản đồ"));
+  fireEvent.click(button("Quay lại"));
+  await waitFor(() => expect(box().value).toBe("ke"));
+  ipc.findIds = async () => [1];
+  fireEvent.click((await screen.findByText("ke khai")).closest("[role=row]")!.querySelector("button")!);
+  await waitFor(() => noBox());
+  await waitFor(() => expect(picked()).toEqual(["ke khai"]));
+  expect(pressed()).toEqual(["Danh sách"]);
+});
+
+it("F5 khi tìm từ Bản đồ thì đọc lại kết quả, không quét lại Bản đồ", async () => {
+  const { ipc, calls } = await onMap();
+  key("k", { ctrlKey: true });
+  await waitFor(() => expect(calls).toHaveLength(3));
+  key("F5");
+  await waitFor(() => expect(ipc.searches.at(-1)!.force).toBe(true));
+  expect(calls.filter((c) => c.startsWith("mở bản đồ"))).toHaveLength(1);
 });
