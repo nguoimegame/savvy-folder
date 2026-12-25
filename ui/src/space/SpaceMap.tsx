@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { Art } from "../decor/Art";
 import type { Ipc, MenuOutcome, SfeError, SpaceRow, Theme, Tile } from "../ipc";
 import { taken } from "../listing/FileTable";
 import { formatSize } from "../listing/format";
@@ -247,6 +248,7 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, onGo, onSele
         )}
         {at.error ? (
           <div className="state">
+            <Art name="error" />
             <p>{at.error.message}</p>
             <button type="button" className="primary" onClick={retry}>
               Thử lại
@@ -255,6 +257,7 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, onGo, onSele
         ) : (
           empty && (
             <div className="state">
+              <Art name={map?.asked.filter ? "nomatch" : "empty"} />
               <p>{empty}</p>
             </div>
           )

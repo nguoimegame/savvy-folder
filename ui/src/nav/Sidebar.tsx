@@ -6,6 +6,9 @@ import { samePath } from "./path";
 
 const ICONS: Record<Folder["kind"], IconName> = { downloads: "folder", documents: "doc", desktop: "app", pictures: "image", home: "home" };
 
+/** Ổ dùng từ chừng này trở lên thì báo bằng màu. */
+const NEARLY_FULL = 0.9;
+
 export function Sidebar({ ipc, path, onGo }: { ipc: Ipc; path: string; onGo(path: string): void }) {
   const [places, setPlaces] = useState<Places>({ folders: [], drives: [] });
 
@@ -38,7 +41,7 @@ export function Sidebar({ ipc, path, onGo }: { ipc: Ipc; path: string; onGo(path
                 {d.free !== null && <small>{formatSize(d.free)} trống</small>}
               </span>
               {used !== undefined && (
-                <span className="meter" aria-hidden="true">
+                <span className={used >= NEARLY_FULL ? "meter full" : "meter"} aria-hidden="true">
                   <span style={{ width: `${Math.round(used * 100)}%` }} />
                 </span>
               )}
