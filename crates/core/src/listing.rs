@@ -49,6 +49,8 @@ pub struct Row {
     pub size: Option<u64>,
     pub modified_ms: i64,
     pub cloud_only: bool,
+    /// Thư mục chứa, tính từ thư mục đang tìm. `None` khi đang duyệt một thư mục.
+    pub folder: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -70,7 +72,7 @@ pub enum ListEvent {
 const ATTR_RECALL_ON_DATA_ACCESS: u32 = 0x0040_0000;
 /// Số mục đã đọc khi phát kết quả tạm.
 const PROGRESS_AT: [usize; 3] = [256, 2_048, 16_384];
-const PAGE_MAX: u32 = 500;
+pub(crate) const PAGE_MAX: u32 = 500;
 
 pub fn is_cloud_only(attributes: u32) -> bool {
     attributes & ATTR_RECALL_ON_DATA_ACCESS != 0
@@ -170,6 +172,7 @@ impl State {
             size: (e.kind == Kind::File).then_some(e.size),
             modified_ms: e.modified_ms,
             cloud_only: e.cloud_only,
+            folder: None,
         }
     }
 }

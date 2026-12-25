@@ -271,6 +271,21 @@ impl Tree {
         &self.names[node.name_start as usize..][..node.name_len as usize]
     }
 
+    /// Một nút có thật, kể cả nút đã gỡ.
+    pub(crate) fn any_node(&self, id: u32) -> &Node {
+        &self.nodes[id as usize]
+    }
+
+    /// Cha của một nút có thật, kể cả nút đã gỡ.
+    pub(crate) fn parent(&self, id: u32) -> u32 {
+        self.nodes[id as usize].parent
+    }
+
+    /// Nút có thật này là thư mục, kể cả khi đã gỡ.
+    pub(crate) fn is_folder(&self, id: u32) -> bool {
+        self.nodes[id as usize].flags & DIR != 0
+    }
+
     /// Các con được tính dung lượng, tức là trừ liên kết.
     pub(crate) fn children(&self, id: u32) -> impl Iterator<Item = u32> + '_ {
         self.all_children(id).filter(|&at| self.nodes[at as usize].flags & LINK == 0)

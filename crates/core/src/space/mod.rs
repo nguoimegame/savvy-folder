@@ -2,7 +2,7 @@
 
 pub mod filter;
 mod layout;
-mod scan;
+pub(crate) mod scan;
 pub(crate) mod tree;
 mod watch;
 

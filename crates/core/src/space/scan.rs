@@ -17,6 +17,7 @@ use super::watch::Event;
 use crate::error::{ErrorCode, SfeError};
 use crate::listing::{is_cloud_only, normalize};
 use crate::path::{exact, plain};
+use crate::search::index::Index;
 use crate::win::{ATTR_DIRECTORY, ATTR_HIDDEN, lower_thread_priority, same_name_ignoring_case, unix_ms};
 
 const PROGRESS_EVERY: Duration = Duration::from_millis(250);
@@ -33,34 +34,34 @@ pub enum SpaceEvent {
     Failed { error: SfeError },
 }
 
-pub(super) enum Phase {
+pub(crate) enum Phase {
     Scanning,
     Done,
     Stopped,
     Failed(SfeError),
 }
 
-pub(super) struct State {
-    pub(super) tree: Tree,
+pub(crate) struct State {
+    pub(crate) tree: Tree,
     /// Tăng mỗi khi cây đổi.
-    pub(super) version: u64,
-    pub(super) phase: Phase,
+    pub(crate) version: u64,
+    pub(crate) phase: Phase,
     /// Đã phát `Stale`.
-    pub(super) stale: bool,
-    finished_ms: Option<i64>,
+    pub(crate) stale: bool,
+    pub(crate) finished_ms: Option<i64>,
     /// Lúc phát `Progress` gần nhất.
     progressed: Option<Instant>,
 }
 
 impl State {
     /// Phiên bản, số file, số byte.
-    pub(super) fn totals(&self) -> (u64, u64, u64) {
+    pub(crate) fn totals(&self) -> (u64, u64, u64) {
         let (bytes, files) = self.tree.totals();
         (self.version, u64::from(files), bytes)
     }
 
     /// Trạng thái hiện tại dưới dạng một sự kiện.
-    pub(super) fn event(&self) -> SpaceEvent {
+    pub(crate) fn event(&self) -> SpaceEvent {
         let (version, files, bytes) = self.totals();
         match &self.phase {
             Phase::Scanning => SpaceEvent::Progress { version, files, bytes },
@@ -158,6 +159,8 @@ pub struct Space {
     /// Đường dẫn gốc, không có `\\?\`.
     pub(super) root: PathBuf,
     state: Mutex<State>,
+    /// Chỉ mục tên cho tìm kiếm; trống cho tới lần tìm đầu tiên. Khóa này được lấy trước `state`.
+    pub(crate) index: Mutex<Index>,
     /// Khóa này được lấy trước `state`, để sự kiện đến đúng thứ tự.
     listener: Mutex<Listener>,
     queue: Mutex<Queue>,
@@ -175,7 +178,7 @@ pub struct Space {
     pub(super) requests: Mutex<Vec<u32>>,
 }
 
-pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
@@ -221,6 +224,7 @@ impl Space {
                 finished_ms: None,
                 progressed: None,
             }),
+            index: Mutex::new(Index::new()),
             listener: Mutex::new(on_event),
             queue: Mutex::new(Queue { dirs: VecDeque::from([ROOT]), busy: 0, closed: false, held: false }),
             ready: Condvar::new(),
@@ -234,13 +238,13 @@ impl Space {
         }
     }
 
-    pub(super) fn lock(&self) -> MutexGuard<'_, State> {
+    pub(crate) fn lock(&self) -> MutexGuard<'_, State> {
         lock(&self.state)
     }
 
     /// Gọi `make` khi đang giữ khóa người nghe, nên việc đổi trạng thái và phát sự kiện
     /// của nó không bị luồng khác chen vào giữa.
-    pub(super) fn emit(&self, make: impl FnOnce(&mut State) -> Option<SpaceEvent>) {
+    pub(crate) fn emit(&self, make: impl FnOnce(&mut State) -> Option<SpaceEvent>) {
         let listener = lock(&self.listener);
         let event = make(&mut self.lock());
         if let Some(event) = event {
