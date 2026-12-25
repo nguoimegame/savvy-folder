@@ -127,6 +127,24 @@ impl Search {
         view: SearchView,
         on_event: impl Fn(SearchEvent) + Send + Sync + 'static,
     ) -> Arc<Search> {
+        let search = Search::detached(space, scope, view, on_event);
+        let listener = Arc::downgrade(&search);
+        search.space.subscribe(move |event| {
+            if let Some(search) = listener.upgrade() {
+                search.space_changed(&event);
+            }
+        });
+        search
+    }
+
+    /// Như `open`, nhưng không nghe `space`: người gọi phải chuyển mọi sự kiện của nó cho
+    /// `space_changed`.
+    pub fn detached(
+        space: Arc<Space>,
+        scope: u32,
+        view: SearchView,
+        on_event: impl Fn(SearchEvent) + Send + Sync + 'static,
+    ) -> Arc<Search> {
         let search = Arc::new(Search {
             space,
             scope,
@@ -139,21 +157,24 @@ impl Search {
                 version: 0,
                 event: None,
             }),
-            wake: Mutex::default(),
+            wake: Mutex::new(Wake { dirty: true, ..Wake::default() }),
             woken: Condvar::new(),
             speaking: Mutex::new(false),
             on_event: Box::new(on_event),
         });
-        let listener = Arc::downgrade(&search);
-        search.space.subscribe(move |event| {
-            if let Some(search) = listener.upgrade() {
-                let routine = matches!(event, SpaceEvent::Progress { .. } | SpaceEvent::Changed { .. });
-                search.wake(!routine);
-            }
-        });
         let worker = search.clone();
         std::thread::spawn(move || worker.work());
         search
+    }
+
+    /// Cây có sự kiện mới. Chỉ đánh thức luồng riêng, nên gọi được trong người nghe của `Space`.
+    pub fn space_changed(&self, event: &SpaceEvent) {
+        self.wake(!matches!(event, SpaceEvent::Progress { .. } | SpaceEvent::Changed { .. }));
+    }
+
+    /// Tính và phát lại trạng thái ngay.
+    pub fn refresh(&self) {
+        self.wake(true);
     }
 
     fn wake(&self, urgent: bool) {

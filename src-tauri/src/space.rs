@@ -26,13 +26,13 @@ type Listener = Box<dyn Fn(SpaceEvent) + Send + Sync>;
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Opened {
-    session: u32,
+    pub(crate) session: u32,
     /// Nút ứng với thư mục được mở.
-    focus: u32,
+    pub(crate) focus: u32,
     /// Lúc quét xong (mili giây Unix); `None` khi chưa xong.
     scanned_ms: Option<i64>,
     /// Đã từng ngừng theo dõi sau lần quét, nên có thể sót thay đổi.
-    gap: bool,
+    pub(crate) gap: bool,
 }
 
 /// Một cây cùng việc nó phải làm.
@@ -82,7 +82,7 @@ pub struct Spaces {
     current: Mutex<Option<Held>>,
 }
 
-fn closed_error() -> SfeError {
+pub(crate) fn closed_error() -> SfeError {
     SfeError::new(ErrorCode::NotFound, "Bản đồ này đã đóng.")
 }
 
@@ -156,7 +156,18 @@ impl Spaces {
     /// Về Danh sách: ngừng quét và theo dõi. Cây quét dở bị bỏ ngay, cây đã xong được giữ `keep`.
     /// Không đứng chờ.
     pub fn close(self: &Arc<Self>) {
-        let order = self.arrive();
+        self.close_at(self.arrive());
+    }
+
+    /// Như `close`, nhưng chỉ khi chưa có lệnh nào tới sau lệnh mở mang số `opened`: có rồi thì cây
+    /// là của lệnh đó. Gọi ở luồng cấp số.
+    pub fn close_own(self: &Arc<Self>, opened: u32) {
+        if self.latest.compare_exchange(opened, opened + 1, SeqCst, SeqCst).is_ok() {
+            self.close_at(opened + 1);
+        }
+    }
+
+    fn close_at(self: &Arc<Self>, order: u32) {
         let mut current = lock(&self.current);
         self.live.store(0, SeqCst);
         let Some(held) = current.as_mut().filter(|h| h.closed.is_none()) else { return };

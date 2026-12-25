@@ -3,6 +3,7 @@
 mod commands;
 mod drag_out;
 mod ext_protocol;
+mod search;
 mod space;
 
 use std::sync::Arc;
@@ -40,6 +41,8 @@ fn main() {
         commands::set_ai_enabled,
         commands::add_ai_root,
         commands::remove_ai_root,
+        search::search_set_view,
+        search::search_stop,
         space::space_tiles,
         space::space_row,
         space::space_path,
@@ -57,9 +60,10 @@ fn main() {
         .manage(Arc::new(ShellHost::new(host_beside(&exe))))
         .manage(commands::Sessions::default())
         .manage(space::Spaces::new(space::KEEP))
-        // `space_open` cần số thứ tự ngay ở luồng chính nên tự nhận, xem chú thích ở đó.
+        // Hai lệnh này cần số thứ tự ngay ở luồng chính nên tự nhận, xem chú thích ở đó.
         .invoke_handler(move |invoke| match invoke.message.command() {
             "space_open" => space::space_open(invoke),
+            "search_open" => search::search_open(invoke),
             _ => commands(invoke),
         })
         .run(tauri::generate_context!())
