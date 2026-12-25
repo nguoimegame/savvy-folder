@@ -1,0 +1,39 @@
+use std::path::Path;
+use std::process::ExitCode;
+
+use serde_json::{Value, json};
+use sfe_core::extension::check_extension;
+use sfe_core::theme::{Issue, parse_theme};
+
+pub fn print(value: &Value) -> ExitCode {
+    println!("{}", serde_json::to_string_pretty(value).unwrap_or_default());
+    ExitCode::SUCCESS
+}
+
+/// Mã thoát 0 khi hợp lệ, 1 khi có lỗi.
+fn report(result: Result<(), Vec<Issue>>, as_json: bool) -> ExitCode {
+    let issues = result.err().unwrap_or_default();
+    if as_json {
+        let _ = print(&json!({ "ok": issues.is_empty(), "issues": issues }));
+    } else if issues.is_empty() {
+        println!("Hợp lệ.");
+    } else {
+        for issue in &issues {
+            println!("{}: {}", issue.path, issue.message);
+        }
+    }
+    ExitCode::from(u8::from(!issues.is_empty()))
+}
+
+pub fn extension(dir: &Path, as_json: bool) -> ExitCode {
+    // `.` không có tên thư mục để so với `id`, nên đổi thành đường dẫn đầy đủ trước.
+    let dir = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
+    report(check_extension(&dir).map(drop), as_json)
+}
+
+pub fn theme(file: &Path, as_json: bool) -> ExitCode {
+    let result = std::fs::read_to_string(file)
+        .map_err(|e| vec![Issue { path: file.display().to_string(), message: format!("Không đọc được file: {e}") }])
+        .and_then(|json| parse_theme(&json).map(drop));
+    report(result, as_json)
+}

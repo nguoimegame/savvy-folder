@@ -1,0 +1,20 @@
+[package]
+name = "sfe-cli"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "sfe"
+path = "src/main.rs"
+
+[dependencies]
+sfe-core = { path = "../core" }
+rmcp = { version = "3.17", default-features = false, features = ["server", "transport-io"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt", "io-std", "time"] }
+
+[dev-dependencies]
+rmcp = { version = "3.17", default-features = false, features = ["client", "transport-child-process"] }
+tokio = { version = "1", features = ["macros", "rt", "process"] }
+tempfile = "3"

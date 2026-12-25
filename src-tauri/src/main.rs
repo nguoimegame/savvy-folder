@@ -35,6 +35,10 @@ fn main() {
             commands::set_theme,
             commands::viewer_for,
             commands::read_range,
+            commands::ai_settings,
+            commands::set_ai_enabled,
+            commands::add_ai_root,
+            commands::remove_ai_root,
         ])
         .run(tauri::generate_context!())
         .expect("không khởi động được ứng dụng");

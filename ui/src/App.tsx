@@ -3,7 +3,7 @@ import "./app.css";
 import type { Ipc, Row, SfeError, SortKey, Theme, View } from "./ipc";
 import { FileTable } from "./listing/FileTable";
 import { useListing } from "./listing/useListing";
-import { ThemePicker } from "./theme/ThemePicker";
+import { SettingsPanel } from "./settings/SettingsPanel";
 import { ViewerHost } from "./viewer/ViewerHost";
 
 export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
@@ -17,6 +17,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
   useEffect(() => setSelected(new Set()), [listing.session]);
 
   const [theme, setTheme] = useState<Theme>();
+  const [settingsOpen, setSettingsOpen] = useState(false);
   // Nhớ dòng đang xem để khung xem không chớp khi danh sách được sắp xếp lại.
   const picked = useRef<{ session: number; row: Row }>(undefined);
   const only = selected.size === 1 ? [...selected][0] : undefined;
@@ -62,7 +63,9 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
         }}
       >
         <input aria-label="Đường dẫn" value={draft} onChange={(e) => setDraft(e.target.value)} spellCheck={false} />
-        <ThemePicker ipc={ipc} onTheme={setTheme} />
+        <button type="button" className="secondary" onClick={() => setSettingsOpen((v) => !v)}>
+          Cài đặt
+        </button>
       </form>
       <main>
         {listing.error ? (
@@ -87,6 +90,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
           )}
         </aside>
       </main>
+      <SettingsPanel ipc={ipc} open={settingsOpen} currentFolder={path} onClose={() => setSettingsOpen(false)} onTheme={setTheme} />
       <footer>{listing.total.toLocaleString("vi-VN")} mục{listing.done ? "" : ", đang đọc..."}
         <span role="status"> {problem}</span>
       </footer>

@@ -22,7 +22,7 @@ Lõi Rust riêng (`cargo test -p sfe-core --release --test perf -- --ignored`): 
 
 - Máy này không cài 7-Zip; TortoiseGit được dùng làm mẫu (`SFE_EXPECT_MENU=TortoiseGit cargo test -p sfe-shell`).
 - Cách thử: bấm phải qua WebView2 debugging, rồi gửi phím cho riêng tiến trình `sfe-shell-host.exe`. Chưa có người thử bằng chuột thật (ví dụ bấm ra ngoài để đóng menu).
-- Build bản phát hành phải gồm cả host: `cargo build --release -p smart-file-explorer -p sfe-shell`.
+- Build bản phát hành phải gồm cả host: `cargo build --release -p smart-file-explorer -p sfe-shell -p sfe-cli`.
 
 ## Cổng 3: kéo file sang app khác
 
@@ -44,3 +44,16 @@ CSP của extension không đủ một mình. Đối chứng khi bỏ phần c�
 Chưa đo được: truy vấn DNS (bài thử chạy trên địa chỉ IP).
 
 Tauri có tiêm cầu nối IPC vào iframe, nhưng lệnh gọi từ đó không tới được Rust (đã kiểm tra bằng `set_theme`, có đối chứng từ khung chính).
+
+## Toàn bộ sau khi thêm AI, Cài đặt và tài liệu (25/12/2026)
+
+| Đo | Kết quả |
+|---|---|
+| `cargo test --workspace` | 71 đạt, 0 hỏng (bài đo 100.000 file chạy riêng) |
+| `npm --prefix ui test -- --run` | 39 đạt, 0 hỏng |
+| Cổng 1 đo lại | dòng đầu 37 ms, p95 18,3 ms, RAM 204 MB |
+| Cách ly trình xem đo lại | 0 lọt, app vẫn phản hồi |
+| Ví dụ CSV chép đúng từ `docs/extending/viewer.md` | `sfe ext check` hợp lệ, hiện thành bảng trong app |
+| Cài đặt trong app thật | bật AI và thêm thư mục ghi đúng `settings.json`; thư mục sai báo lỗi |
+
+Chưa thử: nút "Chép cấu hình MCP" với clipboard thật, và nối một ứng dụng AI thật vào `sfe mcp` (test dùng client MCP của `rmcp`).

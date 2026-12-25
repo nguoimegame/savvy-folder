@@ -9,7 +9,7 @@ use serde::Serialize;
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::extension::{ExtensionStore, Manifest};
 use sfe_core::listing::{ListEvent, Listing, Page, View};
-use sfe_core::settings::{data_dir, load_settings, save_settings};
+use sfe_core::settings::{AiSettings, data_dir, load_settings, save_settings};
 use sfe_core::theme::{Issue, Theme, load_themes};
 use sfe_shell::{MenuOutcome, ShellHost};
 use tauri::ipc::Channel;
@@ -195,6 +195,71 @@ pub fn read_range(
     read_at(&path, offset, len).map(tauri::ipc::Response::new)
 }
 
+/// Thêm một thư mục cho AI đọc. Chỉ nhận đường dẫn đầy đủ của thư mục đang tồn tại.
+fn add_root(roots: &mut Vec<PathBuf>, path: &str) -> Result<(), SfeError> {
+    let typed = PathBuf::from(path.trim().replace('/', "\\"));
+    if !typed.is_absolute() || !typed.is_dir() {
+        return Err(SfeError::new(ErrorCode::NotFound, "Không tìm thấy thư mục này. Cần đường dẫn đầy đủ."));
+    }
+    let key = |p: &Path| p.to_string_lossy().trim_end_matches('\\').to_lowercase();
+    if !roots.iter().any(|r| key(r) == key(&typed)) {
+        roots.push(typed);
+    }
+    Ok(())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiView {
+    enabled: bool,
+    roots: Vec<String>,
+    mcp_command: String,
+}
+
+fn ai_view(ai: AiSettings) -> AiView {
+    let exe = std::env::current_exe().unwrap_or_default();
+    AiView {
+        enabled: ai.enabled,
+        roots: ai.roots.iter().map(|r| r.to_string_lossy().into_owned()).collect(),
+        mcp_command: exe.with_file_name("sfe.exe").to_string_lossy().into_owned(),
+    }
+}
+
+/// Đọc, sửa rồi ghi phần AI của cài đặt. Lệnh đồng bộ nên các lần sửa không chen nhau.
+fn change_ai(change: impl FnOnce(&mut AiSettings) -> Result<(), SfeError>) -> Result<AiView, SfeError> {
+    let dir = data_dir();
+    let mut settings = load_settings(&dir);
+    change(&mut settings.ai)?;
+    save_settings(&dir, &settings)?;
+    Ok(ai_view(settings.ai))
+}
+
+#[tauri::command]
+pub fn ai_settings() -> AiView {
+    ai_view(load_settings(&data_dir()).ai)
+}
+
+#[tauri::command]
+pub fn set_ai_enabled(enabled: bool) -> Result<AiView, SfeError> {
+    change_ai(|ai| {
+        ai.enabled = enabled;
+        Ok(())
+    })
+}
+
+#[tauri::command]
+pub fn add_ai_root(path: String) -> Result<AiView, SfeError> {
+    change_ai(|ai| add_root(&mut ai.roots, &path))
+}
+
+#[tauri::command]
+pub fn remove_ai_root(path: String) -> Result<AiView, SfeError> {
+    change_ai(|ai| {
+        ai.roots.retain(|r| r.to_string_lossy() != path);
+        Ok(())
+    })
+}
+
 #[tauri::command]
 pub fn close_dir(sessions: State<'_, Sessions>, session: u32) {
     if let Some(listing) = lock(&sessions.open).remove(&session) {
@@ -215,6 +280,22 @@ mod tests {
         let shown = sessions.remember(real.clone());
         assert_eq!(sessions.resolve(&shown), real);
         assert_eq!(sessions.resolve("C:\\Users"), PathBuf::from("C:\\Users"));
+    }
+
+    #[test]
+    fn add_root_accepts_real_folders_once() {
+        let d = tempfile::tempdir().unwrap();
+        let typed = d.path().to_str().unwrap().replace('\\', "/");
+        let mut roots = Vec::new();
+        add_root(&mut roots, &typed).unwrap();
+        add_root(&mut roots, &d.path().to_str().unwrap().to_uppercase()).unwrap();
+        assert_eq!(roots.len(), 1);
+        assert!(!roots[0].to_str().unwrap().contains('/'));
+        std::fs::write(d.path().join("a.txt"), "").unwrap();
+        for bad in ["relative\\dir", "C:\\không-có-thư-mục-này", d.path().join("a.txt").to_str().unwrap(), ""] {
+            assert!(add_root(&mut roots, bad).is_err(), "{bad}");
+        }
+        assert_eq!(roots.len(), 1);
     }
 
     #[test]

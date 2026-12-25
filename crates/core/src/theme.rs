@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 pub const TOKENS: [&str; 18] = [
     "bg", "panel", "surface", "ink", "mute", "line", "hover", "sel", "acc", "onacc", "folder", "doc", "img", "vid",
@@ -172,4 +172,23 @@ pub fn load_themes(user: &Path) -> ThemeSet {
         }
     }
     set
+}
+
+/// JSON Schema của file theme, sinh từ cùng danh sách màu mà `parse_theme` kiểm tra.
+/// Không diễn tả được tương phản: `sfe theme check` kiểm tra thêm phần đó.
+pub fn schema() -> Value {
+    let color = json!({ "type": "string", "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$" });
+    let tokens: serde_json::Map<String, Value> = TOKENS.iter().map(|t| (t.to_string(), color.clone())).collect();
+    json!({
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "Smart File Explorer theme",
+        "type": "object",
+        "required": ["id", "name", "appearance", "tokens"],
+        "properties": {
+            "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$", "not": { "enum": ["system", "light", "dark"] } },
+            "name": { "type": "string", "minLength": 1 },
+            "appearance": { "enum": ["light", "dark"] },
+            "tokens": { "type": "object", "required": TOKENS, "properties": tokens, "additionalProperties": false }
+        }
+    })
 }

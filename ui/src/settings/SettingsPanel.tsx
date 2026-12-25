@@ -1,0 +1,100 @@
+import { useEffect, useState } from "react";
+import type { AiView, Ipc, SfeError, Theme } from "../ipc";
+import { ThemePicker } from "../theme/ThemePicker";
+
+interface Props {
+  ipc: Ipc;
+  open: boolean;
+  /** Thư mục đang xem, để thêm nhanh vào danh sách AI được đọc. */
+  currentFolder: string;
+  onClose(): void;
+  onTheme?(theme: Theme): void;
+}
+
+/** Luôn nằm trong trang (chỉ ẩn đi), vì bộ chọn giao diện bên trong áp theme ngay khi mở app. */
+export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme }: Props) {
+  const [ai, setAi] = useState<AiView>();
+  const [typed, setTyped] = useState("");
+  const [problem, setProblem] = useState("");
+  const [copied, setCopied] = useState<"" | "ok" | "failed">("");
+
+  useEffect(() => {
+    if (open) void ipc.aiSettings().then(setAi);
+    setProblem("");
+    setCopied("");
+  }, [ipc, open]);
+
+  const change = (request: Promise<AiView>) => {
+    setProblem("");
+    request.then(setAi, (e: SfeError) => setProblem(e.message));
+  };
+  const config = () =>
+    JSON.stringify({ mcpServers: { "smart-file-explorer": { command: ai?.mcpCommand, args: ["mcp"] } } }, null, 2);
+
+  return (
+    <div className="settings" role="dialog" aria-label="Cài đặt" hidden={!open}>
+      <header>
+        <h2>Cài đặt</h2>
+        <button type="button" className="secondary" onClick={onClose}>
+          Đóng
+        </button>
+      </header>
+
+      <h3>Giao diện</h3>
+      <ThemePicker ipc={ipc} onTheme={onTheme} />
+
+      <h3>AI</h3>
+      {ai && (
+        <>
+          <label className="switch">
+            <input type="checkbox" checked={ai.enabled} onChange={(e) => change(ipc.setAiEnabled(e.target.checked))} />
+            <span>
+              Cho AI đọc các thư mục dưới đây. Nếu AI bạn dùng chạy trên đám mây, nội dung file nó đọc sẽ rời khỏi máy này.
+            </span>
+          </label>
+          {ai.enabled && ai.roots.length === 0 && <p className="warn">Chọn ít nhất một thư mục.</p>}
+          <ul>
+            {ai.roots.map((root) => (
+              <li key={root}>
+                <span>{root}</span>
+                <button type="button" className="secondary" aria-label={`Bỏ ${root}`} onClick={() => change(ipc.removeAiRoot(root))}>
+                  Bỏ
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="secondary" onClick={() => change(ipc.addAiRoot(currentFolder))}>
+            Thêm thư mục đang mở
+          </button>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              change(ipc.addAiRoot(typed.trim()));
+              setTyped("");
+            }}
+          >
+            <input aria-label="Thư mục khác" placeholder="D:\Thư mục khác" value={typed} onChange={(e) => setTyped(e.target.value)} />
+            <button type="submit" className="secondary">
+              Thêm
+            </button>
+          </form>
+          {problem && <p className="warn">{problem}</p>}
+          <button
+            type="button"
+            className="primary"
+            onClick={() => void navigator.clipboard.writeText(config()).then(() => setCopied("ok"), () => setCopied("failed"))}
+          >
+            Chép cấu hình MCP
+          </button>
+          {copied === "ok" && <span role="status"> Đã chép.</span>}
+          {copied === "failed" && (
+            <>
+              <p className="warn">Không chép được. Hãy chọn và chép đoạn dưới đây.</p>
+              <textarea aria-label="Cấu hình MCP" readOnly rows={8} value={config()} />
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

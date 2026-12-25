@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "api": {
+      "const": 1
+    },
+    "entry": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "extensions": {
+      "items": {
+        "pattern": "^[^.A-Z]+$",
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "id": {
+      "pattern": "^[a-z0-9-]{2,40}$",
+      "type": "string"
+    },
+    "maxBytes": {
+      "maximum": 536870912,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "name": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "version": {
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "api",
+    "id",
+    "name",
+    "version",
+    "entry",
+    "extensions",
+    "maxBytes"
+  ],
+  "title": "Smart File Explorer viewer manifest",
+  "type": "object"
+}

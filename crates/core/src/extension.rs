@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::error::{ErrorCode, SfeError};
 pub use crate::theme::Issue;
@@ -22,6 +22,8 @@ pub struct Asset {
     pub bytes: Vec<u8>,
     pub mime: &'static str,
 }
+
+const MAX_BYTES: u64 = 536_870_912;
 
 fn issue(path: &str, message: impl Into<String>) -> Issue {
     Issue { path: path.into(), message: message.into() }
@@ -82,7 +84,7 @@ pub fn check_extension(dir: &Path) -> Result<Manifest, Vec<Issue>> {
         issues.push(issue("extensions", "Cần danh sách đuôi file viết thường, không có dấu chấm, ví dụ [\"txt\"]."));
     }
     let max_bytes = root["maxBytes"].as_u64().unwrap_or(0);
-    if !(1..=536_870_912).contains(&max_bytes) {
+    if !(1..=MAX_BYTES).contains(&max_bytes) {
         issues.push(issue("maxBytes", "Cần số từ 1 đến 536870912."));
     }
 
@@ -178,4 +180,24 @@ fn mime(path: &Path) -> &'static str {
         "wasm" => "application/wasm",
         _ => "application/octet-stream",
     }
+}
+
+/// JSON Schema của `manifest.json`. Trùng tên thư mục và file `entry` có thật thì
+/// chỉ `sfe ext check` kiểm tra được.
+pub fn schema() -> Value {
+    json!({
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "Smart File Explorer viewer manifest",
+        "type": "object",
+        "required": ["api", "id", "name", "version", "entry", "extensions", "maxBytes"],
+        "properties": {
+            "api": { "const": 1 },
+            "id": { "type": "string", "pattern": "^[a-z0-9-]{2,40}$" },
+            "name": { "type": "string", "minLength": 1 },
+            "version": { "type": "string", "minLength": 1 },
+            "entry": { "type": "string", "minLength": 1 },
+            "extensions": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^[^.A-Z]+$" } },
+            "maxBytes": { "type": "integer", "minimum": 1, "maximum": MAX_BYTES }
+        }
+    })
 }

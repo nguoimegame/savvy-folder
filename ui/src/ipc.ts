@@ -45,6 +45,12 @@ export interface Manifest {
   extensions: string[];
   maxBytes: number;
 }
+export interface AiView {
+  enabled: boolean;
+  roots: string[];
+  /** Đường dẫn của sfe.exe để chép vào cấu hình MCP. */
+  mcpCommand: string;
+}
 export type ListEvent =
   | { type: "progress" | "done"; version: number; total: number }
   | { type: "failed"; error: SfeError };
@@ -62,6 +68,10 @@ export interface Ipc {
   viewerFor(ext: string): Promise<Manifest | null>;
   readRange(session: number, id: number, offset: number, len: number): Promise<ArrayBuffer>;
   setTheme(id: string): Promise<void>;
+  aiSettings(): Promise<AiView>;
+  setAiEnabled(enabled: boolean): Promise<AiView>;
+  addAiRoot(path: string): Promise<AiView>;
+  removeAiRoot(path: string): Promise<AiView>;
 }
 
 export const tauriIpc: Ipc = {
@@ -81,4 +91,8 @@ export const tauriIpc: Ipc = {
   viewerFor: (ext) => invoke("viewer_for", { ext }),
   readRange: (session, id, offset, len) => invoke("read_range", { session, id, offset, len }),
   setTheme: (id) => invoke("set_theme", { id }),
+  aiSettings: () => invoke("ai_settings"),
+  setAiEnabled: (enabled) => invoke("set_ai_enabled", { enabled }),
+  addAiRoot: (path) => invoke("add_ai_root", { path }),
+  removeAiRoot: (path) => invoke("remove_ai_root", { path }),
 };

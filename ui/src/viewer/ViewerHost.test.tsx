@@ -22,6 +22,8 @@ function setup(row = file(), viewer: Manifest | null = manifest) {
 /** Chờ iframe hiện ra, trả về nó cùng cách giả làm trình xem. */
 async function open() {
   const frame = await screen.findByTitle<HTMLIFrameElement>("Văn bản");
+  // Bộ nghe tin được gắn trong effect, có thể chạy sau khi iframe đã vào DOM.
+  await act(async () => {});
   const openId = Number(new URL(frame.src).searchParams.get("openId"));
   const sent = vi.spyOn(frame.contentWindow!, "postMessage");
   const say = async (data: object, source: MessageEventSource | null = frame.contentWindow) => {
