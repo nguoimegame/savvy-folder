@@ -282,3 +282,19 @@ describe("lệnh trên Bản đồ", () => {
     await waitFor(() => expect(space.remove).toHaveBeenCalledExactlyOnceWith(1, 1));
   });
 });
+
+it("lệnh chạy lâu xong giữa lúc đang đổi tên không làm mất ô đổi tên", async () => {
+  const { ipc, paste } = await open(["f0", "f1"]);
+  let finish!: (s: OpSummary) => void;
+  paste.mockImplementation(() => new Promise<OpSummary>((resolve) => (finish = resolve)));
+  key("v", { ctrlKey: true });
+  select("f0");
+  key("F2");
+  const box = screen.getByRole("textbox", { name: "Tên mới" });
+  fireEvent.change(box, { target: { value: "đang gõ" } });
+  await act(async () => finish(done({ message: "Đã chép 1 mục", names: ["f9"] })));
+  expect((screen.getByRole("textbox", { name: "Tên mới" }) as HTMLInputElement).value).toBe("đang gõ");
+  expect(ipc.opened).toBe(1);
+  key("Escape", {}, screen.getByRole("textbox", { name: "Tên mới" }));
+  await waitFor(() => expect(ipc.opened).toBe(2));
+});

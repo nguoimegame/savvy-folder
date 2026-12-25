@@ -64,9 +64,12 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     setSelected(new Set(kept?.ids));
     setReveal(undefined);
     setEditing(undefined);
+    deferred.current = undefined; // phiên mới đã đọc lại rồi
     if (kept && scroller.current) scroller.current.scrollTop = kept.top;
   }, [rows.session]);
 
+  /** Lần đọc lại phải đợi vì người dùng đang gõ tên: đọc lại ngay sẽ làm mất ô đổi tên. */
+  const deferred = useRef<() => void>(undefined);
   /** `id` của mục đang đổi tên tại chỗ. */
   const [editing, setEditing] = useState<number>();
   const [blankMenu, setBlankMenu] = useState<{ x: number; y: number }>();
@@ -296,10 +299,14 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
       // Kết quả tìm kiếm và Bản đồ tự cập nhật; chỉ Danh sách phía sau là có thể cũ.
       if (searching || onMap) return void (outdated.current = listing.session);
       if (!samePath(from, path)) return;
-      if (summary?.names.length) {
-        restore.current = { path, session: listing.session, names: summary.names, edit };
-        listing.reload();
-      } else reread([...selected], scroller.current?.scrollTop ?? 0);
+      const again = () => {
+        if (summary?.names.length) {
+          restore.current = { path, session: listing.session, names: summary.names, edit };
+          listing.reload();
+        } else reread([...selected], scroller.current?.scrollTop ?? 0);
+      };
+      if (editing !== undefined) deferred.current = again;
+      else again();
     },
   });
   const startRename = () => {
@@ -417,7 +424,11 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
       editing={editing}
       onEdit={(row, name) => {
         setEditing(undefined);
+        // Đổi tên xong thì chính lệnh đó đọc lại; bỏ thì làm nốt lần đọc đã hoãn.
+        const waiting = deferred.current;
+        deferred.current = undefined;
         if (name !== null) ops.rename(row.id, name);
+        else waiting?.();
         // Trả con trỏ cho bảng để phím mũi tên chạy tiếp.
         scroller.current?.closest<HTMLElement>("[role=grid]")?.focus();
       }}
