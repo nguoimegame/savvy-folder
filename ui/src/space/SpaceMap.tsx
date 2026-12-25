@@ -14,6 +14,8 @@ export interface SpaceMapProps {
   theme?: Theme;
   /** Tăng lên là quét lại từ đầu (F5). */
   reload: number;
+  /** Con trỏ vào canvas lúc gắn vào và mỗi lần số này đổi. */
+  focus?: number;
   onGo(path: string): void;
   /** Ô đang chọn, hoặc không có gì; ô gộp và ô còn trống cũng là không có gì. */
   onSelect(row?: SpaceRow): void;
@@ -48,18 +50,22 @@ function age({ gap, scannedMs, stale }: Opening): string {
 /** Lời thay cho bản đồ không có ô nào. */
 function emptiness({ map, phase, version }: Opening): string {
   if (!map || phase === "scanning" || map.version < version || map.tiles.length || map.focus.size) return "";
-  if (map.asked.filter) return `Không có file nào khớp “${map.asked.filter}”`;
+  // File chỉ có trên đám mây tính là 0: vẫn khớp bộ lọc, chỉ là không chiếm chỗ.
+  if (map.asked.filter && !map.focus.files) return `Không có file nào khớp “${map.asked.filter}”`;
   if (map.focus.unreadable) return "Không đọc được thư mục này";
   return phase === "done" ? "Thư mục này không chiếm dung lượng" : "";
 }
 
-export function SpaceMap({ ipc, path, filter, theme, reload, onGo, onSelect, onProblem }: SpaceMapProps) {
+export function SpaceMap({ ipc, path, filter, theme, reload, focus, onGo, onSelect, onProblem }: SpaceMapProps) {
   const [depth, setDepth] = useState(3);
   const [frame, setFrame] = useState({ width: 0, height: 0, scale: 1 });
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const { at, isCurrent, retry } = useSpace(ipc, path, reload, { width: frame.width, height: frame.height, depth, filter }, onProblem);
+  const { at, isCurrent, retry, clearProblem } = useSpace(ipc, path, reload, { width: frame.width, height: frame.height, depth, filter }, onProblem);
   const { map, session } = at;
+
+  // Con trỏ ở nút chuyển kiểu xem thì Enter sẽ bấm nút đó thay vì mở ô.
+  useEffect(() => canvas.current!.focus(), [focus]);
 
   useEffect(() => {
     const el = box.current!;
@@ -123,14 +129,14 @@ export function SpaceMap({ ipc, path, filter, theme, reload, onGo, onSelect, onP
   const going = useRef(0);
   const open = (t: Tile | undefined) => {
     if (!t || !isItem(t) || session === undefined) return;
-    onProblem("");
+    clearProblem();
     const turn = ++going.current;
     if (t.kind === "folder") ipc.spacePath(session, t.id).then((next) => going.current === turn && isCurrent(at) && onGo(next), failed);
     else ipc.spaceOpenItem(session, t.id).catch(failed);
   };
   const menu = (t: Tile | undefined) => {
     if (!t || !isItem(t) || session === undefined) return;
-    onProblem("");
+    clearProblem();
     ipc.spaceMenu(session, t.id).catch(failed);
   };
 

@@ -29,8 +29,8 @@ export interface Opening {
   bytes: number;
   unreadable: number;
   stale: boolean;
-  /** Đã có `changed` mà bản đồ chưa vẽ lại. */
-  changed: boolean;
+  /** Phiên bản của `changed` mới nhất mà bản đồ chưa vẽ tới; 0 là không có. */
+  changed: number;
   /** Có lỗi thì lần mở này kết thúc: không hỏi, không nhận gì nữa. */
   error?: SfeError;
   map?: Painted;
@@ -46,7 +46,7 @@ const fresh = (): Opening => ({
   bytes: 0,
   unreadable: 0,
   stale: false,
-  changed: false,
+  changed: 0,
 });
 
 const NONE: ReadonlySet<string> = new Set();
@@ -74,6 +74,8 @@ export interface SpaceApi {
   isCurrent(at: Opening): boolean;
   /** Quét lại từ đầu. */
   retry(): void;
+  /** Báo là lỗi trước đã hết. Bộ lọc trong ô còn sai thì lỗi của nó hiện lại. */
+  clearProblem(): void;
 }
 
 export function useSpace(ipc: Ipc, path: string, reload: number, want: Want, onProblem: (message: string) => void): SpaceApi {
@@ -87,7 +89,7 @@ export function useSpace(ipc: Ipc, path: string, reload: number, want: Want, onP
   const busy = useRef(false);
   const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Bộ lọc sai thì vẽ tiếp bằng bộ lọc đúng gần nhất.
-  const filters = useRef<{ good: string; bad?: string }>({ good: "" });
+  const filters = useRef<{ good: string; bad?: { text: string; message: string } }>({ good: "" });
 
   /** Hỏi các ô nếu bản đồ đang vẽ chưa đúng ý. Mỗi lúc chỉ một câu hỏi: Rust giữ khóa cây khi
    * chia ô, làm luồng quét phải chờ, nên sau mỗi câu trả lời nghỉ ít nhất bằng thời gian đã tốn. */
@@ -96,7 +98,7 @@ export function useSpace(ipc: Ipc, path: string, reload: number, want: Want, onP
     const wanted = (): TileRequest => {
       const { width, height, depth, filter } = latest.current.want;
       const { good, bad } = filters.current;
-      return { focus: s.focus, width, height, depth, filter: filter === bad ? good : filter };
+      return { focus: s.focus, width, height, depth, filter: filter === bad?.text ? good : filter };
     };
     const asked = wanted();
     if (busy.current || s.session === undefined || s.error || !asked.width || !asked.height) return;
@@ -113,13 +115,14 @@ export function useSpace(ipc: Ipc, path: string, reload: number, want: Want, onP
           const before = s.map;
           const lit = s.changed && before && before.asked.depth === asked.depth && before.asked.filter === asked.filter;
           s.map = { ...map, asked, lit: lit ? altered(before.tiles, map.tiles) : NONE };
-          s.changed = false;
+          // Câu trả lời có trước `changed` thì cái nháy còn chờ câu sau.
+          if (map.version >= s.changed) s.changed = 0;
           redraw();
         },
         (error: SfeError) => {
           if (!current()) return;
           if (error.code === "invalid" && asked.filter !== filters.current.good) {
-            filters.current.bad = asked.filter;
+            filters.current.bad = { text: asked.filter, message: error.message };
             latest.current.onProblem(error.message);
             return;
           }
@@ -156,7 +159,7 @@ export function useSpace(ipc: Ipc, path: string, reload: number, want: Want, onP
       } else {
         // `changed` không đổi giai đoạn: cây đã dừng vẫn là đã dừng.
         if (e.type !== "changed") s.phase = e.type === "progress" ? "scanning" : e.type;
-        else if (e.version > (s.map?.version ?? 0)) s.changed = true;
+        else if (e.version > (s.map?.version ?? 0)) s.changed = e.version;
         if ("unreadable" in e) s.unreadable = e.unreadable;
         s.version = Math.max(s.version, e.version);
         s.files = e.files;
@@ -199,5 +202,6 @@ export function useSpace(ipc: Ipc, path: string, reload: number, want: Want, onP
   useEffect(pump, [pump, want.width, want.height, want.depth, want.filter]);
 
   const isCurrent = useCallback((at: Opening) => store.current === at, []);
-  return { at: store.current, isCurrent, retry };
+  const clearProblem = useCallback(() => latest.current.onProblem(filters.current.bad?.message ?? ""), []);
+  return { at: store.current, isCurrent, retry, clearProblem };
 }
