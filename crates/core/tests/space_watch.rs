@@ -171,6 +171,32 @@ fn renaming_keeps_the_totals() {
     assert_eq!(map.space.row(map.id(&root.join("3.bin"))).unwrap().name, "3.BIN");
 }
 
+/// `id` cũ không bao giờ trỏ sang mục khác, kể cả khi chỉ đổi hoa thường.
+#[test]
+fn renamed_items_get_a_new_id() {
+    let (_d, root) = sample();
+    let opened = scanned(&root);
+    let space = &opened.space;
+    write(root.join(r"dir\a.txt"), 0);
+    let wait_for = |path: PathBuf, old: Option<u32>| {
+        let deadline = Instant::now() + WAIT;
+        loop {
+            match space.find(&path) {
+                Some(id) if Some(id) != old => return id,
+                _ => assert!(Instant::now() < deadline, "{path:?}"),
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    };
+    let first = wait_for(root.join(r"dir\a.txt"), None);
+    fs::rename(root.join(r"dir\a.txt"), root.join(r"dir\A.TXT")).unwrap();
+    let second = wait_for(root.join(r"dir\A.TXT"), Some(first));
+    assert!(second > first && space.path_of(first).is_none());
+    fs::rename(root.join("dir"), root.join("moved")).unwrap();
+    let third = wait_for(root.join(r"moved\A.TXT"), None);
+    assert!(third > second && space.path_of(second).is_none());
+}
+
 #[test]
 fn deleting_the_focused_folder_reports_not_found() {
     let (_d, root) = sample();
