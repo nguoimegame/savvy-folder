@@ -1,4 +1,4 @@
-import type { AiView, Ipc, ListEvent, Manifest, Page, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
+import type { AiView, Ipc, MenuOutcome, OpSummary, ListEvent, Manifest, Page, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
 
 const folder: SpaceRow = { id: 0, name: "x", ext: "", kind: "folder", size: 0, files: 0, modifiedMs: 0, unreadable: false };
 
@@ -22,7 +22,17 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     found = query ? files.filter((f) => f.name.includes(query)).map((f) => ({ ...f, folder: "Con" })) : [];
     return ++foundVersion;
   };
+  const summary = async (): Promise<OpSummary> => ({ message: "", names: [], undoable: false });
   const ipc = {
+    fileDelete: (_session: number, _ids: number[]) => summary(),
+    fileClipboard: async (_session: number, _ids: number[], _cut: boolean) => {},
+    fileRename: (_session: number, _id: number, _name: string) => summary(),
+    fileNew: (_session: number, _folder: boolean) => summary(),
+    filePaste: (_session: number) => summary(),
+    filePasteInto: (_session: number, _id: number) => summary(),
+    fileUndo: () => summary(),
+    spaceDelete: (_session: number, _id: number) => summary(),
+    spaceClipboard: async (_session: number, _id: number, _cut: boolean) => {},
     holdRows: false,
     opened: 0,
     releaseRows() {
@@ -72,7 +82,7 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
       return ++version;
     },
     rowPath: async (_session: number, id: number) => `C:\\x\\${files[id].name}`,
-    showContextMenu: async () => "cancelled" as const,
+    showContextMenu: async () => "cancelled" as MenuOutcome,
     startDrag: async () => "cancelled" as const,
     openItem: async (_session: number, _id: number) => {},
     findIds: async (_session: number, _names: string[]): Promise<number[]> => [],
@@ -95,7 +105,7 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     spaceTiles: async (_session: number, _request: TileRequest): Promise<TileMap> => ({ version: 1, focus: folder, tiles: [] }),
     spaceRow: async (_session: number, id: number): Promise<SpaceRow> => ({ ...folder, id }),
     spacePath: async (_session: number, id: number) => `C:\\x\\${id}`,
-    spaceMenu: async (_session: number, _id: number) => "cancelled" as const,
+    spaceMenu: async (_session: number, _id: number) => "cancelled" as MenuOutcome,
     spaceOpenItem: async (_session: number, _id: number) => {},
     spaceStop: async (_session: number) => {},
     spaceClose: async () => {},

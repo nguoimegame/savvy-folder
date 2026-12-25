@@ -22,6 +22,19 @@ pub fn is_ambiguous(path: &Path) -> bool {
     })
 }
 
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn GetLongPathNameW(short: *const u16, long: *mut u16, len: u32) -> u32;
+}
+
+/// Dạng đầy đủ của một đường dẫn có tên ngắn kiểu `PROGRA~1`. `None` khi không có gì ở đó.
+pub fn long(path: &Path) -> Option<PathBuf> {
+    let short: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+    let mut wide = vec![0u16; 32_768];
+    let len = unsafe { GetLongPathNameW(short.as_ptr(), wide.as_mut_ptr(), wide.len() as u32) } as usize;
+    (len > 0 && len < wide.len()).then(|| PathBuf::from(OsString::from_wide(&wide[..len])))
+}
+
 /// Đường dẫn để đọc ghi: thêm `\\?\` khi cần, còn lại giữ nguyên.
 pub fn exact(path: &Path) -> PathBuf {
     let Some(Component::Prefix(prefix)) = path.components().next() else { return path.to_path_buf() };

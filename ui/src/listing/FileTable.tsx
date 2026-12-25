@@ -4,6 +4,7 @@ import { Icon } from "../Icon";
 import type { Row, SortKey } from "../ipc";
 import { formatDate, formatSize } from "./format";
 import { iconOf, typeName } from "./kinds";
+import { RenameBox } from "../ops/RenameBox";
 import type { ListingApi } from "./useListing";
 
 export interface FileTableProps {
@@ -23,6 +24,12 @@ export interface FileTableProps {
   showFolder?: boolean;
   /** Mở thư mục chứa một dòng. */
   onReveal?(row: Row): void;
+  /** `id` của dòng đang đổi tên. */
+  editing?: number;
+  /** Xong đổi tên; `null` là bỏ. */
+  onEdit?(row: Row, name: string | null): void;
+  /** Bấm phải vào vùng trống. */
+  onBlankMenu?(at: { x: number; y: number }): void;
 }
 
 export const ROW_HEIGHT = 37;
@@ -36,7 +43,7 @@ export function taken(e: KeyboardEvent) {
   return (e.key === "Enter" || e.key === " ") && !!target.closest?.("button, summary, a");
 }
 
-export function FileTable({ listing, scroller: given, selected, onSelect, onOpen, onContextMenu, onDragOut, sort, onSort, reveal, showFolder, onReveal }: FileTableProps) {
+export function FileTable({ listing, scroller: given, selected, onSelect, onOpen, onContextMenu, onDragOut, sort, onSort, reveal, showFolder, onReveal, editing, onEdit, onBlankMenu }: FileTableProps) {
   const own = useRef<HTMLDivElement>(null);
   const scroller = given ?? own;
   const marked = useRef<number>(undefined);
@@ -97,6 +104,11 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     if (cursor !== undefined && !followed.current) virtual.scrollToIndex(cursor);
     followed.current = false;
   }, [cursor]);
+
+  // Ô đổi tên phải nằm trong màn hình.
+  useEffect(() => {
+    if (editing !== undefined && cursor !== undefined) virtual.scrollToIndex(cursor);
+  }, [editing]);
 
   /** Chọn các vị trí giữa `from` và `to`. Câu trả lời về muộn hơn thao tác mới thì bỏ. */
   const selectRange = (from: number, to: number) => {
@@ -217,7 +229,10 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
       // Phím Menu và Shift+F10 bắn sự kiện vào bảng đang có con trỏ, không vào dòng.
       onContextMenu={(e) => {
         e.preventDefault();
-        if (selected.size && !(e.target as HTMLElement).closest(".head")) onContextMenu([...selected]);
+        const target = e.target as HTMLElement;
+        // Dòng tự xử lý và chặn sự kiện, nên tới được đây từ khung cuộn là bấm vào chỗ trống.
+        if (onBlankMenu && target.closest(".scroller")) return onBlankMenu({ x: e.clientX, y: e.clientY });
+        if (selected.size && !target.closest(".head")) onContextMenu([...selected]);
       }}
     >
       <div className={`${cols} head`} role="row">
@@ -249,7 +264,11 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
               >
                 <div role="gridcell" className="name" title={row.name}>
                   <Icon name={iconOf(row)} />
-                  <span>{row.name}</span>
+                  {editing === row.id ? (
+                    <RenameBox name={row.name} folder={row.kind === "folder"} onDone={(name) => onEdit?.(row, name)} />
+                  ) : (
+                    <span>{row.name}</span>
+                  )}
                 </div>
                 {showFolder && (
                   <div role="gridcell" className="mute">

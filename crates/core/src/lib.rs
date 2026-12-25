@@ -1,8 +1,10 @@
 pub mod access;
 pub mod action;
 pub mod actions;
+pub mod clipboard;
 pub mod error;
 pub mod extension;
+pub mod fileop;
 pub mod listing;
 pub mod path;
 pub mod places;

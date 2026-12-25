@@ -17,12 +17,12 @@ use windows::Win32::System::Ole::{OleFlushClipboard, OleInitialize};
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{
-    CMF_NORMAL, CMIC_MASK_PTINVOKE, CMINVOKECOMMANDINFO, CMINVOKECOMMANDINFOEX, IContextMenu,
+    CMF_CANRENAME, CMF_NORMAL, CMIC_MASK_PTINVOKE, GCS_VERBW, CMINVOKECOMMANDINFO, CMINVOKECOMMANDINFOEX, IContextMenu,
     IContextMenu2, IContextMenu3, ILFree, IShellFolder, SEE_MASK_NOASYNC, SEE_MASK_UNICODE, SHBindToParent,
     SHELLEXECUTEINFOW, SHParseDisplayName, ShellExecuteExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{Interface, PCSTR, PCWSTR, PWSTR, w};
+use windows::core::{Interface, PCSTR, PCWSTR, PSTR, PWSTR, w};
 
 const WM_REQUEST: u32 = WM_APP + 1;
 const FIRST_ID: u32 = 1;
@@ -205,7 +205,7 @@ fn wait_for_extensions() {
 
 fn fill(context: &IContextMenu) -> Result<Menu, SfeError> {
     let menu = Menu(unsafe { CreatePopupMenu() }.map_err(win_error)?);
-    unsafe { context.QueryContextMenu(menu.0, 0, FIRST_ID, LAST_ID, CMF_NORMAL) }.ok().map_err(win_error)?;
+    unsafe { context.QueryContextMenu(menu.0, 0, FIRST_ID, LAST_ID, CMF_NORMAL | CMF_CANRENAME) }.ok().map_err(win_error)?;
     Ok(menu)
 }
 
@@ -270,6 +270,9 @@ fn show(hwnd: HWND, context: &IContextMenu, menu: &Menu, at: Option<(i32, i32)>)
             return Ok(Reply::Outcome(MenuOutcome::Cancelled));
         }
         let verb = (chosen - FIRST_ID) as usize;
+        if let Some(outcome) = verb_of(context, verb).as_deref().and_then(delegated) {
+            return Ok(Reply::Outcome(outcome));
+        }
         let info = CMINVOKECOMMANDINFOEX {
             cbSize: size_of::<CMINVOKECOMMANDINFOEX>() as u32,
             fMask: SEE_MASK_UNICODE | CMIC_MASK_PTINVOKE,
@@ -283,6 +286,21 @@ fn show(hwnd: HWND, context: &IContextMenu, menu: &Menu, at: Option<(i32, i32)>)
         context.InvokeCommand((&raw const info).cast::<CMINVOKECOMMANDINFO>()).map_err(win_error)?;
         Ok(Reply::Outcome(MenuOutcome::Invoked))
     }
+}
+
+/// Tên chuẩn của lệnh, không phụ thuộc ngôn ngữ. Nhiều extension không đặt tên.
+fn verb_of(context: &IContextMenu, id: usize) -> Option<String> {
+    let mut name = [0u16; 64];
+    // Với `GCS_VERBW` thì chỗ nhận là chuỗi UTF-16, dù kiểu khai báo là byte.
+    unsafe { context.GetCommandString(id, GCS_VERBW, None, PSTR(name.as_mut_ptr().cast()), name.len() as u32) }.ok()?;
+    let end = name.iter().position(|&c| c == 0)?;
+    Some(String::from_utf16_lossy(&name[..end]))
+}
+
+fn delegated(verb: &str) -> Option<MenuOutcome> {
+    [("delete", MenuOutcome::Delete), ("paste", MenuOutcome::Paste), ("rename", MenuOutcome::Rename)]
+        .into_iter()
+        .find_map(|(name, outcome)| verb.eq_ignore_ascii_case(name).then_some(outcome))
 }
 
 /// Đọc tên các mục, kể cả menu con mà extension chỉ nạp khi được mở.
@@ -316,4 +334,19 @@ fn read_items(menu: HMENU, depth: u32) -> Vec<MenuItem> {
         }
     }
     items
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn delegated_verbs() {
+        assert_eq!(delegated("delete"), Some(MenuOutcome::Delete));
+        assert_eq!(delegated("Paste"), Some(MenuOutcome::Paste));
+        assert_eq!(delegated("RENAME"), Some(MenuOutcome::Rename));
+        for other in ["copy", "cut", "properties", "open", ""] {
+            assert_eq!(delegated(other), None, "{other}");
+        }
+    }
 }

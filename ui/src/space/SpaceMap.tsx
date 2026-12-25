@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { Art } from "../decor/Art";
-import type { Ipc, SfeError, SpaceRow, Theme, Tile } from "../ipc";
+import type { Ipc, MenuOutcome, SfeError, SpaceRow, Theme, Tile } from "../ipc";
 import { taken } from "../listing/FileTable";
 import { formatSize } from "../listing/format";
 import { draw } from "./draw";
@@ -19,7 +19,9 @@ export interface SpaceMapProps {
   focus?: number;
   onGo(path: string): void;
   /** Ô đang chọn, hoặc không có gì; ô gộp và ô còn trống cũng là không có gì. */
-  onSelect(row?: SpaceRow): void;
+  onSelect(row?: SpaceRow, session?: number): void;
+  /** Lệnh chọn trong menu Windows mà app phải tự chạy. */
+  onCommand?(outcome: MenuOutcome, at: { session: number; id: number }): void;
   /** Lỗi cần báo; chuỗi rỗng nghĩa là lỗi trước đã hết. */
   onProblem(message: string): void;
 }
@@ -57,7 +59,7 @@ function emptiness({ map, phase, version }: Opening): string {
   return phase === "done" ? "Thư mục này không chiếm dung lượng" : "";
 }
 
-export function SpaceMap({ ipc, path, filter, theme, reload, focus, onGo, onSelect, onProblem }: SpaceMapProps) {
+export function SpaceMap({ ipc, path, filter, theme, reload, focus, onGo, onSelect, onProblem, onCommand }: SpaceMapProps) {
   const [depth, setDepth] = useState(3);
   const [frame, setFrame] = useState({ width: 0, height: 0, scale: 1 });
   const box = useRef<HTMLDivElement>(null);
@@ -90,7 +92,7 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, onGo, onSele
     const turn = ++asked.current;
     const mine = () => asked.current === turn && isCurrent(at);
     ipc.spaceRow(session!, t.id).then(
-      (row) => mine() && onSelect(row),
+      (row) => mine() && onSelect(row, row.id === map?.focus.id ? undefined : session),
       () => mine() && onSelect(undefined),
     );
   };
@@ -144,7 +146,7 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, onGo, onSele
   const menu = (t: Tile | undefined) => {
     if (!t || !isItem(t) || session === undefined) return;
     clearProblem();
-    ipc.spaceMenu(session, t.id).catch(failed);
+    ipc.spaceMenu(session, t.id).then((outcome) => isCurrent(at) && onCommand?.(outcome, { session, id: t.id }), failed);
   };
 
   const point = (e: MouseEvent) => {

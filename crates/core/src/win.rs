@@ -5,6 +5,7 @@ use std::ptr::null;
 
 pub(crate) const ATTR_HIDDEN: u32 = 0x2;
 pub(crate) const ATTR_DIRECTORY: u32 = 0x10;
+pub(crate) const ATTR_REPARSE_POINT: u32 = 0x400;
 
 #[link(name = "kernel32")]
 unsafe extern "system" {

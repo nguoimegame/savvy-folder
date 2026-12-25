@@ -197,7 +197,7 @@ impl Spaces {
     }
 
     /// Cây và đường dẫn thật của một ô, để đưa cho Windows.
-    fn target(&self, session: u32, id: u32) -> Result<(Arc<Space>, PathBuf), SfeError> {
+    pub(crate) fn target(&self, session: u32, id: u32) -> Result<(Arc<Space>, PathBuf), SfeError> {
         let space = self.get(session)?;
         let path = space.path_of(id).ok_or_else(not_found)?;
         refuse_ambiguous(std::slice::from_ref(&path))?;

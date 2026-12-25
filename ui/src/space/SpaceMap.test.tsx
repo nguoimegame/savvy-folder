@@ -125,7 +125,7 @@ it("bấm để chọn, bấm đúp thư mục để vào, bấm đúp file đ�
   await flush();
   await click(50);
   expect(ipc.spaceRow).toHaveBeenCalledWith(1, 1);
-  expect(onSelect).toHaveBeenLastCalledWith(row(1));
+  expect(onSelect).toHaveBeenLastCalledWith(row(1), 1);
   expect(document.querySelector("[aria-live=polite]")!.textContent).toBe("phim, 1,0 KB");
   expect(boxes("acc")).toHaveLength(1);
   await doubleClick(50);
@@ -151,7 +151,7 @@ it("chuột phải chọn ô rồi mở menu Windows; phím Menu dùng ô đang 
   const { ipc, onSelect } = setup();
   await flush();
   await rightClick(150);
-  expect(onSelect).toHaveBeenLastCalledWith(row(2));
+  expect(onSelect).toHaveBeenLastCalledWith(row(2), 1);
   expect(ipc.spaceMenu).toHaveBeenCalledExactlyOnceWith(1, 2);
   await click(50);
   await menuKey();
@@ -183,7 +183,7 @@ it("bàn phím: mũi tên chọn ô, Enter mở, Esc bỏ chọn", async () => {
   const { ipc, onGo, onSelect } = setup();
   await flush();
   await press("ArrowRight");
-  expect(onSelect).toHaveBeenLastCalledWith(row(1));
+  expect(onSelect).toHaveBeenLastCalledWith(row(1), 1);
   await press("Enter");
   expect(onGo).toHaveBeenCalledExactlyOnceWith("D:\\x\\1");
   await press("ArrowRight");

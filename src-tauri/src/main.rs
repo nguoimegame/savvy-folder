@@ -3,6 +3,7 @@
 mod commands;
 mod drag_out;
 mod ext_protocol;
+mod fileops;
 mod search;
 mod space;
 
@@ -24,6 +25,15 @@ fn main() {
         commands::set_view,
         commands::row_path,
         commands::show_context_menu,
+        fileops::file_delete,
+        fileops::space_delete,
+        fileops::file_clipboard,
+        fileops::space_clipboard,
+        fileops::file_rename,
+        fileops::file_new,
+        fileops::file_paste,
+        fileops::file_paste_into,
+        fileops::file_undo,
         commands::start_drag,
         commands::close_dir,
         commands::themes,
@@ -59,6 +69,7 @@ fn main() {
         })
         .manage(Arc::new(ShellHost::new(host_beside(&exe))))
         .manage(commands::Sessions::default())
+        .manage(fileops::Files::new(host_beside(&exe)))
         .setup(|app| {
             let shell = app.state::<Arc<ShellHost>>().inner().clone();
             std::thread::spawn(move || shell.start());
