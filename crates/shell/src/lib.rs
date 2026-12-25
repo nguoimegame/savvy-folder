@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use sfe_core::error::{ErrorCode, SfeError};
+use sfe_core::fileop::{FileOp, Report};
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct MenuItem {
@@ -186,6 +187,48 @@ impl ShellHost {
             let _ = proc.child.kill();
             let _ = proc.child.wait();
         }
+    }
+}
+
+/// Một lệnh thao tác file cho `sfe-shell-host.exe --op`.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct OpRequest {
+    pub ops: Vec<FileOp>,
+    /// Cửa sổ làm chủ các hộp thoại; 0 là không có.
+    pub owner: isize,
+    /// Không bao giờ xóa vĩnh viễn: mục không vào Thùng rác được thì bỏ.
+    pub recycle_only: bool,
+    /// Không hiện hộp thoại nào. Chỉ test dùng.
+    pub silent: bool,
+}
+
+/// Chạy lệnh trong một tiến trình riêng, để chép lâu không chặn menu và extension lỗi không kéo app
+/// theo. Không tự thử lại: lệnh có thể đã chạy một phần.
+pub fn run_op(exe: &Path, request: &OpRequest) -> Result<Report, SfeError> {
+    let failed = |what: String| SfeError::new(ErrorCode::Io, format!("Thao tác file gặp lỗi: {what}"));
+    let mut line = serde_json::to_string(request).map_err(|e| failed(e.to_string()))?;
+    line.push('\n');
+    let mut child = Command::new(exe)
+        .arg("--op")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .map_err(|e| failed(e.to_string()))?;
+    unsafe { AllowSetForegroundWindow(child.id()) };
+    let mut answer = String::new();
+    let talked = child
+        .stdin
+        .take()
+        .ok_or_else(|| std::io::Error::other("thiếu stdin"))
+        .and_then(|mut stdin| stdin.write_all(line.as_bytes()))
+        .and_then(|()| {
+            let stdout = child.stdout.take().ok_or_else(|| std::io::Error::other("thiếu stdout"))?;
+            BufReader::new(stdout).read_line(&mut answer)
+        });
+    let _ = child.wait();
+    match talked {
+        Ok(read) if read > 0 => serde_json::from_str(&answer).map_err(|e| failed(e.to_string())),
+        _ => Err(failed("tiến trình phụ đã dừng".into())),
     }
 }
 
