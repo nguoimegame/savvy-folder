@@ -18,6 +18,8 @@ export interface FileOpsContext {
 
 export interface FileOps {
   remove(ids?: number[]): void;
+  /** Xóa một ô của Bản đồ, từ menu Windows. */
+  removeTile(tile: { session: number; id: number }): void;
   copy(cut: boolean): void;
   /** `into`: dán vào thư mục đang chọn thay vì thư mục đang mở. */
   paste(into?: number): void;
@@ -65,6 +67,9 @@ export function useFileOps(context: FileOpsContext): FileOps {
       if (onMap) {
         if (space) run(() => ipc.spaceDelete(space.session, space.id));
       } else if (session !== undefined && chosen.length) run(() => ipc.fileDelete(session, chosen));
+    },
+    removeTile(tile) {
+      run(() => ipc.spaceDelete(tile.session, tile.id));
     },
     copy(cut) {
       if (!can.edit) return;

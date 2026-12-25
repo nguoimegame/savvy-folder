@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
-import type { OpSummary } from "./ipc";
+import type { OpSummary, SpaceRow, Tile } from "./ipc";
 import { fakeIpc } from "./listing/fakeIpc";
 
 const done = (over: Partial<OpSummary> = {}): OpSummary => ({ message: "Đã xóa 1 mục", names: [], undoable: true, ...over });
@@ -188,5 +188,97 @@ describe("đổi tên tại chỗ và tạo mới", () => {
     fireEvent.contextMenu(screen.getByText("Thư mục này đang trống"));
     key("Escape", {}, screen.getByRole("menu"));
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+});
+
+describe("lệnh trong kết quả tìm kiếm", () => {
+  const search = async () => {
+    const made = await open(["f0", "f1"]);
+    key("k", { ctrlKey: true });
+    const box = await screen.findByRole("searchbox", { name: /^Tìm trong/ });
+    fireEvent.change(box, { target: { value: "f" } });
+    await screen.findByRole("grid", { name: "Kết quả tìm kiếm" });
+    fireEvent.click(await screen.findByRole("row", { name: /^f0/ }));
+    (document.activeElement as HTMLElement).blur();
+    return made;
+  };
+
+  it("xóa và chép được, không dán hay tạo mới", async () => {
+    const { remove, copy, paste } = await search();
+    for (const name of ["Cắt", "Chép", "Đổi tên", "Xóa"]) expect(button(name).disabled).toBe(false);
+    expect(button("Dán").disabled).toBe(true);
+    key("v", { ctrlKey: true });
+    key("Delete");
+    key("c", { ctrlKey: true });
+    expect(paste).not.toHaveBeenCalled();
+    expect(remove).toHaveBeenCalledExactlyOnceWith(1001, [0]);
+    expect(copy).toHaveBeenCalledExactlyOnceWith(1001, [0], false);
+  });
+
+  it("Paste chọn từ menu thì báo, không dán", async () => {
+    const { menu, paste, pasteInto } = await search();
+    menu.mockResolvedValue("paste");
+    fireEvent.contextMenu(rowOf("f0"));
+    expect(await screen.findByText("Hãy dán ở Danh sách.")).toBeTruthy();
+    expect(paste).not.toHaveBeenCalled();
+    expect(pasteInto).not.toHaveBeenCalled();
+  });
+});
+
+describe("lệnh trên Bản đồ", () => {
+  beforeEach(() => {
+    const ctx = new Proxy({ measureText: () => ({ width: 0 }) } as Record<string, unknown>, {
+      get: (target, name: string) => target[name] ?? (() => {}),
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation((() => ctx) as never);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const tile = (id: number, x: number): Tile => ({ id, kind: "file", x, y: 0, w: 100, h: 100, depth: 1, name: `t${id}`, ext: "mp4", size: 1, files: 1, unreadable: false });
+  const row = (id: number): SpaceRow => ({ id, name: `t${id}`, ext: "mp4", kind: "file", size: 1, files: 1, modifiedMs: 0, unreadable: false });
+  const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+
+  const map = async () => {
+    const made = await open(["f0"]);
+    vi.spyOn(made.ipc, "spaceTiles").mockResolvedValue({ version: 1, focus: row(99), tiles: [tile(1, 0), tile(99, 100)] });
+    vi.spyOn(made.ipc, "spaceRow").mockImplementation(async (_s, id) => row(id));
+    const space = {
+      remove: vi.spyOn(made.ipc, "spaceDelete").mockResolvedValue(done()),
+      copy: vi.spyOn(made.ipc, "spaceClipboard"),
+      menu: vi.spyOn(made.ipc, "spaceMenu"),
+    };
+    fireEvent.click(button("Bản đồ"));
+    await settle();
+    const canvas = screen.getByRole("application", { name: "Bản đồ dung lượng" });
+    const click = (x: number) => act(async () => void fireEvent.click(canvas, { clientX: x, clientY: 50, detail: 1 }));
+    return { ...made, space, canvas, click };
+  };
+
+  it("xóa và chép ô đang chọn, không đổi tên hay dán", async () => {
+    const { space, canvas, click, remove } = await map();
+    await click(50);
+    expect(button("Xóa").disabled).toBe(false);
+    expect(button("Đổi tên").disabled).toBe(true);
+    expect(button("Dán").disabled).toBe(true);
+    key("c", { ctrlKey: true }, canvas);
+    key("Delete", {}, canvas);
+    expect(space.copy).toHaveBeenCalledExactlyOnceWith(1, 1, false);
+    expect(space.remove).toHaveBeenCalledExactlyOnceWith(1, 1);
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("thư mục đang xem không xóa được", async () => {
+    const { space, canvas, click } = await map();
+    await click(150);
+    expect(button("Xóa").disabled).toBe(true);
+    key("Delete", {}, canvas);
+    expect(space.remove).not.toHaveBeenCalled();
+  });
+
+  it("Delete chọn từ menu Windows chạy lệnh của app", async () => {
+    const { space, canvas } = await map();
+    space.menu.mockResolvedValue("delete");
+    await act(async () => void fireEvent.contextMenu(canvas, { clientX: 50, clientY: 50, button: 2 }));
+    await waitFor(() => expect(space.remove).toHaveBeenCalledExactlyOnceWith(1, 1));
   });
 });

@@ -92,6 +92,8 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
   // Mỗi kiểu xem một bộ lọc: cú pháp của Bản đồ không phải lọc theo tên.
   const [mapFilter, setMapFilter] = useState("");
   const [spaceRow, setSpaceRow] = useState<SpaceRow>();
+  /** Phiên của Bản đồ cho ô đang chọn; không có khi ô đó không nhận lệnh. */
+  const [spaceSession, setSpaceSession] = useState<number>();
   const [mapReload, setMapReload] = useState(0);
   const [mapFocus, setMapFocus] = useState(0);
   const current = useRef(rows.session);
@@ -288,6 +290,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     path,
     searching,
     onMap,
+    space: spaceRow && spaceSession !== undefined ? { session: spaceSession, id: spaceRow.id } : undefined,
     onError: setProblem,
     changed: (summary, from, edit) => {
       // Kết quả tìm kiếm và Bản đồ tự cập nhật; chỉ Danh sách phía sau là có thể cũ.
@@ -315,6 +318,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
         if (outcome === "delete") return ops.remove(ids);
         if (outcome === "rename") return setEditing(ids[0]);
         if (outcome === "paste") {
+          if (searching) return setProblem("Hãy dán ở Danh sách.");
           const one = ids.length === 1 ? rows.find(ids[0]) : undefined;
           return ops.paste(one?.kind === "folder" ? one.id : undefined);
         }
@@ -465,7 +469,16 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
         <Sidebar ipc={ipc} path={path} onGo={go} />
         {onMap ? (
           // Cả hai đều nghe phím trên `window`, nên không bao giờ gắn cùng lúc.
-          <SpaceMap ipc={ipc} path={path} filter={mapFilter} theme={theme} reload={mapReload} focus={mapFocus} onGo={go} onSelect={setSpaceRow} onProblem={setProblem} />
+          <SpaceMap ipc={ipc} path={path} filter={mapFilter} theme={theme} reload={mapReload} focus={mapFocus} onGo={go} onSelect={(row, session) => {
+              setSpaceRow(row);
+              setSpaceSession(session);
+            }}
+            onCommand={(outcome, tile) => {
+              if (outcome === "delete") ops.removeTile(tile);
+              else if (outcome === "paste" || outcome === "rename") setProblem("Hãy dán và đổi tên ở Danh sách.");
+            }}
+            onProblem={setProblem}
+          />
         ) : error ? (
           <div className="state">
             <p>{error.message}</p>
