@@ -427,3 +427,28 @@ it("đóng tìm kiếm thì Danh sách còn nguyên mục đang chọn và chỗ
   await waitFor(() => expect(picked()).toEqual(["ke khai"]));
   expect(scroller().scrollTop).toBe(300);
 });
+
+it("hỏi về mục đang chọn mà phiên vừa đóng thì bỏ qua, không rơi lỗi ra ngoài", async () => {
+  // Vitest tự báo hỏng khi có lỗi không ai bắt.
+  const { ipc, opened } = await found({ folders: ["ke khai"] });
+  const gone = vi.fn(async () => Promise.reject({ code: "notFound", message: "Thư mục này đã đóng." }));
+  ipc.rowPath = async () => "C:\\x\\ke khai";
+  fireEvent.click(rowOf("ke khai"));
+  Object.assign(ipc, { visibleIds: gone, idsIn: gone, findIds: gone });
+  fireEvent.change(box(), { target: { value: "k" } });
+  await waitFor(() => expect(gone).toHaveBeenCalledTimes(1));
+  fireEvent.click(rowOf("ke hoach"), { shiftKey: true });
+  expect(gone).toHaveBeenCalledTimes(2);
+  fireEvent.click(rowOf("ke khai"));
+  fireEvent.doubleClick(rowOf("ke khai"));
+  await waitFor(() => expect(opened).toHaveLength(2));
+  ipc.reopen = { tree: 1 };
+  fireEvent.click(button("Quay lại"));
+  await waitFor(() => expect(ipc.searches).toHaveLength(2));
+  await screen.findByText("ke hoach");
+  // Mở thư mục chứa: Danh sách tìm lại mục theo tên.
+  key("Enter", { ctrlKey: true });
+  fireEvent.click(rowOf("ke khai").querySelector("button")!);
+  await waitFor(() => expect(opened.length).toBeGreaterThan(2));
+  await act(async () => void (await new Promise((r) => setTimeout(r, 50))));
+});

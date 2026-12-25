@@ -103,7 +103,10 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     const turn = ++asked.current;
     const one = from === to ? listing.row(from) : undefined;
     if (one) return onSelect(new Set([one.id]));
-    void listing.idsIn(Math.min(from, to), Math.max(from, to)).then((ids) => asked.current === turn && onSelect(new Set(ids)));
+    void listing.idsIn(Math.min(from, to), Math.max(from, to)).then(
+      (ids) => asked.current === turn && onSelect(new Set(ids)),
+      () => {}, // phiên vừa đóng thì không còn gì để chọn
+    );
   };
 
   // Danh sách có thể dịch dòng giữa hai lần bấm, nên bấm đúp chỉ mở mục đã nhận cả hai.

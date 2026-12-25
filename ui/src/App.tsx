@@ -23,6 +23,9 @@ interface Restore {
   top?: number;
 }
 
+/** Phiên đóng trong lúc hỏi thì câu trả lời không còn cần nữa. */
+const ignore = () => {};
+
 /** Chỗ đang đứng trong Danh sách. */
 interface Left {
   session?: number;
@@ -197,7 +200,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
       const order = await listing.idsIn(0, Math.max(0, listing.total - 1));
       const at = order.indexOf(ids[0]);
       if (current.current === session && at >= 0) setReveal({ at, version });
-    });
+    }).catch(ignore);
   }, [listing.done, listing.session]);
 
   // Quay lại một lần tìm: về chỗ cũ, nếu vẫn là lần đọc đó nên `id` còn đúng.
@@ -212,7 +215,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     if (id === undefined) return;
     void ipc.visibleIds(session, [id]).then((ids) => {
       if (current.current === session) setSelected((now) => (now.size ? now : new Set(ids)));
-    });
+    }, ignore);
   }, [found.session, found.status]);
 
   // Bộ lọc hay chế độ ẩn file che mất mục nào thì bỏ chọn mục đó.
@@ -226,7 +229,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
       const shown = new Set(ids);
       const hidden = new Set(asked.filter((id) => !shown.has(id)));
       setSelected((now) => new Set([...now].filter((id) => !hidden.has(id))));
-    });
+    }, ignore);
     return () => void (stale = true);
   }, [rows.version]);
 
