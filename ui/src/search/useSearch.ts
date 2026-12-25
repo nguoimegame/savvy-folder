@@ -28,10 +28,10 @@ export function useSearch(ipc: Ipc, path: string | undefined, view: SearchView):
     }),
     [ipc],
   );
-  const { listing, extra, opened, viewError } = usePages(ipc, path, view, source);
+  const { listing, locate, extra, opened, viewError } = usePages(ipc, path, view, source);
   const { session } = listing;
   const stop = () => {
-    if (session !== undefined) void ipc.searchStop(session);
+    if (session !== undefined) ipc.searchStop(session).catch(() => {}); // phiên vừa đóng thì đã ngừng rồi
   };
-  return { ...listing, status: extra, opened, queryError: viewError?.message, stop };
+  return { ...listing, locate, status: extra, opened, queryError: viewError?.message, stop };
 }

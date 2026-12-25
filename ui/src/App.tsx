@@ -3,11 +3,14 @@ import "./app.css";
 import { Details } from "./details/Details";
 import type { Ipc, Row, SfeError, SortKey, Theme, View } from "./ipc";
 import { FileTable } from "./listing/FileTable";
-import { useListing } from "./listing/useListing";
+import { type ListingApi, useListing } from "./listing/useListing";
 import { crumbs, parentOf, samePath } from "./nav/path";
 import { Sidebar } from "./nav/Sidebar";
 import { TopBar } from "./nav/TopBar";
 import { useHistory } from "./nav/useHistory";
+import { SearchHints } from "./search/SearchHints";
+import { SearchStatus } from "./search/SearchStatus";
+import { useSearch } from "./search/useSearch";
 import { SettingsPanel } from "./settings/SettingsPanel";
 
 /** Việc cần làm lại khi thư mục `path` đọc xong ở một lần mở mới. */
@@ -22,41 +25,52 @@ interface Restore {
 export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
   const history = useHistory(initialPath);
   const { path } = history;
+  const searching = !!history.search;
+  const query = history.search?.query ?? "";
   const [view, setView] = useState<View>({ key: "name", desc: false, filter: "", showHidden: false });
   const [selected, setSelected] = useState(new Set<number>());
   const [reveal, setReveal] = useState<{ at: number; version: number }>();
+  // Danh sách vẫn mở trong lúc tìm, để đóng tìm kiếm là thấy ngay.
   const listing = useListing(ipc, path, view);
+  const found = useSearch(ipc, searching ? path : undefined, { query, key: view.key, desc: view.desc, showHidden: view.showHidden });
+  const rows: ListingApi = searching ? found : listing;
 
   // id chỉ có nghĩa trong một lần mở.
   useEffect(() => {
     setSelected(new Set());
     setReveal(undefined);
-  }, [listing.session]);
+  }, [rows.session]);
 
   const [theme, setTheme] = useState<Theme>();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editRequest, setEditRequest] = useState(0);
   const [filterRequest, setFilterRequest] = useState(0);
+  const [searchRequest, setSearchRequest] = useState(0);
   // Nhớ dòng đang xem để khung xem không chớp khi danh sách được sắp xếp lại.
   const picked = useRef<{ session: number; row: Row }>(undefined);
   const only = selected.size === 1 ? [...selected][0] : undefined;
-  const found = only === undefined ? undefined : listing.find(only);
-  if (found && listing.session !== undefined) picked.current = { session: listing.session, row: found };
-  const viewed = picked.current?.row.id === only && picked.current?.session === listing.session ? picked.current : undefined;
+  const seen = only === undefined ? undefined : rows.find(only);
+  if (seen && rows.session !== undefined) picked.current = { session: rows.session, row: seen };
+  const viewed = picked.current?.row.id === only && picked.current?.session === rows.session ? picked.current : undefined;
 
   const [problem, setProblem] = useState("");
-  const current = useRef(listing.session);
-  current.current = listing.session;
+  const current = useRef(rows.session);
+  current.current = rows.session;
   const scroller = useRef<HTMLDivElement>(null);
   const restore = useRef<Restore>(undefined);
+  /** Phiên của Danh sách mà một lệnh trong menu của kết quả tìm kiếm có thể đã làm cũ. */
+  const outdated = useRef<number>(undefined);
 
   /** Rời thư mục đang xem: ô lọc chỉ có nghĩa cho thư mục đó. */
   const leave = () => {
     setProblem("");
+    setSearchRequest(0); // Quay lại tìm kiếm thì con trỏ không nhảy vào ô tìm
+    if (searching) history.update({ query, top: scroller.current?.scrollTop, id: only });
     setView((v) => (v.filter ? { ...v, filter: "" } : v));
   };
   const reload = () => {
     setProblem("");
+    if (searching) return found.reload();
     const session = listing.session;
     const again = () => listing.reload();
     if (session === undefined) return again();
@@ -69,8 +83,19 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     if (!selected.size) return kept([]);
     void ipc.namesOf(session, [...selected]).then(kept, () => kept([]));
   };
+  const search = () => {
+    setProblem("");
+    setSearchRequest((n) => n + 1);
+    if (!searching) history.update({ query: "" });
+  };
+  const closeSearch = () => {
+    setProblem("");
+    history.update(undefined);
+    if (outdated.current !== undefined && outdated.current === listing.session) listing.reload();
+    outdated.current = undefined;
+  };
   const go = (next: string) => {
-    if (samePath(next, path)) return reload();
+    if (samePath(next, path)) return searching ? closeSearch() : reload();
     leave();
     history.push(next);
   };
@@ -96,7 +121,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     const session = listing.session;
     if (!kept || !listing.done || session === undefined || session === kept.session) return;
     restore.current = undefined;
-    if (kept.path !== path) return;
+    if (kept.path !== path || searching) return;
     if (scroller.current && kept.top !== undefined) scroller.current.scrollTop = kept.top;
     if (!kept.names.length) return;
     // id đổi sau khi đọc lại, nên chọn lại theo tên.
@@ -113,9 +138,24 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     });
   }, [listing.done, listing.session]);
 
+  // Quay lại một lần tìm: về chỗ cũ, nếu dữ liệu vẫn là dữ liệu cũ nên `id` còn đúng.
+  const returned = useRef<number>(undefined);
+  useEffect(() => {
+    const { session, opened, status } = found;
+    if (session === undefined || !status || returned.current === session) return;
+    returned.current = session;
+    const { top, id } = history.search ?? {};
+    if (!opened?.reused) return;
+    if (scroller.current && top !== undefined) scroller.current.scrollTop = top;
+    if (id === undefined) return;
+    void ipc.visibleIds(session, [id]).then((ids) => {
+      if (current.current === session) setSelected((now) => (now.size ? now : new Set(ids)));
+    });
+  }, [found.session, found.status]);
+
   // Bộ lọc hay chế độ ẩn file che mất mục nào thì bỏ chọn mục đó.
   useEffect(() => {
-    const session = listing.session;
+    const session = rows.session;
     if (session === undefined || !selected.size) return;
     const asked = [...selected];
     let stale = false;
@@ -126,17 +166,40 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
       setSelected((now) => new Set([...now].filter((id) => !hidden.has(id))));
     });
     return () => void (stale = true);
-  }, [listing.version]);
+  }, [rows.version]);
 
+  const failed = (e: SfeError) => setProblem(e.message);
   const open = (row: Row) => {
-    if (listing.session === undefined) return;
+    if (rows.session === undefined) return;
     setProblem("");
-    const failed = (e: SfeError) => setProblem(e.message);
-    if (row.kind === "folder") ipc.rowPath(listing.session, row.id).then(go, failed);
-    else ipc.openItem(listing.session, row.id).catch(failed);
+    if (row.kind === "folder") ipc.rowPath(rows.session, row.id).then(go, failed);
+    else ipc.openItem(rows.session, row.id).catch(failed);
+  };
+  /** Mở thư mục chứa một kết quả và chọn sẵn nó. */
+  const openContaining = (row: Row) => {
+    const session = rows.session;
+    if (session === undefined) return;
+    setProblem("");
+    ipc.rowPath(session, row.id).then((full) => {
+      const parent = parentOf(full);
+      if (!parent || current.current !== session) return;
+      restore.current = { path: parent, names: [crumbs(full).at(-1)!.label] };
+      leave();
+      history.push(parent);
+      // Danh sách của chính thư mục đang tìm vẫn đang mở, phải đọc lại thì mới chọn được.
+      if (parent === path) listing.reload();
+    }, failed);
+  };
+  /** Từ ô tìm sang kết quả đầu tiên. */
+  const enterResults = () => {
+    const { session, version } = rows;
+    if (session === undefined || !rows.total) return;
+    scroller.current?.closest<HTMLElement>("[role=grid]")?.focus();
+    setReveal({ at: 0, version });
+    void rows.idsIn(0, 0).then((ids) => current.current === session && setSelected(new Set(ids)), () => {});
   };
   const contextMenu = (ids: number[]) => {
-    const session = listing.session;
+    const session = rows.session;
     if (session === undefined) return;
     setProblem("");
     const top = () => scroller.current?.scrollTop ?? 0;
@@ -144,25 +207,28 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
       // Lệnh trong menu có thể đã đổi thư mục, nên đọc lại.
       async (outcome) => {
         if (outcome !== "invoked" || current.current !== session) return;
+        // Kết quả tìm kiếm tự cập nhật; chỉ Danh sách đang mở phía sau là có thể cũ.
+        if (searching) return void (outdated.current = listing.session);
         const names = await ipc.namesOf(session, ids).catch(() => []);
         if (current.current !== session) return;
         restore.current = { path, session, top: top(), names };
         listing.reload();
       },
-      (e: SfeError) => setProblem(e.message),
+      failed,
     );
   };
   const dragOut = (ids: number[]) => {
-    if (listing.session === undefined) return;
+    if (rows.session === undefined) return;
     setProblem("");
-    ipc.startDrag(listing.session, ids).catch((e: SfeError) => setProblem(e.message));
+    ipc.startDrag(rows.session, ids).catch(failed);
   };
   const sortBy = (key: SortKey) => setView((v) => ({ ...v, key, desc: v.key === key ? !v.desc : key !== "name" }));
 
   // Phím tắt chung. Chặn cả phím của WebView2: F5 tải lại trang, Ctrl F mở ô tìm của trình duyệt.
   const shortcut = (e: KeyboardEvent) => {
     const key = e.key.toLowerCase();
-    const typing = !!(e.target as HTMLElement).closest?.("input, textarea, select, [role=dialog]");
+    const target = e.target as HTMLElement;
+    const typing = !!target.closest?.("input, textarea, select, [role=dialog]");
     // Windows gửi AltGr thành Ctrl+Alt; đó là gõ ký tự, không phải phím tắt.
     const ctrl = e.ctrlKey && !e.altKey;
     const alt = e.altKey && !e.ctrlKey;
@@ -172,7 +238,8 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
       if (!settingsOpen) action();
     };
     if (key === "f5" || (ctrl && key === "r")) run(reload);
-    else if ((ctrl && (key === "f" || key === "e")) || key === "f3") run(() => setFilterRequest((n) => n + 1));
+    else if ((ctrl && (key === "f" || key === "e")) || key === "f3") run(searching ? search : () => setFilterRequest((n) => n + 1));
+    else if (ctrl && key === "k") run(search);
     else if ((ctrl && key === "l") || (alt && key === "d")) run(() => setEditRequest((n) => n + 1));
     else if (alt && key === "arrowleft") run(back);
     else if (alt && key === "arrowright") run(forward);
@@ -180,7 +247,8 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     else if (key === "escape" && settingsOpen) {
       e.preventDefault();
       setSettingsOpen(false);
-    } else if (key === "backspace" && !typing && !settingsOpen) run(up);
+    } else if (key === "escape" && searching && !e.isComposing && (!typing || target.closest(".search"))) run(closeSearch);
+    else if (key === "backspace" && !typing && !settingsOpen) run(up);
   };
   const latest = useRef(shortcut);
   latest.current = shortcut;
@@ -192,6 +260,26 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
   }, []);
 
   const empty = listing.done && listing.total === 0;
+  const { error } = rows;
+  // Câu tìm sai ngay từ lúc mở thì chưa có kết quả nào, nên cũng coi như trống.
+  const blank = !query.trim() || (!!found.queryError && !found.total);
+  const table = (
+    <FileTable
+      key={searching ? "search" : "list"}
+      listing={rows}
+      scroller={scroller}
+      selected={selected}
+      onSelect={setSelected}
+      onOpen={open}
+      onContextMenu={contextMenu}
+      onDragOut={dragOut}
+      sort={view}
+      onSort={sortBy}
+      reveal={reveal}
+      showFolder={searching}
+      onReveal={searching ? openContaining : undefined}
+    />
+  );
   return (
     <div
       className="app"
@@ -210,6 +298,19 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
         onForward={forward}
         onUp={up}
         onGo={go}
+        search={
+          searching
+            ? {
+                query,
+                error: found.queryError,
+                focusRequest: searchRequest,
+                onQuery: (query) => history.update({ query }),
+                onDown: enterResults,
+                onClose: closeSearch,
+              }
+            : undefined
+        }
+        onSearch={search}
         onFilter={(filter) => setView((v) => ({ ...v, filter }))}
         onToggleHidden={() => setView((v) => ({ ...v, showHidden: !v.showHidden }))}
         onReload={reload}
@@ -217,25 +318,46 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
       />
       <main>
         <Sidebar ipc={ipc} path={path} onGo={go} />
-        {listing.error ? (
+        {error ? (
           <div className="state">
-            <p>{listing.error.message}</p>
-            <button type="button" className="primary" onClick={listing.reload}>
-              Thử lại
-            </button>
+            <p>{error.message}</p>
+            <div className="actions">
+              <button type="button" className="primary" onClick={rows.reload}>
+                Thử lại
+              </button>
+              {searching && parentOf(path) && (
+                <button type="button" className="secondary" onClick={up}>
+                  Lên thư mục cha
+                </button>
+              )}
+            </div>
+          </div>
+        ) : searching ? (
+          <div className="results">
+            <SearchStatus found={found} blank={blank} onShowHidden={() => setView((v) => ({ ...v, showHidden: true }))} />
+            {blank ? (
+              <SearchHints />
+            ) : found.total ? (
+              table
+            ) : (
+              <div className="state">
+                <p>{found.done ? `Không có mục nào khớp “${query}”` : "Đang đọc, chưa thấy mục nào khớp"}</p>
+              </div>
+            )}
           </div>
         ) : empty ? (
           <div className="state">
             <p>{view.filter ? `Không có mục nào khớp “${view.filter}”` : "Thư mục này đang trống"}</p>
           </div>
         ) : (
-          <FileTable listing={listing} scroller={scroller} selected={selected} onSelect={setSelected} onOpen={open} onContextMenu={contextMenu} onDragOut={dragOut} sort={view} onSort={sortBy} reveal={reveal} />
+          table
         )}
         <Details ipc={ipc} theme={theme} one={viewed} count={selected.size} />
       </main>
       <SettingsPanel ipc={ipc} open={settingsOpen} currentFolder={path} onClose={() => setSettingsOpen(false)} onTheme={setTheme} />
       <footer>
-        {listing.total.toLocaleString("vi-VN")} mục{listing.done || listing.error ? "" : ", đang đọc..."}
+        {/* Số kết quả đã có ở dòng trạng thái của tìm kiếm. */}
+        {searching ? "Tìm kiếm" : `${listing.total.toLocaleString("vi-VN")} mục${listing.done || listing.error ? "" : ", đang đọc..."}`}
         {selected.size > 0 && <span> · đã chọn {selected.size.toLocaleString("vi-VN")}</span>}
         <span role="status"> {problem}</span>
       </footer>

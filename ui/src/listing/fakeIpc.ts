@@ -8,8 +8,8 @@ export const searchView = (over: Partial<SearchView> = {}): SearchView => ({ que
 const SEARCHES = 1000;
 
 /** IPC giả: giữ danh sách trong bộ nhớ, có thể giữ lại câu trả lời của rows() để thử trang về muộn. */
-export function fakeIpc(names: string[], opts: { fail?: SfeError } = {}) {
-  const files: Row[] = names.map((name, id) => ({ id, name, ext: "txt", kind: "file", size: 10, modifiedMs: 0, cloudOnly: false }));
+export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: string[] } = {}) {
+  const files: Row[] = names.map((name, id) => ({ id, name, ext: "txt", kind: opts.folders?.includes(name) ? "folder" : "file", size: 10, modifiedMs: 0, cloudOnly: false }));
   let order = files;
   let version = 1;
   let held: Array<() => void> = [];

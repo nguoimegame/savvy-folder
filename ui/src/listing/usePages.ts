@@ -16,6 +16,8 @@ export interface ListingApi {
   row(i: number): Row | undefined;
   /** Dòng có `id` này, nếu nó nằm trong các trang đang giữ. */
   find(id: number): Row | undefined;
+  /** Vị trí của `id` trong các trang đang giữ. Chỉ có khi `id` vẫn đúng lúc thứ tự đổi. */
+  locate?(id: number): number | undefined;
   ensure(start: number, end: number): void;
   /** `id` ở các vị trí `start..=end`, kể cả những dòng chưa tải. */
   idsIn(start: number, end: number): Promise<number[]>;
@@ -246,5 +248,12 @@ export function usePages<V, X, O>(ipc: Ipc, key: string | undefined, view: V, so
     idsIn,
     reload,
   };
-  return { listing, extra: s.extra, opened: s.opened, viewError: s.viewError };
+  /** Chỉ tìm trong các trang của thứ tự đang hiện. */
+  const locate = (id: number) => {
+    for (const [block, rows] of store.current.blocks) {
+      const at = rows.findIndex((r) => r.id === id);
+      if (at >= 0) return block * BLOCK + at;
+    }
+  };
+  return { listing, locate, extra: s.extra, opened: s.opened, viewError: s.viewError };
 }

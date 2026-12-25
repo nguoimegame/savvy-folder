@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "../Icon";
+import { SearchBox, type SearchBoxProps } from "../search/SearchBox";
 import { crumbs, parentOf } from "./path";
 
 export interface TopBarProps {
@@ -11,11 +12,14 @@ export interface TopBarProps {
   /** Mỗi lần đổi thì mở ô gõ đường dẫn hoặc đưa con trỏ vào ô lọc (phím tắt). */
   editRequest: number;
   filterRequest: number;
+  /** Đang tìm: ô tìm thay chỗ ô lọc. */
+  search?: Omit<SearchBoxProps, "folder">;
   onBack(): void;
   onForward(): void;
   onUp(): void;
   onGo(path: string): void;
   onFilter(filter: string): void;
+  onSearch(): void;
   onToggleHidden(): void;
   onReload(): void;
   onSettings(): void;
@@ -76,23 +80,32 @@ export function TopBar(p: TopBarProps) {
           />
         </form>
       )}
-      <label className="filter">
-        <Icon name="search" />
-        <input
-          ref={filterBox}
-          type="search"
-          aria-label="Lọc theo tên"
-          placeholder="Lọc theo tên (Ctrl F)"
-          value={p.filter}
-          spellCheck={false}
-          onChange={(e) => p.onFilter(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== "Escape") return;
-            p.onFilter("");
-            e.currentTarget.blur();
-          }}
-        />
-      </label>
+      {p.search ? (
+        <SearchBox folder={parts.at(-1)?.label ?? p.path} {...p.search} />
+      ) : (
+        <>
+          <label className="filter">
+            <Icon name="search" />
+            <input
+              ref={filterBox}
+              type="search"
+              aria-label="Lọc theo tên"
+              placeholder="Lọc theo tên (Ctrl F)"
+              value={p.filter}
+              spellCheck={false}
+              onChange={(e) => p.onFilter(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== "Escape") return;
+                p.onFilter("");
+                e.currentTarget.blur();
+              }}
+            />
+          </label>
+          <button type="button" className="secondary" title="Tìm cả trong các thư mục con (Ctrl K)" onClick={p.onSearch}>
+            Tìm
+          </button>
+        </>
+      )}
       <Tool icon="eye" label="Hiện file ẩn" aria-pressed={p.showHidden} onClick={p.onToggleHidden} />
       <Tool icon="reload" label="Đọc lại (F5)" onClick={p.onReload} />
       <Tool icon="settings" label="Cài đặt" onClick={p.onSettings} />
