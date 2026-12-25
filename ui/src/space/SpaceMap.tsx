@@ -153,7 +153,10 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, onGo, onSele
 
   const deeper = (by: number) => setDepth((d) => Math.min(MAX_DEPTH, Math.max(MIN_DEPTH, d + by)));
   const keys = (e: KeyboardEvent) => {
-    if (taken(e) || e.ctrlKey) return;
+    if (taken(e)) return;
+    // Không chặn thì Ctrl A bôi đen chữ của cả trang.
+    if (e.ctrlKey && e.key.toLowerCase() === "a") e.preventDefault();
+    if (e.ctrlKey) return;
     if (e.key.startsWith("Arrow")) {
       e.preventDefault();
       const next = neighbour(map?.tiles ?? [], tile, e.key as Arrow);

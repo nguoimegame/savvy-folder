@@ -371,3 +371,26 @@ it("F5 khi tìm từ Bản đồ thì đọc lại kết quả, không quét l�
   await waitFor(() => expect(ipc.searches.at(-1)!.force).toBe(true));
   expect(calls.filter((c) => c.startsWith("mở bản đồ"))).toHaveLength(1);
 });
+
+it("đóng tìm kiếm thì Danh sách còn nguyên mục đang chọn và chỗ cuộn", async () => {
+  const { ipc, opened } = start();
+  fireEvent.click(await screen.findByText("ke khai"));
+  scroller().scrollTop = 300;
+  await search("ke");
+  await screen.findByText("ke hoach");
+  key("Escape", {}, box());
+  await waitFor(() => expect(picked()).toEqual(["ke khai"]));
+  expect(scroller().scrollTop).toBe(300);
+  expect(opened).toHaveLength(1);
+
+  // Đã chạy lệnh trong menu thì đọc lại, vẫn giữ chỗ.
+  await search("ke");
+  ipc.showContextMenu = async () => "invoked" as never;
+  ipc.findIds = async () => [1];
+  fireEvent.contextMenu(await screen.findByText("ke hoach"));
+  await act(async () => {});
+  key("Escape", {}, box());
+  await waitFor(() => expect(opened).toHaveLength(2));
+  await waitFor(() => expect(picked()).toEqual(["ke khai"]));
+  expect(scroller().scrollTop).toBe(300);
+});

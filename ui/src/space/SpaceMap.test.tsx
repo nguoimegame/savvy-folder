@@ -518,3 +518,13 @@ it("lấy con trỏ vào canvas khi gắn vào và mỗi lần được yêu c�
   await change({ focus: 2 });
   expect(document.activeElement).toBe(canvas());
 });
+
+it("Ctrl A trên bản đồ không bôi đen cả trang; trong ô nhập thì vẫn chọn chữ", async () => {
+  setup();
+  await flush();
+  const input = document.body.appendChild(document.createElement("input"));
+  expect(fireEvent.keyDown(canvas(), { key: "a", ctrlKey: true })).toBe(false);
+  expect(fireEvent.keyDown(document.body, { key: "A", ctrlKey: true })).toBe(false);
+  expect(fireEvent.keyDown(input, { key: "a", ctrlKey: true })).toBe(true);
+  input.remove();
+});

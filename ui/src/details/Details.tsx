@@ -16,6 +16,8 @@ interface Props {
   count: number;
   /** Ô đang chọn trên Bản đồ; không có khung xem trước. */
   space?: SpaceRow;
+  /** Đang ở Bản đồ: dòng đang chọn của Danh sách không tính. */
+  map?: boolean;
 }
 
 function About({ row, children }: { row: Pick<Row, "name" | "kind" | "ext" | "size" | "modifiedMs">; children?: ReactNode }) {
@@ -35,11 +37,17 @@ function About({ row, children }: { row: Pick<Row, "name" | "kind" | "ext" | "si
   );
 }
 
-export function Details({ ipc, theme, one, count, space }: Props) {
+export function Details({ ipc, theme, one, count, space, map }: Props) {
   if (space)
     return (
       <aside {...pane}>
         <About row={space}>{space.kind === "folder" && <p className="mute">{space.files.toLocaleString("vi-VN")} file</p>}</About>
+      </aside>
+    );
+  if (map)
+    return (
+      <aside {...pane}>
+        <p className="mute hint">Chọn một ô để xem chi tiết</p>
       </aside>
     );
   if (!one)

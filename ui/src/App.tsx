@@ -23,6 +23,13 @@ interface Restore {
   top?: number;
 }
 
+/** Chỗ đang đứng trong Danh sách. */
+interface Left {
+  session?: number;
+  ids: number[];
+  top: number;
+}
+
 export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
   const history = useHistory(initialPath);
   const { path } = history;
@@ -31,15 +38,24 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
   const [view, setView] = useState<View>({ key: "name", desc: false, filter: "", showHidden: false });
   const [selected, setSelected] = useState(new Set<number>());
   const [reveal, setReveal] = useState<{ at: number; version: number }>();
+  const scroller = useRef<HTMLDivElement>(null);
   // Danh sách vẫn mở trong lúc tìm, để đóng tìm kiếm là thấy ngay.
   const listing = useListing(ipc, path, view);
   const found = useSearch(ipc, searching ? path : undefined, { query, key: view.key, desc: view.desc, showHidden: view.showHidden });
   const rows: ListingApi = searching ? found : listing;
 
+  /** Lần mở, mục đang chọn và vị trí cuộn của Danh sách lúc sang Bản đồ hay tìm kiếm. */
+  const left = useRef<Left>({ ids: [], top: 0 });
+  /** Chỗ của Danh sách cần trả lại khi đóng tìm kiếm mà không phải đọc lại. */
+  const stay = useRef<Left>(undefined);
+
   // id chỉ có nghĩa trong một lần mở.
   useEffect(() => {
-    setSelected(new Set());
+    const kept = stay.current?.session === rows.session ? stay.current : undefined;
+    stay.current = undefined;
+    setSelected(new Set(kept?.ids));
     setReveal(undefined);
+    if (kept && scroller.current) scroller.current.scrollTop = kept.top;
   }, [rows.session]);
 
   const [theme, setTheme] = useState<Theme>();
@@ -67,7 +83,8 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
   const [mapFocus, setMapFocus] = useState(0);
   const current = useRef(rows.session);
   current.current = rows.session;
-  const scroller = useRef<HTMLDivElement>(null);
+  const listed = useRef(listing.session);
+  listed.current = listing.session;
   const restore = useRef<Restore>(undefined);
   /** Phiên của Danh sách mà một lệnh trong menu của kết quả tìm kiếm có thể đã làm cũ. */
   const outdated = useRef<number>(undefined);
@@ -81,42 +98,59 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     setMapFilter("");
     setSpaceRow(undefined);
   };
+  /** Đọc lại thư mục đang xem mà vẫn chọn các mục `ids` và cuộn ở `top`. */
+  const reread = (ids: number[], top: number) => {
+    const session = listing.session;
+    const again = () => listing.reload();
+    if (session === undefined) return again();
+    const kept = (names: string[]) => {
+      if (listed.current !== session) return;
+      restore.current = { path, session, top, names };
+      again();
+    };
+    if (!ids.length) return kept([]);
+    void ipc.namesOf(session, ids).then(kept, () => kept([]));
+  };
   const reload = () => {
     setProblem("");
     if (searching) return found.reload();
     if (onMap) return setMapReload((n) => n + 1);
-    const session = listing.session;
-    const again = () => listing.reload();
-    if (session === undefined) return again();
-    const top = scroller.current?.scrollTop ?? 0;
-    const kept = (names: string[]) => {
-      if (current.current !== session) return;
-      restore.current = { path, session, top, names };
-      again();
-    };
-    if (!selected.size) return kept([]);
-    void ipc.namesOf(session, [...selected]).then(kept, () => kept([]));
+    reread([...selected], scroller.current?.scrollTop ?? 0);
+  };
+  // Bảng bị gỡ khi sang chỗ khác, nên phải nhớ chỗ đang đứng từ trước.
+  const remember = () => {
+    left.current = { session: listing.session, ids: [...selected], top: scroller.current?.scrollTop ?? 0 };
   };
   const search = () => {
     setProblem("");
     setSearchRequest((n) => n + 1);
     if (searching) return;
+    if (!onMap) remember();
     setSpaceRow(undefined);
     history.update({ query: "" });
   };
   const show = (next: Mode) => {
     if (next === "map") setMapFocus((n) => n + 1);
     if (next === mode && !searching) return;
+    if (next === "map" && !searching) remember();
     setMode(next);
     setProblem("");
     setSpaceRow(undefined);
-    setSelected(new Set());
-    restore.current = undefined;
     if (searching) history.update(undefined);
-    // Menu của Windows trên Bản đồ hay kết quả tìm kiếm có thể đã xóa, đổi tên file.
-    const changed = outdated.current !== undefined && outdated.current === listing.session;
-    if (next === "list" && (mode === "map" || changed)) listing.reload();
+    if (next === "map") return;
+    const session = listing.session;
+    // Menu của Windows trên Bản đồ hay kết quả tìm kiếm có thể đã xóa, đổi tên file, nên về là đọc lại.
+    const changed = mode === "map" || (outdated.current !== undefined && outdated.current === session);
     outdated.current = undefined;
+    const pending = restore.current;
+    if (pending?.path === path) {
+      // Lần đọc lại trước chưa kịp trả chỗ cũ: để lần này trả.
+      pending.session = session;
+      listing.reload();
+    } else if (session === left.current.session) {
+      if (changed) reread(left.current.ids, left.current.top);
+      else stay.current = left.current;
+    } else if (changed) listing.reload();
   };
   const closeSearch = () => show(mode);
   const go = (next: string) => {
@@ -132,10 +166,12 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     history.push(parent);
   };
   const back = () => {
+    if (!history.canBack) return;
     leave();
     history.back();
   };
   const forward = () => {
+    if (!history.canForward) return;
     leave();
     history.forward();
   };
@@ -144,9 +180,10 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
   useEffect(() => {
     const kept = restore.current;
     const session = listing.session;
-    if (!kept || !listing.done || session === undefined || session === kept.session) return;
+    // Ở Bản đồ hay tìm kiếm không có bảng để trả vị trí cuộn; `show` lo việc đó lúc về.
+    if (mode !== "list" || searching || !kept || !listing.done || session === undefined || session === kept.session) return;
     restore.current = undefined;
-    if (kept.path !== path || searching) return;
+    if (kept.path !== path) return;
     if (scroller.current && kept.top !== undefined) scroller.current.scrollTop = kept.top;
     if (!kept.names.length) return;
     // id đổi sau khi đọc lại, nên chọn lại theo tên.
@@ -387,8 +424,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
         ) : (
           table
         )}
-        {/* Câu trả lời muộn của Danh sách vẫn có thể chọn dòng khi đã sang Bản đồ. */}
-        <Details ipc={ipc} theme={theme} one={onMap ? undefined : viewed} count={onMap ? 0 : selected.size} space={spaceRow} />
+        <Details ipc={ipc} theme={theme} one={viewed} count={selected.size} space={spaceRow} map={onMap} />
       </main>
       <SettingsPanel ipc={ipc} open={settingsOpen} currentFolder={path} onClose={() => setSettingsOpen(false)} onTheme={setTheme} />
       <footer>
