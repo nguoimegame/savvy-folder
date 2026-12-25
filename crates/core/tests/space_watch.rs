@@ -55,7 +55,7 @@ impl Opened {
         loop {
             let left = deadline.saturating_duration_since(Instant::now());
             let event = self.next(left).unwrap_or_else(|_| panic!("chờ {bytes} byte, {files} file; cuối cùng: {seen:?}"));
-            let SpaceEvent::Changed { files: f, bytes: b, ids, version } = event else { panic!("{event:?}") };
+            let SpaceEvent::Changed { files: f, bytes: b, ids, version, .. } = event else { panic!("{event:?}") };
             all.extend(ids);
             seen = Some((b, f, version));
             if (b, f) == (bytes, files) {
@@ -344,4 +344,68 @@ fn changes_made_through_a_short_name_are_found() {
     let map = scanned(&root);
     write(root.join("a").join(short).join("2.bin"), 10);
     assert!(map.changed_to(1018, 4).contains(&map.id(&dir)));
+}
+
+#[test]
+fn a_folder_swapped_for_another_is_read_again() {
+    let d = tempdir().unwrap();
+    let root = d.path().join("root");
+    write(root.join(r"app\old.bin"), 1000);
+    write(root.join(r"app.new\new.bin"), 5);
+    write(d.path().join(r"ngoài\other.bin"), 7);
+    let map = scanned(&root);
+    let old = map.id(&root.join(r"app\old.bin"));
+    // Cách trình cập nhật thay một thư mục.
+    fs::rename(root.join("app"), root.join("app.bak")).unwrap();
+    fs::rename(root.join("app.new"), root.join("app")).unwrap();
+    map.changed_to(1005, 2);
+    assert_eq!(map.totals(&root.join("app")), (5, 1));
+    assert_eq!(map.totals(&root.join("app.bak")), (1000, 1));
+    assert!(map.space.row(old).is_none());
+    assert!(map.space.find(&root.join(r"app\new.bin")).is_some());
+
+    // Thay bằng một thư mục từ ngoài vào.
+    fs::rename(root.join("app.bak"), d.path().join("ra")).unwrap();
+    fs::rename(d.path().join("ngoài"), root.join("app.bak")).unwrap();
+    map.changed_to(12, 2);
+    assert_eq!(map.totals(&root.join("app.bak")), (7, 1));
+}
+
+#[test]
+fn a_root_moved_away_fails_the_map() {
+    let (d, root) = sample();
+    let map = scanned(&root);
+    // Chờ hết các thông báo muộn của `sample`, vì chúng cũng làm lộ ra việc gốc đã mất.
+    assert!(map.next(QUIET).is_err());
+    fs::rename(&root, d.path().join("chỗ khác")).unwrap();
+    let event = map.next(WAIT).unwrap();
+    assert!(matches!(&event, SpaceEvent::Failed { error } if error.code == ErrorCode::NotFound), "{event:?}");
+    assert!(map.space.row(0).is_none() && !map.space.is_complete());
+}
+
+#[test]
+fn a_root_replaced_by_another_folder_fails_the_map() {
+    let (d, root) = sample();
+    let map = scanned(&root);
+    // Chờ hết các thông báo muộn của `sample`, vì chúng cũng làm lộ ra việc gốc đã mất.
+    assert!(map.next(QUIET).is_err());
+    fs::rename(&root, d.path().join("chỗ khác")).unwrap();
+    fs::create_dir(&root).unwrap();
+    let event = map.next(WAIT).unwrap();
+    assert!(matches!(&event, SpaceEvent::Failed { error } if error.code == ErrorCode::NotFound), "{event:?}");
+}
+
+#[test]
+fn changed_carries_the_unreadable_count() {
+    let (_d, root) = sample();
+    write(root.join(r"kín\bí mật"), 100);
+    let denied = common::Denied::new(root.join("kín"));
+    let map = scanned(&root);
+    write(root.join("4.bin"), 1);
+    let event = map.next(WAIT).unwrap();
+    let one = matches!(event, SpaceEvent::Changed { unreadable: 1, bytes: 1008, .. });
+    drop(denied);
+    assert!(one, "{event:?}");
+    let event = map.next(WAIT).unwrap();
+    assert!(matches!(event, SpaceEvent::Changed { unreadable: 0, bytes: 1108, .. }), "{event:?}");
 }
