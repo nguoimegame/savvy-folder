@@ -1,3 +1,6 @@
+// Mỗi file test chỉ dùng một phần các hàm này.
+#![allow(dead_code)]
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 

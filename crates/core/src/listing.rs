@@ -298,7 +298,7 @@ impl Listing {
 
 /// Đổi "/" thành "\" vì shell của Windows chỉ nhận dấu sau. "C:" nghĩa là thư mục
 /// hiện hành của ổ C, người dùng thì muốn gốc ổ.
-fn normalize(dir: &Path) -> PathBuf {
+pub(crate) fn normalize(dir: &Path) -> PathBuf {
     let wide: Vec<u16> = dir
         .as_os_str()
         .encode_wide()
