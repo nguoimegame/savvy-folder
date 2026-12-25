@@ -36,7 +36,7 @@ button:disabled { cursor: default; opacity: 0.4; }
 .address, .filter { height: 34px; display: flex; align-items: center; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
 .address { flex: 1; overflow: hidden; margin: 0 4px; padding: 0 4px; }
 .address.editing:focus-within, .filter:focus-within { outline: 2px solid var(--acc); outline-offset: -1px; }
-.crumb { display: flex; align-items: center; flex: 0 1 auto; min-width: 0; color: var(--mute); }
+.crumb { display: flex; align-items: center; flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--mute); }
 .crumb:last-of-type { flex-shrink: 0.15; color: var(--ink); font-weight: 600; }
 .crumb button { min-width: 0; height: 26px; padding: 0 8px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crumb button:hover { background: var(--hover); }
@@ -50,7 +50,7 @@ button:disabled { cursor: default; opacity: 0.4; }
 .filter > .ic { color: var(--mute); }
 .filter input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; caret-color: var(--acc); }
 .filter input::placeholder { color: var(--mute); }
-.search { position: relative; flex-basis: 380px; padding-right: 4px; }
+.search { position: relative; flex-basis: 320px; padding-right: 4px; }
 .search-close { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 6px; }
 .search-close:hover { background: var(--hover); }
 .search [role="alert"] { position: absolute; top: 100%; left: -1px; right: -1px; z-index: 1; margin: 4px 0 0; padding: 6px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 12px var(--shadow); color: var(--vid); }
@@ -160,7 +160,8 @@ footer { padding: 8px 16px; background: var(--panel); border-top: 1px solid var(
   .cols { grid-template-columns: minmax(0, 1fr) 88px; }
   .cols.found { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 88px; }
   .filter { flex-basis: 130px; }
-  .search { flex-basis: 260px; }
+  .search { flex-basis: 240px; }
+  .bar:has(.search) .crumb:not(:last-of-type) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; }
