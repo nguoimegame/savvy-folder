@@ -217,3 +217,58 @@ fn request_and_map_use_camel_case() {
     assert!(json["focus"]["modifiedMs"].is_i64(), "{json}");
     assert_eq!(json["tiles"][0]["kind"], "folder");
 }
+
+fn overlaps(a: &Tile, b: &Tile) -> bool {
+    let across = (a.x + a.w).min(b.x + b.w) - a.x.max(b.x);
+    let down = (a.y + a.h).min(b.y + b.h) - a.y.max(b.y);
+    across > 0.01 && down > 0.01
+}
+
+#[test]
+fn unreadable_folder_keeps_a_tile_without_counting() {
+    let d = tempdir().unwrap();
+    write(d.path().join("big.bin"), 1 << 20);
+    write(d.path().join(r"kin\bi-mat"), 100);
+    let _denied = common::Denied::new(d.path().join("kin"));
+    let space = scan(d.path());
+
+    let map = space.tiles(&request(800.0, 600.0)).unwrap();
+    assert_eq!((map.focus.size, map.focus.files), (1 << 20, 1));
+    let kin = named(&map, "kin").expect("thư mục không đọc được phải có ô");
+    assert_eq!((kin.kind, kin.size, kin.files, kin.unreadable), (TileKind::Folder, 0, 0, true));
+    assert!(kin.w >= 12.0 && kin.h >= 12.0, "quá nhỏ để thấy: {kin:?}");
+    assert!(kin.w * kin.h < 800.0 * 600.0 * 0.03, "quá to: {kin:?}");
+    let big = named(&map, "big.bin").unwrap();
+    assert!(!overlaps(kin, big), "{kin:?} chồng {big:?}");
+    assert_eq!(map.tiles.len(), 2);
+    assert_nested(&space, &map, 800.0, 600.0);
+
+    // Đang lọc thì không có ô này.
+    for filter in ["*", "*.bin", ">0b"] {
+        let map = space.tiles(&TileRequest { filter: filter.into(), ..request(800.0, 600.0) }).unwrap();
+        assert!(named(&map, "kin").is_none(), "{filter}: {:?}", map.tiles);
+    }
+}
+
+#[test]
+fn folder_of_only_unreadable_folders_still_shows_them() {
+    let d = tempdir().unwrap();
+    fs::create_dir_all(d.path().join(r"p\kin")).unwrap();
+    fs::create_dir_all(d.path().join("rong")).unwrap();
+    let _denied = common::Denied::new(d.path().join(r"p\kin"));
+    let space = scan(d.path());
+
+    let map = space.tiles(&request(800.0, 600.0)).unwrap();
+    let names: Vec<&str> = map.tiles.iter().map(|t| t.name.as_str()).collect();
+    assert_eq!(names, ["p", "kin"]);
+    assert_eq!((map.tiles[0].size, map.tiles[0].unreadable), (0, false));
+    assert_eq!((map.tiles[1].size, map.tiles[1].unreadable), (0, true));
+    assert_eq!(map.focus.size, 0);
+    assert_nested(&space, &map, 800.0, 600.0);
+
+    let focus = space.find(&d.path().join("p")).unwrap();
+    let inside = space.tiles(&TileRequest { focus, ..request(800.0, 600.0) }).unwrap();
+    assert_eq!(inside.tiles.len(), 1);
+    let kin = &inside.tiles[0];
+    assert_eq!((kin.name.as_str(), kin.w, kin.h), ("kin", 800.0, 600.0));
+}

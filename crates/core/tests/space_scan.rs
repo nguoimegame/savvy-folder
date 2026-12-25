@@ -150,32 +150,11 @@ fn counts_odd_and_long_names() {
     assert_eq!(inside.find(&d.path().join(r"tail.\f.bin")), inside.find(&tail.join("f.bin")));
 }
 
-/// Cấm liệt kê thư mục đối với mọi người; gỡ lại khi ra khỏi phạm vi để xóa được thư mục tạm.
-struct Denied(PathBuf);
-
-impl Denied {
-    fn new(dir: PathBuf) -> Self {
-        icacls(&dir, &["/deny", "*S-1-1-0:(RD)"]);
-        Self(dir)
-    }
-}
-
-impl Drop for Denied {
-    fn drop(&mut self) {
-        icacls(&self.0, &["/remove:d", "*S-1-1-0"]);
-    }
-}
-
-fn icacls(dir: &Path, args: &[&str]) {
-    let done = std::process::Command::new("icacls").arg(dir).args(args).output().unwrap();
-    assert!(done.status.success(), "icacls lỗi: {done:?}");
-}
-
 #[test]
 fn unreadable_folder_is_marked_and_skipped() {
     let d = sample();
     write(d.path().join(r"kin\bi-mat"), 100);
-    let _denied = Denied::new(d.path().join("kin"));
+    let _denied = common::Denied::new(d.path().join("kin"));
     let (space, event) = scan(d.path());
     let SpaceEvent::Done { bytes, unreadable, .. } = event else { panic!("{event:?}") };
     assert_eq!((bytes, unreadable), (1507, 1));

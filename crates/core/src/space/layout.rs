@@ -22,6 +22,11 @@ const LABEL_FROM: (f32, f32) = (60.0, 40.0);
 const PAD: f32 = 2.0;
 /// Mục có ô nhỏ hơn chừng này px² thì gộp lại.
 const MIN_AREA: f64 = 36.0;
+/// Phần diện tích của thư mục cha dành cho mỗi thư mục đọc không được mà không tính được gì.
+/// Chỉ để hiện: dung lượng của ô vẫn là 0.
+const HIDDEN_SHARE: f64 = 1.0 / 200.0;
+/// Cạnh nhỏ nhất của ô ấy khi khung cha còn chỗ, đủ để thấy gạch chéo.
+const HIDDEN_SIDE: f32 = 12.0;
 const MAX_TILES: usize = 4_000;
 const MAX_DEPTH: u8 = 8;
 
@@ -200,6 +205,29 @@ fn filtered(tree: &Tree, focus: u32, filter: &Filter) -> Vec<(u64, u32)> {
     sums
 }
 
+/// Thư mục này, hoặc thư mục nào bên dưới nó, đọc không được.
+fn holds_unreadable(tree: &Tree, id: u32) -> bool {
+    let flags = |id| tree.node(id).map_or(0, |n| n.flags);
+    let mut stack = vec![id];
+    while let Some(at) = stack.pop() {
+        if flags(at) & UNREADABLE != 0 {
+            return true;
+        }
+        stack.extend(tree.children(at).filter(|&c| flags(c) & DIR != 0));
+    }
+    false
+}
+
+/// Cắt từ cạnh dài của `area` một dải rộng `thick`; trả về (phần còn lại, dải).
+fn split_off(area: Rect, thick: f32) -> (Rect, Rect) {
+    let Rect { x, y, w, h } = area;
+    if w >= h {
+        (Rect { w: w - thick, ..area }, Rect { x: x + w - thick, y, w: thick, h })
+    } else {
+        (Rect { h: h - thick, ..area }, Rect { x, y: y + h - thick, w, h: thick })
+    }
+}
+
 /// Một phần của thư mục được chia ô.
 enum Part {
     Node(u32),
@@ -233,13 +261,24 @@ impl Layout<'_> {
         if area.area() < MIN_AREA {
             return;
         }
-        // Mục 0 byte không có diện tích nên không có ô.
-        let mut items: Vec<(u64, u32)> = self
-            .tree
-            .children(folder)
-            .filter_map(|id| Some((self.totals(id).0, id)).filter(|&(size, _)| size > 0))
-            .collect();
+        // Mục 0 byte không có diện tích nên không có ô, trừ thư mục đọc không được (hoặc chứa
+        // thư mục như thế) khi không lọc: người dùng cần biết có phần chưa tính được.
+        let (mut items, mut hidden) = (Vec::new(), Vec::new());
+        for id in self.tree.children(folder) {
+            let size = self.totals(id).0;
+            if size > 0 {
+                items.push((size, id));
+            } else if self.sums.is_none()
+                && self.tree.node(id).is_some_and(|n| n.flags & DIR != 0)
+                && holds_unreadable(self.tree, id)
+            {
+                hidden.push(id);
+            }
+        }
         let total = items.iter().map(|&(size, _)| size).sum::<u64>() + free;
+        // Chúng được chia chỗ trước, để không bị gộp hay bị giới hạn số ô cắt mất.
+        let extra = usize::from(free > 0);
+        let (area, overflow) = self.fill_hidden(folder, hidden, area, depth, (items.len() + extra).min(extra + 2));
         if total == 0 {
             return;
         }
@@ -257,7 +296,6 @@ impl Layout<'_> {
         let larger_first = |a: &(u64, u32), b: &(u64, u32)| b.0.cmp(&a.0).then(a.1.cmp(&b.1));
         // Không đủ chỗ thì giữ các mục to nhất, chừa một ô cho phần gộp.
         let room = MAX_TILES - self.tiles.len();
-        let extra = usize::from(free > 0);
         if items.len() + extra + usize::from(rest_count > 0) > room {
             if room < extra + 2 {
                 return;
@@ -270,6 +308,10 @@ impl Layout<'_> {
             }
         }
         items.sort_unstable_by(larger_first);
+        // Thư mục ẩn không đủ chỗ thì tính vào số mục gộp, nếu có ô gộp.
+        if rest_size > 0 {
+            rest_count += overflow;
+        }
 
         let mut parts: Vec<(u64, Part)> = items.into_iter().map(|(size, id)| (size, Part::Node(id))).collect();
         for (size, part) in [(rest_size, Part::Rest(rest_count)), (free, Part::Free)] {
@@ -282,6 +324,37 @@ impl Layout<'_> {
         for (rect, (size, part)) in squarify(&sizes, area).into_iter().zip(parts) {
             self.push(folder, rect, depth, size, part);
         }
+    }
+
+    /// Đặt ô cho các thư mục không tính được gì vào một dải ở cạnh `area`, hoặc cả `area` khi
+    /// không còn mục nào khác (`others` = 0). `others` là số ô phải chừa cho phần còn lại.
+    /// Trả về phần khung còn lại và số thư mục không đủ chỗ.
+    fn fill_hidden(&mut self, folder: u32, mut ids: Vec<u32>, area: Rect, depth: u8, others: usize) -> (Rect, u64) {
+        if ids.is_empty() {
+            return (area, 0);
+        }
+        let cap = if others > 0 { area.area() / 2.0 } else { area.area() };
+        let smallest = f64::from(HIDDEN_SIDE * HIDDEN_SIDE);
+        let fit = ((cap / smallest) as usize).max(1);
+        let shown = ids.len().min(fit).min((MAX_TILES - self.tiles.len()).saturating_sub(others));
+        let overflow = (ids.len() - shown) as u64;
+        if shown == 0 {
+            return (area, overflow);
+        }
+        ids.sort_unstable();
+        ids.truncate(shown);
+        let (rest, band) = if others > 0 {
+            let long = area.w.max(area.h);
+            let want = (area.area() * HIDDEN_SHARE).max(smallest) * shown as f64;
+            let thick = (want.min(cap) / f64::from(area.w.min(area.h))) as f32;
+            split_off(area, thick.max(HIDDEN_SIDE).min(long / 2.0))
+        } else {
+            (Rect { w: 0.0, h: 0.0, ..area }, area)
+        };
+        for (rect, id) in squarify(&vec![1; shown], band).into_iter().zip(ids) {
+            self.push(folder, rect, depth, 0, Part::Node(id));
+        }
+        (rest, overflow)
     }
 
     fn push(&mut self, folder: u32, rect: Rect, depth: u8, size: u64, part: Part) {
@@ -477,6 +550,62 @@ mod tests {
         assert!(tiles[0].unreadable && !tiles[1].unreadable, "{tiles:?}");
     }
 
+    /// Thêm một thư mục đọc không được, không có gì bên trong.
+    fn denied(tree: &mut Tree, parent: u32, name: &str) -> u32 {
+        let id = tree.add(parent, &wide(name), DIR, 0, 0);
+        tree.mark(id, UNREADABLE);
+        id
+    }
+
+    #[test]
+    fn unreadable_folder_is_not_merged_into_rest() {
+        let mut tree = Tree::new(&wide("x"));
+        tree.add(ROOT, &wide("big"), 0, 1 << 20, 0);
+        for _ in 0..5000 {
+            tree.add(ROOT, &wide("s"), 0, 1, 0);
+        }
+        denied(&mut tree, ROOT, "kin");
+        // Khung nhỏ: 1/200 của nó chỉ đủ một ô 6x6, nên ô phải được nới cho dễ thấy.
+        for (width, height) in [(800.0, 600.0), (100.0, 80.0)] {
+            let (focus, tiles) = map(&tree, &request(width, height), &Filter::default(), None).unwrap();
+            assert_eq!((focus.size, focus.files), ((1 << 20) + 5000, 5001));
+            let kin = tiles.iter().find(|t| t.name == "kin").unwrap();
+            assert!(kin.w >= 12.0 && kin.h >= 12.0, "{kin:?}");
+            let rest = tiles.iter().find(|t| t.kind == TileKind::Rest).unwrap();
+            assert_eq!((rest.files, rest.size), (5000, 5000));
+        }
+    }
+
+    #[test]
+    fn unreadable_folder_keeps_its_slot_under_the_tile_cap() {
+        let mut tree = Tree::new(&wide("x"));
+        denied(&mut tree, ROOT, "kin");
+        for _ in 0..20_000 {
+            tree.add(ROOT, &wide("f"), 0, 10, 0);
+        }
+        let (_, tiles) = map(&tree, &request(4000.0, 3000.0), &Filter::default(), None).unwrap();
+        assert_eq!(tiles.len(), MAX_TILES);
+        assert_eq!(tiles.iter().filter(|t| t.name == "kin").count(), 1);
+    }
+
+    #[test]
+    fn many_unreadable_folders_share_the_room_there_is() {
+        let mut tree = Tree::new(&wide("x"));
+        tree.add(ROOT, &wide("f"), 0, 1000, 0);
+        for i in 0..500 {
+            denied(&mut tree, ROOT, &format!("kin {i}"));
+        }
+        let (_, tiles) = map(&tree, &request(100.0, 80.0), &Filter::default(), None).unwrap();
+        let hidden = tiles.iter().filter(|t| t.unreadable).count();
+        // Dải dành cho chúng nhiều nhất là nửa khung.
+        assert!((1..=27).contains(&hidden), "{hidden}");
+        let file = tiles.iter().find(|t| t.name == "f").unwrap();
+        assert!(file.w * file.h >= 3999.0, "{file:?}");
+        for t in &tiles {
+            assert!(t.x >= -0.01 && t.y >= -0.01 && t.x + t.w <= 100.01 && t.y + t.h <= 80.01, "{t:?}");
+        }
+    }
+
     /// cargo test -p sfe-core --release --lib layout -- --ignored --nocapture
     #[test]
     #[ignore = "đo thời gian; chạy với --release"]
@@ -492,6 +621,15 @@ mod tests {
                 tree.add(dir, &wide(&format!("Ảnh {i}.jpg")), 0, 1 + i * i * 911, 0);
             }
         }
+        // Như OneDrive chỉ có trên đám mây: toàn 0 byte, phải duyệt hết để tìm thư mục không đọc được.
+        let cloud = tree.add(ROOT, &wide("đám mây"), DIR, 0, 0);
+        for d in 0..500 {
+            let dir = tree.add(cloud, &wide(&format!("{d}")), DIR, 0, 0);
+            for i in 0..100 {
+                tree.add(dir, &wide(&format!("{i}")), 0, 0, 0);
+            }
+        }
+        denied(&mut tree, cloud, "kin");
         for filter in ["", "*.docx", "bao cao;>1kb"] {
             let parsed = Filter::parse(filter, 0).unwrap();
             let mut times: Vec<Duration> = Vec::new();

@@ -15,3 +15,24 @@ pub fn junction(link: &Path, target: &Path) {
 pub fn ai(roots: &[&Path]) -> Caller {
     Caller::Ai(AiSettings { enabled: true, roots: roots.iter().map(|r| PathBuf::from(r)).collect() })
 }
+
+/// Cấm liệt kê thư mục đối với mọi người; gỡ lại khi ra khỏi phạm vi để xóa được thư mục tạm.
+pub struct Denied(PathBuf);
+
+impl Denied {
+    pub fn new(dir: PathBuf) -> Self {
+        icacls(&dir, &["/deny", "*S-1-1-0:(RD)"]);
+        Self(dir)
+    }
+}
+
+impl Drop for Denied {
+    fn drop(&mut self) {
+        icacls(&self.0, &["/remove:d", "*S-1-1-0"]);
+    }
+}
+
+fn icacls(dir: &Path, args: &[&str]) {
+    let done = std::process::Command::new("icacls").arg(dir).args(args).output().unwrap();
+    assert!(done.status.success(), "icacls lỗi: {done:?}");
+}
