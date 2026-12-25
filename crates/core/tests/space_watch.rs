@@ -368,27 +368,13 @@ fn refresh_reads_the_folder_again() {
     assert!(map.next(QUIET).is_err(), "không có gì đổi thì không phát sự kiện");
 }
 
-/// Đường dẫn gốc cũng có thể mang tên ngắn, như thư mục tạm `RUNNER~1` trên máy CI.
-#[test]
-fn changes_made_through_a_short_name_are_found_under_a_short_root() {
-    let (d, root) = sample();
-    let long_root = d.path().join("gốc có tên rất dài");
-    fs::rename(&root, &long_root).unwrap();
-    let dir = long_root.join(r"a\thư mục có tên dài");
-    write(dir.join("1.bin"), 1);
-    let short_of = |path: &Path| {
-        let quoted = format!("for %I in (\"{}\") do @echo %~snxI", path.display());
-        let out = std::process::Command::new("cmd").arg("/c").raw_arg(quoted).output().unwrap();
-        String::from_utf8_lossy(&out.stdout).trim().to_owned()
-    };
-    let (short_root, short_dir) = (short_of(&long_root), short_of(&dir));
-    if ![&short_root, &short_dir].iter().all(|s| s.is_ascii() && s.contains('~')) {
-        return; // Ổ này không tạo tên ngắn.
-    }
-    let root = d.path().join(short_root);
-    let map = scanned(&root);
-    write(root.join("a").join(short_dir).join("2.bin"), 10);
-    assert!(map.changed_to(1018, 4).contains(&map.id(&root.join(r"a\thư mục có tên dài"))));
+/// Tên ngắn kiểu `PROGRA~1` của một thư mục; `None` nếu ổ này không tạo tên ngắn.
+fn short_name(dir: &Path) -> Option<String> {
+    let quoted = format!("for %I in (\"{}\") do @echo %~snxI", dir.display());
+    let out = std::process::Command::new("cmd").arg("/c").raw_arg(quoted).output().unwrap();
+    let short = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+    println!("tên ngắn: {short}");
+    (short.is_ascii() && short.contains('~')).then_some(short)
 }
 
 #[test]
@@ -396,16 +382,24 @@ fn changes_made_through_a_short_name_are_found() {
     let (_d, root) = sample();
     let dir = root.join(r"a\thư mục có tên dài");
     write(dir.join("1.bin"), 1);
-    let quoted = format!("for %I in (\"{}\") do @echo %~snxI", dir.display());
-    let out = std::process::Command::new("cmd").arg("/c").raw_arg(quoted).output().unwrap();
-    let short = String::from_utf8_lossy(&out.stdout).trim().to_owned();
-    println!("tên ngắn: {short}");
-    if !short.is_ascii() || !short.contains('~') {
-        return; // Ổ này không tạo tên ngắn.
-    }
+    let Some(short) = short_name(&dir) else { return };
     let map = scanned(&root);
     write(root.join("a").join(short).join("2.bin"), 10);
     assert!(map.changed_to(1018, 4).contains(&map.id(&dir)));
+}
+
+#[test]
+fn short_names_are_found_when_the_root_was_opened_by_its_short_name() {
+    let d = tempdir().unwrap();
+    let long = d.path().join("gốc có tên dài");
+    write(long.join(r"a\thư mục có tên dài\1.bin"), 1);
+    let Some(short_root) = short_name(&long) else { return };
+    let root = d.path().join(short_root);
+    let dir = root.join(r"a\thư mục có tên dài");
+    let Some(short) = short_name(&dir) else { return };
+    let map = scanned(&root);
+    write(root.join("a").join(short).join("2.bin"), 10);
+    assert!(map.changed_to(11, 2).contains(&map.id(&dir)));
 }
 
 #[test]

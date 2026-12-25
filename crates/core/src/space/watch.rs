@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::ffi::{OsString, c_void};
 use std::fs::{File, OpenOptions};
 use std::io;
-use std::os::windows::ffi::OsStringExt;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::{Path, PathBuf};
@@ -522,14 +522,14 @@ impl Space {
         if whole || !folder.contains(&u16::from(b'~')) {
             return at;
         }
-        self.spelled_out(folder).and_then(|path| self.find(&path)).unwrap_or(at)
-    }
-
-    /// Đường dẫn của `folder` với mọi tên ngắn dưới gốc viết đầy đủ, vẫn bắt đầu bằng gốc như nó
-    /// được mở. Gốc cũng có thể mang tên ngắn, nên mở rộng cả hai rồi mới cắt phần gốc.
-    fn spelled_out(&self, folder: &[u16]) -> Option<PathBuf> {
-        let full = long(&self.root.join(OsString::from_wide(folder)))?;
-        Some(self.root.join(full.strip_prefix(long(&self.root)?).ok()?))
+        let Some(full) = long(&self.root.join(OsString::from_wide(folder))) else { return at };
+        let long: Vec<u16> = full.as_os_str().encode_wide().collect();
+        // Gốc cũng có thể được mở bằng tên ngắn, nên chỉ lấy phần dưới gốc: số cấp không đổi.
+        let is_sep = |c: &u16| *c == u16::from(b'\\');
+        let depth = folder.split(is_sep).filter(|name| !name.is_empty()).count();
+        let names: Vec<&[u16]> = long.split(is_sep).filter(|name| !name.is_empty()).collect();
+        let below = &names[names.len().saturating_sub(depth)..];
+        self.descend(&below.join(&u16::from(b'\\'))).0
     }
 
     /// Đi theo `folder` từ gốc, chừng nào còn gặp thư mục; `true` nếu đi được hết.
