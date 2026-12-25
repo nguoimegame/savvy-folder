@@ -63,12 +63,20 @@ pub(crate) struct Tree {
     removed: usize,
     /// Độ dài thật của các file `CLOUD`; trong nút thì chúng là 0. Để riêng vì thường có rất ít.
     cloud_sizes: HashMap<u32, u64>,
+    /// Số thư mục đọc không được, hoặc đọc dở, còn trong cây.
+    unreadable: u32,
 }
 
 impl Tree {
     /// Cây chỉ có thư mục gốc.
     pub(crate) fn new(root_name: &[u16]) -> Self {
-        let mut tree = Self { nodes: Vec::new(), names: Vec::new(), removed: 0, cloud_sizes: HashMap::new() };
+        let mut tree = Self {
+            nodes: Vec::new(),
+            names: Vec::new(),
+            removed: 0,
+            cloud_sizes: HashMap::new(),
+            unreadable: 0,
+        };
         tree.push(NONE, root_name, DIR, 0);
         tree
     }
@@ -154,10 +162,9 @@ impl Tree {
     }
 
     /// Gỡ các con này của `parent` cùng mọi thứ bên dưới, trừ chúng khỏi mọi cấp trên.
-    /// Trả về số thư mục không đọc được trong phần bị gỡ.
-    pub(crate) fn remove(&mut self, parent: u32, gone: &HashSet<u32>) -> u32 {
+    pub(crate) fn remove(&mut self, parent: u32, gone: &HashSet<u32>) {
         if gone.is_empty() {
-            return 0;
+            return;
         }
         let kept: Vec<u32> = self.all_children(parent).filter(|id| !gone.contains(id)).collect();
         let mut next = NONE;
@@ -178,7 +185,7 @@ impl Tree {
             node.files -= files;
             at = node.parent;
         }
-        self.discard(gone.iter().copied().collect())
+        self.discard(gone.iter().copied().collect());
     }
 
     /// Gỡ cả cây, kể cả gốc.
@@ -188,18 +195,16 @@ impl Tree {
         (root.size, root.files) = (0, 0);
     }
 
-    /// Đánh dấu các nút này và mọi nút bên dưới là đã gỡ; trả về số thư mục không đọc được.
-    fn discard(&mut self, mut stack: Vec<u32>) -> u32 {
-        let mut unreadable = 0;
+    /// Đánh dấu các nút này và mọi nút bên dưới là đã gỡ.
+    fn discard(&mut self, mut stack: Vec<u32>) {
         while let Some(id) = stack.pop() {
             stack.extend(self.all_children(id));
             self.cloud_sizes.remove(&id);
             let node = &mut self.nodes[id as usize];
-            unreadable += u32::from(node.flags & UNREADABLE != 0);
+            self.unreadable -= u32::from(node.flags & UNREADABLE != 0);
             node.flags |= REMOVED;
             self.removed += 1;
         }
-        unreadable
     }
 
     /// Số nút đã gỡ mà còn chiếm bộ nhớ.
@@ -222,12 +227,23 @@ impl Tree {
         (root.size, root.files)
     }
 
-    /// Bật hoặc tắt cờ; trả về `true` nếu cờ thật sự đổi.
-    pub(crate) fn mark(&mut self, id: u32, flag: u8, on: bool) -> bool {
+    pub(crate) fn unreadable(&self) -> u32 {
+        self.unreadable
+    }
+
+    /// Ghi nhận thư mục này đọc được hay không; trả về `true` nếu có thay đổi.
+    pub(crate) fn set_unreadable(&mut self, id: u32, on: bool) -> bool {
         let flags = &mut self.nodes[id as usize].flags;
-        let old = *flags;
-        *flags = if on { old | flag } else { old & !flag };
-        *flags != old
+        if (*flags & UNREADABLE != 0) == on {
+            return false;
+        }
+        *flags ^= UNREADABLE;
+        if on {
+            self.unreadable += 1;
+        } else {
+            self.unreadable -= 1;
+        }
+        true
     }
 
     pub(crate) fn set_modified(&mut self, id: u32, modified_ms: i64) {
@@ -355,12 +371,15 @@ mod tests {
         let mut tree = Tree::new(&wide("r"));
         let a = tree.add(ROOT, &wide("a"), DIR, 0, 0);
         let first = tree.add(a, &wide("1"), 0, 1, 0);
-        let b = tree.add(a, &wide("b"), DIR | UNREADABLE, 0, 0);
+        let b = tree.add(a, &wide("b"), DIR, 0, 0);
+        assert!(tree.set_unreadable(b, true) && !tree.set_unreadable(b, true));
         let inner = tree.add(b, &wide("2"), 0, 10, 0);
         let last = tree.add(a, &wide("3"), 0, 100, 0);
         assert_eq!(tree.totals(), (111, 3));
 
-        assert_eq!(tree.remove(a, &HashSet::from([b, last])), 1);
+        assert_eq!(tree.unreadable(), 1);
+        tree.remove(a, &HashSet::from([b, last]));
+        assert_eq!(tree.unreadable(), 0);
         assert_eq!(tree.totals(), (1, 1));
         assert_eq!(tree.children(a).collect::<Vec<_>>(), [first]);
         assert_eq!(tree.removed(), 3);

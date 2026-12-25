@@ -12,7 +12,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
-use super::tree::{CLOUD, DIR, HIDDEN, LINK, ROOT, SpaceRow, Tree, UNREADABLE};
+use super::tree::{CLOUD, DIR, HIDDEN, LINK, ROOT, SpaceRow, Tree};
 use super::watch::Event;
 use crate::error::{ErrorCode, SfeError};
 use crate::listing::{is_cloud_only, normalize};
@@ -28,7 +28,7 @@ pub enum SpaceEvent {
     Progress { version: u64, files: u64, bytes: u64 },
     Done { version: u64, files: u64, bytes: u64, unreadable: u32 },
     Stopped { version: u64, files: u64, bytes: u64 },
-    Changed { version: u64, files: u64, bytes: u64, ids: Vec<u32> },
+    Changed { version: u64, files: u64, bytes: u64, unreadable: u32, ids: Vec<u32> },
     Stale,
     Failed { error: SfeError },
 }
@@ -44,7 +44,6 @@ pub(super) struct State {
     pub(super) tree: Tree,
     /// Tăng mỗi khi cây đổi.
     pub(super) version: u64,
-    pub(super) unreadable: u32,
     pub(super) phase: Phase,
     /// Đã phát `Stale`.
     pub(super) stale: bool,
@@ -60,23 +59,12 @@ impl State {
         (self.version, u64::from(files), bytes)
     }
 
-    /// Ghi nhận thư mục này đọc được hay không; trả về `true` nếu có thay đổi.
-    pub(super) fn set_unreadable(&mut self, id: u32, on: bool) -> bool {
-        let changed = self.tree.mark(id, UNREADABLE, on);
-        match (changed, on) {
-            (true, true) => self.unreadable += 1,
-            (true, false) => self.unreadable -= 1,
-            _ => {}
-        }
-        changed
-    }
-
     /// Trạng thái hiện tại dưới dạng một sự kiện.
     pub(super) fn event(&self) -> SpaceEvent {
         let (version, files, bytes) = self.totals();
         match &self.phase {
             Phase::Scanning => SpaceEvent::Progress { version, files, bytes },
-            Phase::Done => SpaceEvent::Done { version, files, bytes, unreadable: self.unreadable },
+            Phase::Done => SpaceEvent::Done { version, files, bytes, unreadable: self.tree.unreadable() },
             Phase::Stopped => SpaceEvent::Stopped { version, files, bytes },
             Phase::Failed(error) => SpaceEvent::Failed { error: error.clone() },
         }
@@ -228,7 +216,6 @@ impl Space {
             state: Mutex::new(State {
                 tree: Tree::new(&name),
                 version: 0,
-                unreadable: 0,
                 phase: Phase::Scanning,
                 stale: false,
                 finished_ms: None,
@@ -327,7 +314,8 @@ impl Space {
         self.lock().finished_ms
     }
 
-    /// Dừng quét, giữ phần đã có. Không làm gì nếu lần quét đã kết thúc.
+    /// Dừng quét, giữ phần đã có. Không làm gì nếu lần quét đã kết thúc. Luồng theo dõi vẫn còn
+    /// để phục vụ `refresh`, cho tới khi gọi `suspend`.
     pub fn stop(&self) {
         self.close();
         self.end(|state| {
@@ -483,7 +471,7 @@ impl Space {
                 }
             }
             if error.is_some() {
-                state.set_unreadable(id, true);
+                state.tree.set_unreadable(id, true);
             }
             state.version += 1;
             let due = state.progressed.is_none_or(|at| at.elapsed() >= PROGRESS_EVERY);
@@ -675,5 +663,81 @@ mod tests {
         assert!(matches!(rx.recv_timeout(WAIT).unwrap(), SpaceEvent::Stale));
         space.suspend();
         assert_eq!(Arc::strong_count(&space), 1);
+    }
+
+    fn write(path: PathBuf, len: usize) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, vec![0u8; len]).unwrap();
+    }
+
+    #[test]
+    fn a_folder_swapped_during_the_scan_is_read_again() {
+        let d = tempfile::tempdir().unwrap();
+        write(d.path().join(r"app\old.bin"), 1000);
+        write(d.path().join(r"app.new\new.bin"), 5);
+        let (space, rx) = watched(d.path());
+        for id in space.read(ROOT) {
+            space.read(id);
+        }
+        std::fs::rename(d.path().join("app"), d.path().join("app.bak")).unwrap();
+        std::fs::rename(d.path().join("app.new"), d.path().join("app")).unwrap();
+        space.finish();
+        let last = loop {
+            match rx.recv_timeout(WAIT).unwrap() {
+                SpaceEvent::Changed { files, bytes, .. } => break (bytes, files),
+                SpaceEvent::Progress { .. } | SpaceEvent::Done { .. } => {}
+                event => panic!("{event:?}"),
+            }
+        };
+        assert_eq!(last, (1005, 2));
+        assert!(space.find(&d.path().join(r"app\new.bin")).is_some());
+        space.suspend();
+    }
+
+    #[test]
+    fn a_stopped_map_still_drops_deleted_items() {
+        let d = tempfile::tempdir().unwrap();
+        write(d.path().join(r"to\f.bin"), 1000);
+        write(d.path().join(r"chưa đọc\f.bin"), 50);
+        write(d.path().join("g.bin"), 5);
+        let (space, rx) = watched(d.path());
+        space.read(ROOT);
+        let (big, unread) = (space.find(&d.path().join("to")).unwrap(), space.find(&d.path().join("chưa đọc")).unwrap());
+        space.read(big);
+        space.stop();
+        while !matches!(rx.recv_timeout(WAIT).unwrap(), SpaceEvent::Stopped { bytes: 1005, .. }) {}
+
+        std::fs::remove_dir_all(d.path().join("to")).unwrap();
+        write(d.path().join("g.bin"), 6);
+        write(d.path().join("mới.bin"), 1);
+        assert!(rx.recv_timeout(Duration::from_secs(1)).is_err(), "đã dừng thì không tự cập nhật");
+        space.refresh(big);
+        let event = rx.recv_timeout(WAIT).unwrap();
+        assert!(matches!(event, SpaceEvent::Changed { bytes: 6, files: 1, .. }), "{event:?}");
+        assert!(space.row(big).is_none());
+
+        // Người dùng đã bấm Dừng: không quét tiếp thư mục chưa đọc.
+        space.refresh(unread);
+        assert!(rx.recv_timeout(Duration::from_secs(1)).is_err());
+        assert_eq!(space.row(unread).unwrap().size, 0);
+        space.suspend();
+        assert_eq!(Arc::strong_count(&space), 1);
+    }
+
+    #[test]
+    fn an_interrupted_refresh_is_kept_for_later() {
+        let d = tempfile::tempdir().unwrap();
+        write(d.path().join("f"), 1);
+        // Không có luồng theo dõi: test tự gọi phần việc của nó.
+        let space = Space::new(d.path(), Box::new(|_| {}));
+        space.finish();
+        space.refresh(ROOT);
+        space.halt.store(true, Atomic::Relaxed);
+        assert!(!space.catch_up(Default::default()));
+        assert_eq!(*lock(&space.requests), [ROOT]);
+        space.halt.store(false, Atomic::Relaxed);
+        assert!(space.catch_up(Default::default()));
+        assert!(lock(&space.requests).is_empty());
+        assert_eq!(space.row(ROOT).unwrap().size, 1);
     }
 }
