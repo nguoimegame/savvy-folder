@@ -1,0 +1,25 @@
+{
+  "id": "dark",
+  "name": "Tối",
+  "appearance": "dark",
+  "tokens": {
+    "bg": "#121617",
+    "panel": "#181d1e",
+    "surface": "#1e2425",
+    "ink": "#e8eceb",
+    "mute": "#a3aeb0",
+    "line": "#313a3b",
+    "hover": "#283031",
+    "sel": "#1f4337",
+    "acc": "#67cfab",
+    "onacc": "#0c1f18",
+    "folder": "#e3ae4c",
+    "doc": "#7fb0f2",
+    "img": "#cb9be4",
+    "vid": "#f09078",
+    "sheet": "#7cc992",
+    "app": "#a3aeb0",
+    "mark": "#5d4a12",
+    "shadow": "#00000080"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "light",
+  "name": "Sáng",
+  "appearance": "light",
+  "tokens": {
+    "bg": "#eef1f0",
+    "panel": "#f7f9f8",
+    "surface": "#ffffff",
+    "ink": "#1a2023",
+    "mute": "#56616a",
+    "line": "#dbe1df",
+    "hover": "#eaefed",
+    "sel": "#d8ece4",
+    "acc": "#0f6b54",
+    "onacc": "#ffffff",
+    "folder": "#d99a2b",
+    "doc": "#2f66b5",
+    "img": "#8a4fa8",
+    "vid": "#b8472f",
+    "sheet": "#2c7a45",
+    "app": "#5f6b73",
+    "mark": "#fbe6a8",
+    "shadow": "#14201c2e"
+  }
+}

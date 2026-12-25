@@ -25,6 +25,17 @@ export interface SfeError {
   code: string;
   message: string;
 }
+export interface Theme {
+  id: string;
+  name: string;
+  appearance: "light" | "dark";
+  tokens: Record<string, string>;
+}
+export interface ThemeList {
+  selected: string;
+  themes: Theme[];
+  problems: { file: string; issues: { path: string; message: string }[] }[];
+}
 export type ListEvent =
   | { type: "progress" | "done"; version: number; total: number }
   | { type: "failed"; error: SfeError };
@@ -38,6 +49,8 @@ export interface Ipc {
   showContextMenu(session: number, ids: number[]): Promise<"invoked" | "cancelled">;
   startDrag(session: number, ids: number[]): Promise<"dropped" | "cancelled">;
   closeDir(session: number): Promise<void>;
+  themes(): Promise<ThemeList>;
+  setTheme(id: string): Promise<void>;
 }
 
 export const tauriIpc: Ipc = {
@@ -53,4 +66,6 @@ export const tauriIpc: Ipc = {
   showContextMenu: (session, ids) => invoke("show_context_menu", { session, ids }),
   startDrag: (session, ids) => invoke("start_drag", { session, ids }),
   closeDir: (session) => invoke("close_dir", { session }),
+  themes: () => invoke("themes"),
+  setTheme: (id) => invoke("set_theme", { id }),
 };

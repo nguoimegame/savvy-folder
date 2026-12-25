@@ -3,6 +3,7 @@ import "./app.css";
 import type { Ipc, Row, SfeError, SortKey, View } from "./ipc";
 import { FileTable } from "./listing/FileTable";
 import { useListing } from "./listing/useListing";
+import { ThemePicker } from "./theme/ThemePicker";
 
 export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
   const [path, setPath] = useState(initialPath);
@@ -49,6 +50,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
         }}
       >
         <input aria-label="Đường dẫn" value={draft} onChange={(e) => setDraft(e.target.value)} spellCheck={false} />
+        <ThemePicker ipc={ipc} />
       </form>
       <main>
         {listing.error ? (

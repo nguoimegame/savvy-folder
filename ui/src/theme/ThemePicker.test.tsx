@@ -1,0 +1,68 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import type { Theme, ThemeList } from "../ipc";
+import { fakeIpc } from "../listing/fakeIpc";
+import { ThemePicker } from "./ThemePicker";
+
+const theme = (id: string, name: string, appearance: Theme["appearance"], bg: string): Theme => ({ id, name, appearance, tokens: { bg } });
+const light = theme("light", "Sáng", "light", "#ffffff");
+const dark = theme("dark", "Tối", "dark", "#000000");
+
+function ipcWith(list: Partial<ThemeList>) {
+  const ipc = fakeIpc([]);
+  const state: ThemeList = { selected: "system", themes: [light, dark], problems: [], ...list };
+  ipc.themes = async () => structuredClone(state);
+  return Object.assign(ipc, { state, setTheme: vi.fn(async (id: string) => void (state.selected = id)) });
+}
+const bg = () => document.documentElement.style.getPropertyValue("--bg");
+const picker = () => screen.findByRole<HTMLSelectElement>("combobox", { name: "Giao diện" });
+const realMatchMedia = window.matchMedia;
+
+afterEach(() => {
+  window.matchMedia = realMatchMedia;
+  document.documentElement.removeAttribute("style");
+});
+
+it("liệt kê Theo Windows, từng theme và lý do theme lỗi", async () => {
+  const problems = [{ file: "C:\\themes\\hong.json", issues: [{ path: "tokens.ink", message: "Thiếu màu này." }] }];
+  render(<ThemePicker ipc={ipcWith({ problems })} />);
+  const select = await picker();
+  await waitFor(() => expect([...select.options].map((o) => o.textContent)).toEqual(["Theo Windows", "Sáng", "Tối"]));
+  expect(screen.getByText("1 theme lỗi")).toBeTruthy();
+  expect(screen.getByText(/hong\.json.*tokens\.ink.*Thiếu màu này/)).toBeTruthy();
+});
+
+it("Theo Windows chọn theme tối khi Windows đang tối", async () => {
+  window.matchMedia = ((query: string) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  render(<ThemePicker ipc={ipcWith({})} />);
+  await waitFor(() => expect(bg()).toBe("#000000"));
+});
+
+it("chọn theme thì đổi màu ngay và lưu lại", async () => {
+  const ipc = ipcWith({});
+  render(<ThemePicker ipc={ipc} />);
+  await waitFor(() => expect(bg()).toBe("#ffffff"));
+  fireEvent.change(await picker(), { target: { value: "dark" } });
+  await waitFor(() => expect(bg()).toBe("#000000"));
+  expect(ipc.setTheme).toHaveBeenCalledWith("dark");
+});
+
+it("quay lại cửa sổ thì đọc lại file theme", async () => {
+  const ipc = ipcWith({ selected: "light" });
+  render(<ThemePicker ipc={ipc} />);
+  await waitFor(() => expect(bg()).toBe("#ffffff"));
+  ipc.state.themes = [theme("light", "Sáng", "light", "#fafafa"), dark];
+  act(() => void window.dispatchEvent(new Event("focus")));
+  await waitFor(() => expect(bg()).toBe("#fafafa"));
+});
+
+it("theme đang dùng bị lỗi thì giữ màu hiện tại", async () => {
+  const ipc = ipcWith({ selected: "dark" });
+  render(<ThemePicker ipc={ipc} />);
+  await waitFor(() => expect(bg()).toBe("#000000"));
+  ipc.state.themes = [light];
+  ipc.state.problems = [{ file: "C:\\themes\\dark.json", issues: [{ path: "tokens.ink", message: "Thiếu màu này." }] }];
+  act(() => void window.dispatchEvent(new Event("focus")));
+  expect(await screen.findByText("1 theme lỗi")).toBeTruthy();
+  expect(bg()).toBe("#000000");
+});

@@ -5,3 +5,7 @@ import { afterEach } from "vitest";
 Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get: () => 740 });
 Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 1000 });
 afterEach(cleanup);
+
+// jsdom không có matchMedia; test muốn giả Windows ở chế độ tối thì gán đè.
+window.matchMedia ??= (query: string) =>
+  ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList;

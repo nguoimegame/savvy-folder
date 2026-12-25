@@ -4,7 +4,10 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use sfe_core::error::{ErrorCode, SfeError};
+use serde::Serialize;
 use sfe_core::listing::{ListEvent, Listing, Page, View};
+use sfe_core::settings::{data_dir, load_settings, save_settings};
+use sfe_core::theme::{Issue, Theme, load_themes};
 use sfe_shell::{MenuOutcome, ShellHost};
 use tauri::ipc::Channel;
 use tauri::{State, WebviewWindow};
@@ -120,6 +123,42 @@ pub fn start_drag(
     ids: Vec<u32>,
 ) -> Result<&'static str, SfeError> {
     drag_out::start(window, sessions.paths(session, &ids)?)
+}
+
+#[derive(Serialize)]
+pub struct ThemeProblem {
+    file: String,
+    issues: Vec<Issue>,
+}
+
+#[derive(Serialize)]
+pub struct ThemeList {
+    selected: String,
+    themes: Vec<Theme>,
+    problems: Vec<ThemeProblem>,
+}
+
+#[tauri::command(async)]
+pub fn themes() -> ThemeList {
+    let dir = data_dir();
+    let set = load_themes(&dir.join("themes"));
+    ThemeList {
+        selected: load_settings(&dir).theme,
+        themes: set.themes,
+        problems: set
+            .problems
+            .into_iter()
+            .map(|(file, issues)| ThemeProblem { file: file.display().to_string(), issues })
+            .collect(),
+    }
+}
+
+#[tauri::command(async)]
+pub fn set_theme(id: String) -> Result<(), SfeError> {
+    let dir = data_dir();
+    let mut settings = load_settings(&dir);
+    settings.theme = id;
+    save_settings(&dir, &settings)
 }
 
 #[tauri::command]

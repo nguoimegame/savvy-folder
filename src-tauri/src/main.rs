@@ -19,6 +19,8 @@ fn main() {
             commands::show_context_menu,
             commands::start_drag,
             commands::close_dir,
+            commands::themes,
+            commands::set_theme,
         ])
         .run(tauri::generate_context!())
         .expect("không khởi động được ứng dụng");
