@@ -59,6 +59,11 @@ fn main() {
         })
         .manage(Arc::new(ShellHost::new(host_beside(&exe))))
         .manage(commands::Sessions::default())
+        .setup(|app| {
+            let shell = app.state::<Arc<ShellHost>>().inner().clone();
+            std::thread::spawn(move || shell.start());
+            Ok(())
+        })
         .manage(space::Spaces::new(space::KEEP))
         // Hai lệnh này cần số thứ tự ngay ở luồng chính nên tự nhận, xem chú thích ở đó.
         .invoke_handler(move |invoke| match invoke.message.command() {
