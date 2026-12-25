@@ -3,7 +3,13 @@ use std::path::{Path, PathBuf};
 
 use sfe_core::fileop::{Done, FileOp, MoveItem, Report, plan_undo};
 use sfe_shell::{OpRequest, run_op};
-use tempfile::tempdir;
+use sfe_core::path::plain;
+use tempfile::TempDir;
+
+/// Windows báo lại đường dẫn đầy đủ, còn thư mục tạm có thể mang tên ngắn (`RUNNER~1` trên CI).
+fn tempdir() -> std::io::Result<TempDir> {
+    tempfile::tempdir_in(plain(&fs::canonicalize(std::env::temp_dir())?))
+}
 
 fn run_with(ops: Vec<FileOp>, recycle_only: bool) -> Report {
     let exe = PathBuf::from(env!("CARGO_BIN_EXE_sfe-shell-host"));

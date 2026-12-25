@@ -7,7 +7,7 @@ use serde::Serialize;
 use sfe_core::clipboard;
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::fileop::{Done, FileOp, Journal, Report, Undo, free_name, plan_paste, plan_undo};
-use sfe_core::path::plain;
+use sfe_core::path::{long, plain};
 use sfe_shell::{OpRequest, run_op};
 use tauri::{State, WebviewWindow};
 
@@ -101,7 +101,7 @@ fn summarize(report: &Report, verb: Verb, dest: Option<&Path>) -> OpSummary {
     let names = dest.map_or_else(Vec::new, |dest| {
         top.iter()
             .map(|d| result_of(d))
-            .filter(|p| p.parent() == Some(dest))
+            .filter(|p| p.parent().is_some_and(|dir| same_path(dir, dest)))
             .filter_map(|p| Some(p.file_name()?.to_string_lossy().into_owned()))
             .collect()
     });
@@ -122,8 +122,13 @@ fn execute(
     Ok(summary)
 }
 
+/// Cùng một chỗ, kể cả khi một bên viết bằng tên ngắn kiểu `RUNNER~1`.
 fn same_path(a: &Path, b: &Path) -> bool {
-    let key = |p: &Path| plain(p).to_string_lossy().trim_end_matches('\\').to_lowercase();
+    // Mục không còn trên đĩa thì không mở rộng được: so như đang viết.
+    let key = |p: &Path| {
+        let p = long(p).unwrap_or_else(|| p.to_path_buf());
+        plain(&p).to_string_lossy().trim_end_matches('\\').to_lowercase()
+    };
     key(a) == key(b)
 }
 
@@ -541,6 +546,25 @@ mod tests {
             })
             .collect();
         threads.into_iter().for_each(|t| assert_eq!(t.join().unwrap().message, "Đã hoàn tác"));
+    }
+
+    /// Windows báo đường dẫn đầy đủ, còn thư mục đang mở có thể mang tên ngắn (`RUNNER~1`).
+    #[test]
+    fn a_folder_opened_by_its_short_name_still_selects_new_items() {
+        let d = tempfile::tempdir().unwrap();
+        let long = plain(&std::fs::canonicalize(d.path()).unwrap()).join("thư mục có tên dài");
+        std::fs::create_dir(&long).unwrap();
+        let quoted = format!("for %I in (\"{}\") do @echo %~snxI", long.display());
+        let out = std::os::windows::process::CommandExt::raw_arg(std::process::Command::new("cmd").arg("/c"), quoted)
+            .output()
+            .unwrap();
+        let name = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+        if !name.is_ascii() || !name.contains('~') {
+            return; // Ổ này không tạo tên ngắn.
+        }
+        let short = long.with_file_name(name);
+        let done = report(vec![copied(long.join("moi.txt").to_str().unwrap(), false)]);
+        assert_eq!(summarize(&done, Verb::Copy, Some(&short)).names, ["moi.txt"]);
     }
 
     #[test]

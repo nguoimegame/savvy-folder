@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::ffi::{OsString, c_void};
 use std::fs::{File, OpenOptions};
 use std::io;
-use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::os::windows::ffi::OsStringExt;
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::{Path, PathBuf};
@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use super::scan::{Found, Phase, Space, SpaceEvent, list, lock};
 use super::tree::{ATTRIBUTES, DIR, LINK, ROOT, Tree, UNREADABLE};
 use crate::error::{ErrorCode, SfeError};
-use crate::path::exact;
+use crate::path::{exact, long};
 use crate::win::{lower_thread_priority, unix_ms};
 
 #[link(name = "kernel32")]
@@ -37,7 +37,6 @@ unsafe extern "system" {
     fn GetOverlappedResult(file: *mut c_void, overlapped: *mut Overlapped, bytes: *mut u32, wait: i32) -> i32;
     fn CancelIoEx(file: *mut c_void, overlapped: *mut Overlapped) -> i32;
     fn GetFileInformationByHandle(file: *mut c_void, info: *mut [u32; 13]) -> i32;
-    fn GetLongPathNameW(short: *const u16, long: *mut u16, len: u32) -> u32;
 }
 
 const FILE_LIST_DIRECTORY: u32 = 0x1;
@@ -402,17 +401,6 @@ fn missing(root: &Path, home: Option<[u32; 3]>) -> Option<SfeError> {
     }
 }
 
-/// Dạng đầy đủ của một đường dẫn có tên ngắn kiểu `PROGRA~1`.
-fn long_path(path: &Path) -> Option<Vec<u16>> {
-    let short: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
-    let mut long = vec![0u16; 32_768];
-    let len = unsafe { GetLongPathNameW(short.as_ptr(), long.as_mut_ptr(), long.len() as u32) } as usize;
-    (len > 0 && len < long.len()).then(|| {
-        long.truncate(len);
-        long
-    })
-}
-
 impl Space {
     /// Đọc lại thư mục chứa `id`, và cả `id` nếu nó là thư mục còn tồn tại. Chạy ở luồng theo
     /// dõi, sau khi quét xong; có khác thì phát `Changed`. Gọi khi đang `suspend` thì chờ tới
@@ -534,8 +522,14 @@ impl Space {
         if whole || !folder.contains(&u16::from(b'~')) {
             return at;
         }
-        let long = long_path(&self.root.join(OsString::from_wide(folder)));
-        long.and_then(|path| self.find(&PathBuf::from(OsString::from_wide(&path)))).unwrap_or(at)
+        self.spelled_out(folder).and_then(|path| self.find(&path)).unwrap_or(at)
+    }
+
+    /// Đường dẫn của `folder` với mọi tên ngắn dưới gốc viết đầy đủ, vẫn bắt đầu bằng gốc như nó
+    /// được mở. Gốc cũng có thể mang tên ngắn, nên mở rộng cả hai rồi mới cắt phần gốc.
+    fn spelled_out(&self, folder: &[u16]) -> Option<PathBuf> {
+        let full = long(&self.root.join(OsString::from_wide(folder)))?;
+        Some(self.root.join(full.strip_prefix(long(&self.root)?).ok()?))
     }
 
     /// Đi theo `folder` từ gốc, chừng nào còn gặp thư mục; `true` nếu đi được hết.
