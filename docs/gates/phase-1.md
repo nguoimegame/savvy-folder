@@ -15,3 +15,11 @@ Máy đo: i7-13700, 32 GB RAM, SSD NVMe, Windows 11. Bản release.
 Lõi Rust riêng (`cargo test -p sfe-core --release --test perf -- --ignored`): kết quả đầu 13 ms, đọc xong 393 ms, đổi cách sắp xếp 20 ms.
 
 Đo lại: `node scripts/gate-scroll.mjs` (đặt `CARGO_TARGET_DIR` nếu build ở nơi khác).
+
+## Cổng 2: menu chuột phải (25/12/2026)
+
+**Đạt.** Trong app thật, bấm phải một file hiện menu của Windows kèm icon: WinRAR, TortoiseGit, Notepad++, Open with Code, Edit with IntelliJ IDEA, Send with Quick Share, Scan with Microsoft Defender. Chọn Properties thì hộp thoại mở đúng file.
+
+- Máy này không cài 7-Zip; TortoiseGit được dùng làm mẫu (`SFE_EXPECT_MENU=TortoiseGit cargo test -p sfe-shell`).
+- Cách thử: bấm phải qua WebView2 debugging, rồi gửi phím cho riêng tiến trình `sfe-shell-host.exe`. Chưa có người thử bằng chuột thật (ví dụ bấm ra ngoài để đóng menu).
+- Build bản phát hành phải gồm cả host: `cargo build --release -p smart-file-explorer -p sfe-shell`.

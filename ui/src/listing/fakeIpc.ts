@@ -32,6 +32,7 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError } = {}) {
       return ++version;
     },
     rowPath: async (_session: number, id: number) => `C:\\x\\${files[id].name}`,
+    showContextMenu: async () => "cancelled" as const,
     closeDir: async () => {},
   };
   return ipc satisfies Ipc;

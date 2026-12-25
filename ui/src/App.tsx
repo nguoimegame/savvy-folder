@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import "./app.css";
-import type { Ipc, Row, SortKey, View } from "./ipc";
+import type { Ipc, Row, SfeError, SortKey, View } from "./ipc";
 import { FileTable } from "./listing/FileTable";
 import { useListing } from "./listing/useListing";
 
@@ -21,6 +21,16 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
   };
   const open = (row: Row) => {
     if (row.kind === "folder" && listing.session !== undefined) void ipc.rowPath(listing.session, row.id).then(go);
+  };
+  const [problem, setProblem] = useState("");
+  const contextMenu = (ids: number[]) => {
+    if (listing.session === undefined) return;
+    setProblem("");
+    ipc.showContextMenu(listing.session, ids).then(
+      // Lệnh trong menu có thể đã đổi thư mục, nên đọc lại.
+      (outcome) => outcome === "invoked" && listing.reload(),
+      (e: SfeError) => setProblem(e.message),
+    );
   };
   const sortBy = (key: SortKey) => setView((v) => ({ ...v, key, desc: v.key === key ? !v.desc : key !== "name" }));
 
@@ -48,13 +58,15 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
             <p>Thư mục này đang trống</p>
           </div>
         ) : (
-          <FileTable listing={listing} selected={selected} onSelect={setSelected} onOpen={open} sort={view} onSort={sortBy} />
+          <FileTable listing={listing} selected={selected} onSelect={setSelected} onOpen={open} onContextMenu={contextMenu} sort={view} onSort={sortBy} />
         )}
         <aside aria-label="Chi tiết">
           <p className="mute">{selected.size ? `Đang chọn ${selected.size} mục` : "Chọn một file để xem"}</p>
         </aside>
       </main>
-      <footer>{listing.total.toLocaleString("vi-VN")} mục{listing.done ? "" : ", đang đọc..."}</footer>
+      <footer>{listing.total.toLocaleString("vi-VN")} mục{listing.done ? "" : ", đang đọc..."}
+        <span role="status"> {problem}</span>
+      </footer>
     </div>
   );
 }

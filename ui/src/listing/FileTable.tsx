@@ -9,13 +9,14 @@ export interface FileTableProps {
   selected: Set<number>;
   onSelect(next: Set<number>): void;
   onOpen(row: Row): void;
+  onContextMenu(ids: number[]): void;
   sort: { key: SortKey; desc: boolean };
   onSort(key: SortKey): void;
 }
 
 export const ROW_HEIGHT = 37;
 
-export function FileTable({ listing, selected, onSelect, onOpen, sort, onSort }: FileTableProps) {
+export function FileTable({ listing, selected, onSelect, onOpen, onContextMenu, sort, onSort }: FileTableProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const marked = useRef<number>(undefined);
   const virtual = useVirtualizer({
@@ -41,6 +42,14 @@ export function FileTable({ listing, selected, onSelect, onOpen, sort, onSort }:
     const next = new Set(selected);
     if (!next.delete(row.id)) next.add(row.id);
     onSelect(next);
+  };
+
+  // Bấm phải vào dòng ngoài nhóm đang chọn thì chỉ còn dòng đó, như File Explorer.
+  const menu = (row: Row, e: MouseEvent) => {
+    e.preventDefault();
+    if (selected.has(row.id)) return onContextMenu([...selected]);
+    onSelect(new Set([row.id]));
+    onContextMenu([row.id]);
   };
 
   const header = (key: SortKey, label: string) => (
@@ -75,6 +84,7 @@ export function FileTable({ listing, selected, onSelect, onOpen, sort, onSort }:
                 style={style}
                 onClick={(e) => click(row, e)}
                 onDoubleClick={() => onOpen(row)}
+                onContextMenu={(e) => menu(row, e)}
               >
                 <div role="gridcell" className={row.kind === "folder" ? "name folder" : "name"}>
                   {row.name}

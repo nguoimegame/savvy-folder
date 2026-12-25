@@ -1,17 +1,17 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import type { Ipc } from "../ipc";
 import { FileTable } from "./FileTable";
 import { fakeIpc, view } from "./fakeIpc";
 import { useListing } from "./useListing";
 
-function Harness({ ipc }: { ipc: Ipc }) {
+function Harness({ ipc, onContextMenu }: { ipc: Ipc; onContextMenu?: (ids: number[]) => void }) {
   const [v, setV] = useState(view());
   const [selected, setSelected] = useState(new Set<number>());
   const listing = useListing(ipc, "C:\\x", v);
   return (
-    <FileTable listing={listing} selected={selected} onSelect={setSelected} onOpen={() => {}} sort={v} onSort={() => setV(view({ desc: !v.desc }))} />
+    <FileTable listing={listing} selected={selected} onSelect={setSelected} onOpen={() => {}} onContextMenu={onContextMenu ?? (() => {})} sort={v} onSort={() => setV(view({ desc: !v.desc }))} />
   );
 }
 
@@ -32,4 +32,23 @@ it("chỉ vẽ dòng nhìn thấy", async () => {
   const drawn = screen.getAllByRole("row").length;
   expect(drawn).toBeGreaterThan(5);
   expect(drawn).toBeLessThanOrEqual(50);
+});
+
+it("bấm phải dòng chưa chọn thì chọn riêng dòng đó rồi mở menu", async () => {
+  const menu = vi.fn();
+  render(<Harness ipc={fakeIpc(files(10))} onContextMenu={menu} />);
+  fireEvent.click(await screen.findByText("f1"));
+  fireEvent.contextMenu(screen.getByText("f4"));
+  expect(menu).toHaveBeenCalledWith([4]);
+  expect(selectedRows().map((r) => r.textContent)).toEqual([expect.stringContaining("f4")]);
+});
+
+it("bấm phải trong nhóm đang chọn thì mở menu cho cả nhóm", async () => {
+  const menu = vi.fn();
+  render(<Harness ipc={fakeIpc(files(10))} onContextMenu={menu} />);
+  fireEvent.click(await screen.findByText("f1"));
+  fireEvent.click(screen.getByText("f3"), { ctrlKey: true });
+  fireEvent.contextMenu(screen.getByText("f3"));
+  expect(menu).toHaveBeenCalledWith([1, 3]);
+  expect(selectedRows()).toHaveLength(2);
 });

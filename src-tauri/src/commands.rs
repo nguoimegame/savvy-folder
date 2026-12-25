@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::listing::{ListEvent, Listing, Page, View};
+use sfe_shell::{MenuOutcome, ShellHost};
 use tauri::State;
 use tauri::ipc::Channel;
 
@@ -86,6 +87,22 @@ pub fn row_path(sessions: State<'_, Sessions>, session: u32, id: u32) -> Result<
         .path_of(id)
         .ok_or_else(|| SfeError::new(ErrorCode::NotFound, "Không tìm thấy mục này."))?;
     Ok(sessions.remember(path))
+}
+
+/// Chạy ngoài luồng chính vì menu đứng chờ người dùng.
+#[tauri::command(async)]
+pub fn show_context_menu(
+    sessions: State<'_, Sessions>,
+    shell: State<'_, ShellHost>,
+    session: u32,
+    ids: Vec<u32>,
+) -> Result<MenuOutcome, SfeError> {
+    let listing = sessions.get(session)?;
+    let paths: Vec<PathBuf> = ids.iter().filter_map(|&id| listing.path_of(id)).collect();
+    if paths.is_empty() {
+        return Err(SfeError::new(ErrorCode::NotFound, "Không tìm thấy mục này."));
+    }
+    shell.show(&paths, None)
 }
 
 #[tauri::command]
