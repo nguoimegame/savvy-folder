@@ -8,6 +8,8 @@ import { crumbs, parentOf, samePath } from "./nav/path";
 import { Sidebar } from "./nav/Sidebar";
 import { type Mode, TopBar } from "./nav/TopBar";
 import { useHistory } from "./nav/useHistory";
+import { CommandBar } from "./ops/CommandBar";
+import { useFileOps } from "./ops/useFileOps";
 import { SearchHints } from "./search/SearchHints";
 import { SearchStatus } from "./search/SearchStatus";
 import { useSearch } from "./search/useSearch";
@@ -21,6 +23,8 @@ interface Restore {
   names: string[];
   /** Vị trí cuộn cần giữ; không có thì cuộn tới mục được chọn. */
   top?: number;
+  /** Vào đổi tên mục đầu tiên, sau khi tạo mới. */
+  edit?: boolean;
 }
 
 /** Phiên đóng trong lúc hỏi thì câu trả lời không còn cần nữa. */
@@ -58,9 +62,12 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     stay.current = undefined;
     setSelected(new Set(kept?.ids));
     setReveal(undefined);
+    setEditing(undefined);
     if (kept && scroller.current) scroller.current.scrollTop = kept.top;
   }, [rows.session]);
 
+  /** `id` của mục đang đổi tên tại chỗ. */
+  const [editing, setEditing] = useState<number>();
   const [theme, setTheme] = useState<Theme>();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editRequest, setEditRequest] = useState(0);
@@ -198,6 +205,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
       const ids = await ipc.visibleIds(session, found);
       if (current.current !== session) return;
       setSelected(new Set(ids));
+      if (kept.edit && ids.length) setEditing(ids[0]);
       if (kept.top !== undefined || !ids.length) return;
       const order = await listing.idsIn(0, Math.max(0, listing.total - 1));
       const at = order.indexOf(ids[0]);
@@ -270,6 +278,27 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     setReveal({ at: 0, version });
     void rows.idsIn(0, 0).then((ids) => current.current === session && setSelected(new Set(ids)), () => {});
   };
+  const ops = useFileOps({
+    ipc,
+    session: rows.session,
+    ids: [...selected],
+    path,
+    searching,
+    onMap,
+    onError: setProblem,
+    changed: (summary, from, edit) => {
+      // Kết quả tìm kiếm và Bản đồ tự cập nhật; chỉ Danh sách phía sau là có thể cũ.
+      if (searching || onMap) return void (outdated.current = listing.session);
+      if (!samePath(from, path)) return;
+      if (summary?.names.length) {
+        restore.current = { path, session: listing.session, names: summary.names, edit };
+        listing.reload();
+      } else reread([...selected], scroller.current?.scrollTop ?? 0);
+    },
+  });
+  const startRename = () => {
+    if (ops.can.rename) setEditing([...selected][0]);
+  };
   const contextMenu = (ids: number[]) => {
     const session = rows.session;
     if (session === undefined) return;
@@ -279,7 +308,14 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     ipc.showContextMenu(session, ids).then(
       // Lệnh trong menu có thể đã đổi thư mục, nên đọc lại.
       async (outcome) => {
-        if (outcome !== "invoked" || current.current !== session) return;
+        if (current.current !== session) return;
+        if (outcome === "delete") return ops.remove(ids);
+        if (outcome === "rename") return setEditing(ids[0]);
+        if (outcome === "paste") {
+          const one = ids.length === 1 ? rows.find(ids[0]) : undefined;
+          return ops.paste(one?.kind === "folder" ? one.id : undefined);
+        }
+        if (outcome !== "invoked") return;
         // Kết quả tìm kiếm tự cập nhật; chỉ Danh sách đang mở phía sau là có thể cũ.
         if (searching) return void (outdated.current = listing.session);
         const names = await ipc.namesOf(session, ids).catch(() => []);
@@ -297,6 +333,26 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
   };
   const sortBy = (key: SortKey) => setView((v) => ({ ...v, key, desc: v.key === key ? !v.desc : key !== "name" }));
 
+  /** Lệnh ứng với phím, nếu phím đó đang dành cho file. */
+  const fileKey = (e: KeyboardEvent): (() => void) | undefined => {
+    if (settingsOpen || e.repeat || e.defaultPrevented || e.altKey || e.metaKey) return;
+    // Trong ô nhập, hộp thoại hay khung Chi tiết thì các phím này là của chữ.
+    if ((e.target as HTMLElement).closest?.("input, textarea, select, iframe, [role=dialog], [role=menu], aside[aria-label='Chi tiết']")) return;
+    const key = e.key.toLowerCase();
+    if (e.ctrlKey) {
+      if (e.shiftKey) return key === "n" ? () => ops.create(true) : undefined;
+      if (key === "c") return () => ops.copy(false);
+      if (key === "x") return () => ops.copy(true);
+      if (key === "v") return () => ops.paste();
+      if (key === "z") return ops.undo;
+      return;
+    }
+    // Shift Delete không làm gì: app không có lệnh xóa vĩnh viễn.
+    if (e.shiftKey) return;
+    if (key === "delete") return () => ops.remove();
+    if (key === "f2") return startRename;
+  };
+
   // Phím tắt chung. Chặn cả phím của WebView2: F5 tải lại trang, Ctrl F mở ô tìm của trình duyệt.
   const shortcut = (e: KeyboardEvent) => {
     const key = e.key.toLowerCase();
@@ -310,7 +366,9 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
       e.preventDefault();
       if (!settingsOpen) action();
     };
-    if (key === "f5" || (ctrl && key === "r")) run(reload);
+    const onFile = fileKey(e);
+    if (onFile) run(onFile);
+    else if (key === "f5" || (ctrl && key === "r")) run(reload);
     else if ((ctrl && (key === "f" || key === "e")) || key === "f3") run(searching ? search : () => setFilterRequest((n) => n + 1));
     else if (ctrl && key === "k") run(search);
     else if ((ctrl && key === "l") || (alt && key === "d")) run(() => setEditRequest((n) => n + 1));
@@ -391,6 +449,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
         onSettings={() => setSettingsOpen((v) => !v)}
         onMode={show}
       />
+      <CommandBar ops={ops} onRename={startRename} />
       <main>
         <Sidebar ipc={ipc} path={path} onGo={go} />
         {onMap ? (
@@ -437,7 +496,12 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
         {/* Số kết quả đã có ở dòng trạng thái của tìm kiếm, Bản đồ cũng có dòng trạng thái riêng. */}
         {searching ? "Tìm kiếm" : !onMap && `${listing.total.toLocaleString("vi-VN")} mục${listing.done || listing.error ? "" : ", đang đọc..."}`}
         {!onMap && selected.size > 0 && <span> · đã chọn {selected.size.toLocaleString("vi-VN")}</span>}
-        <span role="status"> {problem}</span>
+        <span role="status"> {problem || ops.status?.message}</span>
+        {ops.status?.undoable && (
+          <button type="button" className="undo" onClick={ops.undo}>
+            Hoàn tác
+          </button>
+        )}
       </footer>
     </div>
   );

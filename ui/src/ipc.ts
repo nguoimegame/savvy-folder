@@ -159,13 +159,31 @@ export interface SearchOpened {
   error: SfeError | null;
 }
 
+export interface OpSummary {
+  message: string;
+  /** Tên các mục mới nằm trong thư mục đích. */
+  names: string[];
+  undoable: boolean;
+}
+/** `delete`, `paste`, `rename`: người dùng chọn lệnh trong menu mà app tự chạy. */
+export type MenuOutcome = "invoked" | "cancelled" | "delete" | "paste" | "rename";
+
 export interface Ipc {
+  fileDelete(session: number, ids: number[]): Promise<OpSummary>;
+  fileClipboard(session: number, ids: number[], cut: boolean): Promise<void>;
+  fileRename(session: number, id: number, name: string): Promise<OpSummary>;
+  fileNew(session: number, folder: boolean): Promise<OpSummary>;
+  filePaste(session: number): Promise<OpSummary>;
+  filePasteInto(session: number, id: number): Promise<OpSummary>;
+  fileUndo(): Promise<OpSummary>;
+  spaceDelete(session: number, id: number): Promise<OpSummary>;
+  spaceClipboard(session: number, id: number, cut: boolean): Promise<void>;
   initialPath(): Promise<string>;
   openDir(path: string, view: View, onEvent: (e: ListEvent) => void): Promise<number>;
   rows(session: number, start: number, len: number): Promise<Page>;
   setView(session: number, view: View): Promise<number>;
   rowPath(session: number, id: number): Promise<string>;
-  showContextMenu(session: number, ids: number[]): Promise<"invoked" | "cancelled">;
+  showContextMenu(session: number, ids: number[]): Promise<MenuOutcome>;
   openItem(session: number, id: number): Promise<void>;
   findIds(session: number, names: string[]): Promise<number[]>;
   /** `id` ở các vị trí `start..=end` theo thứ tự đang hiện. */
@@ -194,13 +212,22 @@ export interface Ipc {
   spaceTiles(session: number, request: TileRequest): Promise<TileMap>;
   spaceRow(session: number, id: number): Promise<SpaceRow>;
   spacePath(session: number, id: number): Promise<string>;
-  spaceMenu(session: number, id: number): Promise<"invoked" | "cancelled">;
+  spaceMenu(session: number, id: number): Promise<MenuOutcome>;
   spaceOpenItem(session: number, id: number): Promise<void>;
   spaceStop(session: number): Promise<void>;
   spaceClose(): Promise<void>;
 }
 
 export const tauriIpc: Ipc = {
+  fileDelete: (session, ids) => invoke("file_delete", { session, ids }),
+  fileClipboard: (session, ids, cut) => invoke("file_clipboard", { session, ids, cut }),
+  fileRename: (session, id, name) => invoke("file_rename", { session, id, name }),
+  fileNew: (session, folder) => invoke("file_new", { session, folder }),
+  filePaste: (session) => invoke("file_paste", { session }),
+  filePasteInto: (session, id) => invoke("file_paste_into", { session, id }),
+  fileUndo: () => invoke("file_undo"),
+  spaceDelete: (session, id) => invoke("space_delete", { session, id }),
+  spaceClipboard: (session, id, cut) => invoke("space_clipboard", { session, id, cut }),
   initialPath: () => invoke("initial_path"),
   openDir(path, view, onEvent) {
     const channel = new Channel<ListEvent>();
