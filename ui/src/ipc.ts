@@ -151,8 +151,8 @@ export interface SearchStatus {
 export type SearchEvent = ({ type: "status" } & SearchStatus) | { type: "failed"; error: SfeError };
 export interface SearchOpened {
   session: number;
-  /** Dùng lại dữ liệu đang có, nên `id` cũ vẫn đúng. */
-  reused: boolean;
+  /** Số của lần đọc. `id` của một mục chỉ có nghĩa trong cùng một lần đọc. */
+  tree: number;
   /** Đã từng ngừng theo dõi, nên có thể sót thay đổi. */
   gap: boolean;
   /** Câu tìm viết sai nên được coi như trống. */

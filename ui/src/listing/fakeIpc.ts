@@ -51,7 +51,7 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
       seek(next.query);
       ipc.searchEvent = onEvent;
       queueMicrotask(() => ipc.searchStatus());
-      return { session: SEARCHES + ipc.searches.length, reused: false, gap: false, error: null, ...ipc.reopen };
+      return { session: SEARCHES + ipc.searches.length, tree: ipc.searches.length, gap: false, error: null, ...ipc.reopen };
     },
     async searchSetView(_session: number, next: SearchView) {
       const now = seek(next.query);

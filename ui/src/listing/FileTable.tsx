@@ -106,7 +106,13 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     void listing.idsIn(Math.min(from, to), Math.max(from, to)).then((ids) => asked.current === turn && onSelect(new Set(ids)));
   };
 
+  // Danh sách có thể dịch dòng giữa hai lần bấm, nên bấm đúp chỉ mở mục đã nhận cả hai.
+  const clicked = useRef<{ session?: number; id: number }>(undefined);
+  const doubleClick = (row: Row) => {
+    if (clicked.current?.session === listing.session && clicked.current?.id === row.id) onOpen(row);
+  };
   const click = (row: Row, index: number, e: MouseEvent) => {
+    if (e.detail < 2) clicked.current = { session: listing.session, id: row.id };
     point(index);
     if (e.shiftKey && anchor.current !== undefined) return selectRange(anchor.current, index);
     anchor.current = index;
@@ -235,7 +241,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
                 style={style}
                 onMouseDown={(e) => press(row, e)}
                 onClick={(e) => click(row, item.index, e)}
-                onDoubleClick={() => onOpen(row)}
+                onDoubleClick={() => doubleClick(row)}
                 onContextMenu={(e) => menu(row, item.index, e)}
               >
                 <div role="gridcell" className="name" title={row.name}>

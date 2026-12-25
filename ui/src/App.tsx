@@ -93,7 +93,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
   const leave = () => {
     setProblem("");
     setSearchRequest(0); // Quay lại tìm kiếm thì con trỏ không nhảy vào ô tìm
-    if (searching) history.update({ query, top: scroller.current?.scrollTop, id: only });
+    if (searching) history.update({ query, top: scroller.current?.scrollTop, id: only, tree: found.opened?.tree });
     setView((v) => (v.filter ? { ...v, filter: "" } : v));
     setMapFilter("");
     setSpaceRow(undefined);
@@ -200,14 +200,14 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     });
   }, [listing.done, listing.session]);
 
-  // Quay lại một lần tìm: về chỗ cũ, nếu dữ liệu vẫn là dữ liệu cũ nên `id` còn đúng.
+  // Quay lại một lần tìm: về chỗ cũ, nếu vẫn là lần đọc đó nên `id` còn đúng.
   const returned = useRef<number>(undefined);
   useEffect(() => {
     const { session, opened, status } = found;
     if (session === undefined || !status || returned.current === session) return;
     returned.current = session;
-    const { top, id } = history.search ?? {};
-    if (!opened?.reused) return;
+    const { top, id, tree } = history.search ?? {};
+    if (tree === undefined || tree !== opened?.tree) return;
     if (scroller.current && top !== undefined) scroller.current.scrollTop = top;
     if (id === undefined) return;
     void ipc.visibleIds(session, [id]).then((ids) => {

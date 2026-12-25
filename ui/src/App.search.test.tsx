@@ -121,7 +121,7 @@ it("mở thư mục rồi Quay lại: về đúng câu, chỗ cuộn và mục �
   noBox();
   expect(closed).toContain(1001);
 
-  ipc.reopen = { reused: true };
+  ipc.reopen = { tree: 1 };
   fireEvent.click(button("Quay lại"));
   await waitFor(() => expect(picked()).toEqual(["ke khai"]));
   expect(ipc.searches.at(-1)).toEqual({ path: X, force: false, query: "ke" });
@@ -141,6 +141,38 @@ it("Quay lại mà đã đọc mới thì không chọn gì, vì id cũ hết ng
   await act(async () => {});
   expect(ipc.searches).toHaveLength(2);
   expect(picked()).toEqual([]);
+});
+
+it("Quay lại mà dữ liệu là của một lần đọc khác thì không chọn mục trùng số", async () => {
+  const { ipc, opened } = await found({ folders: ["ke khai"] });
+  ipc.rowPath = async () => "C:\\x\\ke khai";
+  fireEvent.click(rowOf("ke khai"));
+  scroller().scrollTop = 500;
+  fireEvent.doubleClick(rowOf("ke khai"));
+  await waitFor(() => expect(opened).toHaveLength(2));
+  ipc.reopen = { tree: 99 };
+  fireEvent.click(button("Quay lại"));
+  await waitFor(() => expect(ipc.searches).toHaveLength(2));
+  await screen.findByText("ke hoach");
+  await act(async () => {});
+  expect(picked()).toEqual([]);
+  expect(scroller().scrollTop).toBe(0);
+});
+
+it("bấm đúp mà kết quả dịch dòng giữa hai lần bấm thì không mở file khác", async () => {
+  const { ipc } = await found();
+  ipc.openItem = vi.fn(async () => {});
+  const row = rowOf("ke hoach");
+  fireEvent.click(row, { detail: 1 });
+  // Trình duyệt gửi lần bấm sau tới cùng phần tử, lúc này đã hiện file khác.
+  fireEvent.click(rowOf("ke khai"), { detail: 2 });
+  fireEvent.doubleClick(rowOf("ke khai"), { detail: 2 });
+  await act(async () => {});
+  expect(ipc.openItem).not.toHaveBeenCalled();
+  fireEvent.click(rowOf("ke khai"), { detail: 1 });
+  fireEvent.click(rowOf("ke khai"), { detail: 2 });
+  fireEvent.doubleClick(rowOf("ke khai"), { detail: 2 });
+  await waitFor(() => expect(ipc.openItem).toHaveBeenCalledTimes(1));
 });
 
 it("mở thư mục chứa bằng ô Thư mục và Ctrl Enter", async () => {
@@ -273,7 +305,7 @@ it("dòng trạng thái", async () => {
 
 it("dùng lại dữ liệu cũ thì ghi giờ đọc", async () => {
   const { ipc } = start();
-  ipc.reopen = { reused: true, gap: true };
+  ipc.reopen = { gap: true };
   await search("ke");
   act(() => ipc.searchStatus({ finishedMs: new Date(2026, 11, 25, 9, 5).getTime() }));
   expect(document.querySelector(".search-status")!.textContent).toContain("Đọc lúc 09:05, F5 để đọc lại");
@@ -348,7 +380,8 @@ it("mở kết quả khi tìm từ Bản đồ thì sang Danh sách", async () =
   key("k", { ctrlKey: true });
   fireEvent.change(box(), { target: { value: "ke" } });
   ipc.rowPath = async () => "C:\\x\\ke khai";
-  fireEvent.doubleClick(await screen.findByText("ke khai"));
+  fireEvent.click(await screen.findByText("ke khai"));
+  fireEvent.doubleClick(rowOf("ke khai"));
   await waitFor(() => expect(opened.at(-1)).toBe("C:\\x\\ke khai"));
   expect(pressed()).toEqual(["Danh sách"]);
   expect(map()).toBeNull();

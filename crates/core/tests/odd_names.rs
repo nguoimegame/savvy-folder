@@ -97,10 +97,11 @@ fn ids_are_found_again_by_name() {
 }
 
 #[test]
-fn same_folder_ignores_case() {
+fn same_folder_is_exact() {
     let same = |a: &str, b: &str| same_folder(&[PathBuf::from(a), PathBuf::from(b)]);
-    assert!(same(r"C:\a\1", r"c:\A\2"));
-    assert!(same(r"C:\Ảnh\1", r"C:\ẢNH\2"));
+    assert!(same(r"C:\Ảnh\1", r"C:\Ảnh\2"));
+    // Thư mục phân biệt hoa thường (WSL, git) có thể chứa cả `a` lẫn `A`.
+    assert!(!same(r"C:\a\1", r"C:\A\2"));
     assert!(!same(r"C:\a\1", r"C:\b\1"));
     assert!(!same(r"C:\1", r"C:\a\1"));
     assert!(same(r"\\?\C:\a.\1", r"C:\a.\2"));

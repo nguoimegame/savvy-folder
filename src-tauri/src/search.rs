@@ -17,8 +17,8 @@ use crate::space::{Spaces, closed_error};
 #[serde(rename_all = "camelCase")]
 pub struct SearchOpened {
     session: u32,
-    /// Dùng lại dữ liệu đang có, không đọc lại từ đầu.
-    reused: bool,
+    /// Số của lần đọc. `id` của một mục chỉ có nghĩa trong cùng một lần đọc.
+    tree: u32,
     /// Đã từng ngừng theo dõi sau khi đọc xong, nên có thể sót thay đổi.
     gap: bool,
     /// Câu tìm viết sai nên được coi như trống.
@@ -51,7 +51,7 @@ fn open(
         found.close();
         closed_error()
     })?;
-    Ok(SearchOpened { session, reused: opened.session != order, gap: opened.gap, error })
+    Ok(SearchOpened { session, tree: opened.session, gap: opened.gap, error })
 }
 
 /// `search_open(path, force, view, onEvent)`. Tự nhận lệnh vì cần số thứ tự ngay ở luồng chính,
@@ -211,13 +211,13 @@ mod tests {
         map_done(&map_rx);
 
         let (whole, rx) = app.search(d.path(), false);
-        assert!(whole.reused && !whole.gap);
+        assert!(!whole.gap);
         assert!(Arc::ptr_eq(app.found(&whole).space(), &tree));
         assert_eq!(done(&rx), 2);
         assert_live(d.path(), &rx);
 
         let (sub, rx) = app.search(&d.path().join("a"), false);
-        assert!(sub.reused && Arc::ptr_eq(app.found(&sub).space(), &tree));
+        assert!(sub.tree == whole.tree && Arc::ptr_eq(app.found(&sub).space(), &tree));
         assert_eq!(done(&rx), 1);
         assert!(app.sessions.found(whole.session).is_err(), "phiên tìm kiếm cũ phải đóng");
 
@@ -226,7 +226,7 @@ mod tests {
         map_done(&map_rx);
 
         let (fresh, rx) = app.search(d.path(), true);
-        assert!(!fresh.reused && !Arc::ptr_eq(app.found(&fresh).space(), &tree));
+        assert!(fresh.tree != whole.tree && !Arc::ptr_eq(app.found(&fresh).space(), &tree));
         assert!(done(&rx) >= 2);
         assert_live(d.path(), &rx);
     }
@@ -285,7 +285,7 @@ mod tests {
         done(&rx);
         quick.close(&first);
         let (second, rx) = quick.search(d.path(), false);
-        assert!(second.reused && second.gap);
+        assert!(second.tree == first.tree && second.gap);
         done(&rx);
 
         let app = app(SHORT);
@@ -295,7 +295,7 @@ mod tests {
         app.close(&first);
         assert!(app.sessions.found(first.session).is_err());
         until("trả RAM", || tree.strong_count() == 0);
-        assert!(!app.search(d.path(), false).0.reused);
+        assert_ne!(app.search(d.path(), false).0.tree, first.tree);
     }
 
     #[test]

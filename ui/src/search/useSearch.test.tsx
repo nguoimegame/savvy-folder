@@ -115,7 +115,7 @@ it("rời tìm kiếm", async () => {
   const second = render(ipc, "ke");
   second.unmount();
   expect(closeDir).toHaveBeenCalledTimes(1);
-  await act(async () => answer({ session: 7, reused: false, gap: false, error: null }));
+  await act(async () => answer({ session: 7, tree: 1, gap: false, error: null }));
   expect(closeDir).toHaveBeenCalledTimes(2);
   expect(closeDir).toHaveBeenLastCalledWith(7);
 });

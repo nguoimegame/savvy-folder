@@ -330,6 +330,11 @@ fn modified(value: &str, now_ms: i64) -> Result<Cond, Bad> {
         let from = if from.is_empty() { i64::MIN } else { period(from, now_ms)?.0 };
         return Ok(Cond::Modified(from, period(to, now_ms)?.1));
     }
+    // `2026-01-01.` rồi sẽ thành `2026-01-01..`.
+    if let Some(from) = value.strip_suffix('.') {
+        period(from, now_ms)?;
+        return Err(Bad::Unfinished);
+    }
     let (op, when) = comparison(value);
     if when.is_empty() {
         return Err(Bad::Unfinished);
@@ -398,7 +403,7 @@ fn period(text: &str, now_ms: i64) -> Result<(i64, i64), Bad> {
     }
     let mut numbers = Vec::new();
     for (at, part) in parts.iter().enumerate() {
-        let short = if at == 0 { part.len() < 4 } else { part.is_empty() };
+        let short = if at == 0 { part.len() < 4 } else { matches!(*part, "" | "0") };
         if !part.chars().all(|c| c.is_ascii_digit()) || part.len() > if at == 0 { 4 } else { 2 } {
             return Err(Bad::Wrong);
         }

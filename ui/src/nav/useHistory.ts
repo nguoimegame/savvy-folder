@@ -8,6 +8,8 @@ export interface SearchPlace {
   /** Vị trí cuộn và mục đang chọn lúc rời đi. */
   top?: number;
   id?: number;
+  /** Lần đọc mà `top` và `id` thuộc về. */
+  tree?: number;
 }
 export interface Place {
   path: string;

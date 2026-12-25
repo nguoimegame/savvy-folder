@@ -92,7 +92,8 @@ fn ages_and_kinds() {
 
 #[test]
 fn unfinished_conditions_are_ignored() {
-    for text in ["", " ", "|", "!", "size:", "size:>", "size:1mb..", "dm:", "dm:>", "dm:tod", "dm:7", "dm:2026-", "ext:", "\""] {
+    for text in ["", " ", "|", "!", "size:", "size:>", "size:1mb..", "dm:", "dm:>", "dm:tod", "dm:7", "dm:2026-", "dm:>2026-0", "dm:2026-12-0",
+        "dm:2026-01-01.", "ext:", "\""] {
         assert!(parse(text).is_empty(), "{text}");
     }
     assert!(hit("ke size:>", "ke.txt", 1, 0, false) && !hit("ke size:>", "a.txt", 1, 0, false));
@@ -101,7 +102,7 @@ fn unfinished_conditions_are_ignored() {
 #[test]
 fn wrong_conditions_are_reported() {
     let bad = [
-        "size:abc", "size:5mb", "size:>5parsec", "size:>-1", "dm:2026-13", "dm:2026-02-30", "dm:abc", "dm:30days..7days",
+        "dm:2026-00", "dm:2026-0-1", "dm:abc.", "size:abc", "size:5mb", "size:>5parsec", "size:>-1", "dm:2026-13", "dm:2026-02-30", "dm:abc", "dm:30days..7days",
         "abc:1", "a<b", "ke size:abc",
     ];
     for text in bad {
