@@ -1,5 +1,8 @@
 //! Hằng số và chuyển đổi từ API của Windows.
 
+use std::ffi::c_void;
+use std::ptr::null;
+
 pub(crate) const ATTR_HIDDEN: u32 = 0x2;
 pub(crate) const ATTR_DIRECTORY: u32 = 0x10;
 
@@ -8,6 +11,22 @@ unsafe extern "system" {
     fn CompareStringOrdinal(a: *const u16, a_len: i32, b: *const u16, b_len: i32, ignore_case: i32) -> i32;
     fn GetCurrentThread() -> isize;
     fn SetThreadPriority(thread: isize, priority: i32) -> i32;
+    fn FileTimeToSystemTime(filetime: *const u64, out: *mut SystemTime) -> i32;
+    fn SystemTimeToFileTime(time: *const SystemTime, out: *mut u64) -> i32;
+    fn SystemTimeToTzSpecificLocalTimeEx(zone: *const c_void, utc: *const SystemTime, local: *mut SystemTime) -> i32;
+    fn TzSpecificLocalTimeToSystemTimeEx(zone: *const c_void, local: *const SystemTime, utc: *mut SystemTime) -> i32;
+}
+
+/// `SYSTEMTIME` của Windows.
+#[repr(C)]
+#[derive(Default)]
+struct SystemTime {
+    year: u16,
+    month: u16,
+    weekday: u16,
+    day: u16,
+    /// Giờ, phút, giây, mili giây.
+    clock: [u16; 4],
 }
 
 const CSTR_EQUAL: i32 = 2;
@@ -28,6 +47,36 @@ pub(crate) fn lower_thread_priority() {
 /// Đổi FILETIME (100 ns từ năm 1601) sang mili giây Unix.
 pub(crate) fn unix_ms(filetime: u64) -> i64 {
     (filetime / 10_000) as i64 - 11_644_473_600_000
+}
+
+/// 0 giờ của ngày này theo giờ máy (mili giây Unix). `None` nếu không có ngày đó.
+pub(crate) fn local_midnight_ms(year: i32, month: u32, day: u32) -> Option<i64> {
+    let part = |n: u32| u16::try_from(n).ok();
+    let local = SystemTime {
+        year: u16::try_from(year).ok()?,
+        month: part(month)?,
+        day: part(day)?,
+        ..SystemTime::default()
+    };
+    let (mut utc, mut filetime) = (SystemTime::default(), 0);
+    let ok = unsafe {
+        // Kiểm tra ngày trước: bước đổi múi giờ có thể nhận cả ngày 30/2.
+        SystemTimeToFileTime(&local, &mut filetime) != 0
+            && TzSpecificLocalTimeToSystemTimeEx(null(), &local, &mut utc) != 0
+            && SystemTimeToFileTime(&utc, &mut filetime) != 0
+    };
+    ok.then(|| unix_ms(filetime))
+}
+
+/// Năm, tháng, ngày theo giờ máy.
+pub(crate) fn local_date(ms: i64) -> (i32, u32, u32) {
+    let filetime = (ms.saturating_add(11_644_473_600_000).max(0) as u64).saturating_mul(10_000);
+    let (mut utc, mut local) = (SystemTime::default(), SystemTime::default());
+    unsafe {
+        FileTimeToSystemTime(&filetime, &mut utc);
+        SystemTimeToTzSpecificLocalTimeEx(null(), &utc, &mut local);
+    }
+    (i32::from(local.year), u32::from(local.month), u32::from(local.day))
 }
 
 #[cfg(test)]
