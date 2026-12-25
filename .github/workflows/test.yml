@@ -1,0 +1,49 @@
+name: test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Rust
+        run: rustup default stable
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+
+      # Giao diện build trước: phần Tauri nhúng ui/dist lúc biên dịch.
+      - name: Cài gói giao diện
+        run: npm ci
+        working-directory: ui
+      - name: Kiểm kiểu và build giao diện
+        run: npm run build
+        working-directory: ui
+      - name: Test giao diện
+        run: npx vitest --run
+        working-directory: ui
+
+      - name: Test Rust
+        run: cargo test --workspace --locked
