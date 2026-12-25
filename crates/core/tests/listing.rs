@@ -1,0 +1,140 @@
+use std::ffi::OsString;
+use std::fs;
+use std::os::windows::ffi::OsStringExt;
+use std::os::windows::fs::OpenOptionsExt;
+use std::path::Path;
+use std::sync::Arc;
+use std::sync::mpsc;
+use std::time::Duration;
+
+use sfe_core::error::ErrorCode;
+use sfe_core::listing::{ListEvent, Listing, SortKey, View};
+use tempfile::tempdir;
+
+fn open_events(dir: &Path, view: View) -> (Arc<Listing>, ListEvent) {
+    let (tx, rx) = mpsc::channel();
+    let listing = Listing::open(dir, view, move |e| {
+        let _ = tx.send(e);
+    });
+    loop {
+        match rx.recv_timeout(Duration::from_secs(20)).expect("no final event") {
+            ListEvent::Progress { .. } => {}
+            last => return (listing, last),
+        }
+    }
+}
+
+fn open_wait(dir: &Path, view: View) -> Arc<Listing> {
+    let (listing, last) = open_events(dir, view);
+    assert!(matches!(last, ListEvent::Done { .. }), "{last:?}");
+    listing
+}
+
+fn names(l: &Listing) -> Vec<String> {
+    l.page(0, 500).rows.into_iter().map(|r| r.name).collect()
+}
+
+fn touch(dir: &Path, names: &[&str]) {
+    for n in names {
+        fs::write(dir.join(n), b"x").unwrap();
+    }
+}
+
+#[test]
+fn sorts_naturally_folders_first() {
+    let d = tempdir().unwrap();
+    touch(d.path(), &["file10.txt", "file2.txt", "Đà Lạt.txt", "dz.txt"]);
+    fs::create_dir(d.path().join("z")).unwrap();
+    let l = open_wait(d.path(), View::default());
+    assert_eq!(names(&l), ["z", "dz.txt", "Đà Lạt.txt", "file2.txt", "file10.txt"]);
+}
+
+#[test]
+fn filter_ignores_vietnamese_marks() {
+    let d = tempdir().unwrap();
+    touch(d.path(), &["Hợp đồng.pdf", "ảnh.png"]);
+    let view = View { filter: "hop dong".into(), ..View::default() };
+    assert_eq!(names(&open_wait(d.path(), view)), ["Hợp đồng.pdf"]);
+}
+
+#[test]
+fn ids_survive_reorder() {
+    let d = tempdir().unwrap();
+    touch(d.path(), &["a.txt", "b.txt"]);
+    let l = open_wait(d.path(), View::default());
+    let before = l.page(0, 10);
+    let id = before.rows.iter().find(|r| r.name == "a.txt").unwrap().id;
+    let version = l.set_view(View { desc: true, ..View::default() });
+    assert!(version > before.version);
+    assert_eq!(names(&l), ["b.txt", "a.txt"]);
+    assert_eq!(l.path_of(id).unwrap().file_name().unwrap(), "a.txt");
+}
+
+#[test]
+fn sorts_by_size() {
+    let d = tempdir().unwrap();
+    fs::write(d.path().join("big"), [0u8; 100]).unwrap();
+    fs::write(d.path().join("small"), [0u8; 1]).unwrap();
+    let l = open_wait(d.path(), View { key: SortKey::Size, desc: true, ..View::default() });
+    assert_eq!(names(&l), ["big", "small"]);
+}
+
+#[test]
+fn invalid_unicode_name_resolves_to_real_file() {
+    let d = tempdir().unwrap();
+    fs::write(d.path().join(OsString::from_wide(&[0x61, 0xD800])), b"x").unwrap();
+    let l = open_wait(d.path(), View::default());
+    let id = l.page(0, 10).rows[0].id;
+    assert!(l.path_of(id).unwrap().exists());
+}
+
+#[test]
+fn long_path_is_listed() {
+    let d = tempdir().unwrap();
+    let mut deep = d.path().to_path_buf();
+    for _ in 0..7 {
+        deep.push("a".repeat(45));
+    }
+    fs::create_dir_all(&deep).unwrap();
+    touch(&deep, &["f.txt"]);
+    assert!(deep.as_os_str().len() > 300);
+    assert_eq!(open_wait(&deep, View::default()).page(0, 10).total, 1);
+}
+
+#[test]
+fn missing_folder_reports_not_found() {
+    let d = tempdir().unwrap();
+    let (_, last) = open_events(&d.path().join("nope"), View::default());
+    assert!(matches!(last, ListEvent::Failed { error } if error.code == ErrorCode::NotFound));
+}
+
+#[test]
+fn relative_path_is_refused() {
+    let (_, last) = open_events(Path::new("crates"), View::default());
+    assert!(matches!(last, ListEvent::Failed { error } if error.code == ErrorCode::Invalid));
+}
+
+#[test]
+fn drive_letter_alone_means_root() {
+    let l = open_wait(Path::new("C:"), View::default());
+    assert!(names(&l).iter().any(|n| n == "Windows"));
+}
+
+#[test]
+fn hidden_files_are_skipped_by_default() {
+    let d = tempdir().unwrap();
+    touch(d.path(), &["visible.txt"]);
+    let mut o = fs::OpenOptions::new();
+    o.write(true).create(true).attributes(0x2);
+    o.open(d.path().join("hidden.txt")).unwrap();
+    assert_eq!(names(&open_wait(d.path(), View::default())), ["visible.txt"]);
+    let shown = View { show_hidden: true, ..View::default() };
+    assert_eq!(names(&open_wait(d.path(), shown)), ["hidden.txt", "visible.txt"]);
+}
+
+#[test]
+fn page_past_end_is_empty() {
+    let d = tempdir().unwrap();
+    touch(d.path(), &["a"]);
+    assert!(open_wait(d.path(), View::default()).page(999, 50).rows.is_empty());
+}
