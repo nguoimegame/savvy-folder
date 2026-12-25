@@ -122,3 +122,17 @@ fn rejects_items_from_different_folders() {
     fs::write(&other, "y").unwrap();
     assert!(!host().list(&[files[0].clone(), other]).unwrap().is_empty());
 }
+
+/// Cần `CMF_CANRENAME`. Windows ngôn ngữ khác thì tên mục khác, nên bỏ qua.
+#[test]
+fn menu_offers_rename() {
+    let d = tempdir().unwrap();
+    let file = d.path().join("a.txt");
+    fs::write(&file, b"x").unwrap();
+    let all = titles(&host().list(&[file]).unwrap());
+    if !all.iter().any(|t| t == "Delete" || t == "Xóa") {
+        eprintln!("bỏ qua: Windows dùng ngôn ngữ khác");
+        return;
+    }
+    assert!(all.iter().any(|t| t == "Rename" || t == "Đổi tên"), "{all:?}");
+}

@@ -24,6 +24,10 @@ pub struct MenuItem {
 pub enum MenuOutcome {
     Invoked,
     Cancelled,
+    /// Người dùng chọn lệnh mà app tự chạy để còn hoàn tác được; menu chưa làm gì cả.
+    Delete,
+    Paste,
+    Rename,
 }
 
 /// Đường dẫn đi dưới dạng mã UTF-16 để tên lạ không bị hỏng.
