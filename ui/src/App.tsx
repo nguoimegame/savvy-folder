@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import "./app.css";
+import { Art } from "./decor/Art";
+import { Backdrop } from "./decor/Backdrop";
+import { play, ripple } from "./decor/motion";
 import { Details } from "./details/Details";
 import type { Ipc, Row, SfeError, SortKey, SpaceRow, Theme, View } from "./ipc";
 import { FileTable } from "./listing/FileTable";
@@ -332,6 +335,19 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     return () => window.removeEventListener("keydown", listen, true);
   }, []);
 
+  useEffect(() => {
+    window.addEventListener("pointerdown", ripple);
+    return () => window.removeEventListener("pointerdown", ripple);
+  }, []);
+
+  // Đổi thư mục thì danh sách hiện dần; đọc lại cùng thư mục thì đứng yên.
+  const shownPath = useRef(path);
+  useEffect(() => {
+    if (listing.session === undefined || shownPath.current === path) return;
+    shownPath.current = path;
+    play(scroller.current, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 200 });
+  }, [listing.session]);
+
   const empty = listing.done && listing.total === 0;
   const { error } = rows;
   // Câu tìm sai ngay từ lúc mở thì chưa có kết quả nào, nên cũng coi như trống.
@@ -359,6 +375,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
       // Menu mặc định của WebView2 có "Tải lại", không dùng được ở đây.
       onContextMenu={(e) => !(e.target as HTMLElement).closest("input, textarea") && e.preventDefault()}
     >
+      <Backdrop />
       <TopBar
         path={path}
         canBack={history.canBack}
@@ -398,6 +415,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
           <SpaceMap ipc={ipc} path={path} filter={mapFilter} theme={theme} reload={mapReload} focus={mapFocus} onGo={go} onSelect={setSpaceRow} onProblem={setProblem} />
         ) : error ? (
           <div className="state">
+            <Art name="error" />
             <p>{error.message}</p>
             <div className="actions">
               <button type="button" className="primary" onClick={rows.reload}>
@@ -419,12 +437,14 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
               table
             ) : (
               <div className="state">
+                {found.done && <Art name="nomatch" />}
                 <p>{found.done ? `Không có mục nào khớp “${query}”` : "Đang đọc, chưa thấy mục nào khớp"}</p>
               </div>
             )}
           </div>
         ) : empty ? (
           <div className="state">
+            <Art name={view.filter ? "nomatch" : "empty"} />
             <p>{view.filter ? `Không có mục nào khớp “${view.filter}”` : "Thư mục này đang trống"}</p>
           </div>
         ) : (

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Art } from "../decor/Art";
 import { Icon } from "../Icon";
 import type { Ipc, Row, SpaceRow, Theme } from "../ipc";
 import { formatDate, formatSize } from "../listing/format";
@@ -43,7 +44,7 @@ export function Details({ ipc, theme, one, count, space, map, filtered }: Props)
   if (space)
     return (
       <aside {...pane}>
-        <About row={space}>
+        <About key={space.id} row={space}>
           {space.kind === "folder" && (
             <>
               <p className="mute">{space.files.toLocaleString("vi-VN")} file</p>
@@ -56,19 +57,26 @@ export function Details({ ipc, theme, one, count, space, map, filtered }: Props)
   if (map)
     return (
       <aside {...pane}>
-        <p className="mute hint">Chọn một ô để xem chi tiết</p>
+        <div className="hint">
+          <Art name="pick" />
+          <p className="mute">Chọn một ô để xem chi tiết</p>
+        </div>
       </aside>
     );
   if (!one)
     return (
       <aside {...pane}>
-        <p className="mute hint">{count ? `Đang chọn ${count} mục` : "Chọn một file để xem"}</p>
+        <div className="hint">
+          <Art name="pick" />
+          <p className="mute">{count ? `Đang chọn ${count} mục` : "Chọn một file để xem"}</p>
+        </div>
       </aside>
     );
   const { row, session } = one;
   return (
     <aside {...pane}>
-      <About row={row} />
+      {/* Khóa đổi thì khối này gắn lại và hiện dần. */}
+      <About key={`${session}:${row.id}`} row={row} />
       {row.kind === "file" && <ViewerHost ipc={ipc} session={session} row={row} theme={theme} />}
     </aside>
   );
