@@ -5,6 +5,8 @@ use std::cell::RefCell;
 use std::io::{BufRead, Write};
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+use std::time::{Duration, Instant};
 
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_shell::{MenuItem, MenuOutcome, Reply, Request};
@@ -25,6 +27,12 @@ const WM_REQUEST: u32 = WM_APP + 1;
 const FIRST_ID: u32 = 1;
 const LAST_ID: u32 = 0x7FFF;
 
+/// Lần hỏi menu đầu tiên của tiến trình mới khiến Windows nạp extension kiểu mới (WinRAR,
+/// VS Code...) ở nền, và menu lần đó thiếu chúng. Windows không báo lúc nạp xong; đo được
+/// 0,5-1 giây, nên chờ dư ra.
+const LOAD_TIME: Duration = Duration::from_millis(1500);
+static LOAD_STARTED: OnceLock<Instant> = OnceLock::new();
+
 thread_local! {
     /// Menu đang mở, để wndproc chuyển tiếp thông điệp vẽ và nạp menu con cho extension.
     static ACTIVE: RefCell<Option<IContextMenu>> = const { RefCell::new(None) };
@@ -37,6 +45,7 @@ pub fn run() {
         let hwnd = create_window().expect("không tạo được cửa sổ");
         let target = hwnd.0 as isize;
         std::thread::spawn(move || read_requests(HWND(target as *mut _)));
+        load_extensions(hwnd);
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
             let _ = TranslateMessage(&msg);
@@ -175,6 +184,26 @@ fn context_menu(hwnd: HWND, paths: &[PathBuf]) -> Result<IContextMenu, SfeError>
     unsafe { folder.GetUIObjectOf(hwnd, &children, None) }.map_err(win_error)
 }
 
+/// Hỏi một menu rồi bỏ đi, chỉ để Windows bắt đầu nạp extension.
+fn load_extensions(hwnd: HWND) {
+    if let Ok(exe) = std::env::current_exe() {
+        let _ = context_menu(hwnd, &[exe]).and_then(|context| fill(&context));
+    }
+    let _ = LOAD_STARTED.set(Instant::now());
+}
+
+fn wait_for_extensions() {
+    if let Some(started) = LOAD_STARTED.get() {
+        std::thread::sleep(LOAD_TIME.saturating_sub(started.elapsed()));
+    }
+}
+
+fn fill(context: &IContextMenu) -> Result<Menu, SfeError> {
+    let menu = Menu(unsafe { CreatePopupMenu() }.map_err(win_error)?);
+    unsafe { context.QueryContextMenu(menu.0, 0, FIRST_ID, LAST_ID, CMF_NORMAL) }.ok().map_err(win_error)?;
+    Ok(menu)
+}
+
 struct Menu(HMENU);
 
 impl Drop for Menu {
@@ -211,9 +240,9 @@ fn handle(hwnd: HWND, request: &Request) -> Result<Reply, SfeError> {
         let first = paths.first().ok_or_else(|| SfeError::new(ErrorCode::Invalid, "Chưa chọn mục nào."))?;
         return open(hwnd, first);
     }
+    wait_for_extensions();
     let context = context_menu(hwnd, &request.paths())?;
-    let menu = Menu(unsafe { CreatePopupMenu() }.map_err(win_error)?);
-    unsafe { context.QueryContextMenu(menu.0, 0, FIRST_ID, LAST_ID, CMF_NORMAL) }.ok().map_err(win_error)?;
+    let menu = fill(&context)?;
     ACTIVE.with(|a| *a.borrow_mut() = Some(context.clone()));
     let reply = if request.show { show(hwnd, &context, &menu, request.at) } else { Ok(Reply::Items(read_items(menu.0, 0))) };
     ACTIVE.with(|a| *a.borrow_mut() = None);

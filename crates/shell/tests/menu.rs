@@ -24,6 +24,22 @@ fn lists_standard_commands() {
     assert!(all.len() >= 5, "{all:?}");
 }
 
+/// Windows nạp extension kiểu mới (WinRAR, VS Code...) ở nền, nên menu đầu tiên từng bị thiếu mục.
+/// Máy không cài extension kiểu đó thì test này luôn đạt. Không đòi hai menu giống hệt nhau:
+/// khi máy bận, Windows đôi lúc hiện hai lần một mục có cả kiểu cũ và mới (Notepad++).
+#[test]
+fn first_menu_is_as_complete_as_later_ones() {
+    let d = tempdir().unwrap();
+    let file = d.path().join("a.txt");
+    fs::write(&file, b"x").unwrap();
+    let host = host();
+    let top = || host.list(std::slice::from_ref(&file)).unwrap().into_iter().map(|i| i.title).collect::<Vec<_>>();
+    let first = top();
+    std::thread::sleep(std::time::Duration::from_secs(3));
+    let missing: Vec<_> = top().into_iter().filter(|title| !first.contains(title)).collect();
+    assert!(missing.is_empty(), "menu đầu thiếu {missing:?}");
+}
+
 /// Chỉ chạy khi đặt SFE_EXPECT_MENU, ví dụ TortoiseGit.
 #[test]
 fn lists_third_party_commands() {

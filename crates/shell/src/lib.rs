@@ -113,6 +113,15 @@ impl ShellHost {
         }
     }
 
+    /// Khởi động sẵn host, để extension nạp xong trước khi người dùng bấm phải lần đầu.
+    /// Lỗi thì bỏ qua: lần gọi sau tự khởi động lại và báo lỗi nếu có.
+    pub fn start(&self) {
+        let mut slot = self.lock();
+        if slot.is_none() {
+            *slot = self.spawn().ok();
+        }
+    }
+
     fn request(&self, show: bool, open: bool, paths: &[PathBuf], at: Option<(i32, i32)>) -> Result<Reply, SfeError> {
         let paths = paths.iter().map(|p| p.as_os_str().encode_wide().collect()).collect();
         let mut line = serde_json::to_string(&Request { show, open, paths, at }).map_err(host_error)?;

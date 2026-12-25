@@ -22,6 +22,11 @@ fn main() {
         })
         .manage(Arc::new(ShellHost::new(host_beside(&exe))))
         .manage(commands::Sessions::default())
+        .setup(|app| {
+            let shell = app.state::<Arc<ShellHost>>().inner().clone();
+            std::thread::spawn(move || shell.start());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             commands::initial_path,
             commands::open_dir,
