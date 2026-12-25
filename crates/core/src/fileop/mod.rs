@@ -1,0 +1,155 @@
+//! Lệnh thao tác file, kết quả của chúng và luật đặt tên. Việc chạy lệnh nằm ở `sfe-shell`.
+
+mod journal;
+mod wire;
+
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+pub use journal::Stamp;
+
+use crate::error::{ErrorCode, SfeError};
+use crate::path::{exact, is_ambiguous, plain};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MoveItem {
+    #[serde(with = "wire")]
+    pub from: PathBuf,
+    #[serde(with = "wire")]
+    pub to_dir: PathBuf,
+    /// Tên mới ở đích; `None` thì giữ tên.
+    pub name: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FileOp {
+    Rename {
+        #[serde(with = "wire")]
+        path: PathBuf,
+        name: String,
+    },
+    NewFolder {
+        #[serde(with = "wire")]
+        dir: PathBuf,
+        name: String,
+    },
+    NewFile {
+        #[serde(with = "wire")]
+        dir: PathBuf,
+        name: String,
+    },
+    Delete {
+        #[serde(with = "wire::list")]
+        paths: Vec<PathBuf>,
+    },
+    Copy {
+        #[serde(with = "wire::list")]
+        paths: Vec<PathBuf>,
+        #[serde(with = "wire")]
+        dest: PathBuf,
+        /// Trùng tên thì tạo bản sao tên mới thay vì hỏi.
+        keep_both: bool,
+    },
+    Move {
+        items: Vec<MoveItem>,
+    },
+}
+
+/// Một việc Windows báo đã làm xong.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Done {
+    Renamed {
+        #[serde(with = "wire")]
+        from: PathBuf,
+        #[serde(with = "wire")]
+        to: PathBuf,
+        stamp: Stamp,
+    },
+    Created {
+        #[serde(with = "wire")]
+        path: PathBuf,
+        stamp: Stamp,
+    },
+    Copied {
+        #[serde(with = "wire")]
+        to: PathBuf,
+        stamp: Stamp,
+        replaced: bool,
+    },
+    Moved {
+        #[serde(with = "wire")]
+        from: PathBuf,
+        #[serde(with = "wire")]
+        to: PathBuf,
+        stamp: Stamp,
+        replaced: bool,
+    },
+    Deleted {
+        #[serde(with = "wire")]
+        from: PathBuf,
+        /// Chỗ trong Thùng rác; `None`: đã xóa vĩnh viễn.
+        #[serde(with = "wire::opt")]
+        bin: Option<PathBuf>,
+    },
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Report {
+    pub done: Vec<Done>,
+    pub aborted: bool,
+    pub error: Option<SfeError>,
+}
+
+/// Tên người dùng gõ có dùng làm tên file được không.
+pub fn check_name(name: &str) -> Result<(), SfeError> {
+    let bad = |why: &str| Err(SfeError::new(ErrorCode::Invalid, why));
+    if name.trim().is_empty() {
+        return bad("Tên không được để trống.");
+    }
+    if name.chars().any(|c| c.is_control() || "\\/:*?\"<>|".contains(c)) {
+        return bad("Tên không được chứa ký tự \\ / : * ? \" < > |");
+    }
+    if name == "." || name == ".." || is_ambiguous(Path::new(name)) {
+        return bad("Windows không cho dùng tên này.");
+    }
+    Ok(())
+}
+
+/// Tên chưa dùng trong `dir`: `base.ext`, rồi `base (2).ext`…
+pub fn free_name(dir: &Path, base: &str, ext: &str) -> String {
+    let taken = |name: &str| exact(&dir.join(name)).symlink_metadata().is_ok();
+    let mut name = format!("{base}{ext}");
+    let mut n = 1;
+    while taken(&name) {
+        n += 1;
+        name = format!("{base} ({n}){ext}");
+    }
+    name
+}
+
+/// Thư mục cha, so không phân biệt hoa thường.
+fn folder_key(dir: &Path) -> String {
+    plain(dir).to_string_lossy().trim_end_matches('\\').to_lowercase()
+}
+
+/// Lệnh cho một lần Dán. Cắt rồi dán vào chính thư mục đó thì không làm gì; chép thì tạo bản sao.
+pub fn plan_paste(paths: Vec<PathBuf>, dest: &Path, cut: bool) -> Vec<FileOp> {
+    let here = folder_key(dest);
+    let (same, other): (Vec<_>, Vec<_>) =
+        paths.into_iter().partition(|p| p.parent().is_some_and(|dir| folder_key(dir) == here));
+    let mut ops = Vec::new();
+    if cut {
+        if !other.is_empty() {
+            let items = other.into_iter().map(|from| MoveItem { from, to_dir: dest.into(), name: None }).collect();
+            ops.push(FileOp::Move { items });
+        }
+        return ops;
+    }
+    for (paths, keep_both) in [(other, false), (same, true)] {
+        if !paths.is_empty() {
+            ops.push(FileOp::Copy { paths, dest: dest.into(), keep_both });
+        }
+    }
+    ops
+}
