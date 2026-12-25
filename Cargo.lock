@@ -2621,11 +2621,13 @@ name = "smart-file-explorer"
 version = "0.1.0"
 dependencies = [
  "drag",
+ "percent-encoding",
  "serde",
  "sfe-core",
  "sfe-shell",
  "tauri",
  "tauri-build",
+ "tempfile",
 ]
 
 [[package]]

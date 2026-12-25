@@ -2,12 +2,24 @@
 
 mod commands;
 mod drag_out;
+mod ext_protocol;
 
+use std::sync::Arc;
+
+use sfe_core::extension::ExtensionStore;
+use sfe_core::settings::data_dir;
 use sfe_shell::{ShellHost, host_beside};
+use tauri::Manager;
 
 fn main() {
     let exe = std::env::current_exe().expect("không biết đường dẫn của app");
+    let extensions = Arc::new(ExtensionStore::load(&ext_protocol::builtin_dir(&exe), &data_dir().join("extensions")));
     tauri::Builder::default()
+        .manage(extensions)
+        .register_uri_scheme_protocol("sfe-ext", |ctx, request| {
+            let store = ctx.app_handle().state::<Arc<ExtensionStore>>();
+            ext_protocol::respond(&store, request.uri().path())
+        })
         .manage(ShellHost::new(host_beside(&exe)))
         .manage(commands::Sessions::default())
         .invoke_handler(tauri::generate_handler![
@@ -21,6 +33,7 @@ fn main() {
             commands::close_dir,
             commands::themes,
             commands::set_theme,
+            commands::viewer_for,
         ])
         .run(tauri::generate_context!())
         .expect("không khởi động được ứng dụng");

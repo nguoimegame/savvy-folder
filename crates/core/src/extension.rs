@@ -1,0 +1,181 @@
+use std::path::{Path, PathBuf};
+
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::error::{ErrorCode, SfeError};
+pub use crate::theme::Issue;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Manifest {
+    pub api: u32,
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub entry: String,
+    pub extensions: Vec<String>,
+    pub max_bytes: u64,
+}
+
+pub struct Asset {
+    pub bytes: Vec<u8>,
+    pub mime: &'static str,
+}
+
+fn issue(path: &str, message: impl Into<String>) -> Issue {
+    Issue { path: path.into(), message: message.into() }
+}
+
+fn is_id(id: &str) -> bool {
+    (2..=40).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+/// File `rel` nằm trong `dir`. Từ chối `..`, đường dẫn tuyệt đối, ổ đĩa, luồng ADS
+/// và cả đường vòng qua junction hay liên kết mềm.
+fn resolve(dir: &Path, rel: &str) -> Option<PathBuf> {
+    if rel.split(['/', '\\']).any(|part| matches!(part, "" | "." | "..") || part.contains(':')) {
+        return None;
+    }
+    let base = dir.canonicalize().ok()?;
+    let target = base.join(rel.replace('/', "\\")).canonicalize().ok()?;
+    (target.starts_with(&base) && target.is_file()).then_some(target)
+}
+
+/// Đọc và kiểm tra `manifest.json`, trả về mọi lỗi cùng lúc.
+pub fn check_extension(dir: &Path) -> Result<Manifest, Vec<Issue>> {
+    let json = std::fs::read_to_string(dir.join("manifest.json"))
+        .map_err(|_| vec![issue("manifest.json", "Không đọc được file này.")])?;
+    let root: Value = serde_json::from_str(json.trim_start_matches('\u{feff}')).map_err(|e| {
+        let message = format!("Không phải JSON hợp lệ (dòng {}, cột {}).", e.line(), e.column());
+        vec![issue("manifest.json", message)]
+    })?;
+    let mut issues = Vec::new();
+
+    if root["api"].as_u64() != Some(1) {
+        issues.push(issue("api", "Phải là 1."));
+    }
+    let id = root["id"].as_str().unwrap_or_default();
+    if !is_id(id) {
+        issues.push(issue("id", "Cần 2 đến 40 ký tự gồm chữ thường không dấu, số hoặc \"-\"."));
+    } else if dir.file_name().is_none_or(|folder| folder != id) {
+        issues.push(issue("id", "Phải trùng với tên thư mục."));
+    }
+    let name = root["name"].as_str().unwrap_or_default().trim();
+    if name.is_empty() {
+        issues.push(issue("name", "Cần tên hiển thị."));
+    }
+    let version = root["version"].as_str().unwrap_or_default();
+    if version.is_empty() {
+        issues.push(issue("version", "Cần số phiên bản, ví dụ \"1.0.0\"."));
+    }
+    let entry = root["entry"].as_str().unwrap_or_default();
+    if resolve(dir, entry).is_none() {
+        issues.push(issue("entry", "Cần tên một file HTML có trong thư mục extension."));
+    }
+    let extensions: Vec<String> = root["extensions"]
+        .as_array()
+        .map(|list| list.iter().filter_map(|v| Some(v.as_str()?.to_string())).collect())
+        .unwrap_or_default();
+    let listed = root["extensions"].as_array().map_or(0, Vec::len);
+    if listed == 0 || extensions.len() != listed || extensions.iter().any(|e| e.is_empty() || e.contains('.') || e.to_lowercase() != *e) {
+        issues.push(issue("extensions", "Cần danh sách đuôi file viết thường, không có dấu chấm, ví dụ [\"txt\"]."));
+    }
+    let max_bytes = root["maxBytes"].as_u64().unwrap_or(0);
+    if !(1..=536_870_912).contains(&max_bytes) {
+        issues.push(issue("maxBytes", "Cần số từ 1 đến 536870912."));
+    }
+
+    if !issues.is_empty() {
+        return Err(issues);
+    }
+    Ok(Manifest { api: 1, id: id.into(), name: name.into(), version: version.into(), entry: entry.into(), extensions, max_bytes })
+}
+
+struct Installed {
+    manifest: Manifest,
+    dir: PathBuf,
+}
+
+pub struct ExtensionStore {
+    /// Của người dùng trước, có sẵn sau; trong mỗi nhóm xếp theo `id`.
+    installed: Vec<Installed>,
+    sdk: PathBuf,
+    problems: Vec<(PathBuf, Vec<Issue>)>,
+}
+
+/// Các thư mục con theo thứ tự tên; tên bắt đầu bằng "_" là thư viện dùng chung.
+fn folders(root: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(root) else { return Vec::new() };
+    let mut dirs: Vec<PathBuf> = entries
+        .filter_map(|e| Some(e.ok()?.path()))
+        .filter(|p| p.is_dir() && !p.file_name().is_some_and(|n| n.to_string_lossy().starts_with('_')))
+        .collect();
+    dirs.sort();
+    dirs
+}
+
+impl ExtensionStore {
+    /// Một extension hỏng không ảnh hưởng extension khác.
+    pub fn load(builtin: &Path, user: &Path) -> Self {
+        let mut problems = Vec::new();
+        let mut read = |root: &Path, taken: &[Installed]| {
+            let mut found = Vec::new();
+            for dir in folders(root) {
+                match check_extension(&dir) {
+                    Ok(manifest) if taken.iter().any(|t| t.manifest.id == manifest.id) => {
+                        let message = format!("Mã \"{}\" đã được extension có sẵn dùng.", manifest.id);
+                        problems.push((dir, vec![issue("id", message)]));
+                    }
+                    Ok(manifest) => found.push(Installed { manifest, dir }),
+                    Err(issues) => problems.push((dir, issues)),
+                }
+            }
+            found
+        };
+        let shipped = read(builtin, &[]);
+        let mut installed = read(user, &shipped);
+        installed.extend(shipped);
+        Self { installed, sdk: builtin.join("_sdk"), problems }
+    }
+
+    pub fn viewer_for(&self, ext: &str) -> Option<&Manifest> {
+        let ext = ext.to_lowercase();
+        self.installed.iter().map(|i| &i.manifest).find(|m| m.extensions.contains(&ext))
+    }
+
+    /// File của extension `id` (hoặc của `_sdk`), không bao giờ ra ngoài thư mục đó.
+    pub fn asset(&self, id: &str, rel: &str) -> Result<Asset, SfeError> {
+        let missing = || SfeError::new(ErrorCode::NotFound, "Extension không có file này.");
+        let dir = match id {
+            "_sdk" => &self.sdk,
+            _ => &self.installed.iter().find(|i| i.manifest.id == id).ok_or_else(missing)?.dir,
+        };
+        let path = resolve(dir, rel).ok_or_else(missing)?;
+        let bytes = std::fs::read(&path).map_err(|e| SfeError::from_io(&e))?;
+        Ok(Asset { bytes, mime: mime(&path) })
+    }
+
+    pub fn problems(&self) -> &[(PathBuf, Vec<Issue>)] {
+        &self.problems
+    }
+}
+
+fn mime(path: &Path) -> &'static str {
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
+    match ext.as_str() {
+        "html" | "htm" => "text/html; charset=utf-8",
+        "js" | "mjs" => "text/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "json" => "application/json",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "woff" => "font/woff",
+        "woff2" => "font/woff2",
+        "wasm" => "application/wasm",
+        _ => "application/octet-stream",
+    }
+}

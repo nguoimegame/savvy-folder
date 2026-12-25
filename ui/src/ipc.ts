@@ -36,6 +36,15 @@ export interface ThemeList {
   themes: Theme[];
   problems: { file: string; issues: { path: string; message: string }[] }[];
 }
+export interface Manifest {
+  api: number;
+  id: string;
+  name: string;
+  version: string;
+  entry: string;
+  extensions: string[];
+  maxBytes: number;
+}
 export type ListEvent =
   | { type: "progress" | "done"; version: number; total: number }
   | { type: "failed"; error: SfeError };
@@ -50,6 +59,7 @@ export interface Ipc {
   startDrag(session: number, ids: number[]): Promise<"dropped" | "cancelled">;
   closeDir(session: number): Promise<void>;
   themes(): Promise<ThemeList>;
+  viewerFor(ext: string): Promise<Manifest | null>;
   setTheme(id: string): Promise<void>;
 }
 
@@ -67,5 +77,6 @@ export const tauriIpc: Ipc = {
   startDrag: (session, ids) => invoke("start_drag", { session, ids }),
   closeDir: (session) => invoke("close_dir", { session }),
   themes: () => invoke("themes"),
+  viewerFor: (ext) => invoke("viewer_for", { ext }),
   setTheme: (id) => invoke("set_theme", { id }),
 };

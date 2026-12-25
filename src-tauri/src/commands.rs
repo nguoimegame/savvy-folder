@@ -3,8 +3,9 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use sfe_core::error::{ErrorCode, SfeError};
 use serde::Serialize;
+use sfe_core::error::{ErrorCode, SfeError};
+use sfe_core::extension::{ExtensionStore, Manifest};
 use sfe_core::listing::{ListEvent, Listing, Page, View};
 use sfe_core::settings::{data_dir, load_settings, save_settings};
 use sfe_core::theme::{Issue, Theme, load_themes};
@@ -159,6 +160,11 @@ pub fn set_theme(id: String) -> Result<(), SfeError> {
     let mut settings = load_settings(&dir);
     settings.theme = id;
     save_settings(&dir, &settings)
+}
+
+#[tauri::command]
+pub fn viewer_for(store: State<'_, Arc<ExtensionStore>>, ext: String) -> Option<Manifest> {
+    store.viewer_for(&ext).cloned()
 }
 
 #[tauri::command]

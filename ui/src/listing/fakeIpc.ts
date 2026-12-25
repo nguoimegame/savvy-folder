@@ -1,4 +1,4 @@
-import type { Ipc, ListEvent, Page, Row, SfeError, ThemeList, View } from "../ipc";
+import type { Ipc, ListEvent, Manifest, Page, Row, SfeError, ThemeList, View } from "../ipc";
 
 export const view = (over: Partial<View> = {}): View => ({ key: "name", desc: false, filter: "", showHidden: false, ...over });
 
@@ -37,6 +37,7 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError } = {}) {
     closeDir: async () => {},
     themes: async (): Promise<ThemeList> => ({ selected: "system", themes: [], problems: [] }),
     setTheme: async (_id: string) => {},
+    viewerFor: async (_ext: string): Promise<Manifest | null> => null,
   };
   return ipc satisfies Ipc;
 }
