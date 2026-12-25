@@ -76,12 +76,15 @@ describe("lệnh thao tác file", () => {
   });
 
   it("thanh trạng thái có nút Hoàn tác", async () => {
-    const { undo } = await open();
+    const { ipc, undo } = await open();
     select("f0");
     key("Delete");
+    // Xóa xong thì thư mục được đọc lại thành phiên 2; chờ xong để kết quả không tùy máy nhanh hay chậm.
+    await waitFor(() => expect(ipc.opened).toBe(2));
+    await act(async () => {});
     fireEvent.click(await screen.findByRole("button", { name: "Hoàn tác" }));
     // Kèm phiên đang xem, để chỉ tên trong thư mục này được chọn lại.
-    expect(undo).toHaveBeenCalledExactlyOnceWith(1);
+    expect(undo).toHaveBeenCalledExactlyOnceWith(2);
   });
 
   it("nút trên thanh lệnh mờ khi chưa chọn", async () => {
