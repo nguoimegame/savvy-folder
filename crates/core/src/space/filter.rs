@@ -180,6 +180,11 @@ impl Filter {
             && self.age_rules.is_empty()
     }
 
+    /// Có điều kiện theo tên không; không có thì `matches` không đọc `name`.
+    pub(super) fn uses_names(&self) -> bool {
+        !self.include_names.is_empty() || !self.exclude_names.is_empty()
+    }
+
     pub fn matches(&self, name: &str, size: u64, modified_ms: i64) -> bool {
         if !self.size_rules.iter().all(|r| r.matches(size)) {
             return false;
@@ -187,7 +192,7 @@ impl Filter {
         if !self.age_rules.iter().all(|r| r.matches(modified_ms)) {
             return false;
         }
-        if self.include_names.is_empty() && self.exclude_names.is_empty() {
+        if !self.uses_names() {
             return true;
         }
         FOLD_BUF.with_borrow_mut(|folded| {

@@ -103,6 +103,11 @@ impl Tree {
         self.nodes[id as usize].modified_ms = modified_ms;
     }
 
+    /// Số nút, kể cả gốc; mọi `id` đều nhỏ hơn số này.
+    pub(super) fn len(&self) -> usize {
+        self.nodes.len()
+    }
+
     pub(super) fn node(&self, id: u32) -> Option<&Node> {
         self.nodes.get(id as usize)
     }

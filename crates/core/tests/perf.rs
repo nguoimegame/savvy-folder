@@ -6,6 +6,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use sfe_core::listing::{ListEvent, Listing, SortKey, View};
+use sfe_core::space::{Space, SpaceEvent, TileRequest};
 
 const COUNT: usize = 100_000;
 
@@ -70,4 +71,43 @@ fn hundred_thousand_files() {
     assert!(first_progress < Duration::from_millis(50));
     assert!(done < Duration::from_millis(1500));
     assert!(set_view_time < Duration::from_millis(100));
+}
+
+/// Trả về cây đã quét xong và thời gian quét.
+fn scan_once(dir: &Path) -> (std::sync::Arc<Space>, Duration) {
+    let (tx, rx) = mpsc::channel();
+    let start = Instant::now();
+    let space = Space::open(dir, move |e| {
+        let _ = tx.send(e);
+    });
+    loop {
+        match rx.recv_timeout(Duration::from_secs(120)).expect("no event") {
+            SpaceEvent::Progress { .. } => {}
+            SpaceEvent::Done { files, .. } => {
+                assert_eq!(files as usize, COUNT);
+                return (space, start.elapsed());
+            }
+            event => panic!("{event:?}"),
+        }
+    }
+}
+
+#[test]
+#[ignore = "tạo 100.000 file; chạy với --release"]
+fn space_map_hundred_thousand_files() {
+    let dir = fixtures();
+    scan_once(&dir); // làm ấm cache của Windows
+    let (space, scan_time) = scan_once(&dir);
+    println!("scan={scan_time:?}");
+    // File mẫu dài 0 byte nên không có ô: đây là phần duyệt cây và lọc tên.
+    // Phần chia ô được đo ở `layout.rs` trên cây có dung lượng.
+    for filter in ["", "*.docx"] {
+        let request = TileRequest { focus: 0, width: 1200.0, height: 700.0, depth: 3, filter: filter.into() };
+        let start = Instant::now();
+        let map = space.tiles(&request).unwrap();
+        let tiles_time = start.elapsed();
+        println!("filter={filter:?} tiles={} time={tiles_time:?}", map.tiles.len());
+        assert_eq!(map.focus.files as usize, COUNT);
+        assert!(tiles_time < Duration::from_millis(50));
+    }
 }
