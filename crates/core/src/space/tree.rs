@@ -176,6 +176,14 @@ impl Tree {
 }
 
 #[cfg(test)]
+impl Tree {
+    /// Số chỗ đã xin mà chưa dùng.
+    pub(super) fn spare(&self) -> usize {
+        self.nodes.capacity() - self.nodes.len() + self.names.capacity() - self.names.len()
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

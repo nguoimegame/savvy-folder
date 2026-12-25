@@ -138,6 +138,8 @@ fn same_part(a: Component, b: Component) -> bool {
 }
 
 impl Space {
+    /// Mở và quét `root` ở luồng nền. Bỏ `Arc` không dừng lần quét, vì các luồng quét giữ
+    /// bản sao riêng: phải gọi `stop`.
     pub fn open(root: &Path, on_event: impl Fn(SpaceEvent) + Send + Sync + 'static) -> Arc<Space> {
         let space = Arc::new(Space::new(root, Box::new(on_event)));
         let threads = std::thread::available_parallelism().map_or(2, |n| n.get());
@@ -232,21 +234,26 @@ impl Space {
 
     /// Dừng quét, giữ phần đã có. Không làm gì nếu lần quét đã kết thúc.
     pub fn stop(&self) {
-        self.cancelled.store(true, Atomic::Relaxed);
         self.close();
         self.emit(|state| {
             if !matches!(state.phase, Phase::Scanning) {
                 return None;
             }
             state.phase = Phase::Stopped;
+            state.tree.shrink();
             Some(state.event())
         });
     }
 
     /// Bỏ các thư mục còn chờ và cho mọi luồng quét thoát.
+    ///
+    /// `cancelled` phải được bật khi đang giữ khóa hàng đợi, sau khi đã đóng: luồng thấy nó
+    /// sẽ bỏ dở thư mục đang đọc, và nếu khi đó hàng đợi còn mở thì luồng ấy tưởng đã hết
+    /// việc, báo `Done` cho một cây dở dang.
     fn close(&self) {
         let mut queue = lock(&self.queue);
         queue.closed = true;
+        self.cancelled.store(true, Atomic::Relaxed);
         queue.dirs = VecDeque::new();
         self.ready.notify_all();
     }
@@ -387,6 +394,42 @@ mod tests {
     use std::sync::mpsc;
 
     use super::*;
+
+    /// Cây không có luồng quét, để tự dựng tình huống.
+    fn idle() -> Space {
+        Space::new(Path::new(r"C:\x"), Box::new(|_| {}))
+    }
+
+    #[test]
+    fn cancel_is_not_seen_before_the_queue_closes() {
+        let space = Arc::new(idle());
+        // Giữ hàng đợi để `stop` không đóng được nó.
+        let queue = lock(&space.queue);
+        let stopper = std::thread::spawn({
+            let space = space.clone();
+            move || space.stop()
+        });
+        let until = Instant::now() + Duration::from_millis(200);
+        while Instant::now() < until {
+            assert!(!space.cancelled.load(Atomic::Relaxed), "luồng quét thấy lệnh dừng khi hàng đợi còn mở");
+            std::thread::yield_now();
+        }
+        drop(queue);
+        stopper.join().unwrap();
+        assert!(space.cancelled.load(Atomic::Relaxed));
+        assert!(lock(&space.queue).closed);
+    }
+
+    #[test]
+    fn stopping_returns_spare_memory() {
+        let space = idle();
+        for _ in 0..100 {
+            space.lock().tree.add(ROOT, &[u16::from(b'a')], 0, 1, 0);
+        }
+        assert!(space.lock().tree.spare() > 0);
+        space.stop();
+        assert_eq!(space.lock().tree.spare(), 0);
+    }
 
     #[test]
     fn subscribe_during_a_scan_reports_progress() {
