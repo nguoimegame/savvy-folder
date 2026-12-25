@@ -124,6 +124,12 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, onGo, onSele
     if (frame.width && frame.height) draw(canvas.current!, { tiles: map?.tiles ?? [], picked, lit, ...frame });
   }, [map, picked, lit, frame, theme]);
 
+  const shown = !!map?.tiles.length;
+  useEffect(() => {
+    // Mốc đo của scripts/gate-space.mjs.
+    if (shown) requestAnimationFrame(() => performance.mark("sfe:first-tile"));
+  }, [at, shown]);
+
   const failed = (e: SfeError) => isCurrent(at) && onProblem(e.message);
   /** Lần mở mới nhất; đường dẫn của lần bấm trước về muộn thì bỏ. */
   const going = useRef(0);
