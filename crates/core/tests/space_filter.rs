@@ -1,0 +1,81 @@
+use sfe_core::error::ErrorCode;
+use sfe_core::space::Filter;
+
+const NOW: i64 = 1_800_000_000_000;
+const DAY: i64 = 86_400_000;
+
+fn hit(filter: &str, name: &str, size: u64, age_days: i64) -> bool {
+    Filter::parse(filter, NOW).unwrap().matches(name, size, NOW - age_days * DAY)
+}
+
+#[test]
+fn brief_requirements() {
+    assert!(hit("*.jpg;*.png", "A.PNG", 1, 0));
+    assert!(!hit("*.jpg;*.png", "a.gif", 1, 0));
+    assert!(!hit("*.jpg", "a.jpg.txt", 1, 0)); // mẫu khớp cả tên
+    assert!(hit("anh ?.jpg", "Ảnh 1.jpg", 1, 0)); // không phân biệt dấu
+    assert!(hit("hop dong", "Hợp đồng thuê.docx", 1, 0));
+    assert!(!hit("|*.jpg", "a.jpg", 1, 0) && hit("|*.jpg", "a.png", 1, 0));
+    assert!(hit(">1mb", "a", 1_048_577, 0) && !hit(">1mb", "a", 1_048_576, 0));
+    assert!(hit("<500kb", "a", 511_999, 0));
+    assert!(hit(">2years", "a", 1, 731) && !hit(">2years", "a", 1, 729)); // năm 365, tháng 30 ngày
+    assert!(hit("<3months", "a", 1, 89) && !hit("<3months", "a", 1, 91));
+    assert!(hit("*.jpg;>1mb;<3months", "a.jpg", 2_000_000, 10));
+    assert!(!hit("*.jpg;>1mb", "a.jpg", 10, 0));
+    assert!(Filter::parse(" ; ", NOW).unwrap().is_empty());
+    for bad in [">", ">5", ">5parsec", "|", ">-1mb"] {
+        assert_eq!(Filter::parse(bad, NOW).unwrap_err().code, ErrorCode::Invalid);
+    }
+}
+
+#[test]
+fn default_and_empty_filter_match_everything() {
+    let empty = Filter::default();
+    assert!(empty.is_empty());
+    assert!(empty.matches("anything.bin", 0, NOW));
+    assert!(Filter::parse("", NOW).unwrap().is_empty());
+    assert!(!Filter::parse("*.jpg", NOW).unwrap().is_empty());
+}
+
+#[test]
+fn decimals_and_unit_variants() {
+    assert!(hit(">1.5MB", "a", 1_572_865, 0));
+    assert!(!hit(">1.5MB", "a", 1_572_864, 0));
+    assert!(hit("<0.5kb", "a", 511, 0) && !hit("<0.5kb", "a", 512, 0));
+    assert!(hit(">1byte", "a", 2, 0) && !hit(">1bytes", "a", 1, 0));
+    assert!(hit(">1GB", "a", 1_073_741_825, 0));
+    assert!(hit(">1Year", "a", 1, 366) && !hit(">1Year", "a", 1, 365));
+    assert!(hit("<1Month", "a", 1, 29) && !hit("<1Month", "a", 1, 30));
+    assert!(hit(">1week", "a", 1, 8) && !hit(">1weeks", "a", 1, 7));
+    assert!(hit(">1day", "a", 1, 2) && !hit(">1days", "a", 1, 1));
+    assert!(hit(">1.5days", "a", 1, 2) && !hit(">1.5days", "a", 1, 1));
+    let f = Filter::parse(">1hour;<2hours", NOW).unwrap();
+    assert!(f.matches("a", 1, NOW - 90 * 60_000));
+    assert!(!f.matches("a", 1, NOW - 30 * 60_000));
+    let f = Filter::parse(">1minute;<100seconds", NOW).unwrap();
+    assert!(f.matches("a", 1, NOW - 80_000));
+    assert!(!f.matches("a", 1, NOW - 50_000));
+}
+
+#[test]
+fn combine_include_and_exclude_and_globs() {
+    assert!(hit("*.jpg;|thumb*", "photo.jpg", 1, 0));
+    assert!(!hit("*.jpg;|thumb*", "thumb_1.jpg", 1, 0));
+    assert!(!hit("*.jpg;|thumb*", "photo.png", 1, 0));
+    assert!(hit("*.jpg", "a.jpg.jpg", 1, 0));
+    assert!(hit("*a*b*c", "xxaxxbxxc", 1, 0));
+    assert!(!hit("*a*a*a*a*a*a*a*a*b", &"a".repeat(60), 1, 0));
+    assert!(hit("anh ?", "Ảnh 9", 1, 0));
+    assert!(!hit("anh ?", "Ảnh 10", 1, 0));
+}
+
+#[test]
+fn invalid_syntax_reports_vietnamese_message() {
+    let err = Filter::parse(">5parsec", NOW).unwrap_err();
+    assert_eq!(err.code, ErrorCode::Invalid);
+    assert_eq!(err.message, "Không hiểu điều kiện \">5parsec\". Ví dụ: *.jpg;>1mb;<3months");
+
+    for bad in ["<", "||*.jpg", ">1,5mb", ">1.2.3mb", ">.mb", ">1.mb", "|>", "|>5parsec"] {
+        assert_eq!(Filter::parse(bad, NOW).unwrap_err().code, ErrorCode::Invalid, "{bad}");
+    }
+}

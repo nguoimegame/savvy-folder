@@ -7,6 +7,7 @@ pub mod listing;
 pub mod path;
 pub mod places;
 pub mod settings;
+pub mod space;
 pub mod text;
 pub mod theme;
 pub(crate) mod win;
