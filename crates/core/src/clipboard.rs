@@ -29,6 +29,7 @@ unsafe extern "system" {
     fn SetClipboardData(format: u32, data: isize) -> isize;
     fn GetClipboardData(format: u32) -> isize;
     fn RegisterClipboardFormatW(name: *const u16) -> u32;
+    fn GetClipboardSequenceNumber() -> u32;
 }
 
 #[link(name = "kernel32")]
@@ -176,8 +177,18 @@ pub fn read() -> Option<(Vec<PathBuf>, bool)> {
     (!paths.is_empty()).then_some((paths, cut))
 }
 
-pub fn clear() -> Result<(), SfeError> {
+/// Số đổi mỗi lần clipboard có nội dung mới.
+pub fn sequence() -> u32 {
+    unsafe { GetClipboardSequenceNumber() }
+}
+
+/// Xóa clipboard nếu nó vẫn là nội dung lúc đọc `seen`; đã có thứ mới thì để yên.
+pub fn clear_if(seen: u32) -> Result<(), SfeError> {
     let _open = Open::new()?;
+    // So trong lúc đang mở: không ai chen vào được giữa so và xóa.
+    if sequence() != seen {
+        return Ok(());
+    }
     if unsafe { EmptyClipboard() } == 0 { Err(failed()) } else { Ok(()) }
 }
 
@@ -210,7 +221,12 @@ mod tests {
             write(&paths(), cut).unwrap();
             assert_eq!(read(), Some((paths(), cut)));
         }
-        clear().unwrap();
+        // Đã có thứ khác được chép từ lúc đọc thì không được xóa.
+        let seen = sequence();
+        write(&paths(), false).unwrap();
+        clear_if(seen).unwrap();
+        assert!(read().is_some(), "đã xóa mất clipboard mới hơn");
+        clear_if(sequence()).unwrap();
         assert_eq!(read(), None);
     }
 }

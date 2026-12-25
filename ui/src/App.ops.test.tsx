@@ -74,7 +74,8 @@ describe("lệnh thao tác file", () => {
     select("f0");
     key("Delete");
     fireEvent.click(await screen.findByRole("button", { name: "Hoàn tác" }));
-    expect(undo).toHaveBeenCalledOnce();
+    // Kèm phiên đang xem, để chỉ tên trong thư mục này được chọn lại.
+    expect(undo).toHaveBeenCalledExactlyOnceWith(1);
   });
 
   it("nút trên thanh lệnh mờ khi chưa chọn", async () => {

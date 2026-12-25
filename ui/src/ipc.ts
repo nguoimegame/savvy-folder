@@ -175,7 +175,7 @@ export interface Ipc {
   fileNew(session: number, folder: boolean): Promise<OpSummary>;
   filePaste(session: number): Promise<OpSummary>;
   filePasteInto(session: number, id: number): Promise<OpSummary>;
-  fileUndo(): Promise<OpSummary>;
+  fileUndo(session: number): Promise<OpSummary>;
   spaceDelete(session: number, id: number): Promise<OpSummary>;
   spaceClipboard(session: number, id: number, cut: boolean): Promise<void>;
   initialPath(): Promise<string>;
@@ -225,7 +225,7 @@ export const tauriIpc: Ipc = {
   fileNew: (session, folder) => invoke("file_new", { session, folder }),
   filePaste: (session) => invoke("file_paste", { session }),
   filePasteInto: (session, id) => invoke("file_paste_into", { session, id }),
-  fileUndo: () => invoke("file_undo"),
+  fileUndo: (session) => invoke("file_undo", { session }),
   spaceDelete: (session, id) => invoke("space_delete", { session, id }),
   spaceClipboard: (session, id, cut) => invoke("space_clipboard", { session, id, cut }),
   initialPath: () => invoke("initial_path"),

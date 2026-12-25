@@ -89,6 +89,9 @@ export function useFileOps(context: FileOpsContext): FileOps {
     rename(id, name) {
       if (session !== undefined) run(() => ipc.fileRename(session, id, name));
     },
-    undo: () => run(() => ipc.fileUndo()),
+    undo() {
+      const { session } = latest.current;
+      if (session !== undefined) run(() => ipc.fileUndo(session));
+    },
   };
 }

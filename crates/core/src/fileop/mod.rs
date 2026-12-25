@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-pub use journal::{Journal, Stamp, Undo, plan_undo, stamp};
+pub use journal::{Journal, Stamp, Undo, plan_undo, stamp, stamp_moved};
 
 use crate::error::{ErrorCode, SfeError};
 use crate::path::{exact, is_ambiguous, plain};
@@ -131,6 +131,14 @@ pub fn free_name(dir: &Path, base: &str, ext: &str) -> String {
 /// Thư mục cha, so không phân biệt hoa thường.
 fn folder_key(dir: &Path) -> String {
     plain(dir).to_string_lossy().trim_end_matches('\\').to_lowercase()
+}
+
+/// Bỏ những đường dẫn nằm trong một đường dẫn khác cùng danh sách: thư mục đã mang chúng theo.
+/// Đưa cả hai cho Windows thì nó làm hai việc rời nhau, hoặc mở hộp thoại lỗi.
+pub fn outermost(paths: &[PathBuf]) -> Vec<PathBuf> {
+    let keys: Vec<String> = paths.iter().map(|p| folder_key(p)).collect();
+    let inside = |key: &str| keys.iter().any(|dir| key.strip_prefix(dir.as_str()).is_some_and(|rest| rest.starts_with('\\')));
+    paths.iter().zip(&keys).filter(|(_, key)| !inside(key)).map(|(p, _)| p.clone()).collect()
 }
 
 /// Lệnh cho một lần Dán. Cắt rồi dán vào chính thư mục đó thì không làm gì; chép thì tạo bản sao.

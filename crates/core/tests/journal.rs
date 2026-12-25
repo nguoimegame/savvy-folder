@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use sfe_core::fileop::{Done, FileOp, Journal, MoveItem, plan_undo, stamp};
+use sfe_core::fileop::{Done, FileOp, Journal, MoveItem, outermost, plan_undo, stamp, stamp_moved};
 use tempfile::{TempDir, tempdir};
 
 fn file(d: &TempDir, name: &str, text: &str) -> PathBuf {
@@ -134,4 +134,20 @@ fn journal_keeps_50_newest_and_returns_each_once() {
         assert_eq!(journal.pop(), Some(entry(n)));
     }
     assert_eq!(journal.pop(), None);
+}
+
+#[test]
+fn renamed_folder_is_undone_even_after_its_files_changed() {
+    let d = tempdir().unwrap();
+    file(&d, "moi/a", "1");
+    let to = d.path().join("moi");
+    let done = Done::Renamed { from: d.path().join("cu"), to: to.clone(), stamp: stamp_moved(&to).unwrap() };
+    file(&d, "moi/b", "2");
+    assert_eq!(plan_undo(&[done]).ops, vec![FileOp::Rename { path: to, name: "cu".into() }]);
+}
+
+#[test]
+fn outermost_drops_items_inside_other_items() {
+    let paths: Vec<PathBuf> = [r"C:\kho\a", r"C:\Kho", r"C:\khoa", r"C:\kho\sau\b"].iter().map(PathBuf::from).collect();
+    assert_eq!(outermost(&paths), [PathBuf::from(r"C:\Kho"), PathBuf::from(r"C:\khoa")]);
 }

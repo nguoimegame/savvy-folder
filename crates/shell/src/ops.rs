@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use sfe_core::error::{ErrorCode, SfeError};
-use sfe_core::fileop::{Done, FileOp, Report, check_name, stamp};
-use sfe_core::path::{exact, plain};
+use sfe_core::fileop::{Done, FileOp, Report, check_name, outermost, stamp, stamp_moved};
+use sfe_core::path::{exact, is_ambiguous, plain};
 use sfe_shell::OpRequest;
 use windows::Win32::Foundation::{E_ABORT, HWND};
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree};
@@ -55,6 +55,8 @@ struct State {
     done: Vec<Raw>,
     /// Đích đã có sẵn mà việc sắp chạy nhắm tới.
     existing: Option<PathBuf>,
+    /// Vừa chặn một lần xóa vì không vào được Thùng rác.
+    refused: bool,
 }
 
 fn wide(path: &Path) -> Vec<u16> {
@@ -174,6 +176,7 @@ impl IFileOperationProgressSink_Impl for Sink_Impl {
     }
     fn PreDeleteItem(&self, flags: u32, _: Ref<IShellItem>) -> windows::core::Result<()> {
         if self.recycle_only && flags & TSF_DELETE_RECYCLE_IF_POSSIBLE.0 as u32 == 0 {
+            self.state.borrow_mut().refused = true;
             return Err(E_ABORT.into());
         }
         Ok(())
@@ -223,42 +226,70 @@ fn named(name: &str) -> Vec<u16> {
     name.encode_utf16().chain([0]).collect()
 }
 
-/// Xếp các mục của một lệnh vào `op`.
-fn queue(fo: &IFileOperation, op: &FileOp) -> Result<(), SfeError> {
+/// Thư mục nhận kết quả. Tên Windows hay đọc nhầm sẽ đưa file sang thư mục khác, nên bị từ chối.
+fn folder(dir: &Path) -> Result<IShellItem, SfeError> {
+    if is_ambiguous(dir) {
+        return Err(SfeError::new(ErrorCode::Unsupported, "Thư mục đích có tên Windows dễ nhầm sang thư mục khác."));
+    }
+    item(dir)
+}
+
+/// Xếp các mục của một lệnh vào `fo`, trả về số mục đã xếp. `undoing`: đang hoàn tác, nên mục nào
+/// không làm lại được thì bỏ riêng mục đó, và thư mục cũ đã mất thì tạo lại.
+fn queue(fo: &IFileOperation, op: &FileOp, undoing: bool) -> Result<usize, SfeError> {
     unsafe {
         match op {
             FileOp::Rename { path, name } => {
                 check_name(name)?;
                 free(&path.with_file_name(name), Some(path))?;
-                fo.RenameItem(&item(path)?, PCWSTR(named(name).as_ptr()), None).map_err(win_error)
+                fo.RenameItem(&item(path)?, PCWSTR(named(name).as_ptr()), None).map_err(win_error)?;
+                Ok(1)
             }
             FileOp::NewFolder { dir, name } | FileOp::NewFile { dir, name } => {
                 check_name(name)?;
+                let parent = folder(dir)?;
                 free(&dir.join(name), None)?;
                 // FILE_ATTRIBUTE_DIRECTORY hoặc FILE_ATTRIBUTE_NORMAL.
                 let attributes = if matches!(op, FileOp::NewFolder { .. }) { 0x10 } else { 0x80 };
-                fo.NewItem(&item(dir)?, attributes, PCWSTR(named(name).as_ptr()), PCWSTR::null(), None).map_err(win_error)
+                fo.NewItem(&parent, attributes, PCWSTR(named(name).as_ptr()), PCWSTR::null(), None).map_err(win_error)?;
+                Ok(1)
             }
             FileOp::Delete { paths } => {
-                for path in paths {
+                let paths = outermost(paths);
+                for path in &paths {
                     fo.DeleteItem(&item(path)?, None).map_err(win_error)?;
                 }
-                Ok(())
+                Ok(paths.len())
             }
             FileOp::Copy { paths, dest, .. } => {
-                let dest = item(dest)?;
-                for path in paths {
+                let dest = folder(dest)?;
+                let paths = outermost(paths);
+                for path in &paths {
                     fo.CopyItem(&item(path)?, &dest, PCWSTR::null(), None).map_err(win_error)?;
                 }
-                Ok(())
+                Ok(paths.len())
             }
             FileOp::Move { items } => {
-                for one in items {
+                let kept = outermost(&items.iter().map(|i| i.from.clone()).collect::<Vec<_>>());
+                let mut queued = 0;
+                for one in items.iter().filter(|i| kept.contains(&i.from)) {
                     let name = one.name.as_deref().map(named);
                     let name = name.as_ref().map_or(PCWSTR::null(), |n| PCWSTR(n.as_ptr()));
-                    fo.MoveItem(&item(&one.from)?, &item(&one.to_dir)?, name, None).map_err(win_error)?;
+                    let pair = || {
+                        let from = item(&one.from)?;
+                        if undoing && !is_ambiguous(&one.to_dir) {
+                            std::fs::create_dir_all(exact(&one.to_dir)).map_err(|e| SfeError::from_io(&e))?;
+                        }
+                        Ok::<_, SfeError>((from, folder(&one.to_dir)?))
+                    };
+                    match pair() {
+                        Ok((from, to)) => fo.MoveItem(&from, &to, name, None).map_err(win_error)?,
+                        Err(_) if undoing => continue,
+                        Err(e) => return Err(e),
+                    }
+                    queued += 1;
                 }
-                Ok(())
+                Ok(queued)
             }
         }
     }
@@ -280,7 +311,9 @@ fn one(request: &OpRequest, op: &FileOp, sink: &IFileOperationProgressSink) -> R
         if request.owner != 0 {
             fo.SetOwnerWindow(HWND(request.owner as *mut _)).map_err(win_error)?;
         }
-        queue(&fo, op)?;
+        if queue(&fo, op, request.recycle_only)? == 0 {
+            return Ok(false);
+        }
         let cookie = fo.Advise(sink).map_err(win_error)?;
         let performed = fo.PerformOperations();
         let aborted = fo.GetAnyOperationsAborted().is_ok_and(|b| b.as_bool());
@@ -297,8 +330,24 @@ fn perform(request: &OpRequest) -> Report {
     let state = Rc::new(RefCell::new(State::default()));
     let sink: IFileOperationProgressSink = Sink { state: state.clone(), recycle_only: request.recycle_only }.into();
     let mut report = Report::default();
-    for op in &request.ops {
-        match one(request, op, &sink) {
+    // Khi hoàn tác, mỗi lần xóa chạy riêng: chặn một mục thì Windows dừng cả đợt.
+    let ops: Vec<FileOp> = request
+        .ops
+        .iter()
+        .flat_map(|op| match op {
+            FileOp::Delete { paths } if request.recycle_only => {
+                outermost(paths).into_iter().map(|p| FileOp::Delete { paths: vec![p] }).collect()
+            }
+            op => vec![op.clone()],
+        })
+        .collect();
+    for op in &ops {
+        let result = one(request, op, &sink);
+        // Mục bị chặn chỉ đơn giản là chưa làm; app đếm nó từ chỗ thiếu trong `done`.
+        if std::mem::take(&mut state.borrow_mut().refused) {
+            continue;
+        }
+        match result {
             Ok(false) => continue,
             Ok(true) => report.aborted = true,
             Err(e) => report.error = Some(e),
@@ -312,10 +361,10 @@ fn perform(request: &OpRequest) -> Report {
 
 fn stamped(raw: Raw) -> Option<Done> {
     Some(match raw {
-        Raw::Renamed(from, to) => Done::Renamed { stamp: stamp(&to).ok()?, from, to },
+        Raw::Renamed(from, to) => Done::Renamed { stamp: stamp_moved(&to).ok()?, from, to },
         Raw::Created(path) => Done::Created { stamp: stamp(&path).ok()?, path },
         Raw::Copied(to, replaced) => Done::Copied { stamp: stamp(&to).ok()?, to, replaced },
-        Raw::Moved(from, to, replaced) => Done::Moved { stamp: stamp(&to).ok()?, from, to, replaced },
+        Raw::Moved(from, to, replaced) => Done::Moved { stamp: stamp_moved(&to).ok()?, from, to, replaced },
         Raw::Deleted(from, bin) => Done::Deleted { from, bin },
     })
 }

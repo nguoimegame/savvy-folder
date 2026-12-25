@@ -155,3 +155,90 @@ fn missing_item_is_an_error() {
     let report = run_with(vec![FileOp::Delete { paths: vec![d.path().join("không có")] }], false);
     assert!(report.error.is_some() && report.done.is_empty(), "{report:?}");
 }
+
+fn moved(from: PathBuf, to_dir: &Path) -> FileOp {
+    FileOp::Move { items: vec![MoveItem { from, to_dir: to_dir.into(), name: None }] }
+}
+
+fn undo(report: &Report) -> Report {
+    run_with(plan_undo(&report.done).ops, true)
+}
+
+/// Chọn cả thư mục lẫn file bên trong (từ kết quả tìm kiếm). Con đứng trước: cha đứng trước từng
+/// làm Windows mở hộp thoại dù đang chạy lặng.
+#[test]
+fn delete_folder_and_child_then_undo_restores_both() {
+    let d = tempdir().unwrap();
+    let kho = d.path().join("kho");
+    fs::create_dir(&kho).unwrap();
+    fs::write(kho.join("a"), "a").unwrap();
+    fs::write(kho.join("b"), "b").unwrap();
+    let report = run(FileOp::Delete { paths: vec![kho.join("a"), kho.clone()] });
+    let back = undo(&report);
+    purge(&report);
+    assert!(back.error.is_none(), "{back:?}");
+    assert_eq!((read(&kho.join("a")), read(&kho.join("b"))), ("a".into(), "b".into()));
+}
+
+#[test]
+fn undo_a_move_that_merged_folders() {
+    let d = tempdir().unwrap();
+    let (source, dest) = (d.path().join("a"), d.path().join("dich"));
+    fs::create_dir_all(dest.join("a")).unwrap();
+    fs::create_dir(&source).unwrap();
+    fs::write(source.join("moi.txt"), "m").unwrap();
+    fs::write(dest.join("a/cu.txt"), "c").unwrap();
+    let report = run(moved(source.clone(), &dest));
+    let back = undo(&report);
+    assert!(back.error.is_none(), "{back:?}");
+    assert_eq!(read(&source.join("moi.txt")), "m");
+    assert_eq!(read(&dest.join("a/cu.txt")), "c");
+}
+
+#[test]
+fn undo_delete_recreates_a_missing_folder() {
+    let d = tempdir().unwrap();
+    let sub = d.path().join("sub");
+    fs::create_dir(&sub).unwrap();
+    fs::write(sub.join("x"), "x").unwrap();
+    fs::write(d.path().join("y"), "y").unwrap();
+    let report = run(FileOp::Delete { paths: vec![sub.join("x"), d.path().join("y")] });
+    fs::remove_dir(&sub).unwrap();
+    let back = undo(&report);
+    purge(&report);
+    assert!(back.error.is_none(), "{back:?}");
+    assert_eq!((read(&sub.join("x")), read(&d.path().join("y"))), ("x".into(), "y".into()));
+}
+
+#[test]
+fn refuses_a_destination_windows_would_misread() {
+    let d = tempdir().unwrap();
+    let exact = |name: &str| PathBuf::from(format!(r"\\?\{}\{name}", d.path().display()));
+    fs::create_dir(exact("foo")).unwrap();
+    fs::create_dir(exact("foo.")).unwrap();
+    let dest = d.path().join("foo.");
+    let report = run_with(vec![FileOp::NewFile { dir: dest, name: "moi.txt".into() }], false);
+    let wrong = exact("foo").join("moi.txt").exists();
+    fs::remove_dir_all(exact("foo.")).unwrap();
+    assert!(!wrong && report.error.is_some() && report.done.is_empty(), "{report:?}");
+}
+
+/// Đường dẫn mạng không có Thùng rác. Bỏ qua khi máy không mở được chia sẻ quản trị.
+#[test]
+fn undo_skips_only_what_has_no_recycle_bin() {
+    let d = tempdir().unwrap();
+    let (near, far) = (d.path().join("gan"), d.path().join("xa"));
+    fs::write(&near, "n").unwrap();
+    fs::write(&far, "x").unwrap();
+    let text = far.to_str().unwrap();
+    let unc = PathBuf::from(format!(r"\\localhost\{}$\{}", &text[..1], &text[3..]));
+    if !unc.exists() {
+        eprintln!("bỏ qua: không mở được {}", unc.display());
+        return;
+    }
+    let report = run_with(vec![FileOp::Delete { paths: vec![unc, near.clone()] }], true);
+    purge(&report);
+    assert!(report.error.is_none() && !report.aborted, "{report:?}");
+    assert!(far.exists(), "không được xóa vĩnh viễn");
+    assert!(!near.exists(), "mục còn lại vẫn phải được xử lý");
+}

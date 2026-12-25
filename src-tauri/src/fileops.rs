@@ -18,11 +18,13 @@ use crate::space::Spaces;
 pub struct Files {
     exe: PathBuf,
     journal: Arc<Mutex<Journal>>,
+    /// Hoàn tác chạy lần lượt: lệnh sau chỉ xét được khi lệnh trước đã làm xong.
+    undoing: Arc<Mutex<()>>,
 }
 
 impl Files {
     pub fn new(exe: PathBuf) -> Self {
-        Self { exe, journal: Arc::default() }
+        Self { exe, journal: Arc::default(), undoing: Arc::default() }
     }
 }
 
@@ -120,32 +122,79 @@ fn execute(
     Ok(summary)
 }
 
-/// Hoàn tác lệnh mới nhất. Bản thân việc hoàn tác không vào nhật ký.
+fn same_path(a: &Path, b: &Path) -> bool {
+    let key = |p: &Path| plain(p).to_string_lossy().trim_end_matches('\\').to_lowercase();
+    key(a) == key(b)
+}
+
+/// Số mục được yêu cầu mà Windows không báo đã làm: bị bỏ qua trong hộp thoại, bị chặn, hay đã mất.
+fn missing(ops: &[FileOp], done: &[Done]) -> u32 {
+    let asked: Vec<&Path> = ops
+        .iter()
+        .flat_map(|op| match op {
+            FileOp::Rename { path, .. } => vec![path.as_path()],
+            FileOp::Delete { paths } => paths.iter().map(PathBuf::as_path).collect(),
+            FileOp::Move { items } => items.iter().map(|i| i.from.as_path()).collect(),
+            _ => Vec::new(),
+        })
+        .collect();
+    let did: Vec<&Path> = done
+        .iter()
+        .map(|d| match d {
+            Done::Renamed { from, .. } | Done::Moved { from, .. } | Done::Deleted { from, .. } => from.as_path(),
+            d => result_of(d),
+        })
+        .collect();
+    // Mỗi việc đã làm chỉ trả cho một mục được yêu cầu.
+    let mut used = vec![false; did.len()];
+    asked
+        .iter()
+        .filter(|item| match (0..did.len()).find(|&i| !used[i] && same_path(did[i], item)) {
+            Some(i) => {
+                used[i] = true;
+                false
+            }
+            None => true,
+        })
+        .count() as u32
+}
+
+/// Hoàn tác lệnh mới nhất. Bản thân việc hoàn tác không vào nhật ký. `view`: thư mục đang xem, chỉ
+/// tên của mục nằm trong đó được trả về để giao diện chọn.
 fn undo_last(
     journal: &Mutex<Journal>,
+    undoing: &Mutex<()>,
+    view: Option<&Path>,
     run: impl FnOnce(&OpRequest) -> Result<Report, SfeError>,
 ) -> Result<OpSummary, SfeError> {
+    let _turn = lock(undoing);
     let Some(done) = lock(journal).pop() else {
         return Ok(OpSummary::only("Không còn gì để hoàn tác"));
     };
     let Undo { ops, skipped, overwritten, permanent } = plan_undo(&done);
-    let (mut first, mut names) = (String::new(), Vec::new());
+    let (mut first, mut names, mut left) = (String::new(), Vec::new(), 0);
     if !ops.is_empty() {
-        let report = run(&OpRequest { ops, owner: 0, recycle_only: true, silent: false })?;
+        let request = OpRequest { ops, owner: 0, recycle_only: true, silent: false };
+        let report = run(&request)?;
+        left = missing(&request.ops, &report.done);
         first = match &report.error {
             Some(error) => format!("Hoàn tác gặp lỗi: {}", error.message),
             None if report.aborted => "Đã dừng hoàn tác".into(),
+            None if report.done.is_empty() && left > 0 => String::new(),
             None => "Đã hoàn tác".into(),
         };
         names = report
             .done
             .iter()
             .filter(|d| !matches!(d, Done::Deleted { .. }))
-            .filter_map(|d| Some(result_of(d).file_name()?.to_string_lossy().into_owned()))
+            .map(result_of)
+            .filter(|p| p.parent().zip(view).is_some_and(|(dir, view)| same_path(dir, view)))
+            .filter_map(|p| Some(p.file_name()?.to_string_lossy().into_owned()))
             .collect();
     }
     let message = sentence(
         &[
+            (left, format!("{left} mục chưa hoàn tác được")),
             (skipped, format!("Bỏ qua {skipped} mục đã thay đổi")),
             (overwritten, format!("{overwritten} mục đã ghi đè không khôi phục được")),
             (permanent, format!("{permanent} mục đã xóa vĩnh viễn")),
@@ -191,7 +240,9 @@ fn runner(exe: PathBuf, window: &WebviewWindow) -> impl FnOnce(&OpRequest) -> Re
 
 /// Thư mục đang mở. Kết quả tìm kiếm không phải một thư mục nên bị từ chối.
 fn folder_of(sessions: &Sessions, session: u32) -> Result<PathBuf, SfeError> {
-    Ok(plain(sessions.folder(session)?.dir()))
+    let dir = plain(sessions.folder(session)?.dir());
+    refuse_ambiguous(std::slice::from_ref(&dir))?;
+    Ok(dir)
 }
 
 /// Kết quả tìm kiếm: xem lại các mục vừa đụng tới, không chờ Windows báo thay đổi.
@@ -296,10 +347,12 @@ pub async fn file_new(
 async fn paste_into(files: &Files, window: &WebviewWindow, dest: PathBuf) -> Result<OpSummary, SfeError> {
     let (journal, run) = (files.journal.clone(), runner(files.exe.clone(), window));
     blocking(move || {
-        let (summary, clear) = paste(&journal, clipboard::read(), &dest, run)?;
+        let held = clipboard::read();
+        let seen = clipboard::sequence();
+        let (summary, clear) = paste(&journal, held, &dest, run)?;
         if clear {
             // Đã dời xong thì không dán lần hai được; lỗi ở đây không đáng báo.
-            let _ = clipboard::clear();
+            let _ = clipboard::clear_if(seen);
         }
         Ok(summary)
     })
@@ -334,9 +387,16 @@ pub async fn file_paste_into(
 }
 
 #[tauri::command]
-pub async fn file_undo(window: WebviewWindow, files: State<'_, Files>) -> Result<OpSummary, SfeError> {
-    let (journal, run) = (files.journal.clone(), runner(files.exe.clone(), &window));
-    blocking(move || undo_last(&journal, run)).await
+pub async fn file_undo(
+    window: WebviewWindow,
+    files: State<'_, Files>,
+    sessions: State<'_, Sessions>,
+    session: u32,
+) -> Result<OpSummary, SfeError> {
+    // Kết quả tìm kiếm không phải một thư mục: khi đó không chọn lại gì.
+    let view = sessions.folder(session).ok().map(|folder| plain(folder.dir()));
+    let (journal, undoing, run) = (files.journal.clone(), files.undoing.clone(), runner(files.exe.clone(), &window));
+    blocking(move || undo_last(&journal, &undoing, view.as_deref(), run)).await
 }
 
 #[cfg(test)]
@@ -405,17 +465,95 @@ mod tests {
     #[test]
     fn undo_runs_recycle_only_once_per_entry() {
         let journal = Mutex::<Journal>::default();
-        lock(&journal).push(vec![Done::Deleted { from: "C:\\x\\a".into(), bin: Some(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml").into()) }]);
+        let gate = Mutex::default();
+        lock(&journal).push(vec![deleted("C:\\x\\a")]);
         let mut seen = Vec::new();
-        let first = undo_last(&journal, |request| {
+        let first = undo_last(&journal, &gate, None, |request| {
             seen.push(request.recycle_only);
-            Ok(Report::default())
+            Ok(all_done(request))
         })
         .unwrap();
         assert_eq!(first.message, "Đã hoàn tác");
         assert_eq!(seen, [true]);
-        let second = undo_last(&journal, |_| panic!("không còn gì để chạy")).unwrap();
+        let second = undo_last(&journal, &gate, None, |_| panic!("không còn gì để chạy")).unwrap();
         assert_eq!(second.message, "Không còn gì để hoàn tác");
+    }
+
+    /// Một mục đã xóa mà "Thùng rác" là một file có thật.
+    fn deleted(from: &str) -> Done {
+        Done::Deleted { from: from.into(), bin: Some(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml").into()) }
+    }
+
+    /// Kết quả như khi Windows làm xong mọi mục được yêu cầu.
+    fn all_done(request: &OpRequest) -> Report {
+        let items = request.ops.iter().flat_map(|op| match op {
+            FileOp::Move { items } => items.clone(),
+            _ => Vec::new(),
+        });
+        report(
+            items
+                .map(|i| Done::Moved {
+                    to: i.to_dir.join(i.name.unwrap_or_default()),
+                    from: i.from,
+                    stamp: STAMP,
+                    replaced: false,
+                })
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn undo_says_how_many_items_windows_did_not_do() {
+        let (journal, gate) = (Mutex::<Journal>::default(), Mutex::default());
+        lock(&journal).push(vec![deleted("C:\\x\\a"), deleted("C:\\x\\b")]);
+        let summary = undo_last(&journal, &gate, None, |_| Ok(Report::default())).unwrap();
+        assert_eq!(summary.message, "2 mục chưa hoàn tác được");
+    }
+
+    #[test]
+    fn undo_only_names_items_of_the_folder_on_screen() {
+        let (journal, gate) = (Mutex::<Journal>::default(), Mutex::default());
+        lock(&journal).push(vec![deleted("C:\\x\\a"), deleted("C:\\y\\b")]);
+        let summary = undo_last(&journal, &gate, Some(Path::new("C:\\X")), |r| Ok(all_done(r))).unwrap();
+        assert_eq!(summary.names, ["a"]);
+    }
+
+    /// Lần thứ hai phải đợi lần thứ nhất xong rồi mới xét mục của mình.
+    #[test]
+    fn two_undos_run_one_after_the_other() {
+        let (journal, gate) = (Arc::new(Mutex::<Journal>::default()), Arc::new(Mutex::default()));
+        lock(&journal).push(vec![deleted("C:\\x\\a")]);
+        lock(&journal).push(vec![deleted("C:\\x\\b")]);
+        let running = Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let threads: Vec<_> = (0..2)
+            .map(|_| {
+                let (journal, gate, running) = (journal.clone(), gate.clone(), running.clone());
+                std::thread::spawn(move || {
+                    undo_last(&journal, &gate, None, |request| {
+                        use std::sync::atomic::Ordering::SeqCst;
+                        assert_eq!(running.fetch_add(1, SeqCst), 0, "hai lần hoàn tác chạy chồng nhau");
+                        std::thread::sleep(std::time::Duration::from_millis(100));
+                        running.fetch_sub(1, SeqCst);
+                        Ok(all_done(request))
+                    })
+                    .unwrap()
+                })
+            })
+            .collect();
+        threads.into_iter().for_each(|t| assert_eq!(t.join().unwrap().message, "Đã hoàn tác"));
+    }
+
+    #[test]
+    fn a_folder_windows_would_misread_takes_no_new_items() {
+        let d = tempfile::tempdir().unwrap();
+        let exact = PathBuf::from(format!(r"\\?\{}\foo.", d.path().display()));
+        std::fs::create_dir(&exact).unwrap();
+        let sessions = Sessions::default();
+        let id = sessions.open_folder(&d.path().join("foo."), Default::default(), |_| {});
+        let refused = folder_of(&sessions, id).is_err();
+        sessions.folder(id).unwrap().cancel();
+        let _ = std::fs::remove_dir(&exact);
+        assert!(refused);
     }
 
     #[test]

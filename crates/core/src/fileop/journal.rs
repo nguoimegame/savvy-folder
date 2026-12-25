@@ -53,6 +53,16 @@ pub fn stamp(path: &Path) -> std::io::Result<Stamp> {
     Ok(Stamp { dir: true, size: 0, modified: 0, digest: hasher.finish() })
 }
 
+/// Dấu cho việc đổi tên và dời. Làm ngược hai việc này không mất gì bên trong, nên với thư mục chỉ
+/// cần biết nó vẫn là thư mục ấy (giờ tạo), không cần đi hết cây.
+pub fn stamp_moved(path: &Path) -> std::io::Result<Stamp> {
+    let meta = std::fs::symlink_metadata(exact(path))?;
+    if !is_walked(meta.file_attributes()) {
+        return stamp(path);
+    }
+    Ok(Stamp { dir: true, size: 0, modified: meta.creation_time(), digest: 0 })
+}
+
 fn is_walked(attributes: u32) -> bool {
     attributes & ATTR_DIRECTORY != 0 && attributes & ATTR_REPARSE_POINT == 0
 }
@@ -105,6 +115,10 @@ fn unchanged(path: &Path, then: Stamp) -> bool {
     stamp(path).is_ok_and(|now| now == then)
 }
 
+fn same_item(path: &Path, then: Stamp) -> bool {
+    stamp_moved(path).is_ok_and(|now| now == then)
+}
+
 /// Chỗ cũ: thư mục cha và tên. `None` khi tên không viết được bằng Unicode.
 fn home(from: &Path) -> Option<(PathBuf, String)> {
     Some((from.parent()?.into(), from.file_name()?.to_str()?.into()))
@@ -133,7 +147,7 @@ pub fn plan_undo(done: &[Done]) -> Undo {
         };
         match entry {
             Done::Renamed { from, to, stamp } => match home(from) {
-                Some((_, name)) if unchanged(to, *stamp) => undo.ops.push(FileOp::Rename { path: to.clone(), name }),
+                Some((_, name)) if same_item(to, *stamp) => undo.ops.push(FileOp::Rename { path: to.clone(), name }),
                 _ => undo.skipped += 1,
             },
             Done::Created { path, stamp } | Done::Copied { to: path, stamp, .. } => {
@@ -144,7 +158,7 @@ pub fn plan_undo(done: &[Done]) -> Undo {
                 }
             }
             Done::Moved { from, to, stamp, .. } => {
-                if unchanged(to, *stamp) {
+                if same_item(to, *stamp) {
                     back(to, from);
                 } else {
                     undo.skipped += 1;
