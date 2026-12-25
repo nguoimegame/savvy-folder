@@ -1,0 +1,11 @@
+{
+  "api": 1,
+  "id": "ext-hang",
+  "name": "ext-hang",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "extensions": [
+    "hang"
+  ],
+  "maxBytes": 4096
+}

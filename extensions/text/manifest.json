@@ -1,0 +1,31 @@
+{
+  "api": 1,
+  "id": "text",
+  "name": "Văn bản",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "extensions": [
+    "txt",
+    "md",
+    "log",
+    "json",
+    "csv",
+    "xml",
+    "yaml",
+    "toml",
+    "ini",
+    "js",
+    "ts",
+    "tsx",
+    "css",
+    "html",
+    "py",
+    "rs",
+    "cs",
+    "java",
+    "sql",
+    "ps1",
+    "sh"
+  ],
+  "maxBytes": 1048576
+}

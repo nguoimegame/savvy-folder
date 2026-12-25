@@ -10,6 +10,8 @@ export interface ListingApi {
   error?: SfeError;
   session?: number;
   row(i: number): Row | undefined;
+  /** Dòng có `id` này, nếu nó nằm trong các trang đang giữ. */
+  find(id: number): Row | undefined;
   ensure(start: number, end: number): void;
   reload(): void;
 }
@@ -140,6 +142,12 @@ export function useListing(ipc: Ipc, path: string, view: View): ListingApi {
     error: s.error,
     session: s.session,
     row: (i) => store.current.blocks.get(Math.floor(i / BLOCK))?.[i % BLOCK],
+    find: (id) => {
+      for (const rows of store.current.blocks.values()) {
+        const row = rows.find((r) => r.id === id);
+        if (row) return row;
+      }
+    },
     ensure,
     reload,
   };

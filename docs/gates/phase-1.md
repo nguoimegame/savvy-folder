@@ -34,3 +34,13 @@ Cần thử, với thư mục chỉ có file mẫu:
 2. Kéo một file văn bản vào Notepad: Notepad mở file đó.
 3. Đang kéo thì nhấn Esc: không có gì xảy ra.
 4. Chọn nhiều file (Ctrl + bấm) rồi kéo: tất cả đi cùng.
+
+## Cách ly trình xem (25/12/2026)
+
+**Đạt:** `node scripts/check-sandbox.mjs` trả về `0 lọt, app vẫn phản hồi` (bấm dòng khác trong lúc trình xem treo: 24 ms; sau 5 giây khung xem báo lỗi).
+
+CSP của extension không đủ một mình. Đối chứng khi bỏ phần cắt mạng trong `tauri.conf.json`: 7 đường rò tới máy chủ đếm (`preconnect`, WebRTC qua UDP và TCP, iframe tự chuyển trang, cả từ iframe con do extension tạo). Vì vậy trình duyệt nhúng của app bị cắt mạng bằng `additionalBrowserArgs`: proxy chết, không phân giải tên miền, WebRTC không dùng UDP ngoài proxy.
+
+Chưa đo được: truy vấn DNS (bài thử chạy trên địa chỉ IP).
+
+Tauri có tiêm cầu nối IPC vào iframe, nhưng lệnh gọi từ đó không tới được Rust (đã kiểm tra bằng `set_theme`, có đối chứng từ khung chính).

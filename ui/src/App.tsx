@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./app.css";
-import type { Ipc, Row, SfeError, SortKey, View } from "./ipc";
+import type { Ipc, Row, SfeError, SortKey, Theme, View } from "./ipc";
 import { FileTable } from "./listing/FileTable";
 import { useListing } from "./listing/useListing";
 import { ThemePicker } from "./theme/ThemePicker";
+import { ViewerHost } from "./viewer/ViewerHost";
 
 export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
   const [path, setPath] = useState(initialPath);
@@ -14,6 +15,17 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
 
   // id chỉ có nghĩa trong một lần mở.
   useEffect(() => setSelected(new Set()), [listing.session]);
+
+  const [theme, setTheme] = useState<Theme>();
+  // Nhớ dòng đang xem để khung xem không chớp khi danh sách được sắp xếp lại.
+  const picked = useRef<{ session: number; row: Row }>(undefined);
+  const only = selected.size === 1 ? [...selected][0] : undefined;
+  const found = only === undefined ? undefined : listing.find(only);
+  if (found && listing.session !== undefined) picked.current = { session: listing.session, row: found };
+  const viewed =
+    picked.current?.row.id === only && picked.current?.session === listing.session && picked.current?.row.kind === "file"
+      ? picked.current
+      : undefined;
 
   const go = (next: string) => {
     setDraft(next);
@@ -50,7 +62,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
         }}
       >
         <input aria-label="Đường dẫn" value={draft} onChange={(e) => setDraft(e.target.value)} spellCheck={false} />
-        <ThemePicker ipc={ipc} />
+        <ThemePicker ipc={ipc} onTheme={setTheme} />
       </form>
       <main>
         {listing.error ? (
@@ -68,7 +80,11 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
           <FileTable listing={listing} selected={selected} onSelect={setSelected} onOpen={open} onContextMenu={contextMenu} onDragOut={dragOut} sort={view} onSort={sortBy} />
         )}
         <aside aria-label="Chi tiết">
-          <p className="mute">{selected.size ? `Đang chọn ${selected.size} mục` : "Chọn một file để xem"}</p>
+          {viewed ? (
+            <ViewerHost ipc={ipc} session={viewed.session} row={viewed.row} theme={theme} />
+          ) : (
+            <p className="mute">{selected.size ? `Đang chọn ${selected.size} mục` : "Chọn một file để xem"}</p>
+          )}
         </aside>
       </main>
       <footer>{listing.total.toLocaleString("vi-VN")} mục{listing.done ? "" : ", đang đọc..."}

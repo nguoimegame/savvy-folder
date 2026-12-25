@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import type { Ipc, ThemeList } from "../ipc";
+import type { Ipc, Theme, ThemeList } from "../ipc";
 import { applyTheme } from "./applyTheme";
 
-export function ThemePicker({ ipc }: { ipc: Ipc }) {
+export function ThemePicker({ ipc, onTheme }: { ipc: Ipc; onTheme?(theme: Theme): void }) {
   const [list, setList] = useState<ThemeList>({ selected: "system", themes: [], problems: [] });
   const [windowsDark, setWindowsDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches);
 
@@ -25,7 +25,9 @@ export function ThemePicker({ ipc }: { ipc: Ipc }) {
   const theme = list.themes.find((t) => t.id === wanted);
   useEffect(() => {
     // Theme đang chọn bị lỗi thì không đụng đến màu hiện tại.
-    if (theme) applyTheme(document.documentElement, theme);
+    if (!theme) return;
+    applyTheme(document.documentElement, theme);
+    onTheme?.(theme);
   }, [theme]);
 
   const choose = (id: string) => {

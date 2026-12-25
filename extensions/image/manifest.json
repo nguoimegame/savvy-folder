@@ -1,0 +1,17 @@
+{
+  "api": 1,
+  "id": "image",
+  "name": "Ảnh",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "extensions": [
+    "png",
+    "jpg",
+    "jpeg",
+    "gif",
+    "webp",
+    "bmp",
+    "svg"
+  ],
+  "maxBytes": 104857600
+}

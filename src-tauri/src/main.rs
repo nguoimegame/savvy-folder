@@ -34,6 +34,7 @@ fn main() {
             commands::themes,
             commands::set_theme,
             commands::viewer_for,
+            commands::read_range,
         ])
         .run(tauri::generate_context!())
         .expect("không khởi động được ứng dụng");

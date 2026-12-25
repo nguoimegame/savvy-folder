@@ -38,6 +38,7 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError } = {}) {
     themes: async (): Promise<ThemeList> => ({ selected: "system", themes: [], problems: [] }),
     setTheme: async (_id: string) => {},
     viewerFor: async (_ext: string): Promise<Manifest | null> => null,
+    readRange: async (_session: number, _id: number, _offset: number, len: number) => new ArrayBuffer(len),
   };
   return ipc satisfies Ipc;
 }

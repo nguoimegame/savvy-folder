@@ -1,0 +1,75 @@
+// Thư viện cho trình xem của Smart File Explorer. Xem docs/extending/viewer.md.
+const CHUNK = 4 * 1024 * 1024;
+
+export function decodeText(bytes, truncated) {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder("utf-16be").decode(bytes);
+  try {
+    // Với file bị cắt, `stream` bỏ qua chữ dở dang ở cuối thay vì coi cả file không phải UTF-8.
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes, { stream: truncated });
+  } catch {
+    return new TextDecoder("windows-1258").decode(bytes);
+  }
+}
+
+export function sfeViewer(viewer) {
+  const openId = Number(new URLSearchParams(location.search).get("openId"));
+  const post = (message) => parent.postMessage({ sfe: 1, openId, ...message }, "*");
+  const waiting = new Map();
+  let requests = 0;
+  let maxBytes = 0;
+
+  const ask = (offset, len) =>
+    new Promise((resolve, reject) => {
+      const req = ++requests;
+      waiting.set(req, { resolve, reject });
+      post({ type: "read", req, offset, len });
+    });
+
+  function context(file) {
+    const limit = Math.min(file.size, maxBytes);
+    const read = async (offset, len) => {
+      const end = Math.min(offset + len, limit);
+      const out = new Uint8Array(Math.max(0, end - offset));
+      let at = 0;
+      while (at < out.length) {
+        const part = new Uint8Array(await ask(offset + at, Math.min(CHUNK, out.length - at)));
+        if (!part.length) break; // file đã ngắn lại
+        out.set(part, at);
+        at += part.length;
+      }
+      return out.subarray(0, at);
+    };
+    const readAll = () => read(0, limit);
+    return { read, readAll, text: async () => decodeText(await readAll(), file.size > limit) };
+  }
+
+  function paint(theme) {
+    for (const [token, value] of Object.entries(theme.tokens)) document.documentElement.style.setProperty(`--sfe-${token}`, value);
+    document.documentElement.style.colorScheme = theme.appearance;
+    viewer.theme?.(theme);
+  }
+
+  addEventListener("message", async (e) => {
+    const message = e.data;
+    if (e.source !== parent || message?.sfe !== 1 || message.openId !== openId) return;
+    if (message.type === "data" || message.type === "denied") {
+      const request = waiting.get(message.req);
+      waiting.delete(message.req);
+      if (message.type === "data") request?.resolve(message.bytes);
+      else request?.reject(new Error(message.message));
+    } else if (message.type === "theme") {
+      paint(message.theme);
+    } else if (message.type === "open") {
+      try {
+        maxBytes = message.maxBytes;
+        paint(message.theme);
+        await viewer.open(message.file, context(message.file));
+        post({ type: "shown" });
+      } catch (error) {
+        post({ type: "fail", message: error.message || "Không xem được file này." });
+      }
+    }
+  });
+  post({ type: "ready" });
+}

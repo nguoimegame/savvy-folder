@@ -60,6 +60,7 @@ export interface Ipc {
   closeDir(session: number): Promise<void>;
   themes(): Promise<ThemeList>;
   viewerFor(ext: string): Promise<Manifest | null>;
+  readRange(session: number, id: number, offset: number, len: number): Promise<ArrayBuffer>;
   setTheme(id: string): Promise<void>;
 }
 
@@ -78,5 +79,6 @@ export const tauriIpc: Ipc = {
   closeDir: (session) => invoke("close_dir", { session }),
   themes: () => invoke("themes"),
   viewerFor: (ext) => invoke("viewer_for", { ext }),
+  readRange: (session, id, offset, len) => invoke("read_range", { session, id, offset, len }),
   setTheme: (id) => invoke("set_theme", { id }),
 };
