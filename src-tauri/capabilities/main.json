@@ -1,0 +1,6 @@
+{
+  "identifier": "main",
+  "description": "Chỉ cửa sổ chính được gọi lệnh của app.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

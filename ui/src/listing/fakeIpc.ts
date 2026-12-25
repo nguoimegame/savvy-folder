@@ -1,0 +1,38 @@
+import type { Ipc, ListEvent, Page, Row, SfeError, View } from "../ipc";
+
+export const view = (over: Partial<View> = {}): View => ({ key: "name", desc: false, filter: "", showHidden: false, ...over });
+
+/** IPC giả: giữ danh sách trong bộ nhớ, có thể giữ lại câu trả lời của rows() để thử trang về muộn. */
+export function fakeIpc(names: string[], opts: { fail?: SfeError } = {}) {
+  const files: Row[] = names.map((name, id) => ({ id, name, ext: "txt", kind: "file", size: 10, modifiedMs: 0, cloudOnly: false }));
+  let order = files;
+  let version = 1;
+  let held: Array<() => void> = [];
+  const ipc = {
+    holdRows: false,
+    opened: 0,
+    releaseRows() {
+      const now = held.reverse();
+      held = [];
+      now.forEach((resolve) => resolve());
+    },
+    initialPath: async () => "C:\\x",
+    async openDir(_path: string, _view: View, onEvent: (e: ListEvent) => void) {
+      ipc.opened++;
+      queueMicrotask(() => onEvent(opts.fail ? { type: "failed", error: opts.fail } : { type: "done", version, total: order.length }));
+      return ipc.opened;
+    },
+    rows(_session: number, start: number, len: number): Promise<Page> {
+      const page = { version, total: order.length, rows: order.slice(start, start + len) };
+      if (!ipc.holdRows) return Promise.resolve(page);
+      return new Promise((resolve) => held.push(() => resolve(page)));
+    },
+    async setView(_session: number, next: View) {
+      order = next.desc ? [...files].reverse() : files;
+      return ++version;
+    },
+    rowPath: async (_session: number, id: number) => `C:\\x\\${files[id].name}`,
+    closeDir: async () => {},
+  };
+  return ipc satisfies Ipc;
+}

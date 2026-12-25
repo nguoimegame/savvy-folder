@@ -1,0 +1,92 @@
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { useEffect, useRef, type MouseEvent } from "react";
+import type { Row, SortKey } from "../ipc";
+import { formatDate, formatSize } from "./format";
+import type { ListingApi } from "./useListing";
+
+export interface FileTableProps {
+  listing: ListingApi;
+  selected: Set<number>;
+  onSelect(next: Set<number>): void;
+  onOpen(row: Row): void;
+  sort: { key: SortKey; desc: boolean };
+  onSort(key: SortKey): void;
+}
+
+export const ROW_HEIGHT = 37;
+
+export function FileTable({ listing, selected, onSelect, onOpen, sort, onSort }: FileTableProps) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const marked = useRef<number>(undefined);
+  const virtual = useVirtualizer({
+    count: listing.total,
+    getScrollElement: () => scroller.current,
+    estimateSize: () => ROW_HEIGHT,
+    overscan: 12,
+  });
+  const items = virtual.getVirtualItems();
+
+  useEffect(() => {
+    if (!items.length) return;
+    listing.ensure(items[0].index, items[items.length - 1].index);
+    // Mốc cho bài đo "hiện dòng đầu" (scripts/gate-scroll.mjs).
+    if (listing.session !== marked.current && listing.row(items[0].index)) {
+      marked.current = listing.session;
+      requestAnimationFrame(() => performance.mark("sfe:first-row"));
+    }
+  });
+
+  const click = (row: Row, e: MouseEvent) => {
+    if (!e.ctrlKey && !e.metaKey) return onSelect(new Set([row.id]));
+    const next = new Set(selected);
+    if (!next.delete(row.id)) next.add(row.id);
+    onSelect(next);
+  };
+
+  const header = (key: SortKey, label: string) => (
+    <div role="columnheader" aria-sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : "none"}>
+      <button type="button" onClick={() => onSort(key)}>
+        {label} {sort.key === key ? (sort.desc ? "↓" : "↑") : ""}
+      </button>
+    </div>
+  );
+
+  return (
+    <div className="table" role="grid" aria-label="File trong thư mục" aria-multiselectable="true" aria-rowcount={listing.total + 1}>
+      <div className="cols head" role="row">
+        {header("name", "Tên")}
+        {header("modified", "Sửa lần cuối")}
+        <div role="columnheader">Loại</div>
+        {header("size", "Dung lượng")}
+      </div>
+      <div className="scroller" ref={scroller}>
+        <div style={{ height: virtual.getTotalSize(), position: "relative" }}>
+          {items.map((item) => {
+            const row = listing.row(item.index);
+            const style = { transform: `translateY(${item.start}px)`, height: ROW_HEIGHT };
+            if (!row) return <div key={item.key} className="cols row placeholder" style={style} aria-hidden="true" />;
+            return (
+              <div
+                key={item.key}
+                role="row"
+                aria-rowindex={item.index + 2}
+                aria-selected={selected.has(row.id)}
+                className="cols row"
+                style={style}
+                onClick={(e) => click(row, e)}
+                onDoubleClick={() => onOpen(row)}
+              >
+                <div role="gridcell" className={row.kind === "folder" ? "name folder" : "name"}>
+                  {row.name}
+                </div>
+                <div role="gridcell" className="mute">{formatDate(row.modifiedMs)}</div>
+                <div role="gridcell" className="mute">{row.kind === "folder" ? "Thư mục" : row.ext.toUpperCase()}</div>
+                <div role="gridcell" className="num">{formatSize(row.size)}</div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
