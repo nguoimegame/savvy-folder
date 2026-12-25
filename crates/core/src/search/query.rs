@@ -143,6 +143,29 @@ impl Query {
         self.order.iter().all(|&at| self.groups[at].iter().any(|alt| alt.matches(item)))
     }
 
+    /// Có điều kiện về dung lượng hay ngày sửa.
+    pub(crate) fn needs_details(&self) -> bool {
+        self.groups.iter().flatten().flat_map(|alt| &alt.conds).any(|c| matches!(c, Cond::Size(..) | Cond::Modified(..)))
+    }
+
+    /// Đoạn chữ dài nhất mà tên của mọi mục khớp đều phải có, để tìm nhanh trước khi xét kỹ.
+    pub(crate) fn anchor(&self) -> Option<String> {
+        let required = self.groups.iter().filter_map(|group| match group.as_slice() {
+            [alt] if !alt.negated => Some(&alt.conds),
+            _ => None,
+        });
+        let texts = required.flatten().filter_map(|cond| match cond {
+            Cond::Name(text) => Some(text.clone()),
+            Cond::NameGlob(pattern) => {
+                let literals = pattern.split(|c| matches!(c, '*' | '?')).map(|part| part.iter().collect::<String>());
+                literals.max_by_key(String::len)
+            }
+            Cond::Ext(list) if list.len() == 1 => Some(format!(".{}", list[0])),
+            _ => None,
+        });
+        texts.filter(|text| !text.is_empty()).max_by_key(String::len)
+    }
+
     /// Mọi mục khớp câu này chắc chắn khớp `older`. Có thể trả `false` dù điều đó đúng.
     pub fn narrows(&self, older: &Query) -> bool {
         let implies = |new: &Vec<Alt>, old: &Vec<Alt>| {

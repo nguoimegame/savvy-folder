@@ -239,6 +239,11 @@ impl Tree {
         self.nodes.len()
     }
 
+    #[cfg(test)]
+    pub(crate) fn capacity_bytes(&self) -> usize {
+        self.nodes.capacity() * size_of::<Node>() + self.names.capacity() * 2 + self.cloud_sizes.capacity() * 24
+    }
+
     /// `None` nếu không có nút này, hoặc nó đã bị gỡ.
     pub(crate) fn node(&self, id: u32) -> Option<&Node> {
         self.nodes.get(id as usize).filter(|n| n.flags & REMOVED == 0)
@@ -266,7 +271,8 @@ impl Tree {
 
     /// Độ dài thật của file, kể cả file chỉ có trên đám mây.
     pub(crate) fn full_size(&self, id: u32) -> u64 {
-        self.cloud_sizes.get(&id).copied().unwrap_or(self.nodes[id as usize].size)
+        let node = &self.nodes[id as usize];
+        if node.flags & CLOUD == 0 { node.size } else { self.cloud_sizes.get(&id).copied().unwrap_or(0) }
     }
 
     /// Con mang tên này, không phân biệt hoa thường. Ưu tiên tên trùng hệt, vì thư mục

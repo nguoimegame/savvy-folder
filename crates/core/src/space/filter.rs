@@ -28,7 +28,7 @@ thread_local! {
 }
 
 /// Bỏ dấu và chữ hoa vào bộ đệm có sẵn; kết quả khớp tuyệt đối với `crate::text::fold`.
-fn fold_into(s: &str, buf: &mut String) {
+pub(crate) fn fold_into(s: &str, buf: &mut String) {
     buf.clear();
     if s.is_ascii() {
         buf.push_str(s);
