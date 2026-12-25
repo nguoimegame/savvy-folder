@@ -21,6 +21,8 @@ pub struct SearchOpened {
     reused: bool,
     /// Đã từng ngừng theo dõi sau khi đọc xong, nên có thể sót thay đổi.
     gap: bool,
+    /// Câu tìm viết sai nên được coi như trống.
+    error: Option<SfeError>,
 }
 
 /// Mở phiên tìm kiếm trong `path`, thay phiên tìm kiếm trước. `order` như ở `Spaces::open`.
@@ -33,6 +35,7 @@ fn open(
     view: SearchView,
     on_event: impl Fn(SearchEvent) + Send + Sync + 'static,
 ) -> Result<SearchOpened, SfeError> {
+    let error = view.check().err();
     let search: Arc<OnceLock<Weak<Search>>> = Arc::default();
     let listener = search.clone();
     let opened = spaces.open(order, path, force, move |event| {
@@ -48,7 +51,7 @@ fn open(
         found.close();
         closed_error()
     })?;
-    Ok(SearchOpened { session, reused: opened.session != order, gap: opened.gap })
+    Ok(SearchOpened { session, reused: opened.session != order, gap: opened.gap, error })
 }
 
 /// `search_open(path, force, view, onEvent)`. Tự nhận lệnh vì cần số thứ tự ngay ở luồng chính,
@@ -226,6 +229,16 @@ mod tests {
         assert!(!fresh.reused && !Arc::ptr_eq(app.found(&fresh).space(), &tree));
         assert!(done(&rx) >= 2);
         assert_live(d.path(), &rx);
+    }
+
+    #[test]
+    fn a_bad_query_is_reported_on_open() {
+        let d = sample();
+        let app = app(LONG);
+        let order = app.spaces.arrive();
+        let opened = open(&app.sessions, &app.spaces, order, d.path(), false, view("size:abc"), |_| {}).unwrap();
+        assert_eq!(opened.error.unwrap().code, ErrorCode::Invalid);
+        assert!(app.search(d.path(), false).0.error.is_none());
     }
 
     #[test]

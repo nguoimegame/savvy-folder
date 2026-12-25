@@ -31,6 +31,13 @@ pub struct SearchView {
     pub show_hidden: bool,
 }
 
+impl SearchView {
+    /// Lỗi nếu câu tìm viết sai.
+    pub fn check(&self) -> Result<(), SfeError> {
+        parse(&self.query).map(drop)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Phase {
