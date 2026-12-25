@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 use crate::error::{ErrorCode, SfeError};
 use crate::listing::{Kind, is_cloud_only};
 use crate::path::plain;
+use crate::win::unix_ms;
 
 /// Một file hoặc thư mục trong kết quả. `path` dùng lại được làm đầu vào.
 #[derive(Serialize)]
@@ -37,8 +38,7 @@ impl Item {
             name: path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned(),
             kind: if dir { Kind::Folder } else { Kind::File },
             size: (!dir).then(|| meta.file_size()),
-            // FILETIME (100 ns từ năm 1601) sang mili giây Unix.
-            modified: iso8601((meta.last_write_time() / 10_000) as i64 - 11_644_473_600_000),
+            modified: iso8601(unix_ms(meta.last_write_time())),
         }
     }
 }

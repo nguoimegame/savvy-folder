@@ -23,12 +23,14 @@ export function ThemePicker({ ipc, onTheme }: { ipc: Ipc; onTheme?(theme: Theme)
 
   const wanted = list.selected === "system" ? (windowsDark ? "dark" : "light") : list.selected;
   const theme = list.themes.find((t) => t.id === wanted);
+  // Đọc lại cho ra đối tượng mới dù nội dung như cũ, nên so theo nội dung.
+  const themeKey = theme && JSON.stringify(theme);
   useEffect(() => {
     // Theme đang chọn bị lỗi thì không đụng đến màu hiện tại.
     if (!theme) return;
     applyTheme(document.documentElement, theme);
     onTheme?.(theme);
-  }, [theme]);
+  }, [themeKey]);
 
   const choose = (id: string) => {
     setList((now) => ({ ...now, selected: id }));

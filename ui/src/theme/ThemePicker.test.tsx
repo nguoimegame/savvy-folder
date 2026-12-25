@@ -66,3 +66,15 @@ it("theme đang dùng bị lỗi thì giữ màu hiện tại", async () => {
   expect(await screen.findByText("1 theme lỗi")).toBeTruthy();
   expect(bg()).toBe("#000000");
 });
+
+it("đọc lại mà theme không đổi thì không áp lại", async () => {
+  const ipc = ipcWith({ selected: "light" });
+  const read = vi.fn(ipc.themes);
+  ipc.themes = read;
+  const onTheme = vi.fn();
+  render(<ThemePicker ipc={ipc} onTheme={onTheme} />);
+  await waitFor(() => expect(onTheme).toHaveBeenCalledTimes(1));
+  await act(async () => void window.dispatchEvent(new Event("focus")));
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(onTheme).toHaveBeenCalledTimes(1);
+});

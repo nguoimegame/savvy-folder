@@ -13,9 +13,9 @@ use crate::action::{Action, ActionSpec, Risk};
 use crate::error::{ErrorCode, SfeError};
 use crate::path::exact;
 use crate::text::fold;
+use crate::win::ATTR_HIDDEN;
 
 const TIME_LIMIT: Duration = Duration::from_secs(10);
-const ATTR_HIDDEN: u32 = 0x2;
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

@@ -30,41 +30,39 @@ pub trait Action: Send + Sync {
 
 /// Một danh mục dùng chung cho giao diện, ô lệnh và AI.
 pub struct Registry {
-    actions: Vec<Box<dyn Action>>,
+    actions: Vec<(ActionSpec, Box<dyn Action>)>,
 }
 
 impl Registry {
     pub fn standard() -> Self {
-        Self {
-            actions: vec![
-                Box::new(actions::list_roots::ListRoots),
-                Box::new(actions::list_folder::ListFolder),
-                Box::new(actions::file_info::FileInfo),
-                Box::new(actions::read_text::ReadText),
-                Box::new(actions::find_by_name::FindByName),
-            ],
-        }
+        let mut registry = Self { actions: Vec::new() };
+        registry.register(Box::new(actions::list_roots::ListRoots));
+        registry.register(Box::new(actions::list_folder::ListFolder));
+        registry.register(Box::new(actions::file_info::FileInfo));
+        registry.register(Box::new(actions::read_text::ReadText));
+        registry.register(Box::new(actions::find_by_name::FindByName));
+        registry
     }
 
     pub fn register(&mut self, action: Box<dyn Action>) {
-        self.actions.push(action);
+        self.actions.push((action.spec(), action));
     }
 
     pub fn specs(&self) -> Vec<ActionSpec> {
-        self.actions.iter().map(|a| a.spec()).collect()
+        self.actions.iter().map(|(spec, _)| spec.clone()).collect()
     }
 
     pub fn run(&self, id: &str, caller: &Caller, input: Value) -> Result<Value, SfeError> {
-        let action = self
+        let (spec, action) = self
             .actions
             .iter()
-            .find(|a| a.spec().id == id)
+            .find(|(spec, _)| spec.id == id)
             .ok_or_else(|| SfeError::new(ErrorCode::NotFound, format!("Không có hành động \"{id}\".")))?;
         if let Caller::Ai(settings) = caller {
             if !settings.enabled {
                 return Err(SfeError::new(ErrorCode::Disabled, "Quyền cho AI đang tắt. Bật trong Cài đặt."));
             }
-            if action.spec().risk == Risk::Change {
+            if spec.risk == Risk::Change {
                 return Err(SfeError::new(ErrorCode::Disabled, "AI hiện chỉ được đọc, không được thay đổi file."));
             }
         }

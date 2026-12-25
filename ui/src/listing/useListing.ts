@@ -2,6 +2,10 @@ import { useCallback, useEffect, useReducer, useRef } from "react";
 import type { Ipc, Page, Row, SfeError, View } from "../ipc";
 
 const BLOCK = 200;
+/** Số trang giữ lại, đủ cuộn qua lại mà RAM không tăng theo cỡ thư mục. */
+export const MAX_BLOCKS = 20;
+export const RETRY_MS = 300;
+const ATTEMPTS = 3;
 
 export interface ListingApi {
   total: number;
@@ -13,6 +17,8 @@ export interface ListingApi {
   /** Dòng có `id` này, nếu nó nằm trong các trang đang giữ. */
   find(id: number): Row | undefined;
   ensure(start: number, end: number): void;
+  /** `id` ở các vị trí `start..=end`, kể cả những dòng chưa tải. */
+  idsIn(start: number, end: number): Promise<number[]>;
   reload(): void;
 }
 
@@ -27,6 +33,7 @@ interface Store {
   chain: Promise<void>;
   blocks: Map<number, Row[]>;
   pending: Set<string>;
+  failures: Map<string, number>;
 }
 
 const fresh = (sentView = ""): Store => ({
@@ -37,6 +44,7 @@ const fresh = (sentView = ""): Store => ({
   chain: Promise.resolve(),
   blocks: new Map(),
   pending: new Set(),
+  failures: new Map(),
 });
 
 /** Thứ tự đã đổi thì mọi trang đang giữ đều sai chỗ. */
@@ -45,6 +53,7 @@ function adopt(s: Store, version: number) {
   s.version = version;
   s.blocks.clear();
   s.pending.clear();
+  s.failures.clear();
 }
 
 export function useListing(ipc: Ipc, path: string, view: View): ListingApi {
@@ -97,10 +106,20 @@ export function useListing(ipc: Ipc, path: string, view: View): ListingApi {
             adopt(s, page.version);
             s.total = page.total;
             s.blocks.set(block, page.rows);
+            // Map giữ thứ tự chèn, nên khóa đầu là trang lâu nhất chưa nhìn tới.
+            if (s.blocks.size > MAX_BLOCKS) s.blocks.delete(s.blocks.keys().next().value!);
           }
           redraw();
         },
-        () => {},
+        () => {
+          const failed = (s.failures.get(key) ?? 0) + 1;
+          s.failures.set(key, failed);
+          if (failed >= ATTEMPTS) return; // khóa ở lại trong `pending`, không xin nữa
+          setTimeout(() => {
+            s.pending.delete(key);
+            if (store.current === s) redraw();
+          }, RETRY_MS);
+        },
       );
     },
     [ipc],
@@ -128,10 +147,23 @@ export function useListing(ipc: Ipc, path: string, view: View): ListingApi {
   const ensure = useCallback(
     (start: number, end: number) => {
       for (let block = Math.floor(start / BLOCK); block <= Math.floor(end / BLOCK); block++) {
-        fetchBlock(store.current, block);
+        const s = store.current;
+        const rows = s.blocks.get(block);
+        if (rows) {
+          s.blocks.delete(block);
+          s.blocks.set(block, rows);
+        } else fetchBlock(s, block);
       }
     },
     [fetchBlock],
+  );
+
+  const idsIn = useCallback(
+    (start: number, end: number) => {
+      const s = store.current;
+      return s.session === undefined ? Promise.resolve([]) : ipc.idsIn(s.session, start, end);
+    },
+    [ipc],
   );
 
   const s = store.current;
@@ -149,6 +181,7 @@ export function useListing(ipc: Ipc, path: string, view: View): ListingApi {
       }
     },
     ensure,
+    idsIn,
     reload,
   };
 }

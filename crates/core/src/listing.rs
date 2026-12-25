@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::{ErrorCode, SfeError};
 use crate::path::exact;
 use crate::text::{fold, sort_key};
+use crate::win::{ATTR_DIRECTORY, ATTR_HIDDEN, unix_ms};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -66,8 +67,6 @@ pub enum ListEvent {
     Failed { error: SfeError },
 }
 
-const ATTR_HIDDEN: u32 = 0x2;
-const ATTR_DIRECTORY: u32 = 0x10;
 const ATTR_RECALL_ON_DATA_ACCESS: u32 = 0x0040_0000;
 /// Số mục đã đọc khi phát kết quả tạm.
 const PROGRESS_AT: [usize; 3] = [256, 2_048, 16_384];
@@ -110,8 +109,7 @@ impl Entry {
             sort_key: sort_key(&wide),
             kind,
             size: meta.file_size(),
-            // FILETIME (100 ns từ năm 1601) sang mili giây Unix.
-            modified_ms: (meta.last_write_time() / 10_000) as i64 - 11_644_473_600_000,
+            modified_ms: unix_ms(meta.last_write_time()),
             hidden: attributes & ATTR_HIDDEN != 0,
             cloud_only: is_cloud_only(attributes),
             name,
@@ -124,6 +122,7 @@ struct State {
     entries: Vec<Entry>,
     view: View,
     order: Vec<u32>,
+    shown: Vec<bool>,
     version: u64,
 }
 
@@ -132,10 +131,13 @@ impl State {
         let needle = fold(&self.view.filter);
         let entries = &self.entries;
         let view = &self.view;
+        let mut shown = vec![false; entries.len()];
         let mut order: Vec<u32> = (0..entries.len() as u32)
             .filter(|&i| {
                 let e = &entries[i as usize];
-                (view.show_hidden || !e.hidden) && (needle.is_empty() || e.folded.contains(&needle))
+                let keep = (view.show_hidden || !e.hidden) && (needle.is_empty() || e.folded.contains(&needle));
+                shown[i as usize] = keep;
+                keep
             })
             .collect();
         order.sort_unstable_by(|&a, &b| {
@@ -154,6 +156,7 @@ impl State {
             if view.desc { ordering.reverse() } else { ordering }
         });
         self.order = order;
+        self.shown = shown;
         self.version += 1;
     }
 
@@ -264,6 +267,28 @@ impl Listing {
         let state = self.lock();
         let found = state.entries.iter().enumerate().filter(|(_, e)| wanted.contains(e.name.to_string_lossy().as_ref()));
         found.map(|(id, _)| id as u32).collect()
+    }
+
+    pub fn ids_in(&self, start: u32, end: u32) -> Vec<u32> {
+        let state = self.lock();
+        let start = start as usize;
+        if start > end as usize || start >= state.order.len() {
+            return Vec::new();
+        }
+        let end = (end as usize).min(state.order.len() - 1);
+        state.order[start..=end].to_vec()
+    }
+
+    pub fn visible(&self, ids: &[u32]) -> Vec<u32> {
+        let state = self.lock();
+        ids.iter().copied().filter(|&id| state.shown.get(id as usize).copied().unwrap_or(false)).collect()
+    }
+
+    pub fn names_of(&self, ids: &[u32]) -> Vec<String> {
+        let state = self.lock();
+        ids.iter()
+            .filter_map(|&id| state.entries.get(id as usize).map(|e| e.name.to_string_lossy().into_owned()))
+            .collect()
     }
 
     pub fn cancel(&self) {

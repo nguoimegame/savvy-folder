@@ -53,6 +53,21 @@ export interface AiView {
   /** Bản settings.json hỏng đã được giữ lại, nếu có. */
   broken?: string | null;
 }
+export interface Drive {
+  path: string;
+  /** `null` khi không hỏi được, ví dụ ổ mạng hay ổ đĩa quang. */
+  free: number | null;
+  total: number | null;
+}
+export interface Folder {
+  kind: "downloads" | "documents" | "desktop" | "pictures" | "home";
+  name: string;
+  path: string;
+}
+export interface Places {
+  folders: Folder[];
+  drives: Drive[];
+}
 export type ListEvent =
   | { type: "progress" | "done"; version: number; total: number }
   | { type: "failed"; error: SfeError };
@@ -66,6 +81,12 @@ export interface Ipc {
   showContextMenu(session: number, ids: number[]): Promise<"invoked" | "cancelled">;
   openItem(session: number, id: number): Promise<void>;
   findIds(session: number, names: string[]): Promise<number[]>;
+  /** `id` ở các vị trí `start..=end` theo thứ tự đang hiện. */
+  idsIn(session: number, start: number, end: number): Promise<number[]>;
+  /** Những `id` không bị bộ lọc hay chế độ ẩn file che mất. */
+  visibleIds(session: number, ids: number[]): Promise<number[]>;
+  namesOf(session: number, ids: number[]): Promise<string[]>;
+  places(): Promise<Places>;
   extensionProblems(): Promise<ThemeList["problems"]>;
   startDrag(session: number, ids: number[]): Promise<"dropped" | "cancelled">;
   closeDir(session: number): Promise<void>;
@@ -92,6 +113,10 @@ export const tauriIpc: Ipc = {
   showContextMenu: (session, ids) => invoke("show_context_menu", { session, ids }),
   openItem: (session, id) => invoke("open_item", { session, id }),
   findIds: (session, names) => invoke("find_ids", { session, names }),
+  idsIn: (session, start, end) => invoke("ids_in", { session, start, end }),
+  visibleIds: (session, ids) => invoke("visible_ids", { session, ids }),
+  namesOf: (session, ids) => invoke("names_of", { session, ids }),
+  places: () => invoke("places"),
   extensionProblems: () => invoke("extension_problems"),
   startDrag: (session, ids) => invoke("start_drag", { session, ids }),
   closeDir: (session) => invoke("close_dir", { session }),

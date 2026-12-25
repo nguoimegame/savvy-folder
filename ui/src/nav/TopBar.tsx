@@ -1,0 +1,101 @@
+import { useEffect, useRef, useState } from "react";
+import { Icon, type IconName } from "../Icon";
+import { crumbs, parentOf } from "./path";
+
+export interface TopBarProps {
+  path: string;
+  canBack: boolean;
+  canForward: boolean;
+  filter: string;
+  showHidden: boolean;
+  /** Mỗi lần đổi thì mở ô gõ đường dẫn hoặc đưa con trỏ vào ô lọc (phím tắt). */
+  editRequest: number;
+  filterRequest: number;
+  onBack(): void;
+  onForward(): void;
+  onUp(): void;
+  onGo(path: string): void;
+  onFilter(filter: string): void;
+  onToggleHidden(): void;
+  onReload(): void;
+  onSettings(): void;
+}
+
+function Tool({ icon, label, ...rest }: { icon: IconName; label: string } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button type="button" className="tool" aria-label={label} title={label} {...rest}>
+      <Icon name={icon} />
+    </button>
+  );
+}
+
+export function TopBar(p: TopBarProps) {
+  const [draft, setDraft] = useState<string>();
+  const filterBox = useRef<HTMLInputElement>(null);
+  const edit = () => setDraft(p.path);
+  useEffect(() => void (p.editRequest && edit()), [p.editRequest]);
+  useEffect(() => void (p.filterRequest && filterBox.current?.select()), [p.filterRequest]);
+  useEffect(() => setDraft(undefined), [p.path]);
+
+  const parts = crumbs(p.path);
+  return (
+    <div className="bar">
+      <Tool icon="back" label="Quay lại" disabled={!p.canBack} onClick={p.onBack} />
+      <Tool icon="forward" label="Tiến tới" disabled={!p.canForward} onClick={p.onForward} />
+      <Tool icon="up" label="Lên thư mục cha" disabled={!parentOf(p.path)} onClick={p.onUp} />
+      {draft === undefined ? (
+        <nav className="address" aria-label="Đường dẫn hiện tại">
+          {parts.map((part, i) => (
+            <span key={part.path} className="crumb">
+              {i > 0 && <span aria-hidden="true">›</span>}
+              <button type="button" aria-current={i === parts.length - 1 ? "page" : undefined} onClick={() => p.onGo(part.path)}>
+                {part.label}
+              </button>
+            </span>
+          ))}
+          <button type="button" className="rest" aria-label="Gõ đường dẫn" title="Gõ đường dẫn (Ctrl L)" onClick={edit} />
+        </nav>
+      ) : (
+        <form
+          className="address editing"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setDraft(undefined);
+            if (draft.trim()) p.onGo(draft.trim());
+          }}
+        >
+          <input
+            aria-label="Đường dẫn"
+            autoFocus
+            onFocus={(e) => e.target.select()}
+            value={draft}
+            spellCheck={false}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={() => setDraft(undefined)}
+            onKeyDown={(e) => e.key === "Escape" && setDraft(undefined)}
+          />
+        </form>
+      )}
+      <label className="filter">
+        <Icon name="search" />
+        <input
+          ref={filterBox}
+          type="search"
+          aria-label="Lọc theo tên"
+          placeholder="Lọc theo tên (Ctrl F)"
+          value={p.filter}
+          spellCheck={false}
+          onChange={(e) => p.onFilter(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Escape") return;
+            p.onFilter("");
+            e.currentTarget.blur();
+          }}
+        />
+      </label>
+      <Tool icon="eye" label="Hiện file ẩn" aria-pressed={p.showHidden} onClick={p.onToggleHidden} />
+      <Tool icon="reload" label="Đọc lại (F5)" onClick={p.onReload} />
+      <Tool icon="settings" label="Cài đặt" onClick={p.onSettings} />
+    </div>
+  );
+}

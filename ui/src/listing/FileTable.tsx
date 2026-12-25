@@ -1,7 +1,9 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useEffect, useRef, type MouseEvent, type RefObject } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
+import { Icon } from "../Icon";
 import type { Row, SortKey } from "../ipc";
 import { formatDate, formatSize } from "./format";
+import { iconOf, typeName } from "./kinds";
 import type { ListingApi } from "./useListing";
 
 export interface FileTableProps {
@@ -15,11 +17,22 @@ export interface FileTableProps {
   onDragOut(ids: number[]): void;
   sort: { key: SortKey; desc: boolean };
   onSort(key: SortKey): void;
+  /** Vị trí cần đưa con trỏ tới trong thứ tự `version`, ví dụ thư mục vừa rời khi đi lên cha. */
+  reveal?: { at: number; version: number };
 }
 
 export const ROW_HEIGHT = 37;
 
-export function FileTable({ listing, scroller: given, selected, onSelect, onOpen, onContextMenu, onDragOut, sort, onSort }: FileTableProps) {
+/** Phím đang dành cho ô nhập, hộp thoại, khung chi tiết hoặc nút thì danh sách không nhận. */
+function taken(e: KeyboardEvent) {
+  const target = e.target as HTMLElement;
+  if (e.defaultPrevented || e.altKey || e.metaKey || target.closest?.("input, textarea, select, iframe, aside[aria-label='Chi tiết']")) return true;
+  // Hộp thoại đang mở thì con trỏ có thể vẫn nằm ngoài nó.
+  if (document.querySelector("[role=dialog]:not([hidden])")) return true;
+  return (e.key === "Enter" || e.key === " ") && !!target.closest?.("button, summary, a");
+}
+
+export function FileTable({ listing, scroller: given, selected, onSelect, onOpen, onContextMenu, onDragOut, sort, onSort, reveal }: FileTableProps) {
   const own = useRef<HTMLDivElement>(null);
   const scroller = given ?? own;
   const marked = useRef<number>(undefined);
@@ -41,16 +54,95 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     }
   });
 
-  const click = (row: Row, e: MouseEvent) => {
+  // Con trỏ bàn phím là một vị trí; thứ tự đổi thì vị trí cũ hết nghĩa.
+  const [cursor, setCursor] = useState<number>();
+  const anchor = useRef<number>(undefined);
+  const asked = useRef(0);
+  useEffect(() => {
+    setCursor(undefined);
+    anchor.current = undefined;
+    asked.current++;
+  }, [listing.session, listing.version]);
+  // Bảng bị gỡ (lọc không còn gì) thì câu trả lời đang chờ cũng hết hạn.
+  useEffect(() => () => void asked.current++, []);
+
+  useEffect(() => {
+    if (!reveal || reveal.version !== listing.version) return;
+    setCursor(reveal.at);
+    anchor.current = reveal.at;
+  }, [reveal]);
+
+  useEffect(() => {
+    if (cursor !== undefined) virtual.scrollToIndex(cursor);
+  }, [cursor]);
+
+  /** Chọn các vị trí giữa `from` và `to`. Câu trả lời về muộn hơn thao tác mới thì bỏ. */
+  const selectRange = (from: number, to: number) => {
+    const turn = ++asked.current;
+    const one = from === to ? listing.row(from) : undefined;
+    if (one) return onSelect(new Set([one.id]));
+    void listing.idsIn(Math.min(from, to), Math.max(from, to)).then((ids) => asked.current === turn && onSelect(new Set(ids)));
+  };
+
+  const click = (row: Row, index: number, e: MouseEvent) => {
+    setCursor(index);
+    if (e.shiftKey && anchor.current !== undefined) return selectRange(anchor.current, index);
+    anchor.current = index;
+    asked.current++;
     if (!e.ctrlKey && !e.metaKey) return onSelect(new Set([row.id]));
     const next = new Set(selected);
     if (!next.delete(row.id)) next.add(row.id);
     onSelect(next);
   };
 
+  const keys = (e: KeyboardEvent) => {
+    if (taken(e) || !listing.total) return;
+    const last = listing.total - 1;
+    const page = Math.max(1, Math.floor((scroller.current?.clientHeight ?? 0) / ROW_HEIGHT) - 1);
+    const first = () => Math.ceil((scroller.current?.scrollTop ?? 0) / ROW_HEIGHT);
+    const step = (by: number) => (cursor === undefined ? first() : cursor + by);
+    const to: Record<string, () => number> = {
+      ArrowDown: () => step(1),
+      ArrowUp: () => step(-1),
+      PageDown: () => step(page),
+      PageUp: () => step(-page),
+      Home: () => 0,
+      End: () => last,
+    };
+    if (to[e.key]) {
+      e.preventDefault();
+      const next = Math.min(last, Math.max(0, to[e.key]()));
+      setCursor(next);
+      if (!e.shiftKey || anchor.current === undefined) anchor.current = next;
+      selectRange(anchor.current, next);
+    } else if ((e.ctrlKey && e.key.toLowerCase() === "a")) {
+      e.preventDefault();
+      selectRange(0, last);
+    } else if (e.key === "Escape") {
+      asked.current++;
+      onSelect(new Set());
+    } else if (e.key === "Enter" && selected.size === 1) {
+      const [id] = selected;
+      const at = cursor === undefined ? undefined : listing.row(cursor);
+      const row = at?.id === id ? at : listing.find(id);
+      if (row) onOpen(row);
+    }
+  };
+  const latest = useRef(keys);
+  latest.current = keys;
+  useEffect(() => {
+    const listen = (e: KeyboardEvent) => latest.current(e);
+    window.addEventListener("keydown", listen);
+    return () => window.removeEventListener("keydown", listen);
+  }, []);
+
   // Bấm phải vào dòng ngoài nhóm đang chọn thì chỉ còn dòng đó, như File Explorer.
-  const menu = (row: Row, e: MouseEvent) => {
+  const menu = (row: Row, index: number, e: MouseEvent) => {
     e.preventDefault();
+    e.stopPropagation();
+    asked.current++;
+    setCursor(index);
+    anchor.current = index;
     if (selected.has(row.id)) return onContextMenu([...selected]);
     onSelect(new Set([row.id]));
     onContextMenu([row.id]);
@@ -67,13 +159,14 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     if (!(e.buttons & 1)) return void (pressed.current = undefined);
     if (Math.hypot(e.clientX - from.x, e.clientY - from.y) <= 5) return;
     pressed.current = undefined;
+    asked.current++;
     if (selected.has(from.id)) return onDragOut([...selected]);
     onSelect(new Set([from.id]));
     onDragOut([from.id]);
   };
 
-  const header = (key: SortKey, label: string) => (
-    <div role="columnheader" aria-sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : "none"}>
+  const header = (key: SortKey, label: string, className?: string) => (
+    <div role="columnheader" className={className} aria-sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : "none"}>
       <button type="button" onClick={() => onSort(key)}>
         {label} {sort.key === key ? (sort.desc ? "↓" : "↑") : ""}
       </button>
@@ -81,12 +174,25 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
   );
 
   return (
-    <div className="table" role="grid" aria-label="File trong thư mục" aria-multiselectable="true" aria-rowcount={listing.total + 1}>
+    <div
+      className="table"
+      role="grid"
+      aria-label="File trong thư mục"
+      aria-multiselectable="true"
+      aria-rowcount={listing.total + 1}
+      tabIndex={0}
+      aria-activedescendant={cursor === undefined ? undefined : `row-${cursor}`}
+      // Phím Menu và Shift+F10 bắn sự kiện vào bảng đang có con trỏ, không vào dòng.
+      onContextMenu={(e) => {
+        e.preventDefault();
+        if (selected.size && !(e.target as HTMLElement).closest(".head")) onContextMenu([...selected]);
+      }}
+    >
       <div className="cols head" role="row">
         {header("name", "Tên")}
-        {header("modified", "Sửa lần cuối")}
-        <div role="columnheader">Loại</div>
-        {header("size", "Dung lượng")}
+        {header("modified", "Sửa lần cuối", "c-date")}
+        <div role="columnheader" className="c-type">Loại</div>
+        {header("size", "Dung lượng", "num")}
       </div>
       <div className="scroller" ref={scroller} onMouseMove={move} onMouseUp={() => (pressed.current = undefined)}>
         <div style={{ height: virtual.getTotalSize(), position: "relative" }}>
@@ -97,21 +203,23 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
             return (
               <div
                 key={item.key}
+                id={`row-${item.index}`}
                 role="row"
                 aria-rowindex={item.index + 2}
                 aria-selected={selected.has(row.id)}
-                className="cols row"
+                className={`cols row${cursor === item.index ? " cursor" : ""}`}
                 style={style}
                 onMouseDown={(e) => press(row, e)}
-                onClick={(e) => click(row, e)}
+                onClick={(e) => click(row, item.index, e)}
                 onDoubleClick={() => onOpen(row)}
-                onContextMenu={(e) => menu(row, e)}
+                onContextMenu={(e) => menu(row, item.index, e)}
               >
-                <div role="gridcell" className={row.kind === "folder" ? "name folder" : "name"}>
-                  {row.name}
+                <div role="gridcell" className="name" title={row.name}>
+                  <Icon name={iconOf(row)} />
+                  <span>{row.name}</span>
                 </div>
-                <div role="gridcell" className="mute">{formatDate(row.modifiedMs)}</div>
-                <div role="gridcell" className="mute">{row.kind === "folder" ? "Thư mục" : row.ext.toUpperCase()}</div>
+                <div role="gridcell" className="mute c-date">{formatDate(row.modifiedMs)}</div>
+                <div role="gridcell" className="mute c-type">{typeName(row)}</div>
                 <div role="gridcell" className="num">{formatSize(row.size)}</div>
               </div>
             );

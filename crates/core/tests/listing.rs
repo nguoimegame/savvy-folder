@@ -148,3 +148,53 @@ fn forward_slashes_are_normalized() {
     let path = l.path_of(0).unwrap();
     assert!(!path.to_str().unwrap().contains('/'), "{path:?}");
 }
+
+#[test]
+fn ids_in_returns_inclusive_range_clamped() {
+    let d = tempdir().unwrap();
+    touch(d.path(), &["a.txt", "b.txt", "c.txt", "d.txt"]);
+    let l = open_wait(d.path(), View::default());
+    let all: Vec<u32> = l.page(0, 10).rows.into_iter().map(|r| r.id).collect();
+    assert_eq!(l.ids_in(0, 3), all);
+    assert_eq!(l.ids_in(1, 2), &all[1..=2]);
+    assert_eq!(l.ids_in(2, 99), &all[2..]);
+    assert!(l.ids_in(3, 1).is_empty());
+    assert!(l.ids_in(4, 5).is_empty());
+
+    l.set_view(View { desc: true, ..View::default() });
+    let reversed: Vec<u32> = all.iter().copied().rev().collect();
+    assert_eq!(l.ids_in(0, 1), &reversed[0..=1]);
+
+    let empty = tempdir().unwrap();
+    let e = open_wait(empty.path(), View::default());
+    assert!(e.ids_in(0, 0).is_empty());
+    assert!(e.ids_in(0, u32::MAX).is_empty());
+}
+
+#[test]
+fn visible_keeps_input_order_and_drops_hidden() {
+    let d = tempdir().unwrap();
+    touch(d.path(), &["alpha.txt", "apricot.txt", "doc.txt"]);
+    let l = open_wait(d.path(), View::default());
+    let rows = l.page(0, 10).rows;
+    let id = |name: &str| rows.iter().find(|r| r.name == name).unwrap().id;
+    let (alpha, apricot, doc) = (id("alpha.txt"), id("apricot.txt"), id("doc.txt"));
+
+    l.set_view(View { filter: "a".into(), ..View::default() });
+    assert_eq!(l.visible(&[apricot, doc, 999, alpha]), vec![apricot, alpha]);
+    assert!(l.visible(&[]).is_empty());
+}
+
+#[test]
+fn names_of_returns_lossy_names_and_skips_unknown() {
+    let d = tempdir().unwrap();
+    touch(d.path(), &["a.txt", "b.txt"]);
+    fs::write(d.path().join(OsString::from_wide(&[0x61, 0xD800])), b"x").unwrap();
+    let l = open_wait(d.path(), View::default());
+    let rows = l.page(0, 10).rows;
+    let a = rows.iter().find(|r| r.name == "a.txt").unwrap().id;
+    let b = rows.iter().find(|r| r.name == "b.txt").unwrap().id;
+    let bad = rows.iter().find(|r| r.id != a && r.id != b).unwrap().id;
+
+    assert_eq!(l.names_of(&[b, 999, bad, a]), vec!["b.txt", "a\u{FFFD}", "a.txt"]);
+}

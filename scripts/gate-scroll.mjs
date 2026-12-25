@@ -13,7 +13,7 @@ try {
   const firsts = [];
   for (let i = 0; i < 5; i++) {
     await page.evaluate(() => performance.clearMarks());
-    await page.press('input[aria-label="Đường dẫn"]', "Enter");
+    await page.keyboard.press("F5");
     await page.waitForFunction(() => performance.getEntriesByName("sfe:first-row").length > 0, null, { timeout: 30_000 });
     firsts.push(await page.evaluate(() => performance.getEntriesByName("sfe:first-row")[0].startTime - performance.getEntriesByName("sfe:open")[0].startTime));
     await sleep(800);

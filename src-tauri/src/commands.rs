@@ -10,11 +10,12 @@ use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::extension::{ExtensionStore, Manifest};
 use sfe_core::listing::{ListEvent, Listing, Page, View};
 use sfe_core::path::is_ambiguous;
+use sfe_core::places::Drive;
 use sfe_core::settings::{AiSettings, broken_copy, data_dir, load_settings, update_settings};
 use sfe_core::theme::{Issue, Theme, load_themes};
 use sfe_shell::{MenuOutcome, ShellHost};
 use tauri::ipc::Channel;
-use tauri::{State, WebviewWindow};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 use crate::drag_out;
 
@@ -38,9 +39,7 @@ impl Sessions {
             .ok_or_else(|| SfeError::new(ErrorCode::NotFound, "Thư mục này đã đóng."))
     }
 
-    /// Đường dẫn thật của các dòng; giao diện chỉ gửi `id`.
-    fn paths(&self, session: u32, ids: &[u32]) -> Result<Vec<PathBuf>, SfeError> {
-        let listing = self.get(session)?;
+    fn collect_paths(listing: &Listing, ids: &[u32]) -> Result<Vec<PathBuf>, SfeError> {
         let paths: Vec<PathBuf> = ids.iter().filter_map(|&id| listing.path_of(id)).collect();
         if paths.is_empty() {
             return Err(SfeError::new(ErrorCode::NotFound, "Không tìm thấy mục này."));
@@ -48,8 +47,15 @@ impl Sessions {
         Ok(paths)
     }
 
+    /// Đường dẫn thật của các dòng; giao diện chỉ gửi `id`.
+    fn paths(&self, session: u32, ids: &[u32]) -> Result<Vec<PathBuf>, SfeError> {
+        let listing = self.get(session)?;
+        Self::collect_paths(&listing, ids)
+    }
+
     fn shell_paths(&self, session: u32, ids: &[u32]) -> Result<Vec<PathBuf>, SfeError> {
-        let paths = self.paths(session, ids)?;
+        let listing = self.get(session)?;
+        let paths = Self::collect_paths(&listing, &listing.visible(ids))?;
         // Shell của Windows bỏ dấu chấm, dấu cách ở cuối tên: lệnh Xóa sẽ trúng file khác.
         if paths.iter().any(|p| is_ambiguous(p)) {
             return Err(SfeError::new(
@@ -61,14 +67,14 @@ impl Sessions {
     }
 
     fn remember(&self, path: PathBuf) -> String {
-        match path.to_str() {
-            Some(exact) => exact.to_owned(),
-            None => {
-                let shown = path.to_string_lossy().into_owned();
-                lock(&self.exotic).insert(shown.clone(), path);
-                shown
-            }
+        if let Some(exact) = path.to_str() {
+            return exact.to_owned();
         }
+        let mut exotic = lock(&self.exotic);
+        for ancestor in path.ancestors().take_while(|p| p.to_str().is_none()) {
+            exotic.insert(ancestor.to_string_lossy().into_owned(), ancestor.to_path_buf());
+        }
+        path.to_string_lossy().into_owned()
     }
 
     fn resolve(&self, shown: &str) -> PathBuf {
@@ -156,6 +162,56 @@ pub async fn open_item(
 #[tauri::command(async)]
 pub fn find_ids(sessions: State<'_, Sessions>, session: u32, names: Vec<String>) -> Result<Vec<u32>, SfeError> {
     Ok(sessions.get(session)?.ids_of(&names))
+}
+
+#[tauri::command(async)]
+pub fn ids_in(sessions: State<'_, Sessions>, session: u32, start: u32, end: u32) -> Result<Vec<u32>, SfeError> {
+    Ok(sessions.get(session)?.ids_in(start, end))
+}
+
+#[tauri::command(async)]
+pub fn visible_ids(sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>) -> Result<Vec<u32>, SfeError> {
+    Ok(sessions.get(session)?.visible(&ids))
+}
+
+#[tauri::command(async)]
+pub fn names_of(sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>) -> Result<Vec<String>, SfeError> {
+    Ok(sessions.get(session)?.names_of(&ids))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Folder {
+    pub kind: &'static str,
+    pub name: String,
+    pub path: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Places {
+    pub folders: Vec<Folder>,
+    pub drives: Vec<Drive>,
+}
+
+#[tauri::command(async)]
+pub fn places(app: AppHandle) -> Places {
+    let resolver = app.path();
+    let known = [
+        ("downloads", "Tải xuống", resolver.download_dir()),
+        ("documents", "Tài liệu", resolver.document_dir()),
+        ("desktop", "Màn hình nền", resolver.desktop_dir()),
+        ("pictures", "Ảnh", resolver.picture_dir()),
+        ("home", "Thư mục người dùng", resolver.home_dir()),
+    ];
+    let folders = known
+        .into_iter()
+        .filter_map(|(kind, name, found)| {
+            let path = found.ok().filter(|p| p.is_dir())?;
+            Some(Folder { kind, name: name.into(), path: path.to_string_lossy().into_owned() })
+        })
+        .collect();
+    Places { folders, drives: sfe_core::places::drives() }
 }
 
 #[tauri::command]
@@ -327,6 +383,49 @@ mod tests {
         let shown = sessions.remember(real.clone());
         assert_eq!(sessions.resolve(&shown), real);
         assert_eq!(sessions.resolve("C:\\Users"), PathBuf::from("C:\\Users"));
+    }
+
+    #[test]
+    fn remember_also_remembers_exotic_ancestors() {
+        let sessions = Sessions::default();
+        let grand = PathBuf::from("C:\\x").join(OsString::from_wide(&[0x61, 0xD800]));
+        let parent = grand.join(OsString::from_wide(&[0x62, 0xD801]));
+        let leaf = parent.join("sub");
+        let shown = sessions.remember(leaf.clone());
+        assert_eq!(sessions.resolve(&shown), leaf);
+        assert_eq!(sessions.resolve(&parent.to_string_lossy()), parent);
+        assert_eq!(sessions.resolve(&grand.to_string_lossy()), grand);
+        assert_eq!(sessions.resolve("C:\\x"), PathBuf::from("C:\\x"));
+    }
+
+    #[test]
+    fn shell_paths_ignores_filtered_items() {
+        let d = tempfile::tempdir().unwrap();
+        for name in ["alpha.txt", "beta.txt"] {
+            std::fs::write(d.path().join(name), "x").unwrap();
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let listing = Listing::open(d.path(), View::default(), move |e| {
+            let _ = tx.send(e);
+        });
+        while !matches!(rx.recv().unwrap(), ListEvent::Done { .. } | ListEvent::Failed { .. }) {}
+        let rows = listing.page(0, 9).rows;
+        let alpha = rows.iter().find(|r| r.name == "alpha.txt").unwrap().id;
+        let beta = rows.iter().find(|r| r.name == "beta.txt").unwrap().id;
+        listing.set_view(View { filter: "alpha".into(), ..View::default() });
+
+        let sessions = Sessions::default();
+        lock(&sessions.open).insert(1, listing);
+
+        let err = sessions.shell_paths(1, &[beta]).unwrap_err();
+        assert_eq!(err.code, ErrorCode::NotFound);
+        assert_eq!(err.message, "Không tìm thấy mục này.");
+
+        let kept = sessions.shell_paths(1, &[alpha, beta]).unwrap();
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].file_name().unwrap(), "alpha.txt");
+
+        assert!(sessions.paths(1, &[beta]).is_ok());
     }
 
     #[test]

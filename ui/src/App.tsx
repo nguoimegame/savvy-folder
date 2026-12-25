@@ -1,72 +1,152 @@
 import { useEffect, useRef, useState } from "react";
 import "./app.css";
+import { Details } from "./details/Details";
 import type { Ipc, Row, SfeError, SortKey, Theme, View } from "./ipc";
 import { FileTable } from "./listing/FileTable";
 import { useListing } from "./listing/useListing";
+import { crumbs, parentOf, samePath } from "./nav/path";
+import { Sidebar } from "./nav/Sidebar";
+import { TopBar } from "./nav/TopBar";
+import { useHistory } from "./nav/useHistory";
 import { SettingsPanel } from "./settings/SettingsPanel";
-import { ViewerHost } from "./viewer/ViewerHost";
+
+/** Việc cần làm lại khi thư mục `path` đọc xong ở một lần mở mới. */
+interface Restore {
+  path: string;
+  session?: number;
+  names: string[];
+  /** Vị trí cuộn cần giữ; không có thì cuộn tới mục được chọn. */
+  top?: number;
+}
 
 export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
-  const [path, setPath] = useState(initialPath);
-  const [draft, setDraft] = useState(initialPath);
+  const history = useHistory(initialPath);
+  const { path } = history;
   const [view, setView] = useState<View>({ key: "name", desc: false, filter: "", showHidden: false });
   const [selected, setSelected] = useState(new Set<number>());
+  const [reveal, setReveal] = useState<{ at: number; version: number }>();
   const listing = useListing(ipc, path, view);
 
   // id chỉ có nghĩa trong một lần mở.
-  useEffect(() => setSelected(new Set()), [listing.session]);
+  useEffect(() => {
+    setSelected(new Set());
+    setReveal(undefined);
+  }, [listing.session]);
 
   const [theme, setTheme] = useState<Theme>();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [editRequest, setEditRequest] = useState(0);
+  const [filterRequest, setFilterRequest] = useState(0);
   // Nhớ dòng đang xem để khung xem không chớp khi danh sách được sắp xếp lại.
   const picked = useRef<{ session: number; row: Row }>(undefined);
   const only = selected.size === 1 ? [...selected][0] : undefined;
   const found = only === undefined ? undefined : listing.find(only);
   if (found && listing.session !== undefined) picked.current = { session: listing.session, row: found };
-  const viewed =
-    picked.current?.row.id === only && picked.current?.session === listing.session && picked.current?.row.kind === "file"
-      ? picked.current
-      : undefined;
+  const viewed = picked.current?.row.id === only && picked.current?.session === listing.session ? picked.current : undefined;
 
-  const go = (next: string) => {
-    setDraft(next);
-    if (next === path) listing.reload();
-    else setPath(next);
-  };
   const [problem, setProblem] = useState("");
-  const open = (row: Row) => {
-    if (listing.session === undefined) return;
+  const current = useRef(listing.session);
+  current.current = listing.session;
+  const scroller = useRef<HTMLDivElement>(null);
+  const restore = useRef<Restore>(undefined);
+
+  /** Rời thư mục đang xem: ô lọc chỉ có nghĩa cho thư mục đó. */
+  const leave = () => {
     setProblem("");
-    if (row.kind === "folder") void ipc.rowPath(listing.session, row.id).then(go);
-    else ipc.openItem(listing.session, row.id).catch((e: SfeError) => setProblem(e.message));
+    setView((v) => (v.filter ? { ...v, filter: "" } : v));
+  };
+  const reload = () => {
+    setProblem("");
+    const session = listing.session;
+    const again = () => listing.reload();
+    if (session === undefined) return again();
+    const top = scroller.current?.scrollTop ?? 0;
+    const kept = (names: string[]) => {
+      if (current.current !== session) return;
+      restore.current = { path, session, top, names };
+      again();
+    };
+    if (!selected.size) return kept([]);
+    void ipc.namesOf(session, [...selected]).then(kept, () => kept([]));
+  };
+  const go = (next: string) => {
+    if (samePath(next, path)) return reload();
+    leave();
+    history.push(next);
+  };
+  const up = () => {
+    const parent = parentOf(path);
+    if (!parent) return;
+    restore.current = { path: parent, names: [crumbs(path).at(-1)!.label] };
+    leave();
+    history.push(parent);
+  };
+  const back = () => {
+    leave();
+    history.back();
+  };
+  const forward = () => {
+    leave();
+    history.forward();
   };
 
   // Đọc lại sau một lệnh trong menu không được làm người dùng mất chỗ đang đứng.
-  const scroller = useRef<HTMLDivElement>(null);
-  const keep = useRef<{ path: string; session: number; top: number; names: string[] }>(undefined);
-  const current = useRef(listing.session);
-  current.current = listing.session;
   useEffect(() => {
-    const kept = keep.current;
+    const kept = restore.current;
     const session = listing.session;
     if (!kept || !listing.done || session === undefined || session === kept.session) return;
-    keep.current = undefined;
+    restore.current = undefined;
     if (kept.path !== path) return;
-    if (scroller.current) scroller.current.scrollTop = kept.top;
+    if (scroller.current && kept.top !== undefined) scroller.current.scrollTop = kept.top;
+    if (!kept.names.length) return;
     // id đổi sau khi đọc lại, nên chọn lại theo tên.
-    void ipc.findIds(session, kept.names).then((ids) => current.current === session && setSelected(new Set(ids)));
+    const { version } = listing;
+    // Mục đang bị ẩn hay bị lọc mất (ví dụ lên cha từ thư mục ẩn) thì không được chọn.
+    void ipc.findIds(session, kept.names).then(async (found) => {
+      const ids = await ipc.visibleIds(session, found);
+      if (current.current !== session) return;
+      setSelected(new Set(ids));
+      if (kept.top !== undefined || !ids.length) return;
+      const order = await listing.idsIn(0, Math.max(0, listing.total - 1));
+      const at = order.indexOf(ids[0]);
+      if (current.current === session && at >= 0) setReveal({ at, version });
+    });
   }, [listing.done, listing.session]);
 
-  const contextMenu = (ids: number[]) => {
+  // Bộ lọc hay chế độ ẩn file che mất mục nào thì bỏ chọn mục đó.
+  useEffect(() => {
+    const session = listing.session;
+    if (session === undefined || !selected.size) return;
+    const asked = [...selected];
+    let stale = false;
+    void ipc.visibleIds(session, asked).then((ids) => {
+      if (stale || current.current !== session || ids.length === asked.length) return;
+      const shown = new Set(ids);
+      const hidden = new Set(asked.filter((id) => !shown.has(id)));
+      setSelected((now) => new Set([...now].filter((id) => !hidden.has(id))));
+    });
+    return () => void (stale = true);
+  }, [listing.version]);
+
+  const open = (row: Row) => {
     if (listing.session === undefined) return;
     setProblem("");
+    const failed = (e: SfeError) => setProblem(e.message);
+    if (row.kind === "folder") ipc.rowPath(listing.session, row.id).then(go, failed);
+    else ipc.openItem(listing.session, row.id).catch(failed);
+  };
+  const contextMenu = (ids: number[]) => {
     const session = listing.session;
-    const names = ids.flatMap((id) => listing.find(id)?.name ?? []);
+    if (session === undefined) return;
+    setProblem("");
+    const top = () => scroller.current?.scrollTop ?? 0;
     ipc.showContextMenu(session, ids).then(
       // Lệnh trong menu có thể đã đổi thư mục, nên đọc lại.
-      (outcome) => {
+      async (outcome) => {
         if (outcome !== "invoked" || current.current !== session) return;
-        keep.current = { path, session, top: scroller.current?.scrollTop ?? 0, names };
+        const names = await ipc.namesOf(session, ids).catch(() => []);
+        if (current.current !== session) return;
+        restore.current = { path, session, top: top(), names };
         listing.reload();
       },
       (e: SfeError) => setProblem(e.message),
@@ -79,21 +159,64 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
   };
   const sortBy = (key: SortKey) => setView((v) => ({ ...v, key, desc: v.key === key ? !v.desc : key !== "name" }));
 
+  // Phím tắt chung. Chặn cả phím của WebView2: F5 tải lại trang, Ctrl F mở ô tìm của trình duyệt.
+  const shortcut = (e: KeyboardEvent) => {
+    const key = e.key.toLowerCase();
+    const typing = !!(e.target as HTMLElement).closest?.("input, textarea, select, [role=dialog]");
+    // Windows gửi AltGr thành Ctrl+Alt; đó là gõ ký tự, không phải phím tắt.
+    const ctrl = e.ctrlKey && !e.altKey;
+    const alt = e.altKey && !e.ctrlKey;
+    // Đang mở Cài đặt thì vẫn chặn phím của WebView2 nhưng không làm gì phía sau.
+    const run = (action: () => void) => {
+      e.preventDefault();
+      if (!settingsOpen) action();
+    };
+    if (key === "f5" || (ctrl && key === "r")) run(reload);
+    else if ((ctrl && (key === "f" || key === "e")) || key === "f3") run(() => setFilterRequest((n) => n + 1));
+    else if ((ctrl && key === "l") || (alt && key === "d")) run(() => setEditRequest((n) => n + 1));
+    else if (alt && key === "arrowleft") run(back);
+    else if (alt && key === "arrowright") run(forward);
+    else if (alt && key === "arrowup") run(up);
+    else if (key === "escape" && settingsOpen) {
+      e.preventDefault();
+      setSettingsOpen(false);
+    } else if (key === "backspace" && !typing && !settingsOpen) run(up);
+  };
+  const latest = useRef(shortcut);
+  latest.current = shortcut;
+  useEffect(() => {
+    const listen = (e: KeyboardEvent) => latest.current(e);
+    // Bắt trước danh sách, để Esc đóng Cài đặt chứ không bỏ chọn.
+    window.addEventListener("keydown", listen, true);
+    return () => window.removeEventListener("keydown", listen, true);
+  }, []);
+
+  const empty = listing.done && listing.total === 0;
   return (
-    <div className="app">
-      <form
-        className="bar"
-        onSubmit={(e) => {
-          e.preventDefault();
-          go(draft.trim());
-        }}
-      >
-        <input aria-label="Đường dẫn" value={draft} onChange={(e) => setDraft(e.target.value)} spellCheck={false} />
-        <button type="button" className="secondary" onClick={() => setSettingsOpen((v) => !v)}>
-          Cài đặt
-        </button>
-      </form>
+    <div
+      className="app"
+      // Menu mặc định của WebView2 có "Tải lại", không dùng được ở đây.
+      onContextMenu={(e) => !(e.target as HTMLElement).closest("input, textarea") && e.preventDefault()}
+    >
+      <TopBar
+        path={path}
+        canBack={history.canBack}
+        canForward={history.canForward}
+        filter={view.filter}
+        showHidden={view.showHidden}
+        editRequest={editRequest}
+        filterRequest={filterRequest}
+        onBack={back}
+        onForward={forward}
+        onUp={up}
+        onGo={go}
+        onFilter={(filter) => setView((v) => ({ ...v, filter }))}
+        onToggleHidden={() => setView((v) => ({ ...v, showHidden: !v.showHidden }))}
+        onReload={reload}
+        onSettings={() => setSettingsOpen((v) => !v)}
+      />
       <main>
+        <Sidebar ipc={ipc} path={path} onGo={go} />
         {listing.error ? (
           <div className="state">
             <p>{listing.error.message}</p>
@@ -101,23 +224,19 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
               Thử lại
             </button>
           </div>
-        ) : listing.done && listing.total === 0 ? (
+        ) : empty ? (
           <div className="state">
-            <p>Thư mục này đang trống</p>
+            <p>{view.filter ? `Không có mục nào khớp “${view.filter}”` : "Thư mục này đang trống"}</p>
           </div>
         ) : (
-          <FileTable listing={listing} scroller={scroller} selected={selected} onSelect={setSelected} onOpen={open} onContextMenu={contextMenu} onDragOut={dragOut} sort={view} onSort={sortBy} />
+          <FileTable listing={listing} scroller={scroller} selected={selected} onSelect={setSelected} onOpen={open} onContextMenu={contextMenu} onDragOut={dragOut} sort={view} onSort={sortBy} reveal={reveal} />
         )}
-        <aside aria-label="Chi tiết">
-          {viewed ? (
-            <ViewerHost ipc={ipc} session={viewed.session} row={viewed.row} theme={theme} />
-          ) : (
-            <p className="mute">{selected.size ? `Đang chọn ${selected.size} mục` : "Chọn một file để xem"}</p>
-          )}
-        </aside>
+        <Details ipc={ipc} theme={theme} one={viewed} count={selected.size} />
       </main>
       <SettingsPanel ipc={ipc} open={settingsOpen} currentFolder={path} onClose={() => setSettingsOpen(false)} onTheme={setTheme} />
-      <footer>{listing.total.toLocaleString("vi-VN")} mục{listing.done ? "" : ", đang đọc..."}
+      <footer>
+        {listing.total.toLocaleString("vi-VN")} mục{listing.done || listing.error ? "" : ", đang đọc..."}
+        {selected.size > 0 && <span> · đã chọn {selected.size.toLocaleString("vi-VN")}</span>}
         <span role="status"> {problem}</span>
       </footer>
     </div>

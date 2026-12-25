@@ -55,6 +55,36 @@ fn change_actions_are_refused_for_ai() {
 }
 
 #[test]
+fn registry_computes_spec_once() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct Counting(AtomicUsize);
+    impl Action for Counting {
+        fn spec(&self) -> ActionSpec {
+            self.0.fetch_add(1, Ordering::Relaxed);
+            ActionSpec {
+                id: "counting",
+                title: "Đếm",
+                description: "Counts how many times spec is built.",
+                risk: Risk::Read,
+                input_schema: json!({"type": "object"}),
+            }
+        }
+        fn run(&self, _: &Caller, _: Value) -> Result<Value, SfeError> {
+            Ok(json!(self.0.load(Ordering::Relaxed)))
+        }
+    }
+
+    let mut registry = Registry::standard();
+    registry.register(Box::new(Counting(AtomicUsize::new(0))));
+    let _ = registry.specs();
+    let _ = registry.specs();
+    assert_eq!(registry.run("counting", &Caller::User, json!({})).unwrap(), json!(1));
+    let ai_on = Caller::Ai(AiSettings { enabled: true, roots: Vec::new() });
+    assert_eq!(registry.run("counting", &ai_on, json!({})).unwrap(), json!(1));
+}
+
+#[test]
 fn lists_roots_and_folders_with_paging() {
     let (_d, dir) = root();
     for name in ["b10.txt", "b2.txt", "a.txt"] {

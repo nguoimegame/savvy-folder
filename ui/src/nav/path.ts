@@ -1,0 +1,45 @@
+/** Đường dẫn thư mục của Windows, để vẽ từng cấp và đi lên thư mục cha. */
+export interface Crumb {
+  label: string;
+  path: string;
+}
+
+// Win32 đọc nhầm những tên này sang chỗ khác nếu đường dẫn thiếu tiền tố `\\?\`.
+const misread = (name: string) => /[. ]$/.test(name) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(name);
+
+export function crumbs(path: string): Crumb[] {
+  const text = path.replace(/\//g, "\\");
+  const prefix = /^\\\\\?\\(UNC\\)?/i.exec(text)?.[0] ?? "";
+  let rest = text.slice(prefix.length);
+  const unc = /UNC\\$/i.test(prefix) || (!prefix && rest.startsWith("\\\\"));
+  let root: string;
+  let label: string;
+  if (unc) {
+    const [server, share, ...names] = rest.split("\\").filter(Boolean);
+    if (!share) return path ? [{ label: path, path }] : [];
+    root = label = `\\\\${server}\\${share}`;
+    rest = names.join("\\");
+  } else {
+    const drive = /^[a-z]:/i.exec(rest)?.[0];
+    if (!drive) return path ? [{ label: path, path }] : [];
+    label = drive;
+    root = `${drive}\\`;
+    rest = rest.slice(drive.length);
+  }
+  const names = rest.split("\\").filter(Boolean);
+  return [{ label, path: root }].concat(
+    names.map((name, i) => {
+      const upTo = names.slice(0, i + 1);
+      let full = `${root.replace(/\\$/, "")}\\${upTo.join("\\")}`;
+      if (prefix && upTo.some(misread)) full = unc ? prefix + full.slice(2) : prefix + full;
+      return { label: name, path: full };
+    }),
+  );
+}
+
+export const parentOf = (path: string): string | undefined => crumbs(path).at(-2)?.path;
+
+const comparable = (path: string) => path.replace(/\//g, "\\").replace(/\\+$/, "").toLowerCase();
+
+/** Hai đường dẫn cùng chỉ một thư mục, không phân biệt hoa thường, "/" và dấu "\" cuối. */
+export const samePath = (a: string, b: string) => comparable(a) === comparable(b);

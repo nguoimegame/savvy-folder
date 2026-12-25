@@ -1,4 +1,4 @@
-import type { AiView, Ipc, ListEvent, Manifest, Page, Row, SfeError, ThemeList, View } from "../ipc";
+import type { AiView, Ipc, ListEvent, Manifest, Page, Places, Row, SfeError, ThemeList, View } from "../ipc";
 
 export const view = (over: Partial<View> = {}): View => ({ key: "name", desc: false, filter: "", showHidden: false, ...over });
 
@@ -28,7 +28,8 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError } = {}) {
       return new Promise((resolve) => held.push(() => resolve(page)));
     },
     async setView(_session: number, next: View) {
-      order = next.desc ? [...files].reverse() : files;
+      const found = files.filter((f) => f.name.includes(next.filter));
+      order = next.desc ? found.reverse() : found;
       return ++version;
     },
     rowPath: async (_session: number, id: number) => `C:\\x\\${files[id].name}`,
@@ -36,6 +37,10 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError } = {}) {
     startDrag: async () => "cancelled" as const,
     openItem: async (_session: number, _id: number) => {},
     findIds: async (_session: number, _names: string[]): Promise<number[]> => [],
+    idsIn: async (_session: number, start: number, end: number) => order.slice(start, end + 1).map((f) => f.id),
+    visibleIds: async (_session: number, ids: number[]) => ids.filter((id) => order.some((f) => f.id === id)),
+    namesOf: async (_session: number, ids: number[]) => ids.map((id) => files[id].name),
+    places: async (): Promise<Places> => ({ folders: [], drives: [] }),
     extensionProblems: async (): Promise<ThemeList["problems"]> => [],
     closeDir: async () => {},
     themes: async (): Promise<ThemeList> => ({ selected: "system", themes: [], problems: [] }),
