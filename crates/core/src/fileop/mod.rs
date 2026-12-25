@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-pub use journal::Stamp;
+pub use journal::{Journal, Stamp, Undo, plan_undo, stamp};
 
 use crate::error::{ErrorCode, SfeError};
 use crate::path::{exact, is_ambiguous, plain};
