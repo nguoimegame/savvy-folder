@@ -14,7 +14,7 @@ extensions\
     main.js
 ```
 
-Trình xem của người dùng thắng trình xem có sẵn cho cùng đuôi file.
+Trình xem của người dùng thắng trình xem có sẵn cho cùng đuôi file. Trình xem không nạp được thì **Cài đặt** liệt kê lý do.
 
 ## manifest.json
 
@@ -37,7 +37,7 @@ import { sfeViewer } from "/_sdk/sfe-viewer.js";
 
 sfeViewer({
   async open(file, ctx) {},   // bắt buộc: vẽ file
-  theme(theme) {},            // không bắt buộc: được gọi khi người dùng đổi theme
+  theme(theme) {},            // không bắt buộc: gọi sau open(), mỗi khi màu đổi
 });
 ```
 
@@ -45,9 +45,9 @@ sfeViewer({
 - `ctx.text()`: nội dung dạng chữ. Đọc được UTF-8, UTF-16 có BOM, còn lại coi là windows-1258.
 - `ctx.readAll()`: `Uint8Array` của cả file, hoặc `maxBytes` đầu nếu file lớn hơn.
 - `ctx.read(offset, len)`: một đoạn, trong phạm vi `maxBytes`.
-- `theme`: `{ appearance: "light" | "dark", tokens: { ink: "#1a2023", ... } }`.
+- `ctx.theme` và tham số của `theme()`: `{ appearance: "light" | "dark", tokens: { ink: "#1a2023", ... } }`. `theme()` không bao giờ chạy trước khi `open()` xong.
 
-Khi `open` chạy xong, khung được coi là đã hiện. Nếu `open` ném lỗi, app hiện thông báo của lỗi đó. Sau **5 giây** chưa xong, app gỡ khung và báo "Trình xem không phản hồi".
+Khi `open` chạy xong, khung được coi là đã hiện. Nếu `open` ném lỗi, app hiện thông báo của lỗi đó. Sau **5 giây** chạy mà chưa xong, app gỡ khung và báo "Trình xem không phản hồi". Thời gian chờ app đọc file (`ctx.read`) không tính.
 
 Màu của theme có sẵn dưới dạng biến CSS `--sfe-<token>`, ví dụ `var(--sfe-ink)`, `var(--sfe-line)`, `var(--sfe-mute)`. Nền khung trong suốt.
 
@@ -59,7 +59,8 @@ Màu của theme có sẵn dưới dạng biến CSS `--sfe-<token>`, ví dụ `
 - Chỉ đọc được file đang mở. Không có cách chỉ định file khác.
 - Ảnh: dùng `blob:` hoặc `data:`.
 - Hiện nội dung file bằng `textContent`, đừng ghép vào `innerHTML`.
-- Thư viện bên ngoài (đọc PDF, Excel...) phải chép vào trong thư mục extension. WebAssembly dùng được.
+- Thư viện bên ngoài (đọc PDF, Excel...) phải chép vào trong thư mục extension.
+- WebAssembly dùng được, nhưng `fetch` bị chặn nên không nạp được file `.wasm`: nhúng byte của nó vào một module `.js` (ví dụ chuỗi base64) rồi gọi `WebAssembly.instantiate(bytes)`.
 
 ## Ví dụ đầy đủ: xem CSV thành bảng
 

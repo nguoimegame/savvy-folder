@@ -2,8 +2,8 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use serde_json::{Value, json};
-use sfe_core::extension::check_extension;
-use sfe_core::theme::{Issue, parse_theme};
+use sfe_core::extension::{builtin_dir, check_install};
+use sfe_core::theme::{Issue, check_user_theme};
 
 pub fn print(value: &Value) -> ExitCode {
     println!("{}", serde_json::to_string_pretty(value).unwrap_or_default());
@@ -28,12 +28,13 @@ fn report(result: Result<(), Vec<Issue>>, as_json: bool) -> ExitCode {
 pub fn extension(dir: &Path, as_json: bool) -> ExitCode {
     // `.` không có tên thư mục để so với `id`, nên đổi thành đường dẫn đầy đủ trước.
     let dir = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
-    report(check_extension(&dir).map(drop), as_json)
+    let builtin = builtin_dir(&std::env::current_exe().unwrap_or_default());
+    report(check_install(&dir, &builtin).map(drop), as_json)
 }
 
 pub fn theme(file: &Path, as_json: bool) -> ExitCode {
     let result = std::fs::read_to_string(file)
         .map_err(|e| vec![Issue { path: file.display().to_string(), message: format!("Không đọc được file: {e}") }])
-        .and_then(|json| parse_theme(&json).map(drop));
+        .and_then(|json| check_user_theme(&json).map(drop));
     report(result, as_json)
 }

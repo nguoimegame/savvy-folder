@@ -1,0 +1,48 @@
+//! Win32 bỏ dấu chấm và dấu cách ở cuối tên, và coi vài tên là thiết bị. Một đường dẫn thường
+//! chứa tên như vậy sẽ trỏ sang file khác; chỉ dạng `\\?\` mới giữ nguyên.
+
+use std::ffi::OsString;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::path::{Component, Path, PathBuf, Prefix};
+
+const DEVICES: [&str; 22] = [
+    "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9", "lpt1",
+    "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+];
+
+/// Đường dẫn thường này có bị Win32 hiểu thành chỗ khác không.
+pub fn is_ambiguous(path: &Path) -> bool {
+    path.components().any(|component| match component {
+        Component::Normal(name) => {
+            let name = name.to_string_lossy();
+            name.ends_with('.') || name.ends_with(' ') || DEVICES.iter().any(|d| name.eq_ignore_ascii_case(d))
+        }
+        _ => false,
+    })
+}
+
+/// Đường dẫn để đọc ghi: thêm `\\?\` khi cần, còn lại giữ nguyên.
+pub fn exact(path: &Path) -> PathBuf {
+    let Some(Component::Prefix(prefix)) = path.components().next() else { return path.to_path_buf() };
+    if !is_ambiguous(path) {
+        return path.to_path_buf();
+    }
+    let (head, skip) = match prefix.kind() {
+        Prefix::Disk(_) => (r"\\?\", 0),
+        Prefix::UNC(..) => (r"\\?\UNC", 1),
+        _ => return path.to_path_buf(),
+    };
+    let mut wide: Vec<u16> = head.encode_utf16().collect();
+    // Dạng `\\?\` không đổi "/" thành "\" hộ.
+    wide.extend(path.as_os_str().encode_wide().skip(skip).map(|c| if c == u16::from(b'/') { u16::from(b'\\') } else { c }));
+    PathBuf::from(OsString::from_wide(&wide))
+}
+
+/// Bỏ tiền tố `\\?\`, để hiện ra và nhận lại được từ AI.
+pub fn plain(path: &Path) -> PathBuf {
+    let Some(text) = path.to_str() else { return path.to_path_buf() };
+    if let Some(share) = text.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{share}"));
+    }
+    PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(text))
+}

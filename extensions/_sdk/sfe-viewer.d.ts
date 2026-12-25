@@ -10,6 +10,8 @@ export interface ViewerContext {
   readAll(): Promise<Uint8Array<ArrayBuffer>>;
   /** `readAll` giải mã thành chữ: UTF-8, UTF-16 có BOM, cuối cùng là windows-1258. */
   text(): Promise<string>;
+  /** Theme lúc mở file. Đổi về sau thì `theme()` được gọi. */
+  theme: { appearance: "light" | "dark"; tokens: Record<string, string> };
 }
 export function sfeViewer(viewer: {
   open(file: ViewerFile, ctx: ViewerContext): void | Promise<void>;

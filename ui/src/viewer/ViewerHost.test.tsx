@@ -123,3 +123,40 @@ it("hiện lỗi do trình xem báo", async () => {
   await say({ type: "fail", message: "File hỏng" });
   expect(screen.getByText("File hỏng")).toBeTruthy();
 });
+
+/** Như `open`, với đồng hồ giả. */
+async function openFrozen(readRange: (len: number) => Promise<ArrayBuffer>) {
+  vi.useFakeTimers();
+  const { ipc } = setup();
+  ipc.readRange = (_s, _i, _o, len) => readRange(len);
+  await act(async () => {});
+  const frame = screen.getByTitle<HTMLIFrameElement>("Văn bản");
+  const openId = Number(new URL(frame.src).searchParams.get("openId"));
+  const say = (data: object) =>
+    act(async () => void window.dispatchEvent(new MessageEvent("message", { data: { sfe: 1, openId, ...data }, source: frame.contentWindow })));
+  const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  await say({ type: "ready" });
+  return { say, pass };
+}
+const hung = () => screen.queryByText("Trình xem không phản hồi.") !== null;
+const after = (ms: number) => (len: number) => new Promise<ArrayBuffer>((done) => setTimeout(() => done(new ArrayBuffer(len)), ms));
+
+it("chờ app tải file thì không tính vào hạn của trình xem", async () => {
+  const { say, pass } = await openFrozen(after(20_000));
+  await say(read);
+  await pass(19_000);
+  expect(hung()).toBe(false);
+  await pass(1_500); // dữ liệu đã tới, trình xem có đủ phần hạn còn lại
+  expect(hung()).toBe(false);
+  await pass(5_000);
+  expect(hung()).toBe(true);
+});
+
+it("trình xem đọc đi đọc lại mãi vẫn bị báo treo", async () => {
+  const { say, pass } = await openFrozen(after(100));
+  for (let i = 0; i < 8 && !hung(); i++) {
+    await say({ ...read, req: i });
+    await pass(1_000);
+  }
+  expect(hung()).toBe(true);
+});

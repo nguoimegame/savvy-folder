@@ -148,6 +148,17 @@ pub fn parse_theme(json: &str) -> Result<Theme, Vec<Issue>> {
 }
 
 /// Theme có sẵn cộng với các file `.json` trong `user`. Một file hỏng không ảnh hưởng file khác.
+/// Như `parse_theme`, cộng điều app kiểm tra khi nạp: không dùng mã của theme có sẵn.
+pub fn check_user_theme(json: &str) -> Result<Theme, Vec<Issue>> {
+    let theme = parse_theme(json)?;
+    let builtin = [LIGHT, DARK].into_iter().filter_map(|j| parse_theme(j).ok()).find(|t| t.id == theme.id);
+    let same = |t: &Theme| serde_json::to_value(t).ok() == serde_json::to_value(&theme).ok();
+    if builtin.is_some_and(|t| !same(&t)) {
+        return Err(vec![issue("id", format!("Mã \"{}\" đã được theme có sẵn dùng.", theme.id))]);
+    }
+    Ok(theme)
+}
+
 pub fn load_themes(user: &Path) -> ThemeSet {
     let mut set = ThemeSet {
         themes: [LIGHT, DARK].into_iter().filter_map(|json| parse_theme(json).ok()).collect(),

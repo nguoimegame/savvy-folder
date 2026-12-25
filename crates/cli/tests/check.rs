@@ -66,3 +66,21 @@ fn published_schemas_match_the_code() {
         assert_eq!(serde_json::from_str::<Value>(&out).unwrap(), published, "chạy `sfe schema {kind} > {file}`");
     }
 }
+
+#[test]
+fn reserved_ids_fail_the_check_like_they_fail_in_the_app() {
+    let d = tempdir().unwrap();
+    let dir = d.path().join("text");
+    fs::create_dir(&dir).unwrap();
+    for file in ["manifest.json", "index.html", "main.js"] {
+        fs::copy(repo("extensions/text").join(file), dir.join(file)).unwrap();
+    }
+    let (code, out) = check("ext", &dir);
+    assert!(code == 1 && out.starts_with("id:"), "{code} {out}");
+
+    let theme = d.path().join("a.json");
+    let mine = fs::read_to_string(repo("themes/light.json")).unwrap().replace("\"Sáng\"", "\"Của tôi\"");
+    fs::write(&theme, mine).unwrap();
+    let (code, out) = check("theme", &theme);
+    assert!(code == 1 && out.starts_with("id:"), "{code} {out}");
+}

@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
 
 use serde::{Deserialize, Serialize};
 
@@ -32,15 +33,69 @@ pub fn data_dir() -> PathBuf {
     }
 }
 
-/// File hỏng được giữ lại thành `settings.broken.json` để người dùng xem, rồi dùng mặc định.
-pub fn load_settings(dir: &Path) -> Settings {
-    let path = dir.join("settings.json");
-    let Ok(bytes) = std::fs::read(&path) else { return Settings::default() };
+/// Chỉ đọc, không đụng vào đĩa. Chưa có file thì là mặc định; không đọc được hay sai định
+/// dạng (`Invalid`) là lỗi, để không ai ghi đè lên cài đặt thật bằng mặc định.
+pub fn read_settings(dir: &Path) -> Result<Settings, SfeError> {
+    // Thiếu APPDATA thì đường dẫn thành tương đối: không được tin file nằm ở thư mục hiện hành.
+    if !dir.is_absolute() {
+        return Err(SfeError::new(ErrorCode::Io, "Không xác định được thư mục dữ liệu của app."));
+    }
+    let bytes = match std::fs::read(dir.join("settings.json")) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Settings::default()),
+        Err(e) => return Err(SfeError::from_io(&e)),
+    };
     let text = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
-    serde_json::from_slice(text).unwrap_or_else(|_| {
-        let _ = std::fs::rename(&path, dir.join("settings.broken.json"));
-        Settings::default()
-    })
+    serde_json::from_slice(text).map_err(|_| SfeError::new(ErrorCode::Invalid, "settings.json không đúng định dạng."))
+}
+
+fn backup_name(n: u32) -> String {
+    match n {
+        1 => "settings.broken.json".into(),
+        n => format!("settings.broken-{n}.json"),
+    }
+}
+
+/// Bản hỏng mới nhất đã được giữ lại, nếu có.
+pub fn broken_copy(dir: &Path) -> Option<PathBuf> {
+    (1..).map(|n| dir.join(backup_name(n))).take_while(|p| p.exists()).last()
+}
+
+/// Một lần chỉ một nơi sửa file, để hai lần lưu không chen nhau.
+static WRITING: Mutex<()> = Mutex::new(());
+
+fn writing() -> MutexGuard<'static, ()> {
+    WRITING.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// Đọc dưới khóa; file sai định dạng được chuyển sang tên chưa dùng rồi thay bằng mặc định.
+fn take(dir: &Path) -> Result<Settings, SfeError> {
+    match read_settings(dir) {
+        Err(e) if e.code == ErrorCode::Invalid => {
+            let free = (1..).map(|n| dir.join(backup_name(n))).find(|p| !p.exists()).expect("còn tên trống");
+            std::fs::rename(dir.join("settings.json"), free).map_err(|e| SfeError::from_io(&e))?;
+            Ok(Settings::default())
+        }
+        other => other,
+    }
+}
+
+/// Cài đặt để app dùng: hỏng hay không đọc được thì dùng mặc định, bản hỏng được giữ lại.
+pub fn load_settings(dir: &Path) -> Settings {
+    let _guard = writing();
+    take(dir).unwrap_or_default()
+}
+
+/// Đọc, sửa, ghi. Không đọc được file cũ hay không giữ lại được bản hỏng thì không ghi.
+pub fn update_settings(
+    dir: &Path,
+    change: impl FnOnce(&mut Settings) -> Result<(), SfeError>,
+) -> Result<Settings, SfeError> {
+    let _guard = writing();
+    let mut settings = take(dir)?;
+    change(&mut settings)?;
+    save_settings(dir, &settings)?;
+    Ok(settings)
 }
 
 /// Ghi ra file tạm rồi đổi tên, để mất điện giữa chừng không làm hỏng file cũ.

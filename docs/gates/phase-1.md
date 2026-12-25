@@ -57,3 +57,13 @@ Tauri có tiêm cầu nối IPC vào iframe, nhưng lệnh gọi từ đó khôn
 | Cài đặt trong app thật | bật AI và thêm thư mục ghi đúng `settings.json`; thư mục sai báo lỗi |
 
 Chưa thử: nút "Chép cấu hình MCP" với clipboard thật, và nối một ứng dụng AI thật vào `sfe mcp` (test dùng client MCP của `rmcp`).
+
+## Sau review toàn nhánh (25/12/2026)
+
+Sửa 1 lỗi nghiêm trọng và 8 lỗi quan trọng. Đo lại: `cargo test --workspace` 85 đạt, giao diện 45 đạt, dòng đầu 37 ms, p95 18,2 ms, RAM 202 MB, cách ly 0 lọt.
+
+Kiểm trong app thật:
+
+- File tên kết thúc bằng dấu chấm: không mở menu cho nó, hiện lý do. Thư mục tên `kho.` mở đúng chính nó.
+- Bấm đúp một file `.cmd`: Windows chạy nó.
+- Sau lệnh Properties từ menu thật: thư mục được đọc lại, giữ vị trí cuộn và mục đang chọn.

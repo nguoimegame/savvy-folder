@@ -54,3 +54,36 @@ fn missing_file_is_not_found() {
     let err = host().list(&[d.path().join("không có")]).unwrap_err();
     assert_eq!(err.code, ErrorCode::NotFound);
 }
+
+#[test]
+fn a_stuck_host_reports_busy_instead_of_queueing() {
+    // `sort.exe` chờ hết stdin mới in gì đó, nên giống một host đang treo.
+    let host = std::sync::Arc::new(ShellHost::new(PathBuf::from(r"C:\Windows\System32\sort.exe")));
+    let first = host.clone();
+    std::thread::spawn(move || first.list(&[PathBuf::from(r"C:\Windows")]));
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || tx.send(host.list(&[PathBuf::from(r"C:\Windows")])));
+    let second = rx.recv_timeout(std::time::Duration::from_secs(8)).expect("lời gọi thứ hai bị treo theo");
+    let error = second.unwrap_err();
+    assert!(error.message.contains("đang bận"), "{}", error.message);
+}
+
+#[test]
+fn opens_a_file_with_its_default_program() {
+    let d = tempdir().unwrap();
+    // File .cmd tự ghi dấu, để biết Windows đã chạy nó thật.
+    let script = d.path().join("open-me.cmd");
+    fs::write(&script, "@echo ok> \"%~dp0ran.txt\"\r\n").unwrap();
+    let host = host();
+    host.open(&script).unwrap();
+    let marker = d.path().join("ran.txt");
+    for _ in 0..100 {
+        if marker.exists() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    assert!(marker.exists());
+    assert_eq!(host.open(&d.path().join("không có.txt")).unwrap_err().code, ErrorCode::NotFound);
+}

@@ -19,9 +19,9 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 .settings form { display: flex; gap: 8px; margin: 8px 0 12px; }
 .settings form input { flex: 1; min-width: 0; }
 .settings ul { list-style: none; margin: 8px 0; padding: 0; }
-.settings li { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid var(--line); }
-.settings li span { min-width: 0; overflow-wrap: anywhere; }
-.settings li button { flex: none; }
+.settings > ul li { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.settings > ul li span { min-width: 0; overflow-wrap: anywhere; }
+.settings > ul li button { flex: none; }
 .settings textarea { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; font: 12px/1.5 Consolas, monospace; resize: vertical; }
 .switch { display: flex; gap: 8px; align-items: flex-start; }
 .switch input { margin-top: 3px; accent-color: var(--acc); }

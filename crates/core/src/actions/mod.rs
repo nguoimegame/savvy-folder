@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 
 use crate::error::{ErrorCode, SfeError};
 use crate::listing::{Kind, is_cloud_only};
+use crate::path::plain;
 
 /// Một file hoặc thư mục trong kết quả. `path` dùng lại được làm đầu vào.
 #[derive(Serialize)]
@@ -32,7 +33,7 @@ impl Item {
     pub(crate) fn new(path: &Path, meta: &Metadata) -> Self {
         let dir = meta.is_dir();
         Self {
-            path: path.to_string_lossy().into_owned(),
+            path: plain(path).to_string_lossy().into_owned(),
             name: path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned(),
             kind: if dir { Kind::Folder } else { Kind::File },
             size: (!dir).then(|| meta.file_size()),

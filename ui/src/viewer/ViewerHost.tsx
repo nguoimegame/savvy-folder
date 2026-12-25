@@ -70,7 +70,22 @@ function Frame({ ipc, session, row, theme, manifest, onFail }: Props & { manifes
   latest.current = theme;
 
   useEffect(() => {
-    const timer = setTimeout(() => onFail("Trình xem không phản hồi."), TIMEOUT_MS);
+    // Hạn chỉ tính thời gian của trình xem: lúc app đang đọc file (có thể đang tải từ
+    // đám mây) thì đồng hồ dừng. Đọc đi đọc lại mãi vẫn hết hạn, vì phần đã dùng được giữ.
+    let left = TIMEOUT_MS;
+    let since = 0;
+    let reading = 0;
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const run = () => {
+      since = Date.now();
+      timer = setTimeout(() => onFail("Trình xem không phản hồi."), left);
+    };
+    const settle = () => {
+      settled = true;
+      clearTimeout(timer);
+    };
+    run();
     const receive = async (e: MessageEvent) => {
       if (!frame.current || e.source !== frame.current.contentWindow) return;
       const message = e.data as FromViewer;
@@ -80,25 +95,31 @@ function Frame({ ipc, session, row, theme, manifest, onFail }: Props & { manifes
         send({ type: "open", file, maxBytes: manifest.maxBytes, theme: latest.current ?? noTheme });
         setReady(true);
       } else if (message.type === "shown") {
-        clearTimeout(timer);
+        settle();
       } else if (message.type === "fail") {
-        clearTimeout(timer);
+        settle();
         onFail(String(message.message));
       } else if (message.type === "read") {
         const { req, offset, len } = message;
         const allowed = Number.isInteger(offset) && Number.isInteger(len) && offset >= 0 && len > 0 && len <= MAX_READ;
         if (!allowed || offset + len > manifest.maxBytes) return send({ type: "denied", req, message: "Ngoài phạm vi được đọc." });
+        if (reading++ === 0 && !settled) {
+          clearTimeout(timer);
+          left -= Date.now() - since;
+        }
         try {
           const bytes = await ipc.readRange(session, row.id, offset, len);
           send({ type: "data", req, bytes }, [bytes]);
         } catch (error) {
           send({ type: "denied", req, message: (error as SfeError).message });
+        } finally {
+          if (--reading === 0 && !settled) run();
         }
       }
     };
     window.addEventListener("message", receive);
     return () => {
-      clearTimeout(timer);
+      settle();
       window.removeEventListener("message", receive);
     };
   }, []);

@@ -44,9 +44,21 @@ export function sfeViewer(viewer) {
     return { read, readAll, text: async () => decodeText(await readAll(), file.size > limit) };
   }
 
-  function paint(theme) {
-    for (const [token, value] of Object.entries(theme.tokens)) document.documentElement.style.setProperty(`--sfe-${token}`, value);
-    document.documentElement.style.colorScheme = theme.appearance;
+  let theme;
+  let known; // theme mà trình xem đã biết
+  let opened = false;
+
+  function paint(next) {
+    theme = next;
+    for (const [token, value] of Object.entries(next.tokens)) document.documentElement.style.setProperty(`--sfe-${token}`, value);
+    document.documentElement.style.colorScheme = next.appearance;
+  }
+
+  // `theme()` chỉ được gọi sau khi `open()` xong, và chỉ khi màu thật sự khác.
+  function tell() {
+    const now = JSON.stringify(theme);
+    if (!opened || now === known) return;
+    known = now;
     viewer.theme?.(theme);
   }
 
@@ -60,12 +72,16 @@ export function sfeViewer(viewer) {
       else request?.reject(new Error(message.message));
     } else if (message.type === "theme") {
       paint(message.theme);
+      tell();
     } else if (message.type === "open") {
       try {
         maxBytes = message.maxBytes;
         paint(message.theme);
-        await viewer.open(message.file, context(message.file));
+        known = JSON.stringify(message.theme);
+        await viewer.open(message.file, { ...context(message.file), theme: message.theme });
         post({ type: "shown" });
+        opened = true;
+        tell();
       } catch (error) {
         post({ type: "fail", message: error.message || "Không xem được file này." });
       }

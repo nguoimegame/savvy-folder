@@ -6,7 +6,8 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, TryLockError};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use sfe_core::error::{ErrorCode, SfeError};
@@ -28,6 +29,8 @@ pub enum MenuOutcome {
 #[derive(Serialize, Deserialize)]
 pub struct Request {
     pub show: bool,
+    /// Mở mục đầu tiên bằng chương trình mặc định, như bấm đúp.
+    pub open: bool,
     pub paths: Vec<Vec<u16>>,
     pub at: Option<(i32, i32)>,
 }
@@ -92,12 +95,30 @@ impl ShellHost {
         Ok(Proc { child, stdin, stdout })
     }
 
-    fn request(&self, show: bool, paths: &[PathBuf], at: Option<(i32, i32)>) -> Result<Reply, SfeError> {
+    /// Host đang chờ người dùng ở một menu, hoặc đã treo: báo bận thay vì xếp hàng mãi.
+    fn free_host(&self) -> Result<MutexGuard<'_, Option<Proc>>, SfeError> {
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            match self.proc.try_lock() {
+                Ok(slot) => return Ok(slot),
+                Err(TryLockError::Poisoned(poisoned)) => return Ok(poisoned.into_inner()),
+                Err(TryLockError::WouldBlock) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(50)),
+                Err(TryLockError::WouldBlock) => {
+                    return Err(SfeError::new(
+                        ErrorCode::Io,
+                        "Menu của Windows đang bận (có thể đang chạy một lệnh). Đợi rồi thử lại, hoặc mở lại app.",
+                    ));
+                }
+            }
+        }
+    }
+
+    fn request(&self, show: bool, open: bool, paths: &[PathBuf], at: Option<(i32, i32)>) -> Result<Reply, SfeError> {
         let paths = paths.iter().map(|p| p.as_os_str().encode_wide().collect()).collect();
-        let mut line = serde_json::to_string(&Request { show, paths, at }).map_err(host_error)?;
+        let mut line = serde_json::to_string(&Request { show, open, paths, at }).map_err(host_error)?;
         line.push('\n');
 
-        let mut slot = self.lock();
+        let mut slot = self.free_host()?;
         // Host đã chết từ trước thì khởi động lại.
         if slot.as_mut().is_some_and(|p| !matches!(p.child.try_wait(), Ok(None))) {
             *slot = None;
@@ -106,7 +127,7 @@ impl ShellHost {
             Some(proc) => proc,
             None => slot.insert(self.spawn()?),
         };
-        if show {
+        if show || open {
             unsafe { AllowSetForegroundWindow(proc.child.id()) };
         }
         let mut answer = String::new();
@@ -126,7 +147,7 @@ impl ShellHost {
     }
 
     pub fn list(&self, paths: &[PathBuf]) -> Result<Vec<MenuItem>, SfeError> {
-        match self.request(false, paths, None)? {
+        match self.request(false, false, paths, None)? {
             Reply::Items(items) => Ok(items),
             Reply::Error(e) => Err(e),
             Reply::Outcome(_) => Err(host_error("trả lời sai loại")),
@@ -134,8 +155,17 @@ impl ShellHost {
     }
 
     pub fn show(&self, paths: &[PathBuf], at: Option<(i32, i32)>) -> Result<MenuOutcome, SfeError> {
-        match self.request(true, paths, at)? {
+        match self.request(true, false, paths, at)? {
             Reply::Outcome(outcome) => Ok(outcome),
+            Reply::Error(e) => Err(e),
+            Reply::Items(_) => Err(host_error("trả lời sai loại")),
+        }
+    }
+
+    /// Mở bằng chương trình mặc định. Chạy trong host để chương trình lỗi không kéo app theo.
+    pub fn open(&self, path: &Path) -> Result<(), SfeError> {
+        match self.request(false, true, &[path.to_path_buf()], None)? {
+            Reply::Outcome(_) => Ok(()),
             Reply::Error(e) => Err(e),
             Reply::Items(_) => Err(host_error("trả lời sai loại")),
         }

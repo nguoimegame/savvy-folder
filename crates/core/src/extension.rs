@@ -94,6 +94,26 @@ pub fn check_extension(dir: &Path) -> Result<Manifest, Vec<Issue>> {
     Ok(Manifest { api: 1, id: id.into(), name: name.into(), version: version.into(), entry: entry.into(), extensions, max_bytes })
 }
 
+/// Thư mục extension có sẵn: cạnh file chạy, hoặc trong mã nguồn khi chạy bản build tại chỗ.
+pub fn builtin_dir(exe: &Path) -> PathBuf {
+    let beside = exe.with_file_name("extensions");
+    if beside.is_dir() { beside } else { PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../extensions")) }
+}
+
+fn taken(id: &str) -> Vec<Issue> {
+    vec![issue("id", format!("Mã \"{id}\" đã được extension có sẵn dùng."))]
+}
+
+/// Như `check_extension`, cộng điều app kiểm tra khi nạp: không trùng mã của extension có sẵn.
+pub fn check_install(dir: &Path, builtin: &Path) -> Result<Manifest, Vec<Issue>> {
+    let manifest = check_extension(dir)?;
+    let shipped = builtin.join(&manifest.id);
+    if shipped.is_dir() && dir.canonicalize().ok() != shipped.canonicalize().ok() {
+        return Err(taken(&manifest.id));
+    }
+    Ok(manifest)
+}
+
 struct Installed {
     manifest: Manifest,
     dir: PathBuf,
@@ -121,13 +141,12 @@ impl ExtensionStore {
     /// Một extension hỏng không ảnh hưởng extension khác.
     pub fn load(builtin: &Path, user: &Path) -> Self {
         let mut problems = Vec::new();
-        let mut read = |root: &Path, taken: &[Installed]| {
+        let mut read = |root: &Path, shipped: &[Installed]| {
             let mut found = Vec::new();
             for dir in folders(root) {
                 match check_extension(&dir) {
-                    Ok(manifest) if taken.iter().any(|t| t.manifest.id == manifest.id) => {
-                        let message = format!("Mã \"{}\" đã được extension có sẵn dùng.", manifest.id);
-                        problems.push((dir, vec![issue("id", message)]));
+                    Ok(manifest) if shipped.iter().any(|t: &Installed| t.manifest.id == manifest.id) => {
+                        problems.push((dir, taken(&manifest.id)));
                     }
                     Ok(manifest) => found.push(Installed { manifest, dir }),
                     Err(issues) => problems.push((dir, issues)),

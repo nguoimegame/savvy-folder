@@ -11,6 +11,7 @@ use super::{Item, input, schema};
 use crate::access::Caller;
 use crate::action::{Action, ActionSpec, Risk};
 use crate::error::{ErrorCode, SfeError};
+use crate::path::exact;
 use crate::text::fold;
 
 const TIME_LIMIT: Duration = Duration::from_secs(10);
@@ -80,7 +81,7 @@ impl Action for FindByName {
                 }
                 // Junction và symlink không được tính là thư mục ở đây, nên không bị đi theo.
                 if meta.is_dir() {
-                    folders.push_back(entry.path());
+                    folders.push_back(exact(&entry.path()));
                 }
             }
         }

@@ -15,7 +15,8 @@ use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetP
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{
     CMF_NORMAL, CMIC_MASK_PTINVOKE, CMINVOKECOMMANDINFO, CMINVOKECOMMANDINFOEX, IContextMenu,
-    IContextMenu2, IContextMenu3, ILFree, IShellFolder, SEE_MASK_UNICODE, SHBindToParent, SHParseDisplayName,
+    IContextMenu2, IContextMenu3, ILFree, IShellFolder, SEE_MASK_NOASYNC, SEE_MASK_UNICODE, SHBindToParent,
+    SHELLEXECUTEINFOW, SHParseDisplayName, ShellExecuteExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{Interface, PCSTR, PCWSTR, PWSTR, w};
@@ -184,7 +185,32 @@ impl Drop for Menu {
     }
 }
 
+/// Như bấm đúp trong File Explorer: chạy bằng chương trình mặc định, trong thư mục chứa file.
+fn open(hwnd: HWND, path: &Path) -> Result<Reply, SfeError> {
+    // Kiểm tra trước, để mục không còn thì trả lỗi thay vì hiện hộp thoại của Windows.
+    parse(path)?;
+    let wide = |p: &Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<u16>>();
+    let file = wide(path);
+    let folder = path.parent().map(wide);
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_NOASYNC,
+        hwnd,
+        lpFile: PCWSTR(file.as_ptr()),
+        lpDirectory: folder.as_ref().map_or(PCWSTR::null(), |f| PCWSTR(f.as_ptr())),
+        nShow: SW_SHOWNORMAL.0,
+        ..Default::default()
+    };
+    unsafe { ShellExecuteExW(&mut info) }.map_err(win_error)?;
+    Ok(Reply::Outcome(MenuOutcome::Invoked))
+}
+
 fn handle(hwnd: HWND, request: &Request) -> Result<Reply, SfeError> {
+    if request.open {
+        let paths = request.paths();
+        let first = paths.first().ok_or_else(|| SfeError::new(ErrorCode::Invalid, "Chưa chọn mục nào."))?;
+        return open(hwnd, first);
+    }
     let context = context_menu(hwnd, &request.paths())?;
     let menu = Menu(unsafe { CreatePopupMenu() }.map_err(win_error)?);
     unsafe { context.QueryContextMenu(menu.0, 0, FIRST_ID, LAST_ID, CMF_NORMAL) }.ok().map_err(win_error)?;

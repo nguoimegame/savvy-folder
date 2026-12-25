@@ -50,6 +50,8 @@ export interface AiView {
   roots: string[];
   /** Đường dẫn của sfe.exe để chép vào cấu hình MCP. */
   mcpCommand: string;
+  /** Bản settings.json hỏng đã được giữ lại, nếu có. */
+  broken?: string | null;
 }
 export type ListEvent =
   | { type: "progress" | "done"; version: number; total: number }
@@ -62,6 +64,9 @@ export interface Ipc {
   setView(session: number, view: View): Promise<number>;
   rowPath(session: number, id: number): Promise<string>;
   showContextMenu(session: number, ids: number[]): Promise<"invoked" | "cancelled">;
+  openItem(session: number, id: number): Promise<void>;
+  findIds(session: number, names: string[]): Promise<number[]>;
+  extensionProblems(): Promise<ThemeList["problems"]>;
   startDrag(session: number, ids: number[]): Promise<"dropped" | "cancelled">;
   closeDir(session: number): Promise<void>;
   themes(): Promise<ThemeList>;
@@ -85,6 +90,9 @@ export const tauriIpc: Ipc = {
   setView: (session, view) => invoke("set_view", { session, view }),
   rowPath: (session, id) => invoke("row_path", { session, id }),
   showContextMenu: (session, ids) => invoke("show_context_menu", { session, ids }),
+  openItem: (session, id) => invoke("open_item", { session, id }),
+  findIds: (session, names) => invoke("find_ids", { session, names }),
+  extensionProblems: () => invoke("extension_problems"),
   startDrag: (session, ids) => invoke("start_drag", { session, ids }),
   closeDir: (session) => invoke("close_dir", { session }),
   themes: () => invoke("themes"),

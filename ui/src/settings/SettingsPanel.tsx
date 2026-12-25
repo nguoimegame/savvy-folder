@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { AiView, Ipc, SfeError, Theme } from "../ipc";
+import type { AiView, Ipc, SfeError, Theme, ThemeList } from "../ipc";
 import { ThemePicker } from "../theme/ThemePicker";
 
 interface Props {
@@ -15,11 +15,15 @@ interface Props {
 export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme }: Props) {
   const [ai, setAi] = useState<AiView>();
   const [typed, setTyped] = useState("");
+  const [viewers, setViewers] = useState<ThemeList["problems"]>([]);
   const [problem, setProblem] = useState("");
   const [copied, setCopied] = useState<"" | "ok" | "failed">("");
 
   useEffect(() => {
-    if (open) void ipc.aiSettings().then(setAi);
+    if (open) {
+      void ipc.aiSettings().then(setAi);
+      void ipc.extensionProblems().then(setViewers);
+    }
     setProblem("");
     setCopied("");
   }, [ipc, open]);
@@ -43,7 +47,21 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme }: Pr
       <h3>Giao diện</h3>
       <ThemePicker ipc={ipc} onTheme={onTheme} />
 
+      {viewers.length > 0 && (
+        <div className="themes">
+          <details>
+            <summary>{viewers.length} trình xem lỗi</summary>
+            <ul>
+              {viewers.map((p) => (
+                <li key={p.file}>{`${p.file}: ${p.issues.map((i) => `${i.path} ${i.message}`.trim()).join("; ")}`}</li>
+              ))}
+            </ul>
+          </details>
+        </div>
+      )}
+
       <h3>AI</h3>
+      {ai?.broken && <p className="mute">Một file cài đặt hỏng đã được giữ lại ở {ai.broken}</p>}
       {ai && (
         <>
           <label className="switch">

@@ -71,4 +71,4 @@ Các cặp chữ/nền sau phải đạt tương phản ít nhất **4,5** (WCAG
 sfe theme check <file.json> [--json]
 ```
 
-Mã thoát 0 khi hợp lệ, 1 khi có lỗi; mọi lỗi được liệt kê một lần. Lệnh này không biết các theme khác đã cài, nên không phát hiện trùng `id`.
+Mã thoát 0 khi hợp lệ, 1 khi có lỗi; mọi lỗi được liệt kê một lần. Lệnh này bắt được việc dùng `id` của theme có sẵn, nhưng không biết các theme khác bạn đã cài.

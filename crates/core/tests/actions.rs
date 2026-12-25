@@ -178,3 +178,28 @@ fn dates_are_iso_8601() {
     assert_eq!(iso8601(0), "1970-01-01T00:00:00Z");
     assert_eq!(iso8601(951_827_696_000), "2000-02-29T12:34:56Z");
 }
+
+#[test]
+fn reading_a_file_in_pieces_loses_no_letters() {
+    let d = tempfile::tempdir().unwrap();
+    let text = "Đường dẫn ắ ộ 𝄞 ".repeat(20);
+    let utf16: Vec<u8> = [0xff, 0xfe].into_iter().chain(text.encode_utf16().flat_map(u16::to_le_bytes)).collect();
+    std::fs::write(d.path().join("8.txt"), &text).unwrap();
+    std::fs::write(d.path().join("16.txt"), utf16).unwrap();
+    for (name, max) in [("8.txt", 7), ("8.txt", 1), ("16.txt", 7), ("16.txt", 6)] {
+        let (mut joined, mut offset) = (String::new(), 0);
+        for _ in 0..2000 {
+            let page = sfe_core::action::Registry::standard()
+                .run("read_text", &common::ai(&[d.path()]), serde_json::json!({ "path": d.path().join(name), "offset": offset, "max_bytes": max }))
+                .unwrap();
+            joined.push_str(page["text"].as_str().unwrap());
+            if page["truncated"] == false {
+                break;
+            }
+            let next = page["next_offset"].as_u64().expect("thiếu next_offset");
+            assert!(next > offset, "{name} {max}: không tiến");
+            offset = next;
+        }
+        assert_eq!(joined, text, "{name} {max}");
+    }
+}

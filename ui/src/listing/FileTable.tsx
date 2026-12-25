@@ -1,11 +1,13 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useEffect, useRef, type MouseEvent } from "react";
+import { useEffect, useRef, type MouseEvent, type RefObject } from "react";
 import type { Row, SortKey } from "../ipc";
 import { formatDate, formatSize } from "./format";
 import type { ListingApi } from "./useListing";
 
 export interface FileTableProps {
   listing: ListingApi;
+  /** Khung cuộn, để App giữ được vị trí qua một lần đọc lại. */
+  scroller?: RefObject<HTMLDivElement | null>;
   selected: Set<number>;
   onSelect(next: Set<number>): void;
   onOpen(row: Row): void;
@@ -17,8 +19,9 @@ export interface FileTableProps {
 
 export const ROW_HEIGHT = 37;
 
-export function FileTable({ listing, selected, onSelect, onOpen, onContextMenu, onDragOut, sort, onSort }: FileTableProps) {
-  const scroller = useRef<HTMLDivElement>(null);
+export function FileTable({ listing, scroller: given, selected, onSelect, onOpen, onContextMenu, onDragOut, sort, onSort }: FileTableProps) {
+  const own = useRef<HTMLDivElement>(null);
+  const scroller = given ?? own;
   const marked = useRef<number>(undefined);
   const virtual = useVirtualizer({
     count: listing.total,

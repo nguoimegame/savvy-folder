@@ -4,6 +4,7 @@ pub mod actions;
 pub mod error;
 pub mod extension;
 pub mod listing;
+pub mod path;
 pub mod settings;
 pub mod text;
 pub mod theme;

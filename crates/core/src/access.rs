@@ -3,24 +3,13 @@
 use std::path::{Component, Path, PathBuf, Prefix};
 
 use crate::error::{ErrorCode, SfeError};
+use crate::path::{exact, plain};
 use crate::settings::AiSettings;
 
 /// Ai đang gọi. Người dùng được đọc mọi nơi Windows cho phép; AI chỉ trong các thư mục đã chọn.
 pub enum Caller {
     User,
     Ai(AiSettings),
-}
-
-/// Bỏ tiền tố `\\?\` mà `canonicalize` thêm vào, để đường dẫn trả ra dùng lại được.
-fn plain(path: PathBuf) -> PathBuf {
-    let Some(text) = path.to_str() else { return path };
-    if let Some(share) = text.strip_prefix(r"\\?\UNC\") {
-        return PathBuf::from(format!(r"\\{share}"));
-    }
-    match text.strip_prefix(r"\\?\") {
-        Some(rest) => PathBuf::from(rest),
-        None => path,
-    }
 }
 
 /// Các thành phần (chữ thường) của một đường dẫn đầy đủ kiểu thường. `None` cho đường dẫn
@@ -45,6 +34,11 @@ fn parts(path: &Path) -> Option<Vec<String>> {
         .collect()
 }
 
+/// Đường dẫn thật ở dạng dùng để đọc: chỉ giữ `\\?\` khi thiếu nó sẽ đọc nhầm file.
+fn usable(real: &Path) -> PathBuf {
+    exact(&plain(real))
+}
+
 fn outside() -> SfeError {
     SfeError::new(ErrorCode::OutsideScope, "Đường dẫn nằm ngoài các thư mục AI được phép đọc.")
 }
@@ -53,7 +47,7 @@ impl Caller {
     /// Trả đường dẫn thật (đã đi hết junction và liên kết) nếu người gọi được đọc nó.
     pub fn check(&self, path: &Path) -> Result<PathBuf, SfeError> {
         let Caller::Ai(settings) = self else {
-            return path.canonicalize().map(plain).map_err(|e| SfeError::from_io(&e));
+            return exact(path).canonicalize().map(|real| usable(&real)).map_err(|e| SfeError::from_io(&e));
         };
         if !settings.enabled {
             return Err(SfeError::new(ErrorCode::Disabled, "Quyền cho AI đang tắt. Bật trong Cài đặt."));
@@ -61,14 +55,14 @@ impl Caller {
         let roots: Vec<(PathBuf, PathBuf)> = settings
             .roots
             .iter()
-            .filter_map(|root| Some((plain(root.clone()), root.canonicalize().ok()?)))
+            .filter_map(|root| Some((plain(root), exact(root).canonicalize().ok()?)))
             .collect();
 
         // So chữ trước khi đụng tới ổ đĩa: chỉ cần thử mở `\\máy-lạ\x` là Windows đã gửi
         // thông tin đăng nhập sang máy đó.
         let asked = parts(path).ok_or_else(outside)?;
         let under = |root: &Path| parts(root).is_some_and(|root| asked.starts_with(&root));
-        if !roots.iter().any(|(shown, real)| under(shown) || under(&plain(real.clone()))) {
+        if !roots.iter().any(|(shown, real)| under(shown) || under(&plain(real))) {
             return Err(outside());
         }
 
@@ -77,10 +71,10 @@ impl Caller {
         let allowed = |real: &Path| roots.iter().any(|(_, root)| real.starts_with(root));
         let mut failure = None;
         for (depth, candidate) in path.ancestors().enumerate() {
-            match candidate.canonicalize() {
+            match exact(candidate).canonicalize() {
                 Ok(real) if !allowed(&real) => return Err(outside()),
                 Ok(real) => return match failure {
-                    None => Ok(plain(real)),
+                    None => Ok(usable(&real)),
                     Some(error) => Err(error),
                 },
                 Err(e) if depth == 0 => failure = Some(SfeError::from_io(&e)),

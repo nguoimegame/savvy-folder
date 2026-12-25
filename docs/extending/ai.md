@@ -15,7 +15,7 @@
 
 **Quyền riêng tư:** nếu AI chạy trên đám mây, tên và nội dung file nó đọc sẽ rời khỏi máy.
 
-Tắt công tắc hay bỏ thư mục có hiệu lực ngay ở lần gọi kế tiếp, không cần khởi động lại.
+Tắt công tắc hay bỏ thư mục có hiệu lực ngay ở lần gọi kế tiếp, không cần khởi động lại. File `settings.json` hỏng hay không đọc được thì coi như đang tắt.
 
 `sfe.exe` được build bằng `cargo build --release -p sfe-cli`.
 
@@ -28,12 +28,12 @@ Mọi đường dẫn phải đầy đủ (`C:\...`) và nằm trong một thư 
 | `list_roots` | không | `{ roots }`. Gọi đầu tiên |
 | `list_folder` | `path`, `offset` = 0, `limit` = 200 (tối đa 500) | `{ total, items }`, thư mục trước, xếp theo tên, bỏ mục ẩn |
 | `file_info` | `path` | một `item` |
-| `read_text` | `path`, `offset` = 0, `max_bytes` = 65536 (tối đa 262144) | `{ text, size, truncated }` |
+| `read_text` | `path`, `offset` = 0, `max_bytes` = 65536 (tối đa 262144) | `{ text, size, truncated, next_offset }` |
 | `find_by_name` | `root`, `query`, `limit` = 50 (tối đa 200) | `{ items, stopped_early }` |
 
 `item` là `{ path, name, kind: "file" | "folder", size, modified }`; `modified` theo ISO 8601 (UTC), `size` của thư mục là `null`.
 
-- `read_text`: khi `truncated` là `true`, gọi lại với `offset` lớn hơn. Đọc được UTF-8, UTF-16 có BOM và windows-1258.
+- `read_text`: khi `truncated` là `true`, gọi lại với `offset` = `next_offset`; ghép các đoạn `text` lại đúng bằng file, không mất chữ. Một lần đọc có thể ngắn hơn `max_bytes` vài byte. Đọc được UTF-8, UTF-16 có BOM và windows-1258.
 - `find_by_name`: bỏ qua hoa thường và dấu tiếng Việt, tìm cả thư mục con, không đi theo junction hay liên kết. `stopped_early` là `true` khi chạm `limit` hoặc quá 10 giây: hãy thu hẹp `root` hoặc `query`.
 
 ## Lỗi

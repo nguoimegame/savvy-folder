@@ -47,29 +47,52 @@ fn guess(head: &[u8]) -> &'static Encoding {
     }
 }
 
-/// Giải mã một đoạn cắt ra từ giữa file: bỏ chữ dở dang ở hai đầu.
-fn decode(encoding: &'static Encoding, offset: u64, mut bytes: &[u8]) -> String {
+/// Số byte cuối đoạn thuộc về một chữ UTF-8 bị cắt ngang.
+fn incomplete_tail(bytes: &[u8]) -> usize {
+    for back in 1..=bytes.len().min(3) {
+        let byte = bytes[bytes.len() - back];
+        if byte & 0xc0 == 0x80 {
+            continue;
+        }
+        let needed = match byte {
+            0xf0.. => 4,
+            0xe0.. => 3,
+            0xc0.. => 2,
+            _ => 1,
+        };
+        return if needed > back { back } else { 0 };
+    }
+    0
+}
+
+/// Giải mã một đoạn cắt ra từ file. Trả thêm số byte đã dùng: chữ dở dang ở cuối để dành
+/// cho lần đọc sau (`more` cho biết phía sau còn gì không).
+fn decode(encoding: &'static Encoding, offset: u64, bytes: &[u8], more: bool) -> (String, usize) {
+    let mut start = 0;
+    let mut end = bytes.len();
     if encoding == UTF_8 {
         if offset == 0 {
-            bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+            start = if bytes.starts_with(b"\xef\xbb\xbf") { 3 } else { 0 };
         } else {
-            let cut = bytes.iter().take(3).take_while(|&&b| b & 0xc0 == 0x80).count();
-            bytes = &bytes[cut..];
+            start = bytes.iter().take(3).take_while(|&&b| b & 0xc0 == 0x80).count();
         }
-        if let Err(e) = std::str::from_utf8(bytes) {
-            if e.error_len().is_none() {
-                bytes = &bytes[..e.valid_up_to()];
-            }
+        if more {
+            end -= incomplete_tail(&bytes[start..]);
         }
     } else if encoding == UTF_16LE || encoding == UTF_16BE {
-        if offset == 0 {
-            bytes = bytes.get(2..).unwrap_or_default();
-        } else if offset % 2 == 1 {
-            bytes = bytes.get(1..).unwrap_or_default();
+        start = end.min(if offset == 0 { 2 } else { (offset % 2) as usize });
+        end = start + ((end - start) & !1);
+        // Nửa đầu của một cặp surrogate phải đi cùng nửa sau.
+        if more && end >= start + 2 {
+            let pair = [bytes[end - 2], bytes[end - 1]];
+            let unit = if encoding == UTF_16LE { u16::from_le_bytes(pair) } else { u16::from_be_bytes(pair) };
+            if (0xd800..0xdc00).contains(&unit) {
+                end -= 2;
+            }
         }
-        bytes = &bytes[..bytes.len() & !1];
     }
-    encoding.decode_without_bom_handling(bytes).0.into_owned()
+    let text = encoding.decode_without_bom_handling(&bytes[start..end]).0.into_owned();
+    (text, if more { end } else { bytes.len() })
 }
 
 pub struct ReadText;
@@ -79,7 +102,7 @@ impl Action for ReadText {
         ActionSpec {
             id: "read_text",
             title: "Đọc file chữ",
-            description: "Read part of a text file. If truncated is true, call again with a larger offset. Binary files and cloud-only files are refused.",
+            description: "Read part of a text file. If truncated is true, call again with offset set to next_offset. Binary files and cloud-only files are refused.",
             risk: Risk::Read,
             input_schema: schema::<Input>(),
         }
@@ -105,9 +128,12 @@ impl Action for ReadText {
 
         file.seek(SeekFrom::Start(offset)).map_err(failed)?;
         let mut bytes = Vec::new();
-        file.take(max_bytes.min(MAX_BYTES).into()).read_to_end(&mut bytes).map_err(failed)?;
+        // Ít nhất 4 byte, đủ một chữ dài nhất, để lần đọc nào cũng tiến lên.
+        file.take(max_bytes.clamp(4, MAX_BYTES).into()).read_to_end(&mut bytes).map_err(failed)?;
         let size = meta.len();
-        let truncated = offset.saturating_add(bytes.len() as u64) < size;
-        Ok(json!({ "text": decode(encoding, offset, &bytes), "size": size, "truncated": truncated }))
+        let more = offset.saturating_add(bytes.len() as u64) < size;
+        let (text, used) = decode(encoding, offset, &bytes, more);
+        let next_offset = offset.saturating_add(used as u64);
+        Ok(json!({ "text": text, "size": size, "truncated": next_offset < size, "next_offset": next_offset }))
     }
 }

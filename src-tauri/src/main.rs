@@ -6,21 +6,21 @@ mod ext_protocol;
 
 use std::sync::Arc;
 
-use sfe_core::extension::ExtensionStore;
+use sfe_core::extension::{ExtensionStore, builtin_dir};
 use sfe_core::settings::data_dir;
 use sfe_shell::{ShellHost, host_beside};
 use tauri::Manager;
 
 fn main() {
     let exe = std::env::current_exe().expect("không biết đường dẫn của app");
-    let extensions = Arc::new(ExtensionStore::load(&ext_protocol::builtin_dir(&exe), &data_dir().join("extensions")));
+    let extensions = Arc::new(ExtensionStore::load(&builtin_dir(&exe), &data_dir().join("extensions")));
     tauri::Builder::default()
         .manage(extensions)
         .register_uri_scheme_protocol("sfe-ext", |ctx, request| {
             let store = ctx.app_handle().state::<Arc<ExtensionStore>>();
             ext_protocol::respond(&store, request.uri().path())
         })
-        .manage(ShellHost::new(host_beside(&exe)))
+        .manage(Arc::new(ShellHost::new(host_beside(&exe))))
         .manage(commands::Sessions::default())
         .invoke_handler(tauri::generate_handler![
             commands::initial_path,
@@ -36,6 +36,9 @@ fn main() {
             commands::viewer_for,
             commands::read_range,
             commands::ai_settings,
+            commands::open_item,
+            commands::find_ids,
+            commands::extension_problems,
             commands::set_ai_enabled,
             commands::add_ai_root,
             commands::remove_ai_root,

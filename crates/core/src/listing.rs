@@ -1,4 +1,5 @@
 use std::cmp::Ordering;
+use std::collections::HashSet;
 use std::ffi::OsString;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::fs::MetadataExt;
@@ -9,6 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use serde::{Deserialize, Serialize};
 
 use crate::error::{ErrorCode, SfeError};
+use crate::path::exact;
 use crate::text::{fold, sort_key};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -253,7 +255,15 @@ impl Listing {
     }
 
     pub fn path_of(&self, id: u32) -> Option<PathBuf> {
-        self.lock().entries.get(id as usize).map(|e| self.dir.join(&e.name))
+        self.lock().entries.get(id as usize).map(|e| exact(&self.dir.join(&e.name)))
+    }
+
+    /// `id` của các mục mang đúng những tên này, để chọn lại sau khi đọc lại thư mục.
+    pub fn ids_of(&self, names: &[String]) -> Vec<u32> {
+        let wanted: HashSet<&str> = names.iter().map(String::as_str).collect();
+        let state = self.lock();
+        let found = state.entries.iter().enumerate().filter(|(_, e)| wanted.contains(e.name.to_string_lossy().as_ref()));
+        found.map(|(id, _)| id as u32).collect()
     }
 
     pub fn cancel(&self) {

@@ -9,7 +9,8 @@ use serde::Serialize;
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::extension::{ExtensionStore, Manifest};
 use sfe_core::listing::{ListEvent, Listing, Page, View};
-use sfe_core::settings::{AiSettings, data_dir, load_settings, save_settings};
+use sfe_core::path::is_ambiguous;
+use sfe_core::settings::{AiSettings, broken_copy, data_dir, load_settings, update_settings};
 use sfe_core::theme::{Issue, Theme, load_themes};
 use sfe_shell::{MenuOutcome, ShellHost};
 use tauri::ipc::Channel;
@@ -43,6 +44,18 @@ impl Sessions {
         let paths: Vec<PathBuf> = ids.iter().filter_map(|&id| listing.path_of(id)).collect();
         if paths.is_empty() {
             return Err(SfeError::new(ErrorCode::NotFound, "Không tìm thấy mục này."));
+        }
+        Ok(paths)
+    }
+
+    fn shell_paths(&self, session: u32, ids: &[u32]) -> Result<Vec<PathBuf>, SfeError> {
+        let paths = self.paths(session, ids)?;
+        // Shell của Windows bỏ dấu chấm, dấu cách ở cuối tên: lệnh Xóa sẽ trúng file khác.
+        if paths.iter().any(|p| is_ambiguous(p)) {
+            return Err(SfeError::new(
+                ErrorCode::Unsupported,
+                "Tên kết thúc bằng dấu chấm, dấu cách (hoặc là tên thiết bị) nên Windows dễ nhầm sang file khác. App không mở, kéo hay hiện menu cho mục này.",
+            ));
         }
         Ok(paths)
     }
@@ -108,14 +121,46 @@ pub fn row_path(sessions: State<'_, Sessions>, session: u32, id: u32) -> Result<
 }
 
 /// Chạy ngoài luồng chính vì menu đứng chờ người dùng.
-#[tauri::command(async)]
-pub fn show_context_menu(
+#[tauri::command]
+pub async fn show_context_menu(
     sessions: State<'_, Sessions>,
-    shell: State<'_, ShellHost>,
+    shell: State<'_, Arc<ShellHost>>,
     session: u32,
     ids: Vec<u32>,
 ) -> Result<MenuOutcome, SfeError> {
-    shell.show(&sessions.paths(session, &ids)?, None)
+    let paths = sessions.shell_paths(session, &ids)?;
+    let shell = shell.inner().clone();
+    blocking(move || shell.show(&paths, None)).await
+}
+
+/// Lời gọi có thể đứng chờ lâu thì chạy trên luồng riêng, không chiếm luồng phục vụ giao diện.
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, SfeError> + Send + 'static,
+) -> Result<T, SfeError> {
+    tauri::async_runtime::spawn_blocking(work).await.unwrap_or_else(|e| Err(SfeError::new(ErrorCode::Io, e.to_string())))
+}
+
+/// Bấm đúp một file.
+#[tauri::command]
+pub async fn open_item(
+    sessions: State<'_, Sessions>,
+    shell: State<'_, Arc<ShellHost>>,
+    session: u32,
+    id: u32,
+) -> Result<(), SfeError> {
+    let path = sessions.shell_paths(session, &[id])?.remove(0);
+    let shell = shell.inner().clone();
+    blocking(move || shell.open(&path)).await
+}
+
+#[tauri::command(async)]
+pub fn find_ids(sessions: State<'_, Sessions>, session: u32, names: Vec<String>) -> Result<Vec<u32>, SfeError> {
+    Ok(sessions.get(session)?.ids_of(&names))
+}
+
+#[tauri::command]
+pub fn extension_problems(store: State<'_, Arc<ExtensionStore>>) -> Vec<Problem> {
+    store.problems().iter().map(|(dir, issues)| Problem::new(dir, issues.clone())).collect()
 }
 
 #[tauri::command(async)]
@@ -125,20 +170,26 @@ pub fn start_drag(
     session: u32,
     ids: Vec<u32>,
 ) -> Result<&'static str, SfeError> {
-    drag_out::start(window, sessions.paths(session, &ids)?)
+    drag_out::start(window, sessions.shell_paths(session, &ids)?)
 }
 
 #[derive(Serialize)]
-pub struct ThemeProblem {
+pub struct Problem {
     file: String,
     issues: Vec<Issue>,
+}
+
+impl Problem {
+    fn new(file: &Path, issues: Vec<Issue>) -> Self {
+        Self { file: file.display().to_string(), issues }
+    }
 }
 
 #[derive(Serialize)]
 pub struct ThemeList {
     selected: String,
     themes: Vec<Theme>,
-    problems: Vec<ThemeProblem>,
+    problems: Vec<Problem>,
 }
 
 #[tauri::command(async)]
@@ -148,20 +199,17 @@ pub fn themes() -> ThemeList {
     ThemeList {
         selected: load_settings(&dir).theme,
         themes: set.themes,
-        problems: set
-            .problems
-            .into_iter()
-            .map(|(file, issues)| ThemeProblem { file: file.display().to_string(), issues })
-            .collect(),
+        problems: set.problems.into_iter().map(|(file, issues)| Problem::new(&file, issues)).collect(),
     }
 }
 
 #[tauri::command(async)]
 pub fn set_theme(id: String) -> Result<(), SfeError> {
-    let dir = data_dir();
-    let mut settings = load_settings(&dir);
-    settings.theme = id;
-    save_settings(&dir, &settings)
+    update_settings(&data_dir(), |settings| {
+        settings.theme = id;
+        Ok(())
+    })
+    .map(drop)
 }
 
 #[tauri::command]
@@ -214,6 +262,8 @@ pub struct AiView {
     enabled: bool,
     roots: Vec<String>,
     mcp_command: String,
+    /// Bản `settings.json` hỏng đã được giữ lại.
+    broken: Option<String>,
 }
 
 fn ai_view(ai: AiSettings) -> AiView {
@@ -222,16 +272,13 @@ fn ai_view(ai: AiSettings) -> AiView {
         enabled: ai.enabled,
         roots: ai.roots.iter().map(|r| r.to_string_lossy().into_owned()).collect(),
         mcp_command: exe.with_file_name("sfe.exe").to_string_lossy().into_owned(),
+        broken: broken_copy(&data_dir()).map(|p| p.display().to_string()),
     }
 }
 
-/// Đọc, sửa rồi ghi phần AI của cài đặt. Lệnh đồng bộ nên các lần sửa không chen nhau.
+/// Đọc, sửa rồi ghi phần AI của cài đặt.
 fn change_ai(change: impl FnOnce(&mut AiSettings) -> Result<(), SfeError>) -> Result<AiView, SfeError> {
-    let dir = data_dir();
-    let mut settings = load_settings(&dir);
-    change(&mut settings.ai)?;
-    save_settings(&dir, &settings)?;
-    Ok(ai_view(settings.ai))
+    update_settings(&data_dir(), |settings| change(&mut settings.ai)).map(|settings| ai_view(settings.ai))
 }
 
 #[tauri::command]
@@ -280,6 +327,28 @@ mod tests {
         let shown = sessions.remember(real.clone());
         assert_eq!(sessions.resolve(&shown), real);
         assert_eq!(sessions.resolve("C:\\Users"), PathBuf::from("C:\\Users"));
+    }
+
+    #[test]
+    fn shell_actions_refuse_names_windows_would_misread() {
+        let d = tempfile::tempdir().unwrap();
+        for name in ["note.txt", "note.txt."] {
+            std::fs::write(format!(r"\\?\{}\{name}", d.path().display()), "x").unwrap();
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let listing = Listing::open(d.path(), View::default(), move |e| {
+            let _ = tx.send(e);
+        });
+        while !matches!(rx.recv().unwrap(), ListEvent::Done { .. } | ListEvent::Failed { .. }) {}
+        let sessions = Sessions::default();
+        let rows = listing.page(0, 9).rows;
+        lock(&sessions.open).insert(1, listing);
+        for row in &rows {
+            assert!(sessions.paths(1, &[row.id]).is_ok());
+            assert_eq!(sessions.shell_paths(1, &[row.id]).is_ok(), row.name == "note.txt", "{}", row.name);
+        }
+        let all: Vec<u32> = rows.iter().map(|r| r.id).collect();
+        assert!(sessions.shell_paths(1, &all).is_err());
     }
 
     #[test]

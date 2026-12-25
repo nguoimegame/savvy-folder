@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use sfe_core::access::Caller;
 use sfe_core::action::{Registry, Risk};
 use sfe_core::error::{ErrorCode, SfeError};
-use sfe_core::settings::{data_dir, load_settings};
+use sfe_core::settings::{data_dir, read_settings};
 
 #[derive(Clone)]
 struct Server {
@@ -58,8 +58,9 @@ impl ServerHandler for Server {
         let registry = self.registry.clone();
         // Đọc ổ đĩa ngoài luồng async để giao thức vẫn trả lời được.
         let outcome = tokio::task::spawn_blocking(move || {
-            // Đọc lại mỗi lần, nên tắt quyền trong app có hiệu lực ngay.
-            let caller = Caller::Ai(load_settings(&data_dir()).ai);
+            // Đọc lại mỗi lần, nên tắt quyền trong app có hiệu lực ngay. Chỉ đọc: cài đặt
+            // hỏng hay không đọc được thì coi như đang tắt.
+            let caller = Caller::Ai(read_settings(&data_dir()).map(|s| s.ai).unwrap_or_default());
             let input = request.arguments.map_or(Value::Null, Value::Object);
             registry.run(&request.name, &caller, input)
         })

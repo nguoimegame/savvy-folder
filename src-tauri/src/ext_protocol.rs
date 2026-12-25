@@ -1,6 +1,5 @@
 //! Phục vụ file của extension ở `http://sfe-ext.localhost/<id>/<file>`, kèm CSP cắt mạng.
 
-use std::path::{Path, PathBuf};
 
 use percent_encoding::percent_decode_str;
 use sfe_core::extension::ExtensionStore;
@@ -9,12 +8,6 @@ use tauri::http::{Response, StatusCode, header};
 pub const CSP: &str = "default-src 'none'; script-src http://sfe-ext.localhost 'wasm-unsafe-eval'; \
 style-src http://sfe-ext.localhost 'unsafe-inline'; img-src http://sfe-ext.localhost blob: data:; media-src blob:; \
 font-src http://sfe-ext.localhost; connect-src 'none'; form-action 'none'; base-uri 'none'";
-
-/// Thư mục extension có sẵn: cạnh file chạy, hoặc trong mã nguồn khi chạy bản build tại chỗ.
-pub fn builtin_dir(exe: &Path) -> PathBuf {
-    let beside = exe.with_file_name("extensions");
-    if beside.is_dir() { beside } else { PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../extensions")) }
-}
 
 pub fn respond(store: &ExtensionStore, path: &str) -> Response<Vec<u8>> {
     let asset = percent_decode_str(path.trim_start_matches('/'))

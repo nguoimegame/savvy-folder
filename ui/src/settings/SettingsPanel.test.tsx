@@ -72,3 +72,13 @@ it("chép không được thì báo và đưa cấu hình ra để chép tay", a
   expect(await screen.findByText("Không chép được. Hãy chọn và chép đoạn dưới đây.")).toBeTruthy();
   expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Cấu hình MCP" }).value).toContain('"smart-file-explorer"');
 });
+
+it("nói rõ trình xem nào không nạp được và bản cài đặt hỏng nằm đâu", async () => {
+  const ipc = fakeIpc([]);
+  ipc.ai.broken = "C:\\data\\settings.broken.json";
+  ipc.extensionProblems = async () => [{ file: "C:\\data\\extensions\\csv", issues: [{ path: "entry", message: "Không có file này." }] }];
+  render(<SettingsPanel ipc={ipc} open currentFolder="C:\x" onClose={() => {}} />);
+  expect(await screen.findByText("1 trình xem lỗi")).toBeTruthy();
+  expect(screen.getByText("C:\\data\\extensions\\csv: entry Không có file này.")).toBeTruthy();
+  expect(await screen.findByText(/C:\\data\\settings\.broken\.json/)).toBeTruthy();
+});
