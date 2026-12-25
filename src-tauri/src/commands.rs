@@ -19,7 +19,7 @@ use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 use crate::drag_out;
 
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
@@ -56,17 +56,11 @@ impl Sessions {
     fn shell_paths(&self, session: u32, ids: &[u32]) -> Result<Vec<PathBuf>, SfeError> {
         let listing = self.get(session)?;
         let paths = Self::collect_paths(&listing, &listing.visible(ids))?;
-        // Shell của Windows bỏ dấu chấm, dấu cách ở cuối tên: lệnh Xóa sẽ trúng file khác.
-        if paths.iter().any(|p| is_ambiguous(p)) {
-            return Err(SfeError::new(
-                ErrorCode::Unsupported,
-                "Tên kết thúc bằng dấu chấm, dấu cách (hoặc là tên thiết bị) nên Windows dễ nhầm sang file khác. App không mở, kéo hay hiện menu cho mục này.",
-            ));
-        }
+        refuse_ambiguous(&paths)?;
         Ok(paths)
     }
 
-    fn remember(&self, path: PathBuf) -> String {
+    pub(crate) fn remember(&self, path: PathBuf) -> String {
         if let Some(exact) = path.to_str() {
             return exact.to_owned();
         }
@@ -77,9 +71,20 @@ impl Sessions {
         path.to_string_lossy().into_owned()
     }
 
-    fn resolve(&self, shown: &str) -> PathBuf {
+    pub(crate) fn resolve(&self, shown: &str) -> PathBuf {
         lock(&self.exotic).get(shown).cloned().unwrap_or_else(|| PathBuf::from(shown))
     }
+}
+
+/// Shell của Windows bỏ dấu chấm, dấu cách ở cuối tên: lệnh Xóa sẽ trúng file khác.
+pub(crate) fn refuse_ambiguous(paths: &[PathBuf]) -> Result<(), SfeError> {
+    if paths.iter().any(|p| is_ambiguous(p)) {
+        return Err(SfeError::new(
+            ErrorCode::Unsupported,
+            "Tên kết thúc bằng dấu chấm, dấu cách (hoặc là tên thiết bị) nên Windows dễ nhầm sang file khác. App không mở, kéo hay hiện menu cho mục này.",
+        ));
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -140,7 +145,7 @@ pub async fn show_context_menu(
 }
 
 /// Lời gọi có thể đứng chờ lâu thì chạy trên luồng riêng, không chiếm luồng phục vụ giao diện.
-async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, SfeError> + Send + 'static,
 ) -> Result<T, SfeError> {
     tauri::async_runtime::spawn_blocking(work).await.unwrap_or_else(|e| Err(SfeError::new(ErrorCode::Io, e.to_string())))

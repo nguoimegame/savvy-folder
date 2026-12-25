@@ -3,17 +3,51 @@
 mod commands;
 mod drag_out;
 mod ext_protocol;
+mod space;
 
 use std::sync::Arc;
 
 use sfe_core::extension::{ExtensionStore, builtin_dir};
 use sfe_core::settings::data_dir;
 use sfe_shell::{ShellHost, host_beside};
-use tauri::Manager;
+use tauri::ipc::Invoke;
+use tauri::{Manager, Wry};
 
 fn main() {
     let exe = std::env::current_exe().expect("không biết đường dẫn của app");
     let extensions = Arc::new(ExtensionStore::load(&builtin_dir(&exe), &data_dir().join("extensions")));
+    let commands: Box<dyn Fn(Invoke<Wry>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
+        commands::initial_path,
+        commands::open_dir,
+        commands::rows,
+        commands::set_view,
+        commands::row_path,
+        commands::show_context_menu,
+        commands::start_drag,
+        commands::close_dir,
+        commands::themes,
+        commands::set_theme,
+        commands::viewer_for,
+        commands::read_range,
+        commands::ai_settings,
+        commands::open_item,
+        commands::find_ids,
+        commands::ids_in,
+        commands::visible_ids,
+        commands::names_of,
+        commands::places,
+        commands::extension_problems,
+        commands::set_ai_enabled,
+        commands::add_ai_root,
+        commands::remove_ai_root,
+        space::space_tiles,
+        space::space_row,
+        space::space_path,
+        space::space_menu,
+        space::space_open_item,
+        space::space_stop,
+        space::space_close,
+    ]);
     tauri::Builder::default()
         .manage(extensions)
         .register_uri_scheme_protocol("sfe-ext", |ctx, request| {
@@ -22,31 +56,12 @@ fn main() {
         })
         .manage(Arc::new(ShellHost::new(host_beside(&exe))))
         .manage(commands::Sessions::default())
-        .invoke_handler(tauri::generate_handler![
-            commands::initial_path,
-            commands::open_dir,
-            commands::rows,
-            commands::set_view,
-            commands::row_path,
-            commands::show_context_menu,
-            commands::start_drag,
-            commands::close_dir,
-            commands::themes,
-            commands::set_theme,
-            commands::viewer_for,
-            commands::read_range,
-            commands::ai_settings,
-            commands::open_item,
-            commands::find_ids,
-            commands::ids_in,
-            commands::visible_ids,
-            commands::names_of,
-            commands::places,
-            commands::extension_problems,
-            commands::set_ai_enabled,
-            commands::add_ai_root,
-            commands::remove_ai_root,
-        ])
+        .manage(space::Spaces::new(space::KEEP))
+        // `space_open` cần số thứ tự ngay ở luồng chính nên tự nhận, xem chú thích ở đó.
+        .invoke_handler(move |invoke| match invoke.message.command() {
+            "space_open" => space::space_open(invoke),
+            _ => commands(invoke),
+        })
         .run(tauri::generate_context!())
         .expect("không khởi động được ứng dụng");
 }
