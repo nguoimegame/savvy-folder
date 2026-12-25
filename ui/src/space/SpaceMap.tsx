@@ -1,0 +1,248 @@
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import type { Ipc, SfeError, SpaceRow, Theme, Tile } from "../ipc";
+import { taken } from "../listing/FileTable";
+import { formatSize } from "../listing/format";
+import { draw } from "./draw";
+import { hit, isItem, keyOf, neighbour, type Arrow } from "./tiles";
+import { useSpace, type Opening } from "./useSpace";
+
+export interface SpaceMapProps {
+  ipc: Ipc;
+  path: string;
+  filter: string;
+  /** Đổi thì vẽ lại theo màu mới; màu được đọc từ các biến mà `applyTheme` đặt. */
+  theme?: Theme;
+  /** Tăng lên là quét lại từ đầu (F5). */
+  reload: number;
+  onGo(path: string): void;
+  /** Ô đang chọn, hoặc không có gì; ô gộp và ô còn trống cũng là không có gì. */
+  onSelect(row?: SpaceRow): void;
+  /** Lỗi cần báo; chuỗi rỗng nghĩa là lỗi trước đã hết. */
+  onProblem(message: string): void;
+}
+
+const [MIN_DEPTH, MAX_DEPTH] = [1, 8];
+const FLASH_MS = 600;
+const DARK: ReadonlySet<string> = new Set();
+
+const count = (n: number) => n.toLocaleString("vi-VN");
+const clock = new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit" });
+const describe = (t: Tile) => `${t.name}, ${formatSize(t.size)}${t.unreadable ? ", không đọc được" : ""}`;
+
+function status(at: Opening): string {
+  const missing = at.unreadable ? `, ${count(at.unreadable)} thư mục không đọc được` : "";
+  if (at.phase === "scanning") return `Đang quét… ${formatSize(at.bytes)}, ${count(at.files)} file`;
+  if (at.phase === "stopped") return `Đã dừng ở ${formatSize(at.bytes)}${missing}`;
+  // Cây có thể rộng hơn thư mục đang xem, nên lấy số của chính thư mục ấy.
+  const [size, files] = at.map ? [at.map.focus.size, at.map.focus.files] : [at.bytes, at.files];
+  return `${formatSize(size)}, ${count(files)} file${missing}`;
+}
+
+/** Vì sao bản đồ có thể không còn đúng. */
+function age({ gap, scannedMs, stale }: Opening): string {
+  const scanned = gap && scannedMs !== null ? `Quét lúc ${clock.format(scannedMs)}` : "";
+  if (stale) return `${scanned && `${scanned}. `}Có thể đã cũ, F5 để quét lại`;
+  return scanned && `${scanned}, F5 để quét lại`;
+}
+
+/** Lời thay cho bản đồ không có ô nào. */
+function emptiness({ map, phase, version }: Opening): string {
+  if (!map || phase === "scanning" || map.version < version || map.tiles.length || map.focus.size) return "";
+  if (map.asked.filter) return `Không có file nào khớp “${map.asked.filter}”`;
+  if (map.focus.unreadable) return "Không đọc được thư mục này";
+  return phase === "done" ? "Thư mục này không chiếm dung lượng" : "";
+}
+
+export function SpaceMap({ ipc, path, filter, theme, reload, onGo, onSelect, onProblem }: SpaceMapProps) {
+  const [depth, setDepth] = useState(3);
+  const [frame, setFrame] = useState({ width: 0, height: 0, scale: 1 });
+  const box = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const { at, isCurrent, retry } = useSpace(ipc, path, reload, { width: frame.width, height: frame.height, depth, filter }, onProblem);
+  const { map, session } = at;
+
+  useEffect(() => {
+    const el = box.current!;
+    const measure = () =>
+      setFrame((old) => {
+        const next = { width: el.clientWidth, height: el.clientHeight, scale: window.devicePixelRatio || 1 };
+        return old.width === next.width && old.height === next.height && old.scale === next.scale ? old : next;
+      });
+    measure();
+    const watcher = new ResizeObserver(measure);
+    // Đo theo điểm ảnh thật, để kéo cửa sổ sang màn hình có tỉ lệ khác cũng được báo.
+    watcher.observe(el, { box: "device-pixel-content-box" });
+    return () => watcher.disconnect();
+  }, []);
+
+  const [picked, setPicked] = useState<string>();
+  const tile = useMemo(() => (picked === undefined ? undefined : map?.tiles.find((t) => keyOf(t) === picked)), [map, picked]);
+  /** Lần chọn mới nhất; chi tiết của lần chọn cũ về muộn thì bỏ. */
+  const asked = useRef(0);
+  const read = (t: Tile) => {
+    const turn = ++asked.current;
+    const mine = () => asked.current === turn && isCurrent(at);
+    ipc.spaceRow(session!, t.id).then(
+      (row) => mine() && onSelect(row),
+      () => mine() && onSelect(undefined),
+    );
+  };
+  const pick = (t: Tile | undefined) => {
+    setPicked(t && keyOf(t));
+    if (t && isItem(t)) return read(t);
+    asked.current++;
+    onSelect(undefined);
+  };
+
+  // id chỉ có nghĩa trong một lần mở, và ô có thể biến mất hay đổi cỡ sau mỗi lần chia.
+  const held = useRef<{ at: Opening; tile?: Tile }>({ at });
+  useEffect(() => {
+    const before = held.current;
+    held.current = { at, tile };
+    if (picked === undefined) return;
+    if (before.at !== at || !tile) return pick(undefined);
+    const old = before.tile;
+    if (!old || old === tile || keyOf(old) !== keyOf(tile) || !isItem(tile)) return;
+    if (old.size !== tile.size || old.files !== tile.files || old.unreadable !== tile.unreadable) read(tile);
+  }, [at, tile, picked]);
+
+  const [lit, setLit] = useState(DARK);
+  useEffect(() => {
+    if (!map?.lit.size || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return setLit(DARK);
+    setLit(map.lit);
+    const timer = setTimeout(() => setLit(DARK), FLASH_MS);
+    return () => clearTimeout(timer);
+  }, [map]);
+
+  useEffect(() => {
+    if (frame.width && frame.height) draw(canvas.current!, { tiles: map?.tiles ?? [], picked, lit, ...frame });
+  }, [map, picked, lit, frame, theme]);
+
+  const failed = (e: SfeError) => isCurrent(at) && onProblem(e.message);
+  /** Lần mở mới nhất; đường dẫn của lần bấm trước về muộn thì bỏ. */
+  const going = useRef(0);
+  const open = (t: Tile | undefined) => {
+    if (!t || !isItem(t) || session === undefined) return;
+    onProblem("");
+    const turn = ++going.current;
+    if (t.kind === "folder") ipc.spacePath(session, t.id).then((next) => going.current === turn && isCurrent(at) && onGo(next), failed);
+    else ipc.spaceOpenItem(session, t.id).catch(failed);
+  };
+  const menu = (t: Tile | undefined) => {
+    if (!t || !isItem(t) || session === undefined) return;
+    onProblem("");
+    ipc.spaceMenu(session, t.id).catch(failed);
+  };
+
+  const point = (e: MouseEvent) => {
+    const { left, top } = canvas.current!.getBoundingClientRect();
+    return { x: e.clientX - left, y: e.clientY - top };
+  };
+  const under = (e: MouseEvent) => {
+    const { x, y } = point(e);
+    return hit(map?.tiles ?? [], x, y);
+  };
+  const [mouse, setMouse] = useState<{ x: number; y: number }>();
+  const hovered = mouse && hit(map?.tiles ?? [], mouse.x, mouse.y);
+
+  const deeper = (by: number) => setDepth((d) => Math.min(MAX_DEPTH, Math.max(MIN_DEPTH, d + by)));
+  const keys = (e: KeyboardEvent) => {
+    if (taken(e) || e.ctrlKey) return;
+    if (e.key.startsWith("Arrow")) {
+      e.preventDefault();
+      const next = neighbour(map?.tiles ?? [], tile, e.key as Arrow);
+      if (next && next !== tile) pick(next);
+    } else if (e.key === "+") deeper(1);
+    else if (e.key === "-") deeper(-1);
+    else if (e.key === "Escape" && picked !== undefined) pick(undefined);
+    else if (e.key === "Enter" && !e.repeat) open(tile);
+  };
+  const latest = useRef(keys);
+  latest.current = keys;
+  useEffect(() => {
+    const listen = (e: KeyboardEvent) => latest.current(e);
+    window.addEventListener("keydown", listen);
+    return () => window.removeEventListener("keydown", listen);
+  }, []);
+
+  const empty = emptiness(at);
+  const old = age(at);
+  return (
+    <section className="space">
+      <div className="space-bar">
+        {!at.error && (
+          <>
+            <p>{status(at)}</p>
+            {at.phase === "scanning" && (
+              <button type="button" className="secondary" disabled={session === undefined} onClick={() => ipc.spaceStop(session!).catch(failed)}>
+                Dừng
+              </button>
+            )}
+            {old && <p className="mute">{old}</p>}
+          </>
+        )}
+        <p className="space-picked" aria-live="polite">
+          {tile && describe(tile)}
+        </p>
+        <div className="space-depth" role="group" aria-label="Số cấp">
+          <span>Số cấp</span>
+          <button type="button" className="tool" aria-label="Bớt cấp" disabled={depth === MIN_DEPTH} onClick={() => deeper(-1)}>
+            −
+          </button>
+          <output>{depth}</output>
+          <button type="button" className="tool" aria-label="Thêm cấp" disabled={depth === MAX_DEPTH} onClick={() => deeper(1)}>
+            +
+          </button>
+        </div>
+      </div>
+      <div className="space-frame" ref={box}>
+        <canvas
+          ref={canvas}
+          tabIndex={0}
+          role="application"
+          aria-label="Bản đồ dung lượng"
+          // Cú bấm thứ hai của bấm đúp không chọn lại: khi đang quét, ô khác có thể vừa trôi tới dưới chuột.
+          onClick={(e) => e.detail < 2 && pick(under(e))}
+          onDoubleClick={() => open(tile)}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            // Phím Menu và Shift+F10 bắn sự kiện không kèm nút phải: dùng ô đang chọn.
+            const touch = (e.nativeEvent as PointerEvent).pointerType === "touch";
+            if (e.button !== 2 && !touch) return menu(tile);
+            const target = under(e);
+            pick(target);
+            menu(target);
+          }}
+          onMouseMove={(e) => setMouse(point(e))}
+          onMouseLeave={() => setMouse(undefined)}
+        />
+        {hovered && mouse && (
+          <div
+            className="space-tip"
+            role="tooltip"
+            style={{
+              ...(mouse.x > frame.width / 2 ? { right: frame.width - mouse.x + 12 } : { left: mouse.x + 12 }),
+              ...(mouse.y > frame.height / 2 ? { bottom: frame.height - mouse.y + 12 } : { top: mouse.y + 16 }),
+            }}
+          >
+            {describe(hovered)}
+          </div>
+        )}
+        {at.error ? (
+          <div className="state">
+            <p>{at.error.message}</p>
+            <button type="button" className="primary" onClick={retry}>
+              Thử lại
+            </button>
+          </div>
+        ) : (
+          empty && (
+            <div className="state">
+              <p>{empty}</p>
+            </div>
+          )
+        )}
+      </div>
+    </section>
+  );
+}

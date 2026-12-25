@@ -89,13 +89,26 @@ main { flex: 1; min-height: 0; display: flex; }
 /* Tìm kiếm */
 .results { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--surface); }
 .results > .table, .results > .state { min-height: 0; }
-.search-status { min-height: 40px; flex: none; display: flex; align-items: center; gap: 12px; padding: 4px 12px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.search-status { min-height: 44px; flex: none; display: flex; align-items: center; gap: 12px; padding: 4px 12px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .search-status .secondary { padding: 3px 10px; }
 .hints { margin: 0; display: grid; gap: 6px; text-align: left; }
 .hints > div { display: grid; grid-template-columns: 140px auto; gap: 12px; }
 .hints dt { font-family: Consolas, monospace; }
 .hints dd { margin: 0; color: var(--mute); }
 .actions { display: flex; gap: 8px; }
+
+/* Bản đồ */
+.space { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--surface); }
+.space-bar { height: 44px; flex: none; display: flex; align-items: center; gap: 12px; padding: 4px 12px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.space-bar p { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.space-bar .secondary { flex: none; padding-block: 4px; }
+.space-picked { flex: 1; color: var(--mute); text-align: right; }
+.space-depth { flex: none; display: flex; align-items: center; gap: 4px; }
+.space-depth output { min-width: 1.5em; text-align: center; }
+.space-frame { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.space-frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.space-frame .state { position: absolute; inset: 0; }
+.space-tip { position: absolute; max-width: 60%; padding: 4px 8px; overflow-wrap: anywhere; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 12px var(--shadow); }
 
 /* Khung chi tiết */
 aside { width: 300px; flex: none; display: flex; flex-direction: column; gap: 16px; padding: 16px; overflow: auto; background: var(--panel); border-left: 1px solid var(--line); }

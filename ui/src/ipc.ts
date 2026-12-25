@@ -73,6 +73,61 @@ export interface Places {
 export type ListEvent =
   | { type: "progress" | "done"; version: number; total: number }
   | { type: "failed"; error: SfeError };
+/** Một ô trên bản đồ. Ô `rest`, `free` mang `id` của thư mục chứa, nên không được mở hay đưa cho menu. */
+export interface Tile {
+  id: number;
+  kind: "folder" | "file" | "rest" | "free";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** 1 với con trực tiếp của thư mục đang xem. */
+  depth: number;
+  name: string;
+  ext: string;
+  size: number;
+  /** Số file; ở ô `rest` là số mục bị gộp. */
+  files: number;
+  unreadable: boolean;
+}
+export interface SpaceRow {
+  id: number;
+  name: string;
+  ext: string;
+  kind: "folder" | "file";
+  size: number;
+  files: number;
+  modifiedMs: number;
+  unreadable: boolean;
+}
+export interface TileRequest {
+  focus: number;
+  width: number;
+  height: number;
+  depth: number;
+  filter: string;
+}
+export interface TileMap {
+  version: number;
+  /** Thư mục đang xem, dung lượng và số file tính sau lọc. */
+  focus: SpaceRow;
+  tiles: Tile[];
+}
+export interface SpaceOpened {
+  session: number;
+  focus: number;
+  /** Lúc quét xong; `null` khi chưa xong. */
+  scannedMs: number | null;
+  /** Đã từng ngừng theo dõi sau lần quét, nên có thể sót thay đổi. */
+  gap: boolean;
+}
+/** Số file và số byte là của cả vùng đã quét, không phải của thư mục đang xem. */
+export type SpaceEvent =
+  | { type: "progress" | "stopped"; version: number; files: number; bytes: number }
+  | { type: "done"; version: number; files: number; bytes: number; unreadable: number }
+  | { type: "changed"; version: number; files: number; bytes: number; unreadable: number; ids: number[] }
+  | { type: "stale" }
+  | { type: "failed"; error: SfeError };
 
 export interface SearchView {
   query: string;
@@ -134,6 +189,15 @@ export interface Ipc {
   setAiEnabled(enabled: boolean): Promise<AiView>;
   addAiRoot(path: string): Promise<AiView>;
   removeAiRoot(path: string): Promise<AiView>;
+  /** Sự kiện có thể tới trước khi lời hứa này xong. */
+  spaceOpen(path: string, force: boolean, onEvent: (e: SpaceEvent) => void): Promise<SpaceOpened>;
+  spaceTiles(session: number, request: TileRequest): Promise<TileMap>;
+  spaceRow(session: number, id: number): Promise<SpaceRow>;
+  spacePath(session: number, id: number): Promise<string>;
+  spaceMenu(session: number, id: number): Promise<"invoked" | "cancelled">;
+  spaceOpenItem(session: number, id: number): Promise<void>;
+  spaceStop(session: number): Promise<void>;
+  spaceClose(): Promise<void>;
 }
 
 export const tauriIpc: Ipc = {
@@ -171,4 +235,16 @@ export const tauriIpc: Ipc = {
   setAiEnabled: (enabled) => invoke("set_ai_enabled", { enabled }),
   addAiRoot: (path) => invoke("add_ai_root", { path }),
   removeAiRoot: (path) => invoke("remove_ai_root", { path }),
+  spaceOpen(path, force, onEvent) {
+    const channel = new Channel<SpaceEvent>();
+    channel.onmessage = onEvent;
+    return invoke("space_open", { path, force, onEvent: channel });
+  },
+  spaceTiles: (session, request) => invoke("space_tiles", { session, request }),
+  spaceRow: (session, id) => invoke("space_row", { session, id }),
+  spacePath: (session, id) => invoke("space_path", { session, id }),
+  spaceMenu: (session, id) => invoke("space_menu", { session, id }),
+  spaceOpenItem: (session, id) => invoke("space_open_item", { session, id }),
+  spaceStop: (session) => invoke("space_stop", { session }),
+  spaceClose: () => invoke("space_close"),
 };
