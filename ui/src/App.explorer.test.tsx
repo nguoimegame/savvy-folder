@@ -3,6 +3,12 @@ import { expect, it, vi } from "vitest";
 import { App } from "./App";
 import { fakeIpc } from "./listing/fakeIpc";
 
+/** Bấm phải rồi mở menu của Windows. */
+const windowsMenu = (on: Element) => {
+  fireEvent.contextMenu(on);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Menu Windows đầy đủ…" }));
+};
+
 const rowOf = (name: string) => screen.getByRole("row", { name: new RegExp(`^${name}`) });
 
 const doubleClick = (el: HTMLElement) => {
@@ -40,7 +46,7 @@ it("sau một lệnh trong menu, vẫn ở chỗ cũ và giữ mục đang chọ
   render(<App ipc={ipc} initialPath="C:\x" />);
   await screen.findByText("f2");
   document.querySelector(".scroller")!.scrollTop = 500;
-  fireEvent.contextMenu(rowOf("f2"));
+  windowsMenu(rowOf("f2"));
 
   await screen.findByText("f3");
   await waitFor(() => expect(rowOf("f2").getAttribute("aria-selected")).toBe("true"));

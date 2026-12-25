@@ -1,12 +1,14 @@
 #![windows_subsystem = "windows"]
 
+mod icon;
 mod menu;
 mod ops;
 
 fn main() {
-    if std::env::args_os().nth(1).is_some_and(|a| a == "--op") {
+    let mode = std::env::args_os().nth(1);
+    if mode.as_ref().is_some_and(|a| a == "--op") {
         ops::run();
     } else {
-        menu::run();
+        menu::run(mode.is_none_or(|a| a != sfe_shell::DIRECT));
     }
 }

@@ -122,9 +122,19 @@ button:disabled { cursor: default; opacity: 0.4; }
 .new summary { list-style: none; }
 .new.off summary { opacity: 0.4; }
 .new > div { position: absolute; z-index: 2; top: 100%; left: 0; display: flex; flex-direction: column; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 12px var(--shadow); }
-.popup { position: fixed; z-index: 3; display: flex; flex-direction: column; min-width: 180px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 12px var(--shadow); }
-.popup button { padding: 6px 10px; border-radius: 6px; }
-.popup button:hover:not(:disabled) { background: var(--hover); }
+.popup { position: fixed; z-index: 3; display: flex; flex-direction: column; min-width: 220px; max-width: min(380px, calc(100vw - 8px)); max-height: calc(100vh - 8px); overflow-y: auto; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px -6px var(--shadow); scrollbar-color: var(--line) transparent; user-select: none; outline: none; }
+.popup > * { flex: none; }
+.popup button { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 0 10px; border-radius: 6px; outline: none; }
+/* Rê chuột cũng đưa con trỏ tới mục, nên chỉ có một kiểu tô. */
+.popup button:focus, .popup button[aria-expanded="true"] { background: var(--hover); }
+.popup button:focus-visible { box-shadow: inset 0 0 0 1px var(--acc); }
+.popup hr { width: 100%; height: 1px; margin: 4px 0; border: 0; background: var(--line); }
+.popup p { margin: 0; padding: 6px 10px; color: var(--mute); }
+.popup kbd { color: var(--mute); font: inherit; font-size: 12px; }
+.popup-icon { display: flex; width: 16px; height: 16px; flex: none; }
+.popup-icon img { width: 16px; height: 16px; object-fit: contain; }
+.popup-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 16px; }
+.popup .popup-more { width: 12px; height: 12px; color: var(--mute); }
 .rename { flex: 1; min-width: 0; padding: 2px 6px; background: var(--surface); border: 1px solid var(--acc); border-radius: 4px; user-select: text; }
 footer .undo { margin-left: 8px; color: var(--acc); font-weight: 600; }
 

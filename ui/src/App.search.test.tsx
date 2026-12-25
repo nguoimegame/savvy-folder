@@ -3,6 +3,12 @@ import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { fakeIpc } from "./listing/fakeIpc";
 
+/** Bấm phải rồi mở menu của Windows. */
+const windowsMenu = (on: Element) => {
+  fireEvent.contextMenu(on);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Menu Windows đầy đủ…" }));
+};
+
 afterEach(() => vi.restoreAllMocks());
 
 const X = "C:\\x";
@@ -230,12 +236,12 @@ it("kết quả thêm vào phía trên thì con trỏ vẫn ở mục cũ", asyn
 it("menu: không đọc lại, và báo khi các mục ở nhiều thư mục", async () => {
   const { ipc, opened } = await found();
   ipc.showContextMenu = async () => "invoked" as never;
-  fireEvent.contextMenu(rowOf("ke khai"));
+  windowsMenu(rowOf("ke khai"));
   await act(async () => {});
   expect(ipc.searches).toHaveLength(1);
   expect(opened).toHaveLength(1);
   ipc.showContextMenu = () => Promise.reject({ code: "invalid", message: "Các mục đang chọn nằm ở nhiều thư mục." });
-  fireEvent.contextMenu(rowOf("ke khai"));
+  windowsMenu(rowOf("ke khai"));
   await waitFor(() => expect(screen.getByRole("status").textContent).toContain("nằm ở nhiều thư mục"));
   // Lệnh trong menu có thể đã đổi thư mục, nên Danh sách phải đọc lại khi quay về.
   key("Escape", {}, box());
@@ -420,7 +426,7 @@ it("đóng tìm kiếm thì Danh sách còn nguyên mục đang chọn và chỗ
   await search("ke");
   ipc.showContextMenu = async () => "invoked" as never;
   ipc.findIds = async () => [1];
-  fireEvent.contextMenu(await screen.findByText("ke hoach"));
+  windowsMenu(await screen.findByText("ke hoach"));
   await act(async () => {});
   key("Escape", {}, box());
   await waitFor(() => expect(opened).toHaveLength(2));

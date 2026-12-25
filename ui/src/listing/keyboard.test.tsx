@@ -90,7 +90,7 @@ it("phím Menu trên bảng mở menu cho các mục đang chọn", async () => 
   render(<WithMenu />);
   fireEvent.click(await screen.findByText("f2"));
   fireEvent.contextMenu(screen.getByRole("grid"));
-  expect(menu).toHaveBeenCalledExactlyOnceWith([2]);
+  expect(menu).toHaveBeenCalledExactlyOnceWith([2], { x: expect.any(Number), y: expect.any(Number) });
 });
 
 it("vị trí cần tới của thứ tự cũ thì bỏ qua", async () => {

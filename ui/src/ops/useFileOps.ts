@@ -18,9 +18,11 @@ export interface FileOpsContext {
 
 export interface FileOps {
   remove(ids?: number[]): void;
-  /** Xóa một ô của Bản đồ, từ menu Windows. */
+  /** Xóa một ô của Bản đồ, từ menu. */
   removeTile(tile: { session: number; id: number }): void;
   copy(cut: boolean): void;
+  /** Chép hay cắt một ô của Bản đồ, từ menu. */
+  copyTile(tile: { session: number; id: number }, cut: boolean): void;
   /** `into`: dán vào thư mục đang chọn thay vì thư mục đang mở. */
   paste(into?: number): void;
   create(folder: boolean): void;
@@ -76,6 +78,10 @@ export function useFileOps(context: FileOpsContext): FileOps {
       latest.current.onError("");
       if (onMap) void ipc.spaceClipboard(space!.session, space!.id, cut).catch(failed);
       else void ipc.fileClipboard(session!, ids, cut).catch(failed);
+    },
+    copyTile(tile, cut) {
+      latest.current.onError("");
+      void ipc.spaceClipboard(tile.session, tile.id, cut).catch(failed);
     },
     paste(into) {
       const { session } = latest.current;

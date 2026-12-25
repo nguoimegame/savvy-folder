@@ -10,16 +10,17 @@ use std::time::{Duration, Instant};
 
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::path::{MIXED_FOLDERS, same_folder};
-use sfe_shell::{MenuItem, MenuOutcome, Reply, Request};
+use sfe_shell::{Action, MenuItem, MenuOutcome, Reply, Request, expired};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::System::Com::IDataObject;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Ole::{OleFlushClipboard, OleInitialize};
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{
     CMF_CANRENAME, CMF_NORMAL, CMIC_MASK_PTINVOKE, GCS_VERBW, CMINVOKECOMMANDINFO, CMINVOKECOMMANDINFOEX, IContextMenu,
-    IContextMenu2, IContextMenu3, ILFree, IShellFolder, SEE_MASK_NOASYNC, SEE_MASK_UNICODE, SHBindToParent,
-    SHELLEXECUTEINFOW, SHParseDisplayName, ShellExecuteExW,
+    IContextMenu2, IContextMenu3, ILFree, IShellFolder, SEE_MASK_INVOKEIDLIST, SEE_MASK_NOASYNC,
+    SEE_MASK_UNICODE, SHBindToParent, SHELLEXECUTEINFOW, SHMultiFileProperties, SHParseDisplayName, ShellExecuteExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{Interface, PCSTR, PCWSTR, PSTR, PWSTR, w};
@@ -37,21 +38,33 @@ static LOAD_STARTED: OnceLock<Instant> = OnceLock::new();
 thread_local! {
     /// Menu đang mở, để wndproc chuyển tiếp thông điệp vẽ và nạp menu con cho extension.
     static ACTIVE: RefCell<Option<IContextMenu>> = const { RefCell::new(None) };
+    /// Menu đã nạp cho app tự vẽ, chờ người dùng chọn.
+    static LOADED: RefCell<Option<Loaded>> = const { RefCell::new(None) };
 }
 
-pub fn run() {
+struct Loaded {
+    token: u32,
+    context: IContextMenu,
+    _menu: Menu,
+}
+
+/// `menus`: nạp sẵn extension vì tiến trình này sẽ được hỏi menu.
+pub fn run(menus: bool) {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let _ = OleInitialize(None);
         let hwnd = create_window().expect("không tạo được cửa sổ");
         let target = hwnd.0 as isize;
         std::thread::spawn(move || read_requests(HWND(target as *mut _)));
-        load_extensions(hwnd);
+        if menus {
+            load_extensions(hwnd);
+        }
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
+        LOADED.take();
         // Lệnh Copy/Cut để dữ liệu trong tiến trình này; đẩy vào clipboard trước khi thoát.
         let _ = OleFlushClipboard();
     }
@@ -172,7 +185,7 @@ fn parse(path: &Path) -> Result<Pidl, SfeError> {
 
 /// Các đường dẫn phải cùng một thư mục cha: Windows nhận một thư mục và tên các mục con, nên mục
 /// của thư mục khác sẽ thành file trùng tên trong thư mục đầu.
-fn context_menu(hwnd: HWND, paths: &[PathBuf]) -> Result<IContextMenu, SfeError> {
+fn ui_object<T: Interface>(hwnd: HWND, paths: &[PathBuf]) -> Result<T, SfeError> {
     if !same_folder(paths) {
         return Err(SfeError::new(ErrorCode::Unsupported, MIXED_FOLDERS));
     }
@@ -192,7 +205,7 @@ fn context_menu(hwnd: HWND, paths: &[PathBuf]) -> Result<IContextMenu, SfeError>
 /// Hỏi một menu rồi bỏ đi, chỉ để Windows bắt đầu nạp extension.
 fn load_extensions(hwnd: HWND) {
     if let Ok(exe) = std::env::current_exe() {
-        let _ = context_menu(hwnd, &[exe]).and_then(|context| fill(&context));
+        let _ = ui_object::<IContextMenu>(hwnd, &[exe]).and_then(|context| fill(&context));
     }
     let _ = LOAD_STARTED.set(Instant::now());
 }
@@ -239,53 +252,107 @@ fn open(hwnd: HWND, path: &Path) -> Result<Reply, SfeError> {
     Ok(Reply::Outcome(MenuOutcome::Invoked))
 }
 
-fn handle(hwnd: HWND, request: &Request) -> Result<Reply, SfeError> {
-    if request.open {
-        let paths = request.paths();
-        let first = paths.first().ok_or_else(|| SfeError::new(ErrorCode::Invalid, "Chưa chọn mục nào."))?;
-        return open(hwnd, first);
+/// Như lệnh Properties trong menu của Windows.
+fn properties(hwnd: HWND, paths: &[PathBuf]) -> Result<Reply, SfeError> {
+    let _ = unsafe { SetForegroundWindow(hwnd) };
+    if let [path] = paths {
+        let pidl = parse(path)?;
+        let mut info = SHELLEXECUTEINFOW {
+            cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+            fMask: SEE_MASK_NOASYNC | SEE_MASK_INVOKEIDLIST,
+            hwnd,
+            lpVerb: w!("properties"),
+            lpIDList: pidl.0.cast(),
+            nShow: SW_SHOWNORMAL.0,
+            ..Default::default()
+        };
+        unsafe { ShellExecuteExW(&mut info) }.map_err(win_error)?;
+    } else {
+        let data: IDataObject = ui_object(hwnd, paths)?;
+        unsafe { SHMultiFileProperties(&data, 0) }.map_err(win_error)?;
     }
+    Ok(Reply::Outcome(MenuOutcome::Invoked))
+}
+
+fn handle(hwnd: HWND, request: &Request) -> Result<Reply, SfeError> {
+    match request.action {
+        Action::Open => {
+            let paths = request.paths();
+            let first = paths.first().ok_or_else(|| SfeError::new(ErrorCode::Invalid, "Chưa chọn mục nào."))?;
+            return open(hwnd, first);
+        }
+        Action::Properties => return properties(hwnd, &request.paths()),
+        Action::Invoke { token, id } => {
+            // Lấy hẳn ra: lệnh có thể mở hộp thoại, và mỗi menu chỉ chạy một lệnh.
+            let loaded = take_loaded(token).ok_or_else(expired)?;
+            let mut at = POINT::default();
+            let _ = unsafe { GetCursorPos(&mut at) };
+            let _ = unsafe { SetForegroundWindow(hwnd) };
+            return invoke(hwnd, &loaded.context, id, at);
+        }
+        Action::Release { token } => {
+            take_loaded(token);
+            return Ok(Reply::Outcome(MenuOutcome::Cancelled));
+        }
+        Action::List | Action::Show | Action::Load { .. } => {}
+    }
+    LOADED.take();
     wait_for_extensions();
-    let context = context_menu(hwnd, &request.paths())?;
+    let context: IContextMenu = ui_object(hwnd, &request.paths())?;
     let menu = fill(&context)?;
     ACTIVE.with(|a| *a.borrow_mut() = Some(context.clone()));
-    let reply = if request.show { show(hwnd, &context, &menu, request.at) } else { Ok(Reply::Items(read_items(menu.0, 0))) };
+    let reply = match request.action {
+        Action::Show => show(hwnd, &context, &menu, request.at),
+        Action::Load { .. } => Ok(Reply::Items(tidy(read_items(menu.0, 0, Some(&context))))),
+        _ => Ok(Reply::Items(read_items(menu.0, 0, None))),
+    };
     ACTIVE.with(|a| *a.borrow_mut() = None);
+    if let Action::Load { token } = request.action {
+        LOADED.set(Some(Loaded { token, context, _menu: menu }));
+    }
     reply
 }
 
+fn take_loaded(token: u32) -> Option<Loaded> {
+    LOADED.with(|l| l.borrow_mut().take_if(|l| l.token == token))
+}
+
 fn show(hwnd: HWND, context: &IContextMenu, menu: &Menu, at: Option<(i32, i32)>) -> Result<Reply, SfeError> {
-    unsafe {
-        let point = match at {
-            Some((x, y)) => POINT { x, y },
-            None => {
-                let mut p = POINT::default();
-                GetCursorPos(&mut p).map_err(win_error)?;
-                p
-            }
-        };
+    let point = match at {
+        Some((x, y)) => POINT { x, y },
+        None => {
+            let mut p = POINT::default();
+            unsafe { GetCursorPos(&mut p) }.map_err(win_error)?;
+            p
+        }
+    };
+    let chosen = unsafe {
         let _ = SetForegroundWindow(hwnd);
-        let chosen = TrackPopupMenuEx(menu.0, (TPM_RETURNCMD | TPM_RIGHTBUTTON).0, point.x, point.y, hwnd, None).0 as u32;
-        if chosen == 0 {
-            return Ok(Reply::Outcome(MenuOutcome::Cancelled));
-        }
-        let verb = (chosen - FIRST_ID) as usize;
-        if let Some(outcome) = verb_of(context, verb).as_deref().and_then(delegated) {
-            return Ok(Reply::Outcome(outcome));
-        }
-        let info = CMINVOKECOMMANDINFOEX {
-            cbSize: size_of::<CMINVOKECOMMANDINFOEX>() as u32,
-            fMask: SEE_MASK_UNICODE | CMIC_MASK_PTINVOKE,
-            hwnd,
-            lpVerb: PCSTR(verb as *const u8),
-            lpVerbW: PCWSTR(verb as *const u16),
-            nShow: SW_SHOWNORMAL.0,
-            ptInvoke: point,
-            ..Default::default()
-        };
-        context.InvokeCommand((&raw const info).cast::<CMINVOKECOMMANDINFO>()).map_err(win_error)?;
-        Ok(Reply::Outcome(MenuOutcome::Invoked))
+        TrackPopupMenuEx(menu.0, (TPM_RETURNCMD | TPM_RIGHTBUTTON).0, point.x, point.y, hwnd, None).0 as u32
+    };
+    if chosen == 0 {
+        return Ok(Reply::Outcome(MenuOutcome::Cancelled));
     }
+    invoke(hwnd, context, chosen, point)
+}
+
+fn invoke(hwnd: HWND, context: &IContextMenu, id: u32, point: POINT) -> Result<Reply, SfeError> {
+    let verb = id.checked_sub(FIRST_ID).ok_or_else(expired)? as usize;
+    if let Some(outcome) = verb_of(context, verb).as_deref().and_then(delegated) {
+        return Ok(Reply::Outcome(outcome));
+    }
+    let info = CMINVOKECOMMANDINFOEX {
+        cbSize: size_of::<CMINVOKECOMMANDINFOEX>() as u32,
+        fMask: SEE_MASK_UNICODE | CMIC_MASK_PTINVOKE,
+        hwnd,
+        lpVerb: PCSTR(verb as *const u8),
+        lpVerbW: PCWSTR(verb as *const u16),
+        nShow: SW_SHOWNORMAL.0,
+        ptInvoke: point,
+        ..Default::default()
+    };
+    unsafe { context.InvokeCommand((&raw const info).cast::<CMINVOKECOMMANDINFO>()) }.map_err(win_error)?;
+    Ok(Reply::Outcome(MenuOutcome::Invoked))
 }
 
 /// Tên chuẩn của lệnh, không phụ thuộc ngôn ngữ. Nhiều extension không đặt tên.
@@ -303,15 +370,35 @@ fn delegated(verb: &str) -> Option<MenuOutcome> {
         .find_map(|(name, outcome)| verb.eq_ignore_ascii_case(name).then_some(outcome))
 }
 
-/// Đọc tên các mục, kể cả menu con mà extension chỉ nạp khi được mở.
-fn read_items(menu: HMENU, depth: u32) -> Vec<MenuItem> {
+/// Lệnh mà menu của app đã có.
+fn in_app(verb: &str) -> bool {
+    ["open", "cut", "copy", "paste", "delete", "rename", "properties"].iter().any(|own| verb.eq_ignore_ascii_case(own))
+}
+
+/// Bỏ dấu & đánh phím tắt (`&&` là dấu & thật) và phần "\tCtrl+C".
+fn plain_title(raw: &str) -> String {
+    let mut title = String::new();
+    let mut chars = raw.split('\t').next().unwrap_or_default().chars();
+    while let Some(c) = chars.next() {
+        if c != '&' {
+            title.push(c);
+        } else if let Some(next) = chars.next() {
+            title.push(next);
+        }
+    }
+    title
+}
+
+/// Đọc các mục, kể cả menu con mà extension chỉ nạp khi được mở. Có `for_app` thì bỏ lệnh app đã có
+/// và đọc cả icon.
+fn read_items(menu: HMENU, depth: u32, for_app: Option<&IContextMenu>) -> Vec<MenuItem> {
     let count = unsafe { GetMenuItemCount(Some(menu)) }.max(0) as u32;
     let mut items = Vec::new();
     for position in 0..count {
         let mut text = [0u16; 260];
         let mut info = MENUITEMINFOW {
             cbSize: size_of::<MENUITEMINFOW>() as u32,
-            fMask: MIIM_STRING | MIIM_SUBMENU,
+            fMask: MIIM_STRING | MIIM_SUBMENU | MIIM_FTYPE | MIIM_STATE | MIIM_ID | MIIM_BITMAP,
             dwTypeData: PWSTR(text.as_mut_ptr()),
             cch: text.len() as u32,
             ..Default::default()
@@ -319,21 +406,56 @@ fn read_items(menu: HMENU, depth: u32) -> Vec<MenuItem> {
         if unsafe { GetMenuItemInfoW(menu, position, true, &mut info) }.is_err() {
             continue;
         }
-        let title = String::from_utf16_lossy(&text[..info.cch as usize]);
-        // Bỏ dấu & đánh phím tắt và phần "\tCtrl+C".
-        let title = title.split('\t').next().unwrap_or_default().replace('&', "");
-        let children = if !info.hSubMenu.is_invalid() && depth < 2 {
-            let lparam = LPARAM(position as isize);
-            forward(WM_INITMENUPOPUP, WPARAM(info.hSubMenu.0 as usize), lparam);
-            read_items(info.hSubMenu, depth + 1)
+        if info.fType.contains(MFT_SEPARATOR) {
+            items.push(MenuItem { separator: true, ..Default::default() });
+            continue;
+        }
+        let title = plain_title(&String::from_utf16_lossy(&text[..(info.cch as usize).min(text.len())]));
+        let submenu = !info.hSubMenu.is_invalid();
+        let id = if !submenu && (FIRST_ID..=LAST_ID).contains(&info.wID) { info.wID } else { 0 };
+        if let Some(context) = for_app {
+            let own = id != 0 && verb_of(context, (id - FIRST_ID) as usize).is_some_and(|verb| in_app(&verb));
+            if own || (id == 0 && !submenu) {
+                continue;
+            }
+        }
+        let children = if submenu && depth < 2 {
+            forward(WM_INITMENUPOPUP, WPARAM(info.hSubMenu.0 as usize), LPARAM(position as isize));
+            read_items(info.hSubMenu, depth + 1, for_app)
         } else {
             Vec::new()
         };
-        if !title.is_empty() || !children.is_empty() {
-            items.push(MenuItem { title, children });
+        if title.is_empty() || (for_app.is_some() && submenu && children.iter().all(|c| c.separator)) {
+            // Mục tự vẽ không có chữ: chỉ dùng được trong menu của Windows.
+            if children.is_empty() || for_app.is_some() {
+                continue;
+            }
         }
+        items.push(MenuItem {
+            id,
+            title,
+            separator: false,
+            disabled: info.fState.contains(MFS_DISABLED),
+            checked: info.fState.contains(MFS_CHECKED),
+            icon: for_app.and_then(|_| crate::icon::data_url(info.hbmpItem)),
+            children,
+        });
     }
     items
+}
+
+/// Bỏ vạch ngăn thừa: ở đầu, ở cuối, và hai vạch liền nhau.
+fn tidy(items: Vec<MenuItem>) -> Vec<MenuItem> {
+    let mut kept: Vec<MenuItem> = Vec::new();
+    for mut item in items {
+        if item.separator && kept.last().is_none_or(|last| last.separator) {
+            continue;
+        }
+        item.children = tidy(item.children);
+        kept.push(item);
+    }
+    kept.pop_if(|last| last.separator);
+    kept
 }
 
 #[cfg(test)]
@@ -348,5 +470,21 @@ mod tests {
         for other in ["copy", "cut", "properties", "open", ""] {
             assert_eq!(delegated(other), None, "{other}");
         }
+    }
+
+    #[test]
+    fn titles_lose_only_the_key_marks() {
+        assert_eq!(plain_title("&Copy\tCtrl+C"), "Copy");
+        assert_eq!(plain_title("R&&D &tools"), "R&D tools");
+        assert_eq!(plain_title("cuối&"), "cuối");
+    }
+
+    #[test]
+    fn extra_separators_are_dropped() {
+        let line = || MenuItem { separator: true, ..Default::default() };
+        let item = |title: &str| MenuItem { id: 1, title: title.into(), ..Default::default() };
+        let kept = tidy(vec![line(), item("a"), line(), line(), item("b"), line()]);
+        assert_eq!(kept, vec![item("a"), line(), item("b")]);
+        assert!(tidy(vec![line(), line()]).is_empty());
     }
 }

@@ -168,6 +168,23 @@ export interface OpSummary {
 /** `delete`, `paste`, `rename`: người dùng chọn lệnh trong menu mà app tự chạy. */
 export type MenuOutcome = "invoked" | "cancelled" | "delete" | "paste" | "rename";
 
+/** Một mục trong menu của Windows. `id` là 0 thì không chạy được (vạch ngăn, menu con). */
+export interface MenuItem {
+  id: number;
+  title: string;
+  separator: boolean;
+  disabled: boolean;
+  checked: boolean;
+  /** Ảnh PNG dạng `data:`. */
+  icon: string | null;
+  children: MenuItem[];
+}
+/** Các lệnh của app khác cho một menu; `token` để chạy lệnh trong đúng menu đó. */
+export interface LoadedMenu {
+  token: number;
+  items: MenuItem[];
+}
+
 export interface Ipc {
   fileDelete(session: number, ids: number[]): Promise<OpSummary>;
   fileClipboard(session: number, ids: number[], cut: boolean): Promise<void>;
@@ -184,6 +201,10 @@ export interface Ipc {
   setView(session: number, view: View): Promise<number>;
   rowPath(session: number, id: number): Promise<string>;
   showContextMenu(session: number, ids: number[]): Promise<MenuOutcome>;
+  menuLoad(session: number, ids: number[]): Promise<LoadedMenu>;
+  menuRun(session: number, ids: number[], token: number, item: number): Promise<MenuOutcome>;
+  menuRelease(token: number): Promise<void>;
+  fileProperties(session: number, ids: number[]): Promise<void>;
   openItem(session: number, id: number): Promise<void>;
   findIds(session: number, names: string[]): Promise<number[]>;
   /** `id` ở các vị trí `start..=end` theo thứ tự đang hiện. */
@@ -213,6 +234,9 @@ export interface Ipc {
   spaceRow(session: number, id: number): Promise<SpaceRow>;
   spacePath(session: number, id: number): Promise<string>;
   spaceMenu(session: number, id: number): Promise<MenuOutcome>;
+  spaceMenuLoad(session: number, id: number): Promise<LoadedMenu>;
+  spaceMenuRun(session: number, id: number, token: number, item: number): Promise<MenuOutcome>;
+  spaceProperties(session: number, id: number): Promise<void>;
   spaceOpenItem(session: number, id: number): Promise<void>;
   spaceStop(session: number): Promise<void>;
   spaceClose(): Promise<void>;
@@ -238,6 +262,10 @@ export const tauriIpc: Ipc = {
   setView: (session, view) => invoke("set_view", { session, view }),
   rowPath: (session, id) => invoke("row_path", { session, id }),
   showContextMenu: (session, ids) => invoke("show_context_menu", { session, ids }),
+  menuLoad: (session, ids) => invoke("menu_load", { session, ids }),
+  menuRun: (session, ids, token, item) => invoke("menu_run", { session, ids, token, item }),
+  menuRelease: (token) => invoke("menu_release", { token }),
+  fileProperties: (session, ids) => invoke("file_properties", { session, ids }),
   openItem: (session, id) => invoke("open_item", { session, id }),
   findIds: (session, names) => invoke("find_ids", { session, names }),
   idsIn: (session, start, end) => invoke("ids_in", { session, start, end }),
@@ -271,6 +299,9 @@ export const tauriIpc: Ipc = {
   spaceRow: (session, id) => invoke("space_row", { session, id }),
   spacePath: (session, id) => invoke("space_path", { session, id }),
   spaceMenu: (session, id) => invoke("space_menu", { session, id }),
+  spaceMenuLoad: (session, id) => invoke("space_menu_load", { session, id }),
+  spaceMenuRun: (session, id, token, item) => invoke("space_menu_run", { session, id, token, item }),
+  spaceProperties: (session, id) => invoke("space_properties", { session, id }),
   spaceOpenItem: (session, id) => invoke("space_open_item", { session, id }),
   spaceStop: (session) => invoke("space_stop", { session }),
   spaceClose: () => invoke("space_close"),

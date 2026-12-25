@@ -4,6 +4,12 @@ import { App } from "./App";
 import type { OpSummary, SpaceRow, Tile } from "./ipc";
 import { fakeIpc } from "./listing/fakeIpc";
 
+/** Bấm phải rồi mở menu của Windows. */
+const windowsMenu = (on: Element) => {
+  fireEvent.contextMenu(on);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Menu Windows đầy đủ…" }));
+};
+
 const done = (over: Partial<OpSummary> = {}): OpSummary => ({ message: "Đã xóa 1 mục", names: [], undoable: true, ...over });
 const rowOf = (name: string) => screen.getByRole("row", { name: new RegExp(`^${name}`) });
 const key = (k: string, init: KeyboardEventInit = {}, on: Element = document.body) => fireEvent.keyDown(on, { key: k, ...init });
@@ -70,12 +76,15 @@ describe("lệnh thao tác file", () => {
   });
 
   it("thanh trạng thái có nút Hoàn tác", async () => {
-    const { undo } = await open();
+    const { ipc, undo } = await open();
     select("f0");
     key("Delete");
+    // Xóa xong thì thư mục được đọc lại thành phiên 2; chờ xong để kết quả không tùy máy nhanh hay chậm.
+    await waitFor(() => expect(ipc.opened).toBe(2));
+    await act(async () => {});
     fireEvent.click(await screen.findByRole("button", { name: "Hoàn tác" }));
     // Kèm phiên đang xem, để chỉ tên trong thư mục này được chọn lại.
-    expect(undo).toHaveBeenCalledExactlyOnceWith(1);
+    expect(undo).toHaveBeenCalledExactlyOnceWith(2);
   });
 
   it("nút trên thanh lệnh mờ khi chưa chọn", async () => {
@@ -89,14 +98,14 @@ describe("lệnh thao tác file", () => {
   it("Delete chọn từ menu Windows chạy lệnh của app", async () => {
     const { remove, menu } = await open();
     menu.mockResolvedValue("delete");
-    fireEvent.contextMenu(rowOf("f1"));
+    windowsMenu(rowOf("f1"));
     await waitFor(() => expect(remove).toHaveBeenCalledExactlyOnceWith(1, [1]));
   });
 
   it("Paste trên một thư mục trong menu dán vào thư mục đó", async () => {
     const { pasteInto, menu } = await open(["kho", "f1"], ["kho"]);
     menu.mockResolvedValue("paste");
-    fireEvent.contextMenu(rowOf("kho"));
+    windowsMenu(rowOf("kho"));
     await waitFor(() => expect(pasteInto).toHaveBeenCalledExactlyOnceWith(1, 0));
   });
 
@@ -219,7 +228,7 @@ describe("lệnh trong kết quả tìm kiếm", () => {
   it("Paste chọn từ menu thì báo, không dán", async () => {
     const { menu, paste, pasteInto } = await search();
     menu.mockResolvedValue("paste");
-    fireEvent.contextMenu(rowOf("f0"));
+    windowsMenu(rowOf("f0"));
     expect(await screen.findByText("Hãy dán ở Danh sách.")).toBeTruthy();
     expect(paste).not.toHaveBeenCalled();
     expect(pasteInto).not.toHaveBeenCalled();
@@ -280,6 +289,7 @@ describe("lệnh trên Bản đồ", () => {
     const { space, canvas } = await map();
     space.menu.mockResolvedValue("delete");
     await act(async () => void fireEvent.contextMenu(canvas, { clientX: 50, clientY: 50, button: 2 }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Menu Windows đầy đủ…" }));
     await waitFor(() => expect(space.remove).toHaveBeenCalledExactlyOnceWith(1, 1));
   });
 });

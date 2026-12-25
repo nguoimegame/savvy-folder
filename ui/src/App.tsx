@@ -4,13 +4,15 @@ import { Art } from "./decor/Art";
 import { Backdrop } from "./decor/Backdrop";
 import { play, ripple } from "./decor/motion";
 import { Details } from "./details/Details";
-import type { Ipc, Row, SfeError, SortKey, SpaceRow, Theme, View } from "./ipc";
+import type { Ipc, MenuOutcome, Row, SfeError, SortKey, SpaceRow, Theme, View } from "./ipc";
 import { FileTable } from "./listing/FileTable";
 import { type ListingApi, useListing } from "./listing/useListing";
 import { crumbs, parentOf, samePath } from "./nav/path";
 import { Sidebar } from "./nav/Sidebar";
 import { type Mode, TopBar } from "./nav/TopBar";
 import { useHistory } from "./nav/useHistory";
+import { ItemMenu } from "./menu/ItemMenu";
+import type { Entry, Point } from "./menu/Menu";
 import { BlankMenu } from "./ops/BlankMenu";
 import { CommandBar } from "./ops/CommandBar";
 import { useFileOps } from "./ops/useFileOps";
@@ -75,7 +77,9 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
   const deferred = useRef<() => void>(undefined);
   /** `id` của mục đang đổi tên tại chỗ. */
   const [editing, setEditing] = useState<number>();
-  const [blankMenu, setBlankMenu] = useState<{ x: number; y: number }>();
+  const [blankMenu, setBlankMenu] = useState<Point>();
+  /** Menu của các mục `ids`; chỉ đúng khi bảng còn ở phiên `session`. */
+  const [itemMenu, setItemMenu] = useState<{ session: number; ids: number[]; at: Point }>();
   const closeBlankMenu = useCallback(() => setBlankMenu(undefined), []);
   const [theme, setTheme] = useState<Theme>();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -315,13 +319,17 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
   const startRename = () => {
     if (ops.can.rename) setEditing([...selected][0]);
   };
-  const contextMenu = (ids: number[]) => {
-    const session = rows.session;
-    if (session === undefined) return;
+  const contextMenu = (ids: number[], at: Point) => {
+    if (rows.session === undefined) return;
+    setProblem("");
+    setItemMenu({ session: rows.session, ids, at });
+  };
+  /** Chờ một lệnh của Windows trên các mục `ids` rồi làm phần còn lại. */
+  const shellCommand = (session: number, ids: number[], outcome: Promise<MenuOutcome>) => {
     setProblem("");
     // Đã sang Bản đồ thì không còn bảng: lấy vị trí nhớ lúc rời đi.
     const top = () => scroller.current?.scrollTop ?? (left.current.session === session ? left.current.top : 0);
-    ipc.showContextMenu(session, ids).then(
+    outcome.then(
       // Lệnh trong menu có thể đã đổi thư mục, nên đọc lại.
       async (outcome) => {
         if (current.current !== session) return;
@@ -341,6 +349,36 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
         listing.reload();
       },
       failed,
+    );
+  };
+  const itemMenuOf = ({ session, ids, at }: { session: number; ids: number[]; at: Point }) => {
+    const one = ids.length === 1 ? rows.find(ids[0]) : undefined;
+    const commands: Entry[] = [
+      ...(one ? [{ label: "Mở", icon: "open", keys: "Enter", run: () => open(one) } as const, "-" as const] : []),
+      { label: "Cắt", icon: "cut", keys: "Ctrl X", run: () => ops.copy(true) },
+      { label: "Sao chép", icon: "copy", keys: "Ctrl C", run: () => ops.copy(false) },
+      ...(one?.kind === "folder" && !searching ? [{ label: "Dán vào thư mục này", icon: "paste", run: () => ops.paste(one.id) } as const] : []),
+      "-",
+      ...(one ? [{ label: "Đổi tên", icon: "rename", keys: "F2", run: () => setEditing(one.id) } as const] : []),
+      { label: "Xóa", icon: "trash", keys: "Delete", run: () => ops.remove(ids) },
+    ];
+    return (
+      <ItemMenu
+        key={`${session} ${ids} ${at.x} ${at.y}`}
+        at={at}
+        commands={commands}
+        shell={{
+          load: () => ipc.menuLoad(session, ids),
+          release: (token) => ipc.menuRelease(token),
+          run: (token, item) => shellCommand(session, ids, ipc.menuRun(session, ids, token, item)),
+          properties: () => {
+            setProblem("");
+            ipc.fileProperties(session, ids).catch(failed);
+          },
+          full: () => shellCommand(session, ids, ipc.showContextMenu(session, ids)),
+        }}
+        onClose={() => setItemMenu(undefined)}
+      />
     );
   };
   const dragOut = (ids: number[]) => {
@@ -378,10 +416,11 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     // Windows gửi AltGr thành Ctrl+Alt; đó là gõ ký tự, không phải phím tắt.
     const ctrl = e.ctrlKey && !e.altKey;
     const alt = e.altKey && !e.ctrlKey;
-    // Đang mở Cài đặt thì vẫn chặn phím của WebView2 nhưng không làm gì phía sau.
+    // Đang mở Cài đặt hay menu thì vẫn chặn phím của WebView2 nhưng không làm gì phía sau.
+    const inMenu = !!target.closest?.("[role=menu]");
     const run = (action: () => void) => {
       e.preventDefault();
-      if (!settingsOpen) action();
+      if (!settingsOpen && !inMenu) action();
     };
     const onFile = fileKey(e);
     if (onFile) run(onFile);
@@ -503,6 +542,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
             }}
             onCommand={(outcome, tile) => {
               if (outcome === "delete") ops.removeTile(tile);
+              else if (outcome === "cut" || outcome === "copy") ops.copyTile(tile, outcome === "cut");
               else if (outcome === "paste" || outcome === "rename") setProblem("Hãy dán và đổi tên ở Danh sách.");
             }}
             onProblem={setProblem}
@@ -552,6 +592,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
         )}
         <Details ipc={ipc} theme={theme} one={viewed} count={selected.size} space={spaceRow} map={onMap} filtered={!!mapFilter.trim()} />
       </main>
+      {itemMenu && !onMap && itemMenu.session === rows.session && itemMenuOf(itemMenu)}
       {blankMenu && !onMap && !searching && <BlankMenu at={blankMenu} ops={ops} onClose={closeBlankMenu} />}
       <SettingsPanel ipc={ipc} open={settingsOpen} currentFolder={path} onClose={() => setSettingsOpen(false)} onTheme={setTheme} />
       <footer>

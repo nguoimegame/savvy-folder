@@ -14,7 +14,7 @@ use sfe_core::places::Drive;
 use sfe_core::search::Search;
 use sfe_core::settings::{AiSettings, broken_copy, data_dir, load_settings, update_settings};
 use sfe_core::theme::{Issue, Theme, load_themes};
-use sfe_shell::{MenuOutcome, ShellHost};
+use sfe_shell::{LoadedMenu, MenuOutcome, ShellHost};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 
@@ -281,6 +281,59 @@ pub async fn show_context_menu(
         Ok(outcome)
     })
     .await
+}
+
+/// Các lệnh của app khác cho menu mà app tự vẽ.
+#[tauri::command]
+pub async fn menu_load(
+    sessions: State<'_, Sessions>,
+    shell: State<'_, Arc<ShellHost>>,
+    session: u32,
+    ids: Vec<u32>,
+) -> Result<LoadedMenu, SfeError> {
+    let paths = sessions.menu_paths(session, &ids)?;
+    let shell = shell.inner().clone();
+    blocking(move || shell.load(&paths)).await
+}
+
+/// Chạy một lệnh của menu đã nạp. File là file lúc nạp; `ids` chỉ để biết mục nào cần xem lại.
+#[tauri::command]
+pub async fn menu_run(
+    sessions: State<'_, Sessions>,
+    shell: State<'_, Arc<ShellHost>>,
+    session: u32,
+    ids: Vec<u32>,
+    token: u32,
+    item: u32,
+) -> Result<MenuOutcome, SfeError> {
+    let source = sessions.get(session)?;
+    let shell = shell.inner().clone();
+    blocking(move || {
+        let outcome = shell.invoke(token, item)?;
+        if let (MenuOutcome::Invoked, Source::Found(search)) = (&outcome, &source) {
+            ids.iter().for_each(|&id| search.space().refresh(id));
+        }
+        Ok(outcome)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn menu_release(shell: State<'_, Arc<ShellHost>>, token: u32) -> Result<(), SfeError> {
+    let shell = shell.inner().clone();
+    blocking(move || shell.release(token)).await
+}
+
+#[tauri::command]
+pub async fn file_properties(
+    sessions: State<'_, Sessions>,
+    shell: State<'_, Arc<ShellHost>>,
+    session: u32,
+    ids: Vec<u32>,
+) -> Result<(), SfeError> {
+    let paths = sessions.menu_paths(session, &ids)?;
+    let shell = shell.inner().clone();
+    blocking(move || shell.properties(&paths)).await
 }
 
 /// Lời gọi có thể đứng chờ lâu thì chạy trên luồng riêng, không chiếm luồng phục vụ giao diện.
