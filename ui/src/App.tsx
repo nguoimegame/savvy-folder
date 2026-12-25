@@ -58,6 +58,8 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
   current.current = listing.session;
   const scroller = useRef<HTMLDivElement>(null);
   const restore = useRef<Restore>(undefined);
+  /** Lần mở và vị trí cuộn của Danh sách lúc sang Bản đồ. */
+  const left = useRef<{ session?: number; top: number }>({ top: 0 });
 
   /** Rời thư mục đang xem: ô lọc chỉ có nghĩa cho thư mục đó. */
   const leave = () => {
@@ -66,13 +68,11 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     setMapFilter("");
     setSpaceRow(undefined);
   };
-  const reload = () => {
-    setProblem("");
-    if (mode === "map") return setMapReload((n) => n + 1);
+  /** Đọc lại thư mục đang xem mà vẫn giữ mục đang chọn và vị trí cuộn `top`. */
+  const reread = (top: number) => {
     const session = listing.session;
     const again = () => listing.reload();
     if (session === undefined) return again();
-    const top = scroller.current?.scrollTop ?? 0;
     const kept = (names: string[]) => {
       if (current.current !== session) return;
       restore.current = { path, session, top, names };
@@ -80,6 +80,11 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     };
     if (!selected.size) return kept([]);
     void ipc.namesOf(session, [...selected]).then(kept, () => kept([]));
+  };
+  const reload = () => {
+    setProblem("");
+    if (mode === "map") return setMapReload((n) => n + 1);
+    reread(scroller.current?.scrollTop ?? 0);
   };
   const go = (next: string) => {
     if (samePath(next, path)) return reload();
@@ -94,10 +99,12 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     history.push(parent);
   };
   const back = () => {
+    if (!history.canBack) return;
     leave();
     history.back();
   };
   const forward = () => {
+    if (!history.canForward) return;
     leave();
     history.forward();
   };
@@ -108,17 +115,25 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     setMode(next);
     setProblem("");
     setSpaceRow(undefined);
-    setSelected(new Set());
-    restore.current = undefined;
-    // Menu của Windows trên Bản đồ có thể đã xóa, đổi tên file.
-    if (next === "list") listing.reload();
+    const session = listing.session;
+    // Bảng bị gỡ khi sang Bản đồ, nên phải nhớ vị trí cuộn từ trước.
+    if (next === "map") return void (left.current = { session, top: scroller.current?.scrollTop ?? 0 });
+    // Menu của Windows trên Bản đồ có thể đã xóa, đổi tên file, nên về là đọc lại.
+    const pending = restore.current;
+    if (pending?.path === path) {
+      // Lần đọc lại trước chưa kịp trả chỗ cũ: để lần này trả.
+      pending.session = session;
+      listing.reload();
+    } else if (session === left.current.session) reread(left.current.top);
+    else listing.reload();
   };
 
   // Đọc lại sau một lệnh trong menu không được làm người dùng mất chỗ đang đứng.
   useEffect(() => {
     const kept = restore.current;
     const session = listing.session;
-    if (!kept || !listing.done || session === undefined || session === kept.session) return;
+    // Ở Bản đồ không có bảng để trả vị trí cuộn; `show` lo việc đó lúc về.
+    if (mode !== "list" || !kept || !listing.done || session === undefined || session === kept.session) return;
     restore.current = undefined;
     if (kept.path !== path) return;
     if (scroller.current && kept.top !== undefined) scroller.current.scrollTop = kept.top;
@@ -260,8 +275,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
         ) : (
           <FileTable listing={listing} scroller={scroller} selected={selected} onSelect={setSelected} onOpen={open} onContextMenu={contextMenu} onDragOut={dragOut} sort={view} onSort={sortBy} reveal={reveal} />
         )}
-        {/* Câu trả lời muộn của Danh sách vẫn có thể chọn dòng khi đã sang Bản đồ. */}
-        <Details ipc={ipc} theme={theme} one={mode === "list" ? viewed : undefined} count={mode === "list" ? selected.size : 0} space={spaceRow} />
+        <Details ipc={ipc} theme={theme} one={viewed} count={selected.size} space={spaceRow} map={mode === "map"} />
       </main>
       <SettingsPanel ipc={ipc} open={settingsOpen} currentFolder={path} onClose={() => setSettingsOpen(false)} onTheme={setTheme} />
       <footer>

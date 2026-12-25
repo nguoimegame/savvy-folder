@@ -248,5 +248,73 @@ it("menu của Danh sách trả lời muộn không đưa dòng đã chọn vào
   await act(async () => answer("invoked" as never));
   await settle();
   expect(screen.queryByRole("heading", { name: "f1" })).toBeNull();
-  expect(screen.getByRole("complementary", { name: "Chi tiết" }).textContent).toBe("Chọn một file để xem");
+  expect(screen.getByRole("complementary", { name: "Chi tiết" }).textContent).toBe("Chọn một ô để xem chi tiết");
+});
+
+const rowOf = (name: string) => screen.getByRole("row", { name: new RegExp(`^${name}`) });
+const scroller = () => document.querySelector(".scroller")!;
+const selectAndScroll = async (s: ReturnType<typeof setup>) => {
+  s.ipc.findIds = async (_session, names) => (names.includes("f2") ? [2] : []);
+  await screen.findByText("f2");
+  fireEvent.click(rowOf("f2"));
+  scroller().scrollTop = 500;
+};
+
+it("qua Bản đồ rồi về vẫn giữ mục đang chọn và vị trí cuộn; đã đổi thư mục thì không", async () => {
+  const s = setup();
+  await selectAndScroll(s);
+  await toMap();
+  await toList();
+  await waitFor(() => expect(rowOf("f2").getAttribute("aria-selected")).toBe("true"));
+  expect(scroller().scrollTop).toBe(500);
+  screen.getByRole("heading", { name: "f2" });
+
+  await toMap();
+  fireEvent.click(button("Lên thư mục cha"));
+  await settle();
+  await toList();
+  await screen.findByText("f2");
+  expect(rowOf("f2").getAttribute("aria-selected")).toBe("false");
+  expect(scroller().scrollTop).toBe(0);
+});
+
+it("sang Bản đồ khi Danh sách chưa đọc lại xong cũng không mất chỗ", async () => {
+  const s = setup();
+  await selectAndScroll(s);
+  const openDir = s.ipc.openDir;
+  let held: (() => void)[] | undefined;
+  s.ipc.openDir = (path, view, onEvent) => openDir(path, view, (e) => (held ? void held.push(() => onEvent(e)) : onEvent(e)));
+  await toMap();
+  held = [];
+  await toList();
+  await toMap();
+  const release: (() => void)[] = held;
+  held = undefined;
+  await act(async () => release.forEach((send) => send()));
+  await settle();
+  await toList();
+  await waitFor(() => expect(rowOf("f2").getAttribute("aria-selected")).toBe("true"));
+  expect(scroller().scrollTop).toBe(500);
+});
+
+it("Alt+Trái, Alt+Phải khi không còn lịch sử thì không bỏ chọn, không xóa bộ lọc", async () => {
+  setup();
+  await screen.findByText("f1");
+  await toMap();
+  await click(150);
+  await settle();
+  fireEvent.change(filterBox(), { target: { value: "*.mp4" } });
+  await press("ArrowLeft", { altKey: true });
+  await press("ArrowRight", { altKey: true });
+  screen.getByRole("heading", { name: "a.mp4" });
+  expect(filterBox().value).toBe("*.mp4");
+});
+
+it("Bản đồ chưa chọn ô nào thì khung chi tiết mời chọn ô", async () => {
+  setup();
+  await screen.findByText("f1");
+  const pane = () => screen.getByRole("complementary", { name: "Chi tiết" }).textContent;
+  expect(pane()).toBe("Chọn một file để xem");
+  await toMap();
+  expect(pane()).toBe("Chọn một ô để xem chi tiết");
 });
