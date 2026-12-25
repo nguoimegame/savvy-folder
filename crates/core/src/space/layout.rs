@@ -545,7 +545,7 @@ mod tests {
         let mut tree = Tree::new(&wide("x"));
         let dir = tree.add(ROOT, &wide("d"), DIR, 0, 0);
         tree.add(dir, &wide("f"), 0, 100, 0);
-        tree.mark(dir, UNREADABLE);
+        tree.mark(dir, UNREADABLE, true);
         let (_, tiles) = map(&tree, &request(400.0, 400.0), &Filter::default(), None).unwrap();
         assert!(tiles[0].unreadable && !tiles[1].unreadable, "{tiles:?}");
     }
@@ -553,7 +553,7 @@ mod tests {
     /// Thêm một thư mục đọc không được, không có gì bên trong.
     fn denied(tree: &mut Tree, parent: u32, name: &str) -> u32 {
         let id = tree.add(parent, &wide(name), DIR, 0, 0);
-        tree.mark(id, UNREADABLE);
+        tree.mark(id, UNREADABLE, true);
         id
     }
 

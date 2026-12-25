@@ -1,6 +1,7 @@
 //! Cây dung lượng: mọi nút nằm chung một mảng, tên UTF-16 nằm chung một bộ đệm,
 //! để một triệu file tốn dưới khoảng 120 MB.
 
+use std::collections::HashSet;
 use std::ffi::OsString;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
@@ -17,6 +18,8 @@ pub(super) const NONE: u32 = u32::MAX;
 pub(super) const DIR: u8 = 1;
 /// Thư mục đọc không được, hoặc đọc dở.
 pub(super) const UNREADABLE: u8 = 2;
+/// Đã gỡ khỏi cây. Nút vẫn nằm trong mảng để `id` không bị dùng lại, nhưng không tra ra nữa.
+const REMOVED: u8 = 4;
 
 /// Một thư mục hoặc file. `id` là vị trí trong mảng: không đổi, và con luôn lớn hơn cha,
 /// nên duyệt từ cuối mảng là đi từ con lên cha.
@@ -50,12 +53,13 @@ pub struct SpaceRow {
 pub(super) struct Tree {
     nodes: Vec<Node>,
     names: Vec<u16>,
+    removed: usize,
 }
 
 impl Tree {
     /// Cây chỉ có thư mục gốc.
     pub(super) fn new(root_name: &[u16]) -> Self {
-        let mut tree = Self { nodes: Vec::new(), names: Vec::new() };
+        let mut tree = Self { nodes: Vec::new(), names: Vec::new(), removed: 0 };
         tree.push(NONE, root_name, DIR, 0);
         tree
     }
@@ -95,21 +99,117 @@ impl Tree {
         id
     }
 
-    pub(super) fn mark(&mut self, id: u32, flags: u8) {
-        self.nodes[id as usize].flags |= flags;
+    /// Chừa chỗ cho chừng này nút và ký tự tên. Chỉ xin dư một ít, vì sau khi quét xong bộ nhớ
+    /// đã được thu gọn, và để `Vec` tự xin thì nó xin gấp đôi.
+    pub(super) fn reserve(&mut self, nodes: usize, units: usize) {
+        fn grow<T>(vec: &mut Vec<T>, more: usize) {
+            if vec.capacity() - vec.len() < more {
+                vec.reserve_exact(more + vec.len() / 16 + 256);
+            }
+        }
+        grow(&mut self.nodes, nodes);
+        grow(&mut self.names, units);
+    }
+
+    /// Đổi cỡ một file, sửa luôn tổng của mọi cấp trên.
+    pub(super) fn resize(&mut self, id: u32, size: u64) {
+        let old = self.nodes[id as usize].size;
+        let mut at = id;
+        while at != NONE {
+            let node = &mut self.nodes[at as usize];
+            node.size = node.size - old + size;
+            at = node.parent;
+        }
+    }
+
+    /// Gỡ các con này của `parent` cùng mọi thứ bên dưới, trừ chúng khỏi mọi cấp trên.
+    /// Trả về số thư mục không đọc được trong phần bị gỡ.
+    pub(super) fn remove(&mut self, parent: u32, gone: &HashSet<u32>) -> u32 {
+        if gone.is_empty() {
+            return 0;
+        }
+        let kept: Vec<u32> = self.children(parent).filter(|id| !gone.contains(id)).collect();
+        let mut next = NONE;
+        for &id in kept.iter().rev() {
+            self.nodes[id as usize].next_sibling = next;
+            next = id;
+        }
+        self.nodes[parent as usize].first_child = next;
+
+        let (size, files) = gone.iter().fold((0, 0), |(size, files), &id| {
+            let node = &self.nodes[id as usize];
+            (size + node.size, files + node.files)
+        });
+        let mut at = parent;
+        while at != NONE {
+            let node = &mut self.nodes[at as usize];
+            node.size -= size;
+            node.files -= files;
+            at = node.parent;
+        }
+        self.discard(gone.iter().copied().collect())
+    }
+
+    /// Gỡ cả cây, kể cả gốc.
+    pub(super) fn clear(&mut self) {
+        self.discard(vec![ROOT]);
+        let root = &mut self.nodes[ROOT as usize];
+        (root.size, root.files) = (0, 0);
+    }
+
+    /// Đánh dấu các nút này và mọi nút bên dưới là đã gỡ; trả về số thư mục không đọc được.
+    fn discard(&mut self, mut stack: Vec<u32>) -> u32 {
+        let mut unreadable = 0;
+        while let Some(id) = stack.pop() {
+            stack.extend(self.children(id));
+            let node = &mut self.nodes[id as usize];
+            unreadable += u32::from(node.flags & UNREADABLE != 0);
+            node.flags |= REMOVED;
+            self.removed += 1;
+        }
+        unreadable
+    }
+
+    /// Số nút đã gỡ mà còn chiếm bộ nhớ.
+    pub(super) fn removed(&self) -> usize {
+        self.removed
+    }
+
+    /// Nút này, hoặc cấp trên gần nhất còn trong cây nếu nó đã bị gỡ.
+    pub(super) fn living(&self, id: u32) -> Option<u32> {
+        let mut at = id;
+        while self.nodes.get(at as usize)?.flags & REMOVED != 0 {
+            at = self.nodes[at as usize].parent;
+        }
+        Some(at)
+    }
+
+    /// Tổng dung lượng và số file của cả cây.
+    pub(super) fn totals(&self) -> (u64, u32) {
+        let root = &self.nodes[ROOT as usize];
+        (root.size, root.files)
+    }
+
+    /// Bật hoặc tắt cờ; trả về `true` nếu cờ thật sự đổi.
+    pub(super) fn mark(&mut self, id: u32, flag: u8, on: bool) -> bool {
+        let flags = &mut self.nodes[id as usize].flags;
+        let old = *flags;
+        *flags = if on { old | flag } else { old & !flag };
+        *flags != old
     }
 
     pub(super) fn set_modified(&mut self, id: u32, modified_ms: i64) {
         self.nodes[id as usize].modified_ms = modified_ms;
     }
 
-    /// Số nút, kể cả gốc; mọi `id` đều nhỏ hơn số này.
+    /// Số nút, kể cả gốc và nút đã gỡ; mọi `id` đều nhỏ hơn số này.
     pub(super) fn len(&self) -> usize {
         self.nodes.len()
     }
 
+    /// `None` nếu không có nút này, hoặc nó đã bị gỡ.
     pub(super) fn node(&self, id: u32) -> Option<&Node> {
-        self.nodes.get(id as usize)
+        self.nodes.get(id as usize).filter(|n| n.flags & REMOVED == 0)
     }
 
     /// Tên của một nút có thật.
@@ -195,5 +295,48 @@ mod tests {
     #[test]
     fn nodes_stay_small() {
         assert!(size_of::<Node>() <= 40, "{}", size_of::<Node>());
+    }
+
+    fn wide(name: &str) -> Vec<u16> {
+        name.encode_utf16().collect()
+    }
+
+    #[test]
+    fn removing_subtracts_from_every_level_and_retires_ids() {
+        let mut tree = Tree::new(&wide("r"));
+        let a = tree.add(ROOT, &wide("a"), DIR, 0, 0);
+        let first = tree.add(a, &wide("1"), 0, 1, 0);
+        let b = tree.add(a, &wide("b"), DIR | UNREADABLE, 0, 0);
+        let inner = tree.add(b, &wide("2"), 0, 10, 0);
+        let last = tree.add(a, &wide("3"), 0, 100, 0);
+        assert_eq!(tree.totals(), (111, 3));
+
+        assert_eq!(tree.remove(a, &HashSet::from([b, last])), 1);
+        assert_eq!(tree.totals(), (1, 1));
+        assert_eq!(tree.children(a).collect::<Vec<_>>(), [first]);
+        assert_eq!(tree.removed(), 3);
+        for id in [b, inner, last] {
+            assert!(tree.row(id).is_none() && tree.path(Path::new("C:"), id).is_none());
+            assert_eq!(tree.living(id), Some(a));
+        }
+        assert_eq!(tree.add(a, &wide("b"), 0, 5, 0), last + 1);
+
+        tree.resize(first, 50);
+        assert_eq!(tree.totals(), (55, 2));
+        tree.clear();
+        assert!(tree.node(ROOT).is_none() && tree.node(first).is_none());
+        assert_eq!((tree.totals(), tree.living(first)), ((0, 0), None));
+    }
+
+    #[test]
+    fn growing_after_a_scan_does_not_double_the_memory() {
+        let mut tree = Tree::new(&wide("r"));
+        for _ in 0..10_000 {
+            tree.add(ROOT, &wide("a"), 0, 1, 0);
+        }
+        tree.shrink();
+        tree.reserve(1, 1);
+        tree.add(ROOT, &wide("a"), 0, 1, 0);
+        assert!(tree.spare() < 3_000, "{}", tree.spare());
     }
 }

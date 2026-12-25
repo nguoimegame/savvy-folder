@@ -1,9 +1,10 @@
-//! Bản đồ dung lượng: bộ lọc, cây dung lượng, quét và chia ô.
+//! Bản đồ dung lượng: bộ lọc, cây dung lượng, quét, chia ô và theo dõi thay đổi.
 
 pub mod filter;
 mod layout;
 mod scan;
 mod tree;
+mod watch;
 
 pub use filter::Filter;
 pub use layout::{Tile, TileKind, TileMap, TileRequest};

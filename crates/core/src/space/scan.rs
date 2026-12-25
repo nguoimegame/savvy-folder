@@ -6,12 +6,14 @@ use std::os::windows::ffi::OsStrExt;
 use std::os::windows::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering as Atomic};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
 use super::tree::{DIR, ROOT, SpaceRow, Tree, UNREADABLE};
+use super::watch::Event;
 use crate::error::{ErrorCode, SfeError};
 use crate::listing::{is_cloud_only, normalize};
 use crate::path::{exact, plain};
@@ -31,7 +33,7 @@ pub enum SpaceEvent {
     Failed { error: SfeError },
 }
 
-enum Phase {
+pub(super) enum Phase {
     Scanning,
     Done,
     Stopped,
@@ -42,21 +44,35 @@ pub(super) struct State {
     pub(super) tree: Tree,
     /// Tăng mỗi khi cây đổi.
     pub(super) version: u64,
-    unreadable: u32,
-    phase: Phase,
+    pub(super) unreadable: u32,
+    pub(super) phase: Phase,
+    /// Đã phát `Stale`.
+    pub(super) stale: bool,
     finished_ms: Option<i64>,
     /// Lúc phát `Progress` gần nhất.
     progressed: Option<Instant>,
 }
 
 impl State {
-    fn totals(&self) -> (u64, u64, u64) {
-        let root = self.tree.node(ROOT).expect("cây luôn có gốc");
-        (self.version, u64::from(root.files), root.size)
+    /// Phiên bản, số file, số byte.
+    pub(super) fn totals(&self) -> (u64, u64, u64) {
+        let (bytes, files) = self.tree.totals();
+        (self.version, u64::from(files), bytes)
+    }
+
+    /// Ghi nhận thư mục này đọc được hay không; trả về `true` nếu có thay đổi.
+    pub(super) fn set_unreadable(&mut self, id: u32, on: bool) -> bool {
+        let changed = self.tree.mark(id, UNREADABLE, on);
+        match (changed, on) {
+            (true, true) => self.unreadable += 1,
+            (true, false) => self.unreadable -= 1,
+            _ => {}
+        }
+        changed
     }
 
     /// Trạng thái hiện tại dưới dạng một sự kiện.
-    fn event(&self) -> SpaceEvent {
+    pub(super) fn event(&self) -> SpaceEvent {
         let (version, files, bytes) = self.totals();
         match &self.phase {
             Phase::Scanning => SpaceEvent::Progress { version, files, bytes },
@@ -73,16 +89,24 @@ struct Queue {
     /// Số luồng đang đọc; còn luồng đọc thì còn có thể có thư mục mới.
     busy: usize,
     closed: bool,
+    /// Chưa bắt đầu theo dõi xong; luồng quét phải chờ, để không lọt thay đổi nào.
+    held: bool,
+}
+
+#[derive(Default)]
+struct Threads {
+    scan: Vec<JoinHandle<()>>,
+    watch: Option<JoinHandle<()>>,
 }
 
 type Listener = Box<dyn Fn(SpaceEvent) + Send + Sync>;
 
 /// Một mục vừa đọc, chưa vào cây.
-struct Found {
-    name: Vec<u16>,
-    dir: bool,
-    size: u64,
-    modified_ms: i64,
+pub(super) struct Found {
+    pub(super) name: Vec<u16>,
+    pub(super) dir: bool,
+    pub(super) size: u64,
+    pub(super) modified_ms: i64,
 }
 
 impl Found {
@@ -99,16 +123,36 @@ impl Found {
             name: entry.file_name().encode_wide().collect(),
             dir: attributes & ATTR_DIRECTORY != 0,
             // File chỉ có trên đám mây không chiếm chỗ trên ổ.
-            size: if is_cloud_only(attributes) { 0 } else { meta.file_size() },
+            size: if attributes & ATTR_DIRECTORY != 0 || is_cloud_only(attributes) { 0 } else { meta.file_size() },
             modified_ms: unix_ms(meta.last_write_time()),
         })
     }
 }
 
-/// Cây dung lượng của một thư mục.
+/// Các mục trong một thư mục, kèm lỗi nếu đọc không được hoặc đọc dở. `None` nếu `cancelled`
+/// bật giữa chừng.
+pub(super) fn list(dir: &Path, cancelled: &AtomicBool) -> Option<(Vec<Found>, Option<std::io::Error>)> {
+    let mut found = Vec::new();
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) => return Some((found, Some(e))),
+    };
+    for entry in entries {
+        if cancelled.load(Atomic::Relaxed) {
+            return None;
+        }
+        match entry {
+            Ok(entry) => found.extend(Found::read(&entry)),
+            Err(e) => return Some((found, Some(e))),
+        }
+    }
+    Some((found, None))
+}
+
+/// Cây dung lượng của một thư mục, tự cập nhật khi file thay đổi.
 ///
-/// Người nghe được gọi từ luồng quét, lần lượt từng sự kiện; trong đó không được gọi
-/// `stop` hay `subscribe`.
+/// Người nghe được gọi từ luồng nền, lần lượt từng sự kiện; trong đó không được gọi `stop`,
+/// `subscribe`, `suspend` hay `resume`.
 pub struct Space {
     /// Đường dẫn gốc, không có `\\?\`.
     pub(super) root: PathBuf,
@@ -118,9 +162,19 @@ pub struct Space {
     queue: Mutex<Queue>,
     ready: Condvar,
     cancelled: AtomicBool,
+    /// Để `resume` giao bản sao cho luồng theo dõi.
+    me: Weak<Space>,
+    /// Khóa này được lấy trước mọi khóa khác; luồng quét và luồng theo dõi không lấy nó.
+    threads: Mutex<Threads>,
+    /// Bảo luồng theo dõi thoát.
+    pub(super) halt: AtomicBool,
+    /// Đánh thức luồng theo dõi: lần quét kết thúc, phải thoát, hoặc có mục trong `requests`.
+    pub(super) signal: Event,
+    /// Các nút cần đọc lại theo yêu cầu của `refresh`.
+    pub(super) requests: Mutex<Vec<u32>>,
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
@@ -138,15 +192,18 @@ fn same_part(a: Component, b: Component) -> bool {
 }
 
 impl Space {
-    /// Mở và quét `root` ở luồng nền. Bỏ `Arc` không dừng lần quét, vì các luồng quét giữ
-    /// bản sao riêng: phải gọi `stop`.
+    /// Mở, theo dõi và quét `root` ở luồng nền. Bỏ `Arc` không dừng các luồng ấy, vì chúng giữ
+    /// bản sao riêng: phải gọi `suspend`.
     pub fn open(root: &Path, on_event: impl Fn(SpaceEvent) + Send + Sync + 'static) -> Arc<Space> {
-        let space = Arc::new(Space::new(root, Box::new(on_event)));
-        let threads = std::thread::available_parallelism().map_or(2, |n| n.get());
-        for _ in 0..(threads / 2).clamp(1, MAX_THREADS) {
+        let space = Arc::new_cyclic(|me| Space { me: me.clone(), ..Space::new(root, Box::new(on_event)) });
+        let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
+        let mut threads = lock(&space.threads);
+        space.start_watching(&mut threads);
+        for _ in 0..(cores / 2).clamp(1, MAX_THREADS) {
             let worker = space.clone();
-            std::thread::spawn(move || worker.work());
+            threads.scan.push(std::thread::spawn(move || worker.work()));
         }
+        drop(threads);
         space
     }
 
@@ -160,13 +217,19 @@ impl Space {
                 version: 0,
                 unreadable: 0,
                 phase: Phase::Scanning,
+                stale: false,
                 finished_ms: None,
                 progressed: None,
             }),
             listener: Mutex::new(on_event),
-            queue: Mutex::new(Queue { dirs: VecDeque::from([ROOT]), busy: 0, closed: false }),
+            queue: Mutex::new(Queue { dirs: VecDeque::from([ROOT]), busy: 0, closed: false, held: false }),
             ready: Condvar::new(),
             cancelled: AtomicBool::new(false),
+            me: Weak::new(),
+            threads: Mutex::default(),
+            halt: AtomicBool::new(false),
+            signal: Event::new(false),
+            requests: Mutex::default(),
             root,
         }
     }
@@ -177,7 +240,7 @@ impl Space {
 
     /// Gọi `make` khi đang giữ khóa người nghe, nên việc đổi trạng thái và phát sự kiện
     /// của nó không bị luồng khác chen vào giữa.
-    fn emit(&self, make: impl FnOnce(&mut State) -> Option<SpaceEvent>) {
+    pub(super) fn emit(&self, make: impl FnOnce(&mut State) -> Option<SpaceEvent>) {
         let listener = lock(&self.listener);
         let event = make(&mut self.lock());
         if let Some(event) = event {
@@ -185,12 +248,31 @@ impl Space {
         }
     }
 
-    /// Thay người nghe cũ, và báo ngay cho người nghe mới trạng thái hiện tại.
+    /// Kết thúc lần quét và phát trạng thái mới; không làm gì nếu nó đã kết thúc.
+    fn end(&self, change: impl FnOnce(&mut State)) {
+        self.emit(|state| {
+            if !matches!(state.phase, Phase::Scanning) {
+                return None;
+            }
+            change(state);
+            Some(state.event())
+        });
+        self.signal.set();
+    }
+
+    /// Thay người nghe cũ, và báo ngay cho người nghe mới trạng thái hiện tại, gồm cả `Stale`
+    /// nếu cây đã cũ.
     pub fn subscribe(&self, on_event: impl Fn(SpaceEvent) + Send + Sync + 'static) {
         let mut listener = lock(&self.listener);
         *listener = Box::new(on_event);
-        let event = self.lock().event();
+        let (event, stale) = {
+            let state = self.lock();
+            (state.event(), state.stale && matches!(state.phase, Phase::Done))
+        };
         listener(event);
+        if stale {
+            listener(SpaceEvent::Stale);
+        }
     }
 
     /// Nút ứng với đường dẫn này, nếu nằm trong phần đã quét.
@@ -235,14 +317,57 @@ impl Space {
     /// Dừng quét, giữ phần đã có. Không làm gì nếu lần quét đã kết thúc.
     pub fn stop(&self) {
         self.close();
-        self.emit(|state| {
-            if !matches!(state.phase, Phase::Scanning) {
-                return None;
-            }
+        self.end(|state| {
             state.phase = Phase::Stopped;
             state.tree.shrink();
-            Some(state.event())
         });
+    }
+
+    /// Dừng quét và ngừng theo dõi, chờ các luồng kết thúc. Khi hàm này trả về thì không còn
+    /// sự kiện nào nữa. Đang quét dở thì coi như `stop`.
+    pub fn suspend(&self) {
+        let mut threads = lock(&self.threads);
+        self.halt.store(true, Atomic::Relaxed);
+        self.signal.set();
+        self.stop();
+        let watch = threads.watch.take();
+        for thread in threads.scan.drain(..).chain(watch) {
+            // Luồng hỏng thì cũng đã kết thúc.
+            let _ = thread.join();
+        }
+    }
+
+    /// Theo dõi lại cây đã quét xong, sau `suspend`. Thay đổi xảy ra sau khi hàm này trả về
+    /// chắc chắn được thấy; thay đổi trong lúc ngừng thì không. Không làm gì nếu cây chưa quét
+    /// xong hoặc đang được theo dõi.
+    pub fn resume(&self) {
+        let mut threads = lock(&self.threads);
+        if !self.is_complete() || threads.watch.as_ref().is_some_and(|t| !t.is_finished()) {
+            return;
+        }
+        self.start_watching(&mut threads);
+        let mut queue = lock(&self.queue);
+        while queue.held {
+            queue = self.wait(queue);
+        }
+    }
+
+    /// Chạy luồng theo dõi. Người gọi giữ khóa `threads`, và luồng trước đó đã kết thúc.
+    fn start_watching(&self, threads: &mut Threads) {
+        let Some(space) = self.me.upgrade() else { return };
+        self.halt.store(false, Atomic::Relaxed);
+        lock(&self.queue).held = true;
+        threads.watch = Some(std::thread::spawn(move || space.watch()));
+    }
+
+    /// Đã bắt đầu theo dõi, hoặc biết là không theo dõi được: cho luồng quét chạy.
+    pub(super) fn release(&self) {
+        lock(&self.queue).held = false;
+        self.ready.notify_all();
+    }
+
+    fn wait<'a>(&self, queue: MutexGuard<'a, Queue>) -> MutexGuard<'a, Queue> {
+        self.ready.wait(queue).unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// Bỏ các thư mục còn chờ và cho mọi luồng quét thoát.
@@ -283,6 +408,10 @@ impl Space {
             if queue.closed {
                 return None;
             }
+            if queue.held {
+                queue = self.wait(queue);
+                continue;
+            }
             if let Some(id) = queue.dirs.pop_front() {
                 queue.busy += 1;
                 return Some(id);
@@ -290,31 +419,21 @@ impl Space {
             if queue.busy == 0 {
                 return None;
             }
-            queue = self.ready.wait(queue).unwrap_or_else(|poisoned| poisoned.into_inner());
+            queue = self.wait(queue);
         }
     }
 
     fn finish(&self) {
-        self.emit(|state| {
-            if !matches!(state.phase, Phase::Scanning) {
-                return None;
-            }
+        self.end(|state| {
             state.phase = Phase::Done;
             state.finished_ms = SystemTime::now().duration_since(UNIX_EPOCH).ok().map(|d| d.as_millis() as i64);
             state.tree.shrink();
-            Some(state.event())
         });
     }
 
     fn fail(&self, error: SfeError) {
         self.close();
-        self.emit(|state| {
-            if !matches!(state.phase, Phase::Scanning) {
-                return None;
-            }
-            state.phase = Phase::Failed(error);
-            Some(state.event())
-        });
+        self.end(|state| state.phase = Phase::Failed(error));
     }
 
     /// Đọc một thư mục vào cây, trả về các thư mục con. Không giữ khóa cây khi đọc ổ đĩa.
@@ -324,25 +443,7 @@ impl Space {
             self.fail(SfeError::new(ErrorCode::Invalid, "Đường dẫn phải đầy đủ, ví dụ C:\\Users."));
             return Vec::new();
         }
-        let mut found = Vec::new();
-        let mut error = None;
-        match std::fs::read_dir(&dir) {
-            Ok(entries) => {
-                for entry in entries {
-                    if self.cancelled.load(Atomic::Relaxed) {
-                        return Vec::new();
-                    }
-                    match entry {
-                        Ok(entry) => found.extend(Found::read(&entry)),
-                        Err(e) => {
-                            error = Some(e);
-                            break;
-                        }
-                    }
-                }
-            }
-            Err(e) => error = Some(e),
-        }
+        let Some((found, error)) = list(&dir, &self.cancelled) else { return Vec::new() };
         // Gốc lỗi thì cả lần quét lỗi; thư mục con lỗi thì đánh dấu rồi quét tiếp.
         if id == ROOT {
             if let Some(e) = &error {
@@ -364,15 +465,13 @@ impl Space {
             }
             for item in found {
                 let flags = if item.dir { DIR } else { 0 };
-                let size = if item.dir { 0 } else { item.size };
-                let child = state.tree.add(id, &item.name, flags, size, item.modified_ms);
+                let child = state.tree.add(id, &item.name, flags, item.size, item.modified_ms);
                 if item.dir {
                     subdirs.push(child);
                 }
             }
             if error.is_some() {
-                state.tree.mark(id, UNREADABLE);
-                state.unreadable += 1;
+                state.set_unreadable(id, true);
             }
             state.version += 1;
             let due = state.progressed.is_none_or(|at| at.elapsed() >= PROGRESS_EVERY);
@@ -441,5 +540,68 @@ mod tests {
         });
         let event = rx.try_recv().unwrap();
         assert!(matches!(event, SpaceEvent::Progress { version: 0, files: 0, bytes: 0 }), "{event:?}");
+    }
+
+    /// Cây được theo dõi nhưng không có luồng quét: test tự gọi `finish`.
+    fn watched(root: &Path) -> (Arc<Space>, mpsc::Receiver<SpaceEvent>) {
+        let (tx, rx) = mpsc::channel();
+        let on_event: Listener = Box::new(move |e| {
+            let _ = tx.send(e);
+        });
+        let space = Arc::new_cyclic(|me| Space { me: me.clone(), ..Space::new(root, on_event) });
+        space.start_watching(&mut lock(&space.threads));
+        let mut queue = lock(&space.queue);
+        while queue.held {
+            queue = space.wait(queue);
+        }
+        drop(queue);
+        (space, rx)
+    }
+
+    const WAIT: Duration = Duration::from_secs(5);
+
+    #[test]
+    fn too_many_changed_folders_make_the_map_stale() {
+        let d = tempfile::tempdir().unwrap();
+        for i in 0..2_300 {
+            std::fs::create_dir(d.path().join(format!("{i}"))).unwrap();
+        }
+        let (space, rx) = watched(d.path());
+        for i in 0..2_300 {
+            std::fs::write(d.path().join(format!(r"{i}\f")), b"x").unwrap();
+        }
+        assert!(rx.recv_timeout(Duration::from_millis(700)).is_err(), "chưa quét xong thì chưa báo gì");
+        space.finish();
+        assert!(matches!(rx.recv_timeout(WAIT).unwrap(), SpaceEvent::Done { .. }));
+        assert!(matches!(rx.recv_timeout(WAIT).unwrap(), SpaceEvent::Stale));
+
+        // Người nghe mới cũng được biết là đã cũ.
+        let (tx, rx) = mpsc::channel();
+        space.subscribe(move |e| {
+            let _ = tx.send(e);
+        });
+        assert!(matches!(rx.try_recv().unwrap(), SpaceEvent::Done { .. }));
+        assert!(matches!(rx.try_recv().unwrap(), SpaceEvent::Stale));
+
+        // Không còn nghe, nhưng vẫn đọc lại khi được yêu cầu.
+        space.refresh(ROOT);
+        let event = rx.recv_timeout(WAIT).unwrap();
+        assert!(matches!(event, SpaceEvent::Changed { files: 2_300, .. }), "{event:?}");
+        space.suspend();
+    }
+
+    #[test]
+    fn a_root_that_cannot_be_watched_is_stale_after_the_scan() {
+        let d = tempfile::tempdir().unwrap();
+        let file = d.path().join("f");
+        std::fs::write(&file, b"x").unwrap();
+        // `ReadDirectoryChangesW` từ chối một file, giống như ổ không hỗ trợ theo dõi.
+        let (space, rx) = watched(&file);
+        assert!(rx.recv_timeout(Duration::from_millis(300)).is_err());
+        space.finish();
+        assert!(matches!(rx.recv_timeout(WAIT).unwrap(), SpaceEvent::Done { .. }));
+        assert!(matches!(rx.recv_timeout(WAIT).unwrap(), SpaceEvent::Stale));
+        space.suspend();
+        assert_eq!(Arc::strong_count(&space), 1);
     }
 }
