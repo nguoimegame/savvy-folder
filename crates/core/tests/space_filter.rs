@@ -1,5 +1,7 @@
 use sfe_core::error::ErrorCode;
 use sfe_core::space::Filter;
+use sfe_core::text::fold;
+use unicode_normalization::UnicodeNormalization;
 
 const NOW: i64 = 1_800_000_000_000;
 const DAY: i64 = 86_400_000;
@@ -70,12 +72,76 @@ fn combine_include_and_exclude_and_globs() {
 }
 
 #[test]
+fn matches_folds_identically_to_text_fold_for_nfc_and_nfd_vietnamese() {
+    let cases = [
+        ("Hợp đồng thuê.docx", true),
+        ("Ảnh kỷ yếu 2026.JPG", true),
+        ("Đặng Đức Đạt - Báo cáo quý 4.xlsx", true),
+        ("Ước mơ của Ếch Ộp (bản cũ).txt", true),
+        ("Nguyễn Thị Ánh Tuyết - Ặ Ệ Ộ Ợ Ự Ỹ.pdf", true),
+        ("Đồ ăn & thức uống.md", true),
+        ("Đen đan.txt", false),
+        ("ASCII_Only-123.PNG", false),
+    ];
+
+    for (nfc, differs_in_nfd) in cases {
+        let nfd: String = nfc.nfd().collect();
+        assert_eq!(nfc != nfd, differs_in_nfd, "NFD check for {nfc}");
+
+        let expected = fold(nfc);
+        assert_eq!(expected, fold(&nfd), "text::fold mismatch for {nfc}");
+
+        let contains = Filter::parse(&expected, NOW).unwrap();
+        let exact_len = Filter::parse(&"?".repeat(expected.chars().count()), NOW).unwrap();
+        let longer = Filter::parse(&format!("{expected}x"), NOW).unwrap();
+        let glob_all = Filter::parse(&format!("{expected}*"), NOW).unwrap();
+
+        for form in [nfc, nfd.as_str()] {
+            assert!(contains.matches(form, 1, NOW), "contains failed for {form:?}");
+            assert!(exact_len.matches(form, 1, NOW), "exact_len failed for {form:?}");
+            assert!(glob_all.matches(form, 1, NOW), "glob_all failed for {form:?}");
+            assert!(!longer.matches(form, 1, NOW), "longer unexpectedly matched {form:?}");
+        }
+    }
+
+    let nfc_query = "*báo cáo*.xlsx";
+    let nfd_query: String = nfc_query.nfd().collect();
+    let nfc_name = "Đặng Đức Đạt - Báo cáo quý 4.xlsx";
+    let nfd_name: String = nfc_name.nfd().collect();
+
+    for query in [nfc_query, nfd_query.as_str()] {
+        let f = Filter::parse(query, NOW).unwrap();
+        assert!(f.matches(nfc_name, 1, NOW));
+        assert!(!f.matches("a.txt", 1, NOW));
+        assert!(f.matches(&nfd_name, 1, NOW));
+        assert!(!f.matches("", 1, NOW));
+    }
+}
+
+#[test]
 fn invalid_syntax_reports_vietnamese_message() {
     let err = Filter::parse(">5parsec", NOW).unwrap_err();
     assert_eq!(err.code, ErrorCode::Invalid);
     assert_eq!(err.message, "Không hiểu điều kiện \">5parsec\". Ví dụ: *.jpg;>1mb;<3months");
 
-    for bad in ["<", "||*.jpg", ">1,5mb", ">1.2.3mb", ">.mb", ">1.mb", "|>", "|>5parsec"] {
+    for bad in [
+        "<",
+        "||*.jpg",
+        ">1,5mb",
+        ">1.2.3mb",
+        ">.mb",
+        ">1.mb",
+        "|>",
+        "|>5parsec",
+        "*.jpg>1mb",
+        "bao cao >1mb",
+        "*.jpg|*.tmp",
+        "a<b",
+        "\"a\"",
+        "a:b",
+        "a/b",
+        "a\\b",
+    ] {
         assert_eq!(Filter::parse(bad, NOW).unwrap_err().code, ErrorCode::Invalid, "{bad}");
     }
 }

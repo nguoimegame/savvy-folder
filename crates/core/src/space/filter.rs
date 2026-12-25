@@ -1,5 +1,9 @@
 //! Bộ lọc theo tên, kích thước và tuổi cho Bản đồ dung lượng.
 
+use std::cell::RefCell;
+
+use unicode_normalization::char::{decompose_canonical, is_combining_mark};
+
 use crate::error::{ErrorCode, SfeError};
 use crate::text::fold;
 
@@ -17,6 +21,39 @@ const GB: u64 = 1_024 * MB;
 const TB: u64 = 1_024 * GB;
 const PB: u64 = 1_024 * TB;
 
+const INVALID_NAME_CHARS: [char; 7] = ['<', '>', '|', '"', ':', '/', '\\'];
+
+thread_local! {
+    static FOLD_BUF: RefCell<String> = const { RefCell::new(String::new()) };
+}
+
+/// Bỏ dấu và chữ hoa vào bộ đệm có sẵn; kết quả khớp tuyệt đối với `crate::text::fold`.
+fn fold_into(s: &str, buf: &mut String) {
+    buf.clear();
+    if s.is_ascii() {
+        buf.push_str(s);
+        buf.make_ascii_lowercase();
+        return;
+    }
+    for ch in s.chars() {
+        if ch.is_ascii() {
+            buf.push(ch.to_ascii_lowercase());
+        } else {
+            decompose_canonical(ch, |d| {
+                if is_combining_mark(d) {
+                    return;
+                }
+                let d = if d == 'đ' || d == 'Đ' { 'd' } else { d };
+                if d.is_ascii() {
+                    buf.push(d.to_ascii_lowercase());
+                } else {
+                    buf.extend(d.to_lowercase());
+                }
+            });
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum NamePattern {
     /// Khớp cả tên với `*` và `?` trên chuỗi đã bỏ dấu.
@@ -27,6 +64,9 @@ enum NamePattern {
 
 impl NamePattern {
     fn from_raw(raw: &str) -> Option<Self> {
+        if raw.contains(INVALID_NAME_CHARS) {
+            return None;
+        }
         let folded = fold(raw);
         if folded.is_empty() {
             return None;
@@ -150,11 +190,16 @@ impl Filter {
         if self.include_names.is_empty() && self.exclude_names.is_empty() {
             return true;
         }
-        let folded = fold(name);
-        if !self.include_names.is_empty() && !self.include_names.iter().any(|p| p.matches(&folded)) {
-            return false;
-        }
-        !self.exclude_names.iter().any(|p| p.matches(&folded))
+        FOLD_BUF.with_borrow_mut(|folded| {
+            fold_into(name, folded);
+            let folded = folded.as_str();
+            if !self.include_names.is_empty()
+                && !self.include_names.iter().any(|p| p.matches(folded))
+            {
+                return false;
+            }
+            !self.exclude_names.iter().any(|p| p.matches(folded))
+        })
     }
 
     fn push_comparison(
