@@ -9,7 +9,7 @@ use serde::Serialize;
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::extension::{ExtensionStore, Manifest};
 use sfe_core::listing::{ListEvent, Listing, Page, View};
-use sfe_core::path::is_ambiguous;
+use sfe_core::path::{MIXED_FOLDERS, is_ambiguous, same_folder};
 use sfe_core::places::Drive;
 use sfe_core::settings::{AiSettings, broken_copy, data_dir, load_settings, update_settings};
 use sfe_core::theme::{Issue, Theme, load_themes};
@@ -135,6 +135,9 @@ pub async fn show_context_menu(
     ids: Vec<u32>,
 ) -> Result<MenuOutcome, SfeError> {
     let paths = sessions.shell_paths(session, &ids)?;
+    if !same_folder(&paths) {
+        return Err(SfeError::new(ErrorCode::Unsupported, MIXED_FOLDERS));
+    }
     let shell = shell.inner().clone();
     blocking(move || shell.show(&paths, None)).await
 }

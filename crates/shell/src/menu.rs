@@ -7,6 +7,7 @@ use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 use sfe_core::error::{ErrorCode, SfeError};
+use sfe_core::path::{MIXED_FOLDERS, same_folder};
 use sfe_shell::{MenuItem, MenuOutcome, Reply, Request};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -160,8 +161,12 @@ fn parse(path: &Path) -> Result<Pidl, SfeError> {
     Ok(Pidl(pidl))
 }
 
-/// Các đường dẫn phải cùng một thư mục cha, như khi chọn nhiều mục trong một cửa sổ.
+/// Các đường dẫn phải cùng một thư mục cha: Windows nhận một thư mục và tên các mục con, nên mục
+/// của thư mục khác sẽ thành file trùng tên trong thư mục đầu.
 fn context_menu(hwnd: HWND, paths: &[PathBuf]) -> Result<IContextMenu, SfeError> {
+    if !same_folder(paths) {
+        return Err(SfeError::new(ErrorCode::Unsupported, MIXED_FOLDERS));
+    }
     let pidls = paths.iter().map(|p| parse(p)).collect::<Result<Vec<_>, _>>()?;
     let mut folder: Option<IShellFolder> = None;
     let mut children = Vec::new();

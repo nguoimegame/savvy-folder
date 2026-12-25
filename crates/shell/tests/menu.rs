@@ -2,6 +2,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use sfe_core::error::ErrorCode;
+use sfe_core::path::MIXED_FOLDERS;
 use sfe_shell::{MenuItem, ShellHost};
 use tempfile::tempdir;
 
@@ -86,4 +87,22 @@ fn opens_a_file_with_its_default_program() {
     }
     assert!(marker.exists());
     assert_eq!(host.open(&d.path().join("không có.txt")).unwrap_err().code, ErrorCode::NotFound);
+}
+
+/// Windows gọi menu theo một thư mục: mục của thư mục khác sẽ thành file trùng tên trong thư mục đầu.
+#[test]
+fn rejects_items_from_different_folders() {
+    let d = tempdir().unwrap();
+    let files = ["a", "b"].map(|dir| {
+        fs::create_dir(d.path().join(dir)).unwrap();
+        let file = d.path().join(dir).join("x.txt");
+        fs::write(&file, dir).unwrap();
+        file
+    });
+    let error = host().list(&files).unwrap_err();
+    assert_eq!((error.code, error.message.as_str()), (ErrorCode::Unsupported, MIXED_FOLDERS));
+
+    let other = d.path().join("a").join("y.txt");
+    fs::write(&other, "y").unwrap();
+    assert!(!host().list(&[files[0].clone(), other]).unwrap().is_empty());
 }

@@ -5,6 +5,8 @@ use std::ffi::OsString;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Component, Path, PathBuf, Prefix};
 
+use crate::win::same_name_ignoring_case;
+
 const DEVICES: [&str; 22] = [
     "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9", "lpt1",
     "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
@@ -45,4 +47,17 @@ pub fn plain(path: &Path) -> PathBuf {
         return PathBuf::from(format!(r"\\{share}"));
     }
     PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(text))
+}
+
+pub const MIXED_FOLDERS: &str =
+    "Các mục đang chọn nằm ở nhiều thư mục. Chọn các mục trong cùng một thư mục để dùng menu.";
+
+/// Các mục có chung một thư mục cha không, theo cách Windows so tên (không phân biệt hoa thường).
+pub fn same_folder(paths: &[PathBuf]) -> bool {
+    let folder = |path: &PathBuf| -> Vec<u16> {
+        plain(path).parent().map(|dir| dir.as_os_str().encode_wide().collect()).unwrap_or_default()
+    };
+    let Some((first, rest)) = paths.split_first() else { return true };
+    let first = folder(first);
+    rest.iter().all(|path| same_name_ignoring_case(&first, &folder(path)))
 }
