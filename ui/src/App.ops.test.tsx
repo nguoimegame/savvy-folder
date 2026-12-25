@@ -109,3 +109,84 @@ describe("lệnh thao tác file", () => {
     expect(remove).toHaveBeenCalledOnce();
   });
 });
+
+describe("đổi tên tại chỗ và tạo mới", () => {
+  const box = () => screen.getByRole("textbox", { name: "Tên mới" }) as HTMLInputElement;
+  const rename = async (names = ["báo cáo.docx"], folders: string[] = []) => {
+    const made = await open(names, folders);
+    const spy = vi.spyOn(made.ipc, "fileRename").mockResolvedValue(done({ message: "Đã đổi tên" }));
+    select(names[0]);
+    key("F2");
+    return { ...made, spy };
+  };
+
+  it("F2 sửa, bôi sẵn phần trước đuôi, Enter lưu một lần", async () => {
+    const { spy } = await rename();
+    expect([box().value, box().selectionStart, box().selectionEnd]).toEqual(["báo cáo.docx", 0, 7]);
+    fireEvent.change(box(), { target: { value: "mới.docx" } });
+    const input = box();
+    key("Enter", {}, input);
+    fireEvent.blur(input);
+    expect(spy).toHaveBeenCalledExactlyOnceWith(1, 0, "mới.docx");
+    expect(screen.queryByRole("textbox", { name: "Tên mới" })).toBeNull();
+  });
+
+  it("thư mục và tên bắt đầu bằng dấu chấm thì bôi cả tên", async () => {
+    await rename([".gitignore"]);
+    expect(box().selectionEnd).toBe(10);
+  });
+
+  it("Esc bỏ, không gọi lệnh và không bỏ chọn", async () => {
+    const { spy } = await rename();
+    fireEvent.change(box(), { target: { value: "khác" } });
+    key("Escape", {}, box());
+    expect(screen.queryByRole("textbox", { name: "Tên mới" })).toBeNull();
+    expect(spy).not.toHaveBeenCalled();
+    expect(rowOf("báo cáo.docx").getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("tên không đổi thì không gọi lệnh", async () => {
+    const { spy } = await rename();
+    fireEvent.blur(box());
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("đổi tên lỗi thì giữ tên cũ và ghi lý do", async () => {
+    const { spy } = await rename();
+    spy.mockResolvedValue(done({ message: "Đã có mục tên này.", undoable: false }));
+    fireEvent.change(box(), { target: { value: "trùng" } });
+    key("Enter", {}, box());
+    expect(await screen.findByText("Đã có mục tên này.")).toBeTruthy();
+    expect(await screen.findByText("báo cáo.docx", { selector: "span" })).toBeTruthy();
+  });
+
+  it("thư mục mới vào đổi tên ngay", async () => {
+    const { ipc } = await open(["f0", "Thư mục mới"], ["Thư mục mới"]);
+    const spy = vi.spyOn(ipc, "fileNew").mockResolvedValue(done({ message: "Đã tạo mục mới", names: ["Thư mục mới"] }));
+    ipc.findIds = async () => [1];
+    key("n", { ctrlKey: true, shiftKey: true });
+    expect(spy).toHaveBeenCalledExactlyOnceWith(1, true);
+    await waitFor(() => expect(box().value).toBe("Thư mục mới"));
+  });
+
+  it("bấm phải vùng trống mở menu của app", async () => {
+    const { paste, menu } = await open();
+    select("f0");
+    fireEvent.contextMenu(document.querySelector(".scroller")!);
+    expect(menu).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Dán" }));
+    expect(paste).toHaveBeenCalledExactlyOnceWith(1);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("thư mục trống cũng mở được menu, Esc đóng", async () => {
+    const { ipc } = await open([]);
+    const spy = vi.spyOn(ipc, "fileNew");
+    fireEvent.contextMenu(await screen.findByText("Thư mục này đang trống"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Tệp văn bản mới" }));
+    expect(spy).toHaveBeenCalledExactlyOnceWith(1, false);
+    fireEvent.contextMenu(screen.getByText("Thư mục này đang trống"));
+    key("Escape", {}, screen.getByRole("menu"));
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+});

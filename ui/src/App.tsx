@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import "./app.css";
 import { Details } from "./details/Details";
 import type { Ipc, Row, SfeError, SortKey, SpaceRow, Theme, View } from "./ipc";
@@ -8,6 +8,7 @@ import { crumbs, parentOf, samePath } from "./nav/path";
 import { Sidebar } from "./nav/Sidebar";
 import { type Mode, TopBar } from "./nav/TopBar";
 import { useHistory } from "./nav/useHistory";
+import { BlankMenu } from "./ops/BlankMenu";
 import { CommandBar } from "./ops/CommandBar";
 import { useFileOps } from "./ops/useFileOps";
 import { SearchHints } from "./search/SearchHints";
@@ -68,6 +69,8 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
 
   /** `id` của mục đang đổi tên tại chỗ. */
   const [editing, setEditing] = useState<number>();
+  const [blankMenu, setBlankMenu] = useState<{ x: number; y: number }>();
+  const closeBlankMenu = useCallback(() => setBlankMenu(undefined), []);
   const [theme, setTheme] = useState<Theme>();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editRequest, setEditRequest] = useState(0);
@@ -407,6 +410,14 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
       sort={view}
       onSort={sortBy}
       reveal={reveal}
+      editing={editing}
+      onEdit={(row, name) => {
+        setEditing(undefined);
+        if (name !== null) ops.rename(row.id, name);
+        // Trả con trỏ cho bảng để phím mũi tên chạy tiếp.
+        scroller.current?.closest<HTMLElement>("[role=grid]")?.focus();
+      }}
+      onBlankMenu={searching ? undefined : setBlankMenu}
       showFolder={searching}
       onReveal={searching ? openContaining : undefined}
     />
@@ -483,7 +494,13 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
             )}
           </div>
         ) : empty ? (
-          <div className="state">
+          <div
+            className="state"
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setBlankMenu({ x: e.clientX, y: e.clientY });
+            }}
+          >
             <p>{view.filter ? `Không có mục nào khớp “${view.filter}”` : "Thư mục này đang trống"}</p>
           </div>
         ) : (
@@ -491,6 +508,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
         )}
         <Details ipc={ipc} theme={theme} one={viewed} count={selected.size} space={spaceRow} map={onMap} filtered={!!mapFilter.trim()} />
       </main>
+      {blankMenu && !onMap && !searching && <BlankMenu at={blankMenu} ops={ops} onClose={closeBlankMenu} />}
       <SettingsPanel ipc={ipc} open={settingsOpen} currentFolder={path} onClose={() => setSettingsOpen(false)} onTheme={setTheme} />
       <footer>
         {/* Số kết quả đã có ở dòng trạng thái của tìm kiếm, Bản đồ cũng có dòng trạng thái riêng. */}
