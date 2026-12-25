@@ -38,7 +38,7 @@ Kế hoạch 2026.docx   Docs\Quý 1     20/12/2026     Word        48 KB
 - **Ô trống:** chưa hiện kết quả, chỉ hiện vài ví dụ cú pháp; app vẫn đọc trong lúc đó.
 - **Cột Thư mục** ghi vị trí so với thư mục đang tìm. Bấm vào đó, hoặc Ctrl Enter, để mở thư mục chứa và chọn sẵn file.
 - **Mở kết quả:** Enter hoặc bấm đúp. File thì mở, thư mục thì đi vào. Bấm Quay lại là về đúng câu tìm, kết quả và vị trí cuộn cũ.
-- **Bàn phím:** mũi tên xuống từ ô tìm sang kết quả đầu tiên; còn lại như Danh sách.
+- **Bàn phím:** mũi tên xuống từ ô tìm sang kết quả đầu tiên; còn lại như Danh sách. Enter trong ô tìm không mở gì, vì kết quả có thể vừa đổi. Khi kết quả đổi, con trỏ đi theo mục nó đang chỉ.
 - **Khung chi tiết và xem trước** dùng như ở Danh sách. Cửa sổ dưới 760 px ẩn cột ngày và loại, giữ cột Thư mục.
 - **Sắp xếp:** mặc định theo tên, thư mục đứng trước, bấm tiêu đề để đổi, như Danh sách.
 - **File ẩn:** theo nút Hiện file ẩn. Mục nằm trong thư mục ẩn cũng tính là ẩn. Khi có mục khớp đang bị ẩn thì ghi "và N mục ẩn" kèm nút Hiện.
@@ -66,7 +66,8 @@ Phần gọi menu Windows hiện coi mọi mục đang chọn là nằm chung m�
 
 - `|` ghép hai điều kiện đứng sát nó trước, rồi mới tới dấu cách: `bao cao .doc | .pdf` là có "bao", có "cao", và đuôi một trong hai *(đề xuất)*.
 - `size:` và `dm:` nhận `>`, `>=`, `<`, `<=` và khoảng `a..b`; `!` đứng trước điều kiện nào cũng được.
-- Đang gõ dở (`size:`, `size:>`, chưa đóng ngoặc kép) thì bỏ qua điều kiện đó, không báo lỗi. Viết sai (`size:abc`, `abc:1`) thì báo ngay dưới ô và giữ kết quả đang có.
+- Đang gõ dở (`size:`, `size:>`) thì bỏ qua điều kiện đó, không báo lỗi. Ngoặc kép chưa đóng thì tính tới hết câu. Viết sai (`size:abc`, `abc:1`, `size:5mb` thiếu dấu so sánh) thì báo ngay dưới ô và giữ kết quả đang có.
+- `dm:>7days` là cũ hơn 7 ngày, `dm:<7days` là trong 7 ngày gần đây.
 - Ô lọc của Bản đồ giữ cú pháp riêng kiểu SpaceSniffer, vì đã duyệt như vậy.
 
 ## Khi nào đọc ổ đĩa

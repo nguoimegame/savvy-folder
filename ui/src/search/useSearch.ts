@@ -16,6 +16,7 @@ export function useSearch(ipc: Ipc, path: string | undefined, view: SearchView):
   const source = useMemo<PageSource<SearchView, SearchStatus, SearchOpened>>(
     () => ({
       async open(path, again, view, onNews) {
+        performance.mark("sfe:open");
         const opened = await ipc.searchOpen(path, again, view, (e) => {
           if (e.type === "failed") return onNews({ error: e.error });
           const { type: _, ...status } = e;

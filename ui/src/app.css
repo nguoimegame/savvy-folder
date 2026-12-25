@@ -70,7 +70,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .table { display: flex; flex-direction: column; user-select: none; }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) 136px 140px 88px; align-items: center; }
 .cols.found { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 136px 140px 88px; }
-.folder { max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.folder { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .folder:hover { color: var(--ink); text-decoration: underline; }
 .cols > div { padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .head { height: 32px; flex: none; color: var(--mute); font-size: 12px; border-bottom: 1px solid var(--line); scrollbar-gutter: stable; overflow: hidden; }
@@ -156,6 +156,7 @@ footer { padding: 8px 16px; background: var(--panel); border-top: 1px solid var(
   .cols { grid-template-columns: minmax(0, 1fr) 88px; }
   .cols.found { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 88px; }
   .filter { flex-basis: 130px; }
+  .search { flex-basis: 260px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; }
