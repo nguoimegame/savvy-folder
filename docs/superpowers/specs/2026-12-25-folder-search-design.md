@@ -121,6 +121,22 @@ Phần này thay cho "SQLite FTS5" ở phần **tìm tên** trong thiết kế c
 
 Con số 200 MB tôi nói trước đó là quá thấp: tính lại theo cấu trúc cây của Bản đồ, cộng tên đã bỏ dấu và thứ tự sắp xếp, thì khoảng 250 đến 320 MB. Gốc ổ D (hơn 2,8 triệu mục) sẽ cần nhiều hơn. Chưa đo lần đọc đầu sau khi bật máy.
 
+### Số đo ngày 25/12/2026
+| Việc | Đo được |
+|---|---|
+| Danh sách, 100.000 file | Dòng đầu 38 ms, cuộn p95 18,4 ms |
+| Kết quả đầu tiên | Tải xuống 0,13 giây; thư mục 100.000 file 216 đến 269 ms |
+| Đọc hết Tải xuống (63.268 mục) | 1,0 giây lần đầu, 0,5 giây khi đã trong cache |
+| Đọc hết `D:\WorkSpace` (2.121.564 mục) | 22,8 giây lần đầu, 14,0 giây khi đã trong cache |
+| Đổi câu tìm, 2 triệu mục | 10 đến 28 ms; câu có `\` 45 ms |
+| Từ phím tới khi thấy kết quả, 100.000 file | 16 ms |
+| RAM thêm cho 2 triệu mục | 251 MB; cả app 423 MB khi tìm trong `D:\WorkSpace` |
+| RAM rảnh 5 phút sau khi rời tìm kiếm | 179 MB |
+
+Đã thử trong app thật: mở thư mục chứa, Quay lại, F5, Dừng, file thêm và xóa trong lúc tìm, file ẩn, junction, hai file trùng tên ở hai thư mục (menu bị từ chối), chuyển nhanh giữa Bản đồ và tìm kiếm, theme sáng và tối, cửa sổ hẹp. OneDrive: 14.290 file chỉ có trên mây vẫn ở trên mây sau khi tìm.
+
+Chưa thử: gõ bằng bộ gõ tiếng Việt thật, kéo hai file trùng tên vào File Explorer bằng chuột thật, lần đọc đầu sau khi bật máy.
+
 ## Kiểm tra
 - **Tự động:** từng dòng cú pháp và lỗi của nó; lọc tiếp cho cùng kết quả như tìm lại từ đầu; sự kiện của lần đọc cũ không hiện lên; file thêm, xóa, đổi tên trong lúc tìm; file ẩn; tên lạ.
 - **An toàn:** chọn hai file trùng tên ở hai thư mục, menu phải bị từ chối ở cả giao diện lẫn tiến trình phụ.
