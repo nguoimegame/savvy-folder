@@ -176,7 +176,7 @@ impl Sessions {
         Self::collect_paths(&self.get(session)?, ids)
     }
 
-    fn shell_paths(&self, session: u32, ids: &[u32]) -> Result<Vec<PathBuf>, SfeError> {
+    pub(crate) fn shell_paths(&self, session: u32, ids: &[u32]) -> Result<Vec<PathBuf>, SfeError> {
         let source = self.get(session)?;
         let paths = Self::collect_paths(&source, &source.visible(ids))?;
         refuse_ambiguous(&paths)?;

@@ -260,6 +260,11 @@ impl Listing {
         state.version
     }
 
+    /// Thư mục đang đọc.
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
     pub fn path_of(&self, id: u32) -> Option<PathBuf> {
         self.lock().entries.get(id as usize).map(|e| exact(&self.dir.join(&e.name)))
     }
