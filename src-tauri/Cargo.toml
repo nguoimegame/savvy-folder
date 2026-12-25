@@ -13,6 +13,7 @@ custom-protocol = ["tauri/custom-protocol"]
 tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
+drag = "2.2"
 sfe-core = { path = "../crates/core" }
 sfe-shell = { path = "../crates/shell" }
 serde = { version = "1", features = ["derive"] }

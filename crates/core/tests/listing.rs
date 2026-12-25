@@ -138,3 +138,13 @@ fn page_past_end_is_empty() {
     touch(d.path(), &["a"]);
     assert!(open_wait(d.path(), View::default()).page(999, 50).rows.is_empty());
 }
+
+#[test]
+fn forward_slashes_are_normalized() {
+    let d = tempdir().unwrap();
+    touch(d.path(), &["a"]);
+    let typed = d.path().to_str().unwrap().replace('\\', "/");
+    let l = open_wait(Path::new(&typed), View::default());
+    let path = l.path_of(0).unwrap();
+    assert!(!path.to_str().unwrap().contains('/'), "{path:?}");
+}

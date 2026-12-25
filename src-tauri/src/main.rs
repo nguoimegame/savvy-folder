@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod drag_out;
 
 use sfe_shell::{ShellHost, host_beside};
 
@@ -16,6 +17,7 @@ fn main() {
             commands::set_view,
             commands::row_path,
             commands::show_context_menu,
+            commands::start_drag,
             commands::close_dir,
         ])
         .run(tauri::generate_context!())

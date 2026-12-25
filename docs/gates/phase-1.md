@@ -23,3 +23,14 @@ Lõi Rust riêng (`cargo test -p sfe-core --release --test perf -- --ignored`): 
 - Máy này không cài 7-Zip; TortoiseGit được dùng làm mẫu (`SFE_EXPECT_MENU=TortoiseGit cargo test -p sfe-shell`).
 - Cách thử: bấm phải qua WebView2 debugging, rồi gửi phím cho riêng tiến trình `sfe-shell-host.exe`. Chưa có người thử bằng chuột thật (ví dụ bấm ra ngoài để đóng menu).
 - Build bản phát hành phải gồm cả host: `cargo build --release -p smart-file-explorer -p sfe-shell`.
+
+## Cổng 3: kéo file sang app khác
+
+**Chưa xác nhận: cần người kéo bằng chuột thật.** Code đã có (`src-tauri/src/drag_out.rs`, chỉ sao chép), test giao diện cho việc chọn dòng nào được kéo đã đạt, bản release build được. Chưa có lần kéo thả thật nào.
+
+Cần thử, với thư mục chỉ có file mẫu:
+
+1. Kéo một file vào File Explorer: có bản sao, file gốc còn nguyên.
+2. Kéo một file văn bản vào Notepad: Notepad mở file đó.
+3. Đang kéo thì nhấn Esc: không có gì xảy ra.
+4. Chọn nhiều file (Ctrl + bấm) rồi kéo: tất cả đi cùng.

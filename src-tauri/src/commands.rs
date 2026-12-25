@@ -6,8 +6,10 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::listing::{ListEvent, Listing, Page, View};
 use sfe_shell::{MenuOutcome, ShellHost};
-use tauri::State;
 use tauri::ipc::Channel;
+use tauri::{State, WebviewWindow};
+
+use crate::drag_out;
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -27,6 +29,16 @@ impl Sessions {
             .get(&session)
             .cloned()
             .ok_or_else(|| SfeError::new(ErrorCode::NotFound, "Thư mục này đã đóng."))
+    }
+
+    /// Đường dẫn thật của các dòng; giao diện chỉ gửi `id`.
+    fn paths(&self, session: u32, ids: &[u32]) -> Result<Vec<PathBuf>, SfeError> {
+        let listing = self.get(session)?;
+        let paths: Vec<PathBuf> = ids.iter().filter_map(|&id| listing.path_of(id)).collect();
+        if paths.is_empty() {
+            return Err(SfeError::new(ErrorCode::NotFound, "Không tìm thấy mục này."));
+        }
+        Ok(paths)
     }
 
     fn remember(&self, path: PathBuf) -> String {
@@ -97,12 +109,17 @@ pub fn show_context_menu(
     session: u32,
     ids: Vec<u32>,
 ) -> Result<MenuOutcome, SfeError> {
-    let listing = sessions.get(session)?;
-    let paths: Vec<PathBuf> = ids.iter().filter_map(|&id| listing.path_of(id)).collect();
-    if paths.is_empty() {
-        return Err(SfeError::new(ErrorCode::NotFound, "Không tìm thấy mục này."));
-    }
-    shell.show(&paths, None)
+    shell.show(&sessions.paths(session, &ids)?, None)
+}
+
+#[tauri::command(async)]
+pub fn start_drag(
+    window: WebviewWindow,
+    sessions: State<'_, Sessions>,
+    session: u32,
+    ids: Vec<u32>,
+) -> Result<&'static str, SfeError> {
+    drag_out::start(window, sessions.paths(session, &ids)?)
 }
 
 #[tauri::command]

@@ -32,6 +32,11 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
       (e: SfeError) => setProblem(e.message),
     );
   };
+  const dragOut = (ids: number[]) => {
+    if (listing.session === undefined) return;
+    setProblem("");
+    ipc.startDrag(listing.session, ids).catch((e: SfeError) => setProblem(e.message));
+  };
   const sortBy = (key: SortKey) => setView((v) => ({ ...v, key, desc: v.key === key ? !v.desc : key !== "name" }));
 
   return (
@@ -58,7 +63,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
             <p>Thư mục này đang trống</p>
           </div>
         ) : (
-          <FileTable listing={listing} selected={selected} onSelect={setSelected} onOpen={open} onContextMenu={contextMenu} sort={view} onSort={sortBy} />
+          <FileTable listing={listing} selected={selected} onSelect={setSelected} onOpen={open} onContextMenu={contextMenu} onDragOut={dragOut} sort={view} onSort={sortBy} />
         )}
         <aside aria-label="Chi tiết">
           <p className="mute">{selected.size ? `Đang chọn ${selected.size} mục` : "Chọn một file để xem"}</p>

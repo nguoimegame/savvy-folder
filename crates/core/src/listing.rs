@@ -1,6 +1,6 @@
 use std::cmp::Ordering;
 use std::ffi::OsString;
-use std::os::windows::ffi::OsStrExt;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering as Atomic};
@@ -261,10 +261,17 @@ impl Listing {
     }
 }
 
-/// "C:" nghĩa là thư mục hiện hành của ổ C, người dùng thì muốn gốc ổ.
+/// Đổi "/" thành "\" vì shell của Windows chỉ nhận dấu sau. "C:" nghĩa là thư mục
+/// hiện hành của ổ C, người dùng thì muốn gốc ổ.
 fn normalize(dir: &Path) -> PathBuf {
-    match dir.to_str() {
-        Some(s) if s.len() == 2 && s.ends_with(':') => PathBuf::from(format!("{s}\\")),
-        _ => dir.to_path_buf(),
+    let wide: Vec<u16> = dir
+        .as_os_str()
+        .encode_wide()
+        .map(|c| if c == u16::from(b'/') { u16::from(b'\\') } else { c })
+        .collect();
+    let mut path = OsString::from_wide(&wide);
+    if wide.len() == 2 && wide[1] == u16::from(b':') {
+        path.push("\\");
     }
+    PathBuf::from(path)
 }

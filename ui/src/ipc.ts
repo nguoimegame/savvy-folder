@@ -36,6 +36,7 @@ export interface Ipc {
   setView(session: number, view: View): Promise<number>;
   rowPath(session: number, id: number): Promise<string>;
   showContextMenu(session: number, ids: number[]): Promise<"invoked" | "cancelled">;
+  startDrag(session: number, ids: number[]): Promise<"dropped" | "cancelled">;
   closeDir(session: number): Promise<void>;
 }
 
@@ -50,5 +51,6 @@ export const tauriIpc: Ipc = {
   setView: (session, view) => invoke("set_view", { session, view }),
   rowPath: (session, id) => invoke("row_path", { session, id }),
   showContextMenu: (session, ids) => invoke("show_context_menu", { session, ids }),
+  startDrag: (session, ids) => invoke("start_drag", { session, ids }),
   closeDir: (session) => invoke("close_dir", { session }),
 };

@@ -10,13 +10,14 @@ export interface FileTableProps {
   onSelect(next: Set<number>): void;
   onOpen(row: Row): void;
   onContextMenu(ids: number[]): void;
+  onDragOut(ids: number[]): void;
   sort: { key: SortKey; desc: boolean };
   onSort(key: SortKey): void;
 }
 
 export const ROW_HEIGHT = 37;
 
-export function FileTable({ listing, selected, onSelect, onOpen, onContextMenu, sort, onSort }: FileTableProps) {
+export function FileTable({ listing, selected, onSelect, onOpen, onContextMenu, onDragOut, sort, onSort }: FileTableProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const marked = useRef<number>(undefined);
   const virtual = useVirtualizer({
@@ -52,6 +53,22 @@ export function FileTable({ listing, selected, onSelect, onOpen, onContextMenu, 
     onContextMenu([row.id]);
   };
 
+  // Kéo bắt đầu khi giữ chuột trái và di quá 5 px; ít hơn thế vẫn là một cú bấm.
+  const pressed = useRef<{ id: number; x: number; y: number }>(undefined);
+  const press = (row: Row, e: MouseEvent) => {
+    if (e.button === 0) pressed.current = { id: row.id, x: e.clientX, y: e.clientY };
+  };
+  const move = (e: MouseEvent) => {
+    const from = pressed.current;
+    if (!from) return;
+    if (!(e.buttons & 1)) return void (pressed.current = undefined);
+    if (Math.hypot(e.clientX - from.x, e.clientY - from.y) <= 5) return;
+    pressed.current = undefined;
+    if (selected.has(from.id)) return onDragOut([...selected]);
+    onSelect(new Set([from.id]));
+    onDragOut([from.id]);
+  };
+
   const header = (key: SortKey, label: string) => (
     <div role="columnheader" aria-sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : "none"}>
       <button type="button" onClick={() => onSort(key)}>
@@ -68,7 +85,7 @@ export function FileTable({ listing, selected, onSelect, onOpen, onContextMenu, 
         <div role="columnheader">Loại</div>
         {header("size", "Dung lượng")}
       </div>
-      <div className="scroller" ref={scroller}>
+      <div className="scroller" ref={scroller} onMouseMove={move} onMouseUp={() => (pressed.current = undefined)}>
         <div style={{ height: virtual.getTotalSize(), position: "relative" }}>
           {items.map((item) => {
             const row = listing.row(item.index);
@@ -82,6 +99,7 @@ export function FileTable({ listing, selected, onSelect, onOpen, onContextMenu, 
                 aria-selected={selected.has(row.id)}
                 className="cols row"
                 style={style}
+                onMouseDown={(e) => press(row, e)}
                 onClick={(e) => click(row, e)}
                 onDoubleClick={() => onOpen(row)}
                 onContextMenu={(e) => menu(row, e)}
