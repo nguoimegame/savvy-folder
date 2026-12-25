@@ -52,33 +52,40 @@ impl Drop for ErrorMode {
     }
 }
 
+/// Ổ mang chữ cái này. Chỉ hỏi đúng ổ đó, không đánh thức các ổ khác.
+pub(crate) fn drive(letter: u8) -> Drive {
+    let letter = letter.to_ascii_uppercase();
+    let _mode = ErrorMode::suppress_dialogs();
+    let root = [u16::from(letter), u16::from(b':'), u16::from(b'\\'), 0];
+    let kind = unsafe { GetDriveTypeW(root.as_ptr()) };
+    // Không hỏi dung lượng ổ mạng hay ổ đĩa quang vì có thể đứng chờ rất lâu.
+    let (free, total) = if matches!(kind, DRIVE_REMOVABLE | DRIVE_FIXED | DRIVE_RAMDISK) {
+        let (mut avail, mut cap) = (0u64, 0u64);
+        let ok = unsafe { GetDiskFreeSpaceExW(root.as_ptr(), &mut avail, &mut cap, std::ptr::null_mut()) };
+        if ok != 0 { (Some(avail), Some(cap)) } else { (None, None) }
+    } else {
+        (None, None)
+    };
+    Drive { path: format!("{}:\\", letter as char), free, total }
+}
+
 pub fn drives() -> Vec<Drive> {
     let mask = unsafe { GetLogicalDrives() };
-    let _mode = ErrorMode::suppress_dialogs();
-    let mut out = Vec::new();
-    for bit in 0u8..26 {
-        if mask & (1u32 << bit) == 0 {
-            continue;
-        }
-        let letter = b'A' + bit;
-        let root = [u16::from(letter), u16::from(b':'), u16::from(b'\\'), 0];
-        let kind = unsafe { GetDriveTypeW(root.as_ptr()) };
-        // Không hỏi dung lượng ổ mạng hay ổ đĩa quang vì có thể đứng chờ rất lâu.
-        let (free, total) = if matches!(kind, DRIVE_REMOVABLE | DRIVE_FIXED | DRIVE_RAMDISK) {
-            let (mut avail, mut cap) = (0u64, 0u64);
-            let ok = unsafe { GetDiskFreeSpaceExW(root.as_ptr(), &mut avail, &mut cap, std::ptr::null_mut()) };
-            if ok != 0 { (Some(avail), Some(cap)) } else { (None, None) }
-        } else {
-            (None, None)
-        };
-        out.push(Drive { path: format!("{}:\\", letter as char), free, total });
-    }
-    out
+    (0u8..26).filter(|bit| mask & (1u32 << bit) != 0).map(|bit| drive(b'A' + bit)).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_drive_can_be_asked_alone() {
+        let system = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into()).as_bytes()[0];
+        let one = drive(system.to_ascii_lowercase());
+        let listed = drives().into_iter().find(|d| d.path == one.path).unwrap();
+        assert!(one.total.is_some() && one.free.is_some());
+        assert_eq!(one.total, listed.total);
+    }
 
     #[test]
     fn lists_system_drive_with_space() {

@@ -97,6 +97,8 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     setProblem("");
     setSearchRequest(0); // Quay lại tìm kiếm thì con trỏ không nhảy vào ô tìm
     if (searching) history.update({ query, top: scroller.current?.scrollTop, id: only, tree: found.opened?.tree });
+    // Danh sách chưa kịp trả chỗ cũ mà đã đổi thư mục trên Bản đồ: chỗ cũ không còn nghĩa.
+    if (onMap) restore.current = undefined;
     setView((v) => (v.filter ? { ...v, filter: "" } : v));
     setMapFilter("");
     setSpaceRow(undefined);
@@ -272,7 +274,8 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     const session = rows.session;
     if (session === undefined) return;
     setProblem("");
-    const top = () => scroller.current?.scrollTop ?? 0;
+    // Đã sang Bản đồ thì không còn bảng: lấy vị trí nhớ lúc rời đi.
+    const top = () => scroller.current?.scrollTop ?? (left.current.session === session ? left.current.top : 0);
     ipc.showContextMenu(session, ids).then(
       // Lệnh trong menu có thể đã đổi thư mục, nên đọc lại.
       async (outcome) => {
@@ -427,7 +430,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
         ) : (
           table
         )}
-        <Details ipc={ipc} theme={theme} one={viewed} count={selected.size} space={spaceRow} map={onMap} />
+        <Details ipc={ipc} theme={theme} one={viewed} count={selected.size} space={spaceRow} map={onMap} filtered={!!mapFilter.trim()} />
       </main>
       <SettingsPanel ipc={ipc} open={settingsOpen} currentFolder={path} onClose={() => setSettingsOpen(false)} onTheme={setTheme} />
       <footer>

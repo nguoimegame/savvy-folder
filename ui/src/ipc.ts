@@ -123,8 +123,8 @@ export interface SpaceOpened {
 }
 /** Số file và số byte là của cả vùng đã quét, không phải của thư mục đang xem. */
 export type SpaceEvent =
-  | { type: "progress" | "stopped"; version: number; files: number; bytes: number }
-  | { type: "done"; version: number; files: number; bytes: number; unreadable: number }
+  | { type: "progress"; version: number; files: number; bytes: number }
+  | { type: "done" | "stopped"; version: number; files: number; bytes: number; unreadable: number }
   | { type: "changed"; version: number; files: number; bytes: number; unreadable: number; ids: number[] }
   | { type: "stale" }
   | { type: "failed"; error: SfeError };

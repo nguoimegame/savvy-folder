@@ -299,6 +299,60 @@ mod tests {
     }
 
     #[test]
+    fn a_replaced_root_is_read_anew() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("r");
+        for file in [r"r\ke cũ.txt", r"khác\ke 1.txt", r"khác\ke 2.txt"] {
+            let file = d.path().join(file);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, "x").unwrap();
+        }
+        let app = app(LONG);
+        let (first, rx) = app.search(&root, false);
+        assert_eq!(done(&rx), 1);
+        let tree = app.found(&first).space().clone();
+        app.close(&first);
+        // Chỉ còn `Spaces` và test giữ cây: đã ngừng theo dõi.
+        until("ngừng theo dõi", || Arc::strong_count(&tree) == 2);
+        std::fs::rename(&root, d.path().join("r cũ")).unwrap();
+        std::fs::rename(d.path().join("khác"), &root).unwrap();
+
+        let (second, rx) = app.search(&root, false);
+        assert!(second.tree != first.tree && !second.gap);
+        assert_eq!(done(&rx), 2);
+    }
+
+    #[test]
+    fn a_subfolder_of_a_stopped_tree_is_read_anew() {
+        let d = sample();
+        let app = app(LONG);
+        let (tx, held) = mpsc::channel::<()>();
+        let held = Mutex::new(Some(held));
+        let (started, first_event) = mpsc::channel();
+        let order = app.spaces.arrive();
+        // Giữ luồng quét ngay sau khi đọc gốc, rồi mới dừng: `a` chưa được đọc.
+        let map = app
+            .spaces
+            .open(order, d.path(), false, move |_| {
+                if let Some(held) = held.lock().unwrap().take() {
+                    let _ = started.send(());
+                    let _ = held.recv();
+                }
+            })
+            .unwrap();
+        first_event.recv_timeout(WAIT).unwrap();
+        let space = app.spaces.get(map.session).unwrap();
+        let stopping = std::thread::spawn(move || space.stop());
+        std::thread::sleep(Duration::from_millis(200));
+        drop(tx);
+        stopping.join().unwrap();
+
+        let (sub, rx) = app.search(&d.path().join("a"), false);
+        assert_ne!(sub.tree, map.session);
+        assert_eq!(done(&rx), 1);
+    }
+
+    #[test]
     fn closing_while_reading_drops_the_tree() {
         let d = tempfile::tempdir().unwrap();
         for i in 0..500 {

@@ -331,8 +331,8 @@ it("dòng trạng thái theo từng sự kiện, và nút Dừng", async () => {
   screen.getByText("Đang quét… 2,0 KB, 1.200 file");
   fireEvent.click(screen.getByRole("button", { name: "Dừng" }));
   expect(ipc.spaceStop).toHaveBeenCalledExactlyOnceWith(1);
-  await emit({ type: "stopped", version: 1, files: 1200, bytes: 2048 });
-  screen.getByText("Đã dừng ở 2,0 KB");
+  await emit({ type: "stopped", version: 1, files: 1200, bytes: 2048, unreadable: 2 });
+  screen.getByText("Đã dừng ở 2,0 KB, 2 thư mục không đọc được");
   expect(screen.queryByRole("button", { name: "Dừng" })).toBeNull();
   await emit({ type: "changed", version: 1, files: 1199, bytes: 1024, unreadable: 0, ids: [1] });
   screen.getByText("Đã dừng ở 1,0 KB");

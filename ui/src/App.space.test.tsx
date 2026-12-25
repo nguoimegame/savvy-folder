@@ -297,6 +297,67 @@ it("sang Bản đồ khi Danh sách chưa đọc lại xong cũng không mất c
   expect(scroller().scrollTop).toBe(500);
 });
 
+it("đã đổi thư mục trên Bản đồ thì lần đọc lại dở dang của Danh sách không trả chỗ cũ nữa", async () => {
+  const s = setup();
+  await selectAndScroll(s);
+  const openDir = s.ipc.openDir;
+  let held: (() => void)[] | undefined;
+  s.ipc.openDir = (path, view, onEvent) => openDir(path, view, (e) => (held ? void held.push(() => onEvent(e)) : onEvent(e)));
+  await toMap();
+  held = [];
+  await toList();
+  await toMap();
+  const release: (() => void)[] = held;
+  held = undefined;
+  await act(async () => release.forEach((send) => send()));
+  fireEvent.click(button("Lên thư mục cha"));
+  await settle();
+  fireEvent.click(button("Quay lại"));
+  await settle();
+  await toList();
+  await waitFor(() => rowOf("f2"));
+  expect(rowOf("f2").getAttribute("aria-selected")).toBe("false");
+  expect(scroller().scrollTop).toBe(0);
+});
+
+it("lệnh trong menu của Danh sách xong khi đã ở Bản đồ thì về vẫn đúng vị trí cuộn", async () => {
+  const s = setup();
+  let answer!: (outcome: never) => void;
+  s.ipc.showContextMenu = () => new Promise<never>((resolve) => (answer = resolve));
+  await selectAndScroll(s);
+  fireEvent.contextMenu(rowOf("f2"));
+  await toMap();
+  await act(async () => answer("invoked" as never));
+  await settle();
+  await toList();
+  await waitFor(() => expect(rowOf("f2").getAttribute("aria-selected")).toBe("true"));
+  expect(scroller().scrollTop).toBe(500);
+});
+
+it("đang lọc Bản đồ thì khung chi tiết nói rõ số của thư mục là tổng, không lọc", async () => {
+  setup();
+  await screen.findByText("f1");
+  await toMap();
+  const pane = () => screen.getByRole("complementary", { name: "Chi tiết" }).textContent;
+  await click(50);
+  await settle();
+  expect(pane()).not.toContain("không lọc");
+  fireEvent.change(filterBox(), { target: { value: "*.mp4" } });
+  await settle();
+  expect(pane()).toContain("5,0 MB");
+  expect(pane()).toContain("Tổng, không lọc");
+  // Cỡ của một file không đổi theo bộ lọc.
+  await click(150);
+  await settle();
+  screen.getByRole("heading", { name: "a.mp4" });
+  expect(pane()).not.toContain("không lọc");
+  await click(50);
+  await settle();
+  fireEvent.change(filterBox(), { target: { value: " " } });
+  await settle();
+  expect(pane()).not.toContain("không lọc");
+});
+
 it("Alt+Trái, Alt+Phải khi không còn lịch sử thì không bỏ chọn, không xóa bộ lọc", async () => {
   setup();
   await screen.findByText("f1");

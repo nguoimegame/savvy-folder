@@ -259,6 +259,19 @@ fn resume_reports_a_root_deleted_meanwhile() {
     assert!(matches!(&event, SpaceEvent::Failed { error } if error.code == ErrorCode::NotFound), "{event:?}");
 }
 
+#[test]
+fn resume_reports_a_root_replaced_meanwhile() {
+    let (d, root) = sample();
+    let map = scanned(&root);
+    map.space.suspend();
+    fs::rename(&root, d.path().join("chỗ khác")).unwrap();
+    write(root.join("mới.bin"), 5);
+    map.space.resume();
+    let event = map.next(WAIT).unwrap();
+    assert!(matches!(&event, SpaceEvent::Failed { error } if error.code == ErrorCode::NotFound), "{event:?}");
+    assert!(map.space.row(0).is_none());
+}
+
 fn wide_tree() -> TempDir {
     let d = tempdir().unwrap();
     for i in 0..2000 {

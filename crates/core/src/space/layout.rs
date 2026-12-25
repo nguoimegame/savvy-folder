@@ -166,8 +166,7 @@ fn drive_letter(root: &Path) -> Option<u8> {
 }
 
 fn free_space(root: &Path) -> Option<u64> {
-    let letter = drive_letter(root)?;
-    places::drives().into_iter().find(|d| d.path.as_bytes()[0].eq_ignore_ascii_case(&letter))?.free
+    places::drive(drive_letter(root)?).free
 }
 
 /// Dung lượng và số file sau lọc của `focus` và mọi nút bên dưới, xếp theo `id - focus`.

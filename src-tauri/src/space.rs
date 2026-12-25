@@ -97,7 +97,8 @@ impl Spaces {
     }
 
     /// Mở bản đồ cho `path`: dùng lại cây đang giữ nếu được, không thì quét mới. `order` lấy từ
-    /// `arrive`; đã có lệnh mới hơn thì không làm gì và trả lỗi. Có thể đứng chờ khóa cây.
+    /// `arrive`; đã có lệnh mới hơn thì không làm gì và trả lỗi. Có thể đứng chờ khóa cây
+    /// và ổ đĩa.
     pub fn open(
         &self,
         order: u32,
@@ -112,11 +113,14 @@ impl Spaces {
             }
         };
         let held = if force { None } else { lock(&self.current).as_ref().map(|h| (h.tree.clone(), h.closed)) };
-        // `find`, `is_complete` chờ khóa cây (có thể đang chia ô) nên không giữ `current`.
+        // `is_complete`, `reusable` chờ khóa cây (có thể đang chia ô) và ổ đĩa nên không giữ `current`.
         let reusable = held.and_then(|(tree, closed)| {
-            let focus = tree.space.find(path)?;
             // Cây quét dở đã đóng thì sắp bị bỏ.
-            (closed.is_none() || tree.space.is_complete()).then(|| (focus, tree.space.finished_ms(), tree))
+            if closed.is_some() && !tree.space.is_complete() {
+                return None;
+            }
+            let focus = tree.space.reusable(path)?;
+            Some((focus, tree.space.finished_ms(), tree))
         });
 
         let mut current = lock(&self.current);
@@ -255,6 +259,10 @@ pub fn space_path(
 }
 
 /// Menu chuột phải của Windows. Người dùng đã chọn một lệnh thì đọc lại ô này.
+///
+/// Không bao giờ gọi cho ô `rest` hay `free`: `id` của chúng là thư mục chứa (hoặc gốc ổ), nên lệnh
+/// Xóa trong menu sẽ xóa cả thư mục ấy. Ở đây chỉ có `id` nên không phân biệt được; giao diện phải
+/// chặn (`isItem`).
 #[tauri::command]
 pub async fn space_menu(
     spaces: State<'_, Arc<Spaces>>,
@@ -274,6 +282,8 @@ pub async fn space_menu(
     .await
 }
 
+/// Mở bằng app mặc định. Như `space_menu`, không bao giờ gọi cho ô `rest` hay `free`: `id` của
+/// chúng là thư mục chứa.
 #[tauri::command]
 pub async fn space_open_item(
     spaces: State<'_, Arc<Spaces>>,
@@ -500,6 +510,67 @@ mod tests {
             .unwrap();
         rx.recv_timeout(WAIT).unwrap();
         (opened, release, rx)
+    }
+
+    /// Gốc bị thay bằng một thư mục khác mang cùng tên, như khi đổi USB trên cùng một chữ cái ổ.
+    #[test]
+    fn a_root_replaced_while_closed_is_scanned_anew() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("r");
+        for file in [r"r\sub\cũ.bin", r"khác\sub\mới.bin"] {
+            let file = d.path().join(file);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, [0; 10]).unwrap();
+        }
+        let spaces = Spaces::new(LONG);
+        let (first, rx) = open(&spaces, &root, false);
+        wait_done(&rx);
+        let space = spaces.get(first.session).unwrap();
+        spaces.close();
+        until("ngừng theo dõi", || suspended(&space));
+        std::fs::rename(&root, d.path().join("r cũ")).unwrap();
+        std::fs::rename(d.path().join("khác"), &root).unwrap();
+
+        // Mở thư mục con cũng phải thấy gốc đã bị thay.
+        let (second, rx) = open(&spaces, &root.join("sub"), false);
+        assert_ne!(second.session, first.session);
+        assert_eq!((second.scanned_ms, second.gap), (None, false));
+        wait_done(&rx);
+        let space = spaces.get(second.session).unwrap();
+        assert!(space.find(&root.join(r"sub\mới.bin")).is_some());
+        assert!(space.find(&root.join(r"sub\cũ.bin")).is_none());
+    }
+
+    /// Dừng khi mới đọc xong gốc: các thư mục con có tên trong cây nhưng chưa được đọc.
+    fn stop_after_the_root(spaces: &Arc<Spaces>, root: &Path) -> (Opened, Receiver<SpaceEvent>) {
+        let (opened, release, rx) = open_stuck(spaces, root);
+        let space = spaces.get(opened.session).unwrap();
+        let stopping = std::thread::spawn(move || space.stop());
+        // `stop` đóng hàng đợi rồi mới chờ người nghe.
+        std::thread::sleep(Duration::from_millis(200));
+        drop(release);
+        stopping.join().unwrap();
+        assert!(matches!(rx.try_iter().last(), Some(SpaceEvent::Stopped { files: 0, .. })));
+        (opened, rx)
+    }
+
+    #[test]
+    fn a_subfolder_of_a_stopped_tree_is_scanned_anew() {
+        let d = sample();
+        let spaces = Spaces::new(LONG);
+        let (first, _rx) = stop_after_the_root(&spaces, d.path());
+        let tree = weak(&spaces, first.session);
+
+        // Chính thư mục đã bấm Dừng thì giữ phần đã có.
+        let (same, rx) = open(&spaces, d.path(), false);
+        assert_eq!(same.session, first.session);
+        assert!(matches!(rx.recv_timeout(WAIT), Ok(SpaceEvent::Stopped { .. })));
+
+        let (second, rx) = open(&spaces, &d.path().join("sub"), false);
+        assert_ne!(second.session, first.session);
+        wait_done(&rx);
+        assert_eq!(spaces.get(second.session).unwrap().row(second.focus).unwrap().size, 10);
+        until("bỏ cây đã dừng", || freed(&tree));
     }
 
     #[test]

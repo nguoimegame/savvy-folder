@@ -139,6 +139,10 @@ struct Watch {
 
 impl Watch {
     /// Mở và bắt đầu nghe ngay.
+    ///
+    /// `dir` được giữ mở suốt lúc theo dõi, nên khi bản đồ của một ổ USB đang hiện thì Windows có
+    /// thể báo ổ đang bận lúc người dùng bấm "Safely remove hardware". Chấp nhận như vậy: không
+    /// giữ thì không nghe được. Về Danh sách là `suspend` đóng nó ngay.
     fn open(dir: &Path) -> io::Result<Self> {
         // Gọi `CreateFileW`, có xử lý sẵn đường dẫn dài.
         let dir = OpenOptions::new()
@@ -383,9 +387,13 @@ fn identity(file: &File) -> Option<[u32; 3]> {
     (ok != 0).then(|| [info[7], info[11], info[12]])
 }
 
+fn root_handle(root: &Path) -> io::Result<File> {
+    OpenOptions::new().access_mode(0).share_mode(SHARE_ALL).custom_flags(FILE_FLAG_BACKUP_SEMANTICS).open(root)
+}
+
 /// Lỗi nếu ở `root` không còn gì, hoặc là một thư mục khác với `home`.
 fn missing(root: &Path, home: Option<[u32; 3]>) -> Option<SfeError> {
-    match OpenOptions::new().access_mode(0).share_mode(SHARE_ALL).custom_flags(FILE_FLAG_BACKUP_SEMANTICS).open(root) {
+    match root_handle(root) {
         Ok(now) => {
             let other = home.zip(identity(&now)).is_some_and(|(old, new)| old != new);
             other.then(|| SfeError::from_io(&io::ErrorKind::NotFound.into()))
@@ -416,14 +424,24 @@ impl Space {
         }
     }
 
+    /// Lỗi nếu gốc không còn ở chỗ cũ, hoặc chỗ ấy giờ là một thư mục hay một ổ khác với lúc bắt
+    /// đầu quét. Hỏi ổ đĩa, nên có thể đứng chờ.
+    pub(super) fn missing_root(&self) -> Option<SfeError> {
+        missing(&exact(&self.root), self.home.get().copied().flatten())
+    }
+
     /// Luồng theo dõi: nghe từ trước khi quét, cập nhật cây sau khi quét xong.
     pub(super) fn watch(&self) {
         lower_thread_priority();
         let root = exact(&self.root);
         // Đường dẫn tương đối sẽ bị lần quét từ chối.
         let mut watch = if root.is_absolute() { Watch::open(&root).ok() } else { None };
-        let home = watch.as_ref().and_then(|w| identity(&w.dir));
-        let mut check = Instant::now() + CHECK_ROOT;
+        // Theo dõi lại thì hỏi ngay: gốc có thể đã bị thay trong lúc ngừng.
+        let mut check = Instant::now() + if self.home.get().is_some() { Duration::ZERO } else { CHECK_ROOT };
+        self.home.get_or_init(|| match &watch {
+            Some(watch) => identity(&watch.dir),
+            None => root_handle(&root).ok().and_then(|dir| identity(&dir)),
+        });
         self.release();
         // Không nghe được, hoặc đã sót thay đổi.
         let mut lost = watch.is_none();
@@ -443,7 +461,7 @@ impl Space {
             }
             if done {
                 if lost || check <= Instant::now() {
-                    if let Some(error) = missing(&root, home) {
+                    if let Some(error) = self.missing_root() {
                         return self.lose_root(error);
                     }
                     check = Instant::now() + CHECK_ROOT;

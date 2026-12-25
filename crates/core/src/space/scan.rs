@@ -6,7 +6,7 @@ use std::os::windows::ffi::OsStrExt;
 use std::os::windows::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering as Atomic};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, Weak};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -28,7 +28,7 @@ const MAX_THREADS: usize = 8;
 pub enum SpaceEvent {
     Progress { version: u64, files: u64, bytes: u64 },
     Done { version: u64, files: u64, bytes: u64, unreadable: u32 },
-    Stopped { version: u64, files: u64, bytes: u64 },
+    Stopped { version: u64, files: u64, bytes: u64, unreadable: u32 },
     Changed { version: u64, files: u64, bytes: u64, unreadable: u32, ids: Vec<u32> },
     Stale,
     Failed { error: SfeError },
@@ -63,10 +63,11 @@ impl State {
     /// Trạng thái hiện tại dưới dạng một sự kiện.
     pub(crate) fn event(&self) -> SpaceEvent {
         let (version, files, bytes) = self.totals();
+        let unreadable = self.tree.unreadable();
         match &self.phase {
             Phase::Scanning => SpaceEvent::Progress { version, files, bytes },
-            Phase::Done => SpaceEvent::Done { version, files, bytes, unreadable: self.tree.unreadable() },
-            Phase::Stopped => SpaceEvent::Stopped { version, files, bytes },
+            Phase::Done => SpaceEvent::Done { version, files, bytes, unreadable },
+            Phase::Stopped => SpaceEvent::Stopped { version, files, bytes, unreadable },
             Phase::Failed(error) => SpaceEvent::Failed { error: error.clone() },
         }
     }
@@ -158,6 +159,9 @@ pub(super) fn list(dir: &Path, cancelled: &AtomicBool) -> Option<(Vec<Found>, Op
 pub struct Space {
     /// Đường dẫn gốc, không có `\\?\`.
     pub(super) root: PathBuf,
+    /// Số hiệu của gốc lúc bắt đầu quét, giữ nguyên qua mọi lần `resume`: cây chỉ đúng với thư mục
+    /// ấy, không đúng với thư mục khác được đặt vào cùng đường dẫn. `None` nếu ổ không cho biết.
+    pub(super) home: OnceLock<Option<[u32; 3]>>,
     state: Mutex<State>,
     /// Chỉ mục tên cho tìm kiếm; trống cho tới lần tìm đầu tiên. Khóa này được lấy trước `state`.
     pub(crate) index: Mutex<Index>,
@@ -234,6 +238,7 @@ impl Space {
             halt: AtomicBool::new(false),
             signal: Event::new(false),
             requests: Mutex::default(),
+            home: OnceLock::new(),
             root,
         }
     }
@@ -299,6 +304,21 @@ impl Space {
         })
     }
 
+    /// Như `find`, nhưng chỉ khi cây còn dùng được để mở `path`:
+    ///
+    /// - Gốc vẫn là thư mục đã quét.
+    /// - Cây đã dừng thì chỉ dùng lại cho chính gốc. Quét theo từng cấp, nên thư mục con thường
+    ///   chưa đọc hoặc mới đọc được cấp đầu, và cây đã dừng cũng không còn được theo dõi.
+    ///
+    /// Hỏi ổ đĩa, nên có thể đứng chờ.
+    pub fn reusable(&self, path: &Path) -> Option<u32> {
+        let focus = self.find(path)?;
+        if focus != ROOT && matches!(self.lock().phase, Phase::Stopped) {
+            return None;
+        }
+        self.missing_root().is_none().then_some(focus)
+    }
+
     pub fn row(&self, id: u32) -> Option<SpaceRow> {
         self.lock().tree.row(id)
     }
@@ -343,7 +363,8 @@ impl Space {
     }
 
     /// Theo dõi lại cây đã quét xong, sau `suspend`. Thay đổi xảy ra sau khi hàm này trả về
-    /// chắc chắn được thấy; thay đổi trong lúc ngừng thì không. Không làm gì nếu cây chưa quét
+    /// chắc chắn được thấy; thay đổi trong lúc ngừng thì không, trừ khi chính gốc đã mất hay bị
+    /// thay: khi đó phát `Failed`. Không làm gì nếu cây chưa quét
     /// xong hoặc đang được theo dõi.
     pub fn resume(&self) {
         let mut threads = lock(&self.threads);
@@ -592,6 +613,19 @@ mod tests {
         assert!(space.lock().tree.spare() > 0);
         space.stop();
         assert_eq!(space.lock().tree.spare(), 0);
+    }
+
+    #[test]
+    fn stopped_carries_the_unreadable_count() {
+        let space = idle();
+        space.lock().tree.set_unreadable(ROOT, true);
+        let (tx, rx) = mpsc::channel();
+        space.subscribe(move |e| {
+            let _ = tx.send(e);
+        });
+        space.stop();
+        let event = rx.try_iter().last().unwrap();
+        assert!(matches!(event, SpaceEvent::Stopped { unreadable: 1, .. }), "{event:?}");
     }
 
     #[test]

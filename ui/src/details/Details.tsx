@@ -18,6 +18,8 @@ interface Props {
   space?: SpaceRow;
   /** Đang ở Bản đồ: dòng đang chọn của Danh sách không tính. */
   map?: boolean;
+  /** Bản đồ đang lọc: ô chỉ tính phần khớp, còn ở đây là số của cả thư mục. */
+  filtered?: boolean;
 }
 
 function About({ row, children }: { row: Pick<Row, "name" | "kind" | "ext" | "size" | "modifiedMs">; children?: ReactNode }) {
@@ -37,11 +39,18 @@ function About({ row, children }: { row: Pick<Row, "name" | "kind" | "ext" | "si
   );
 }
 
-export function Details({ ipc, theme, one, count, space, map }: Props) {
+export function Details({ ipc, theme, one, count, space, map, filtered }: Props) {
   if (space)
     return (
       <aside {...pane}>
-        <About row={space}>{space.kind === "folder" && <p className="mute">{space.files.toLocaleString("vi-VN")} file</p>}</About>
+        <About row={space}>
+          {space.kind === "folder" && (
+            <>
+              <p className="mute">{space.files.toLocaleString("vi-VN")} file</p>
+              {filtered && <p className="mute">Tổng, không lọc</p>}
+            </>
+          )}
+        </About>
       </aside>
     );
   if (map)
