@@ -3,6 +3,8 @@ import { Art } from "../decor/Art";
 import type { Ipc, MenuOutcome, SfeError, SpaceRow, Theme, Tile } from "../ipc";
 import { taken } from "../listing/FileTable";
 import { formatSize } from "../listing/format";
+import { ItemMenu } from "../menu/ItemMenu";
+import type { Point } from "../menu/Menu";
 import { draw } from "./draw";
 import { hit, isItem, keyOf, neighbour, type Arrow } from "./tiles";
 import { useSpace, type Opening } from "./useSpace";
@@ -20,8 +22,8 @@ export interface SpaceMapProps {
   onGo(path: string): void;
   /** Ô đang chọn, hoặc không có gì; ô gộp và ô còn trống cũng là không có gì. */
   onSelect(row?: SpaceRow, session?: number): void;
-  /** Lệnh chọn trong menu Windows mà app phải tự chạy. */
-  onCommand?(outcome: MenuOutcome, at: { session: number; id: number }): void;
+  /** Lệnh chọn trong menu mà app phải tự chạy. */
+  onCommand?(outcome: MenuOutcome | "cut" | "copy", at: { session: number; id: number }): void;
   /** Lỗi cần báo; chuỗi rỗng nghĩa là lỗi trước đã hết. */
   onProblem(message: string): void;
 }
@@ -143,10 +145,45 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, onGo, onSele
     if (t.kind === "folder") ipc.spacePath(session, t.id).then((next) => going.current === turn && isCurrent(at) && onGo(next), failed);
     else ipc.spaceOpenItem(session, t.id).catch(failed);
   };
-  const menu = (t: Tile | undefined) => {
+  const [opened, setOpened] = useState<{ from: Opening; session: number; tile: Tile; at: Point }>();
+  const menu = (t: Tile | undefined, where: Point) => {
     if (!t || !isItem(t) || session === undefined) return;
     clearProblem();
-    ipc.spaceMenu(session, t.id).then((outcome) => isCurrent(at) && onCommand?.(outcome, { session, id: t.id }), failed);
+    setOpened({ from: at, session, tile: t, at: where });
+  };
+  const menuOf = ({ session, tile: t, at: where }: NonNullable<typeof opened>) => {
+    const command = (outcome: MenuOutcome | "cut" | "copy") => isCurrent(at) && onCommand?.(outcome, { session, id: t.id });
+    const wait = (outcome: Promise<MenuOutcome>) => {
+      clearProblem();
+      outcome.then(command, failed);
+    };
+    // Thư mục đang xem thì không cắt, chép, xóa: ô của nó là cả bản đồ.
+    const disabled = t.id === map?.focus.id;
+    return (
+      <ItemMenu
+        key={`${t.id} ${where.x} ${where.y}`}
+        at={where}
+        commands={[
+          { label: "Mở", icon: "open", keys: "Enter", disabled: disabled && t.kind === "folder", run: () => open(t) },
+          "-",
+          { label: "Cắt", icon: "cut", keys: "Ctrl X", disabled, run: () => command("cut") },
+          { label: "Sao chép", icon: "copy", keys: "Ctrl C", disabled, run: () => command("copy") },
+          "-",
+          { label: "Xóa", icon: "trash", keys: "Delete", disabled, run: () => command("delete") },
+        ]}
+        shell={{
+          load: () => ipc.spaceMenuLoad(session, t.id),
+          release: (token) => ipc.menuRelease(token),
+          run: (token, item) => wait(ipc.spaceMenuRun(session, t.id, token, item)),
+          properties: () => {
+            clearProblem();
+            ipc.spaceProperties(session, t.id).catch(failed);
+          },
+          full: () => wait(ipc.spaceMenu(session, t.id)),
+        }}
+        onClose={() => setOpened(undefined)}
+      />
+    );
   };
 
   const point = (e: MouseEvent) => {
@@ -226,10 +263,13 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, onGo, onSele
             e.preventDefault();
             // Phím Menu và Shift+F10 bắn sự kiện không kèm nút phải: dùng ô đang chọn.
             const touch = (e.nativeEvent as PointerEvent).pointerType === "touch";
-            if (e.button !== 2 && !touch) return menu(tile);
+            if (e.button !== 2 && !touch) {
+              const { left, top } = canvas.current!.getBoundingClientRect();
+              return menu(tile, { x: left + (tile?.x ?? 0) + 16, y: top + (tile?.y ?? 0) + 16 });
+            }
             const target = under(e);
             pick(target);
-            menu(target);
+            menu(target, { x: e.clientX, y: e.clientY });
           }}
           onMouseMove={(e) => setMouse(point(e))}
           onMouseLeave={() => setMouse(undefined)}
@@ -263,6 +303,7 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, onGo, onSele
           )
         )}
       </div>
+      {opened && isCurrent(opened.from) && menuOf(opened)}
     </section>
   );
 }

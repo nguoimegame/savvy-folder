@@ -6,6 +6,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, Instant};
 
@@ -13,10 +14,24 @@ use serde::{Deserialize, Serialize};
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::fileop::{FileOp, Report};
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct MenuItem {
+    /// Số để chạy lệnh qua `ShellHost::invoke`; 0 là không chạy được (vạch ngăn, menu con).
+    pub id: u32,
     pub title: String,
+    pub separator: bool,
+    pub disabled: bool,
+    pub checked: bool,
+    /// Ảnh PNG dạng `data:`. Chỉ có khi nạp bằng `load`.
+    pub icon: Option<String>,
     pub children: Vec<MenuItem>,
+}
+
+/// Các lệnh của một menu mà host đang giữ. `token` phân biệt với menu nạp trước hay sau đó.
+#[derive(Debug, Serialize)]
+pub struct LoadedMenu {
+    pub token: u32,
+    pub items: Vec<MenuItem>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -30,12 +45,25 @@ pub enum MenuOutcome {
     Rename,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Action {
+    /// Đọc tên mọi mục trong menu. Chỉ test dùng.
+    List,
+    /// Hiện menu của Windows và chờ người dùng.
+    Show,
+    /// Đọc các lệnh mà app không tự có, và giữ menu lại để `Invoke`.
+    Load { token: u32 },
+    Invoke { token: u32, id: u32 },
+    Release { token: u32 },
+    /// Mở mục đầu tiên bằng chương trình mặc định, như bấm đúp.
+    Open,
+    Properties,
+}
+
 /// Đường dẫn đi dưới dạng mã UTF-16 để tên lạ không bị hỏng.
 #[derive(Serialize, Deserialize)]
 pub struct Request {
-    pub show: bool,
-    /// Mở mục đầu tiên bằng chương trình mặc định, như bấm đúp.
-    pub open: bool,
+    pub action: Action,
     pub paths: Vec<Vec<u16>>,
     pub at: Option<(i32, i32)>,
 }
@@ -71,26 +99,54 @@ impl Drop for Proc {
     }
 }
 
+/// Tham số để host chỉ mở file và hộp thoại, không nạp sẵn extension cho menu.
+pub const DIRECT: &str = "--direct";
+
+type Slot = Mutex<Option<Proc>>;
+
 pub struct ShellHost {
     exe: PathBuf,
-    proc: Mutex<Option<Proc>>,
+    menu: Slot,
+    /// Mở file và Thuộc tính có tiến trình riêng: nạp menu có thể mất cả giây.
+    direct: Slot,
+    /// Số của lần nạp menu mới nhất.
+    loads: AtomicU32,
 }
 
 fn host_error(what: impl std::fmt::Display) -> SfeError {
     SfeError::new(ErrorCode::Io, format!("Menu của Windows gặp lỗi: {what}"))
 }
 
+fn lock(slot: &Slot) -> MutexGuard<'_, Option<Proc>> {
+    slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// Host đang chờ người dùng ở một menu, hoặc đã treo: báo bận thay vì xếp hàng mãi.
+fn free_host(slot: &Slot, patience: Duration) -> Result<MutexGuard<'_, Option<Proc>>, SfeError> {
+    let deadline = Instant::now() + patience;
+    loop {
+        match slot.try_lock() {
+            Ok(slot) => return Ok(slot),
+            Err(TryLockError::Poisoned(poisoned)) => return Ok(poisoned.into_inner()),
+            Err(TryLockError::WouldBlock) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(10)),
+            Err(TryLockError::WouldBlock) => {
+                return Err(SfeError::new(
+                    ErrorCode::Io,
+                    "Menu của Windows đang bận (có thể đang chạy một lệnh). Đợi rồi thử lại, hoặc mở lại app.",
+                ));
+            }
+        }
+    }
+}
+
 impl ShellHost {
     pub fn new(exe: PathBuf) -> Self {
-        Self { exe, proc: Mutex::new(None) }
+        Self { exe, menu: Mutex::new(None), direct: Mutex::new(None), loads: AtomicU32::new(0) }
     }
 
-    fn lock(&self) -> MutexGuard<'_, Option<Proc>> {
-        self.proc.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
-    }
-
-    fn spawn(&self) -> Result<Proc, SfeError> {
+    fn spawn(&self, direct: bool) -> Result<Proc, SfeError> {
         let mut child = Command::new(&self.exe)
+            .args(direct.then_some(DIRECT))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -100,48 +156,43 @@ impl ShellHost {
         Ok(Proc { child, stdin, stdout })
     }
 
-    /// Host đang chờ người dùng ở một menu, hoặc đã treo: báo bận thay vì xếp hàng mãi.
-    fn free_host(&self) -> Result<MutexGuard<'_, Option<Proc>>, SfeError> {
-        let deadline = Instant::now() + Duration::from_secs(2);
-        loop {
-            match self.proc.try_lock() {
-                Ok(slot) => return Ok(slot),
-                Err(TryLockError::Poisoned(poisoned)) => return Ok(poisoned.into_inner()),
-                Err(TryLockError::WouldBlock) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(50)),
-                Err(TryLockError::WouldBlock) => {
-                    return Err(SfeError::new(
-                        ErrorCode::Io,
-                        "Menu của Windows đang bận (có thể đang chạy một lệnh). Đợi rồi thử lại, hoặc mở lại app.",
-                    ));
-                }
+    /// Khởi động sẵn host, để extension nạp xong trước khi người dùng bấm phải lần đầu.
+    /// Lỗi thì bỏ qua: lần gọi sau tự khởi động lại và báo lỗi nếu có.
+    pub fn start(&self) {
+        for (slot, direct) in [(&self.direct, true), (&self.menu, false)] {
+            let mut slot = lock(slot);
+            if slot.is_none() {
+                *slot = self.spawn(direct).ok();
             }
         }
     }
 
-    /// Khởi động sẵn host, để extension nạp xong trước khi người dùng bấm phải lần đầu.
-    /// Lỗi thì bỏ qua: lần gọi sau tự khởi động lại và báo lỗi nếu có.
-    pub fn start(&self) {
-        let mut slot = self.lock();
-        if slot.is_none() {
-            *slot = self.spawn().ok();
-        }
-    }
-
-    fn request(&self, show: bool, open: bool, paths: &[PathBuf], at: Option<(i32, i32)>) -> Result<Reply, SfeError> {
+    fn request(&self, action: Action, paths: &[PathBuf], at: Option<(i32, i32)>) -> Result<Reply, SfeError> {
         let paths = paths.iter().map(|p| p.as_os_str().encode_wide().collect()).collect();
-        let mut line = serde_json::to_string(&Request { show, open, paths, at }).map_err(host_error)?;
+        let mut line = serde_json::to_string(&Request { action, paths, at }).map_err(host_error)?;
         line.push('\n');
 
-        let mut slot = self.free_host()?;
+        let direct = matches!(action, Action::Open | Action::Properties);
+        // Nạp chạy ngầm nên chờ lâu được; các lệnh khác thì chờ vừa đủ cho lần nạp đầu tiên xong.
+        let patience = Duration::from_secs(if matches!(action, Action::Load { .. }) { 15 } else { 4 });
+        let mut slot = free_host(if direct { &self.direct } else { &self.menu }, patience)?;
+        if let Action::Load { token } = action {
+            // Đã bấm phải chỗ khác trong lúc chờ: khỏi nạp menu không còn ai xem.
+            if self.loads.load(Ordering::Relaxed) != token {
+                return Err(expired());
+            }
+        }
         // Host đã chết từ trước thì khởi động lại.
         if slot.as_mut().is_some_and(|p| !matches!(p.child.try_wait(), Ok(None))) {
             *slot = None;
         }
         let proc = match slot.as_mut() {
             Some(proc) => proc,
-            None => slot.insert(self.spawn()?),
+            // Host mới không giữ menu nào.
+            None if matches!(action, Action::Invoke { .. } | Action::Release { .. }) => return Err(expired()),
+            None => slot.insert(self.spawn(direct)?),
         };
-        if show || open {
+        if direct || matches!(action, Action::Show | Action::Invoke { .. }) {
             unsafe { AllowSetForegroundWindow(proc.child.id()) };
         }
         let mut answer = String::new();
@@ -160,38 +211,68 @@ impl ShellHost {
         }
     }
 
-    pub fn list(&self, paths: &[PathBuf]) -> Result<Vec<MenuItem>, SfeError> {
-        match self.request(false, false, paths, None)? {
+    fn items(&self, action: Action, paths: &[PathBuf]) -> Result<Vec<MenuItem>, SfeError> {
+        match self.request(action, paths, None)? {
             Reply::Items(items) => Ok(items),
             Reply::Error(e) => Err(e),
             Reply::Outcome(_) => Err(host_error("trả lời sai loại")),
         }
     }
 
-    pub fn show(&self, paths: &[PathBuf], at: Option<(i32, i32)>) -> Result<MenuOutcome, SfeError> {
-        match self.request(true, false, paths, at)? {
+    fn outcome(&self, action: Action, paths: &[PathBuf], at: Option<(i32, i32)>) -> Result<MenuOutcome, SfeError> {
+        match self.request(action, paths, at)? {
             Reply::Outcome(outcome) => Ok(outcome),
             Reply::Error(e) => Err(e),
             Reply::Items(_) => Err(host_error("trả lời sai loại")),
         }
     }
 
+    pub fn list(&self, paths: &[PathBuf]) -> Result<Vec<MenuItem>, SfeError> {
+        self.items(Action::List, paths)
+    }
+
+    pub fn show(&self, paths: &[PathBuf], at: Option<(i32, i32)>) -> Result<MenuOutcome, SfeError> {
+        self.outcome(Action::Show, paths, at)
+    }
+
+    /// Đọc các lệnh mà app không tự có. Host chỉ giữ menu của lần nạp mới nhất.
+    pub fn load(&self, paths: &[PathBuf]) -> Result<LoadedMenu, SfeError> {
+        let token = self.loads.fetch_add(1, Ordering::Relaxed) + 1;
+        Ok(LoadedMenu { token, items: self.items(Action::Load { token }, paths)? })
+    }
+
+    /// Chạy một lệnh của menu đã nạp, trên chính các file lúc nạp. Mỗi menu chỉ chạy được một lệnh.
+    pub fn invoke(&self, token: u32, id: u32) -> Result<MenuOutcome, SfeError> {
+        self.outcome(Action::Invoke { token, id }, &[], None)
+    }
+
+    /// Bỏ menu đã nạp, để extension không giữ file lâu hơn cần thiết.
+    pub fn release(&self, token: u32) -> Result<(), SfeError> {
+        self.outcome(Action::Release { token }, &[], None).map(drop)
+    }
+
     /// Mở bằng chương trình mặc định. Chạy trong host để chương trình lỗi không kéo app theo.
     pub fn open(&self, path: &Path) -> Result<(), SfeError> {
-        match self.request(false, true, &[path.to_path_buf()], None)? {
-            Reply::Outcome(_) => Ok(()),
-            Reply::Error(e) => Err(e),
-            Reply::Items(_) => Err(host_error("trả lời sai loại")),
-        }
+        self.outcome(Action::Open, &[path.to_path_buf()], None).map(drop)
+    }
+
+    /// Hộp thoại Thuộc tính của Windows; không chờ người dùng đóng nó.
+    pub fn properties(&self, paths: &[PathBuf]) -> Result<(), SfeError> {
+        self.outcome(Action::Properties, paths, None).map(drop)
     }
 
     #[doc(hidden)]
     pub fn kill_for_test(&self) {
-        if let Some(proc) = self.lock().as_mut() {
+        if let Some(proc) = lock(&self.menu).as_mut() {
             let _ = proc.child.kill();
             let _ = proc.child.wait();
         }
     }
+}
+
+/// Menu mà lệnh này thuộc về không còn nữa.
+pub fn expired() -> SfeError {
+    SfeError::new(ErrorCode::NotFound, "Menu này đã cũ. Bấm phải lại rồi chọn.")
 }
 
 /// Một lệnh thao tác file cho `sfe-shell-host.exe --op`.

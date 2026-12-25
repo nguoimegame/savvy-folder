@@ -96,6 +96,8 @@ const doubleClick = async (x: number) => {
 const rightClick = (x: number) => act(async () => void fireEvent.contextMenu(canvas(), { clientX: x, clientY: 50, button: 2 }));
 /** Phím Menu hay Shift+F10: Edge bắn `contextmenu` với `button` là -1. */
 const menuKey = () => act(async () => void fireEvent.contextMenu(canvas(), { button: -1 }));
+/** Chọn menu của Windows trong menu đang mở. */
+const full = () => act(async () => void fireEvent.click(screen.getByRole("menuitem", { name: "Menu Windows đầy đủ…" })));
 const press = (key: string, init = {}) => act(async () => void fireEvent.keyDown(canvas(), { key, ...init }));
 
 it("mở một lần, đóng một lần khi tháo ra", async () => {
@@ -151,13 +153,16 @@ it("chuột phải chọn ô rồi mở menu Windows; phím Menu dùng ô đang 
   const { ipc, onSelect } = setup();
   await flush();
   await rightClick(150);
+  await full();
   expect(onSelect).toHaveBeenLastCalledWith(row(2), 1);
   expect(ipc.spaceMenu).toHaveBeenCalledExactlyOnceWith(1, 2);
   await click(50);
   await menuKey();
+  await full();
   expect(ipc.spaceMenu).toHaveBeenLastCalledWith(1, 1);
   await press("Escape");
   await menuKey();
+  expect(screen.queryByRole("menu")).toBeNull();
   expect(ipc.spaceMenu).toHaveBeenCalledTimes(2);
 });
 
@@ -171,6 +176,7 @@ it.each([["rest", 250, "7 mục nhỏ, 1,0 KB"], ["free", 350, "Còn trống, 1,
   await press("Enter");
   await press("ContextMenu");
   await press("F10", { shiftKey: true });
+  expect(screen.queryByRole("menu")).toBeNull();
   expect(ipc.spaceMenu).not.toHaveBeenCalled();
   expect(ipc.spaceOpenItem).not.toHaveBeenCalled();
   expect(ipc.spacePath).not.toHaveBeenCalled();
@@ -458,6 +464,7 @@ it("lỗi khi mở file hay menu được báo ra", async () => {
   expect(onProblem).toHaveBeenLastCalledWith("Tên này dễ nhầm.");
   ipc.spaceMenu.mockRejectedValue({ code: "notFound", message: "Không tìm thấy mục này." });
   await rightClick(150);
+  await full();
   expect(onProblem).toHaveBeenLastCalledWith("Không tìm thấy mục này.");
 });
 
@@ -485,6 +492,7 @@ it("mở file hay menu không xóa mất lỗi của bộ lọc còn sai trong �
   expect(ipc.spaceOpenItem).toHaveBeenCalledTimes(1);
   expect(onProblem).toHaveBeenLastCalledWith("Không hiểu “>abc”.");
   await rightClick(150);
+  await full();
   expect(ipc.spaceMenu).toHaveBeenCalledTimes(1);
   expect(onProblem).toHaveBeenLastCalledWith("Không hiểu “>abc”.");
   // Sửa bộ lọc rồi thì lỗi cũ không quay lại.

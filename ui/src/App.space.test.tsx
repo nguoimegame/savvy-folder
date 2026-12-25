@@ -4,6 +4,12 @@ import { App } from "./App";
 import type { SpaceEvent, SpaceOpened, SpaceRow, Tile, TileRequest } from "./ipc";
 import { fakeIpc } from "./listing/fakeIpc";
 
+/** Bấm phải rồi mở menu của Windows. */
+const windowsMenu = (on: Element) => {
+  fireEvent.contextMenu(on);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Menu Windows đầy đủ…" }));
+};
+
 // jsdom không có canvas: cho một ngữ cảnh chỉ nhận lệnh vẽ.
 beforeEach(() => {
   const ctx = new Proxy({ measureText: () => ({ width: 0 }) } as Record<string, unknown>, {
@@ -243,7 +249,7 @@ it("menu của Danh sách trả lời muộn không đưa dòng đã chọn vào
   s.ipc.showContextMenu = () => new Promise<never>((resolve) => (answer = resolve));
   s.ipc.findIds = async () => [1];
   await screen.findByText("f1");
-  fireEvent.contextMenu(screen.getByText("f1"));
+  windowsMenu(screen.getByText("f1"));
   await toMap();
   await act(async () => answer("invoked" as never));
   await settle();
@@ -325,7 +331,7 @@ it("lệnh trong menu của Danh sách xong khi đã ở Bản đồ thì về v
   let answer!: (outcome: never) => void;
   s.ipc.showContextMenu = () => new Promise<never>((resolve) => (answer = resolve));
   await selectAndScroll(s);
-  fireEvent.contextMenu(rowOf("f2"));
+  windowsMenu(rowOf("f2"));
   await toMap();
   await act(async () => answer("invoked" as never));
   await settle();

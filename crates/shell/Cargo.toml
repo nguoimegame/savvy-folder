@@ -9,6 +9,8 @@ name = "sfe-shell-host"
 path = "src/main.rs"
 
 [dependencies]
+base64 = "0.23"
+png = "0.18"
 sfe-core = { path = "../core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

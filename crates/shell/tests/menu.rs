@@ -136,3 +136,109 @@ fn menu_offers_rename() {
     }
     assert!(all.iter().any(|t| t == "Rename" || t == "Đổi tên"), "{all:?}");
 }
+
+fn text_file(dir: &tempfile::TempDir) -> PathBuf {
+    let file = dir.path().join("a.txt");
+    fs::write(&file, b"x").unwrap();
+    file
+}
+
+#[test]
+fn loads_only_commands_the_app_lacks() {
+    let d = tempdir().unwrap();
+    let file = text_file(&d);
+    let host = host();
+    let all = host.list(std::slice::from_ref(&file)).unwrap();
+    let loaded = host.load(&[file]).unwrap().items;
+    assert!(!loaded.is_empty());
+    assert!(loaded.len() < all.len());
+    for own in ["Open", "Cut", "Copy", "Delete", "Rename", "Properties"] {
+        assert!(loaded.iter().all(|i| i.title != own), "còn {own}: {loaded:?}");
+    }
+    assert!(loaded.iter().all(|i| i.separator || i.id != 0 || !i.children.is_empty()), "{loaded:?}");
+    let icons: Vec<_> = loaded.iter().filter_map(|i| i.icon.as_deref()).collect();
+    assert!(icons.iter().all(|i| i.starts_with("data:image/png;base64,")));
+}
+
+/// Windows ngôn ngữ khác thì tên mục khác, nên bỏ qua.
+#[test]
+fn runs_a_loaded_command() {
+    let d = tempdir().unwrap();
+    let file = text_file(&d);
+    let host = host();
+    let menu = host.load(&[file]).unwrap();
+    let Some(link) = menu.items.iter().find(|i| i.title == "Create shortcut" || i.title == "Tạo lối tắt") else {
+        eprintln!("bỏ qua: không thấy lệnh tạo lối tắt");
+        return;
+    };
+    assert_eq!(host.invoke(menu.token, link.id).unwrap(), sfe_shell::MenuOutcome::Invoked);
+    let made = || fs::read_dir(d.path()).unwrap().any(|e| e.unwrap().path().extension().is_some_and(|x| x == "lnk"));
+    for _ in 0..50 {
+        if made() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    assert!(made());
+    // Đã chạy rồi thì menu đó hết dùng được.
+    assert_eq!(host.invoke(menu.token, link.id).unwrap_err().code, ErrorCode::NotFound);
+}
+
+#[test]
+fn refuses_a_released_or_replaced_menu() {
+    let d = tempdir().unwrap();
+    let file = text_file(&d);
+    let host = host();
+    let first = host.load(std::slice::from_ref(&file)).unwrap();
+    let second = host.load(&[file]).unwrap();
+    assert_eq!(host.invoke(first.token, 1).unwrap_err().code, ErrorCode::NotFound);
+    // Thả menu cũ không đụng tới menu mới; thả menu mới thì nó hết dùng được.
+    host.release(first.token).unwrap();
+    host.release(second.token).unwrap();
+    assert_eq!(host.invoke(second.token, 1).unwrap_err().code, ErrorCode::NotFound);
+}
+
+/// Bấm phải liên tiếp nhiều chỗ thì chỉ nạp cho chỗ cuối.
+#[test]
+fn skips_loads_nobody_waits_for() {
+    let d = tempdir().unwrap();
+    let file = text_file(&d);
+    let host = std::sync::Arc::new(host());
+    let calls: Vec<_> = (0..4)
+        .map(|_| {
+            let (host, file) = (host.clone(), file.clone());
+            let call = std::thread::spawn(move || host.load(&[file]).map(|m| m.token));
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            call
+        })
+        .collect();
+    let answers: Vec<_> = calls.into_iter().map(|c| c.join().unwrap()).collect();
+    assert_eq!(answers[3].as_ref().unwrap(), &4);
+    assert!(answers[1].is_err() && answers[2].is_err(), "{answers:?}");
+}
+
+#[test]
+fn properties_of_a_missing_file_is_not_found() {
+    let d = tempdir().unwrap();
+    let missing = d.path().join("không có");
+    assert_eq!(host().properties(std::slice::from_ref(&missing)).unwrap_err().code, ErrorCode::NotFound);
+    assert_eq!(host().properties(&[missing.clone(), missing]).unwrap_err().code, ErrorCode::NotFound);
+}
+
+/// Host nạp menu mất cả giây lúc mới mở app; mở file không được chờ theo.
+#[test]
+fn opening_does_not_wait_for_the_menu() {
+    let d = tempdir().unwrap();
+    let file = text_file(&d);
+    let host = std::sync::Arc::new(host());
+    let loading = std::thread::spawn({
+        let (host, file) = (host.clone(), file.clone());
+        move || (host.load(&[file]).is_ok(), std::time::Instant::now())
+    });
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    // Mục không có vẫn phải đi hết đường tới host, mà không mở chương trình nào.
+    assert_eq!(host.open(&d.path().join("không có")).unwrap_err().code, ErrorCode::NotFound);
+    let answered = std::time::Instant::now();
+    let (loaded, at) = loading.join().unwrap();
+    assert!(loaded && answered < at);
+}

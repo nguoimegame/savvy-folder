@@ -39,7 +39,7 @@ it("bấm phải dòng chưa chọn thì chọn riêng dòng đó rồi mở men
   render(<Harness ipc={fakeIpc(files(10))} onContextMenu={menu} />);
   fireEvent.click(await screen.findByText("f1"));
   fireEvent.contextMenu(screen.getByText("f4"));
-  expect(menu).toHaveBeenCalledWith([4]);
+  expect(menu).toHaveBeenCalledWith([4], { x: expect.any(Number), y: expect.any(Number) });
   expect(selectedRows().map((r) => r.textContent)).toEqual([expect.stringContaining("f4")]);
 });
 
@@ -49,7 +49,7 @@ it("bấm phải trong nhóm đang chọn thì mở menu cho cả nhóm", async 
   fireEvent.click(await screen.findByText("f1"));
   fireEvent.click(screen.getByText("f3"), { ctrlKey: true });
   fireEvent.contextMenu(screen.getByText("f3"));
-  expect(menu).toHaveBeenCalledWith([1, 3]);
+  expect(menu).toHaveBeenCalledWith([1, 3], { x: expect.any(Number), y: expect.any(Number) });
   expect(selectedRows()).toHaveLength(2);
 });
 

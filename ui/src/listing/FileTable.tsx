@@ -14,7 +14,7 @@ export interface FileTableProps {
   selected: Set<number>;
   onSelect(next: Set<number>): void;
   onOpen(row: Row): void;
-  onContextMenu(ids: number[]): void;
+  onContextMenu(ids: number[], at: { x: number; y: number }): void;
   onDragOut(ids: number[]): void;
   sort: { key: SortKey; desc: boolean };
   onSort(key: SortKey): void;
@@ -186,9 +186,10 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     asked.current++;
     point(index);
     anchor.current = index;
-    if (selected.has(row.id)) return onContextMenu([...selected]);
+    const at = { x: e.clientX, y: e.clientY };
+    if (selected.has(row.id)) return onContextMenu([...selected], at);
     onSelect(new Set([row.id]));
-    onContextMenu([row.id]);
+    onContextMenu([row.id], at);
   };
 
   // Kéo bắt đầu khi giữ chuột trái và di quá 5 px; ít hơn thế vẫn là một cú bấm.
@@ -232,7 +233,12 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
         const target = e.target as HTMLElement;
         // Dòng tự xử lý và chặn sự kiện, nên tới được đây từ khung cuộn là bấm vào chỗ trống.
         if (onBlankMenu && target.closest(".scroller")) return onBlankMenu({ x: e.clientX, y: e.clientY });
-        if (selected.size && !target.closest(".head")) onContextMenu([...selected]);
+        if (!selected.size || target.closest(".head")) return;
+        // Mở bằng phím thì menu nằm ngay dưới dòng có con trỏ; dòng đó bị cuộn khuất thì ở góc bảng.
+        const row = document.getElementById(`row-${cursor}`)?.getBoundingClientRect();
+        const box = scroller.current!.getBoundingClientRect();
+        const seen = row && row.bottom > box.top && row.top < box.bottom;
+        onContextMenu([...selected], { x: box.left + 40, y: seen ? row.bottom : box.top });
       }}
     >
       <div className={`${cols} head`} role="row">

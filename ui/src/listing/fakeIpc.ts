@@ -1,4 +1,4 @@
-import type { AiView, Ipc, MenuOutcome, OpSummary, ListEvent, Manifest, Page, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
+import type { AiView, Ipc, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
 
 const folder: SpaceRow = { id: 0, name: "x", ext: "", kind: "folder", size: 0, files: 0, modifiedMs: 0, unreadable: false };
 
@@ -83,6 +83,10 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     },
     rowPath: async (_session: number, id: number) => `C:\\x\\${files[id].name}`,
     showContextMenu: async () => "cancelled" as MenuOutcome,
+    menuLoad: async (_session: number, _ids: number[]): Promise<LoadedMenu> => ({ token: 1, items: [] }),
+    menuRun: async (_session: number, _ids: number[], _token: number, _item: number) => "invoked" as MenuOutcome,
+    menuRelease: async (_token: number) => {},
+    fileProperties: async (_session: number, _ids: number[]) => {},
     startDrag: async () => "cancelled" as const,
     openItem: async (_session: number, _id: number) => {},
     findIds: async (_session: number, _names: string[]): Promise<number[]> => [],
@@ -106,6 +110,9 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     spaceRow: async (_session: number, id: number): Promise<SpaceRow> => ({ ...folder, id }),
     spacePath: async (_session: number, id: number) => `C:\\x\\${id}`,
     spaceMenu: async (_session: number, _id: number) => "cancelled" as MenuOutcome,
+    spaceMenuLoad: async (_session: number, _id: number): Promise<LoadedMenu> => ({ token: 1, items: [] }),
+    spaceMenuRun: async (_session: number, _id: number, _token: number, _item: number) => "invoked" as MenuOutcome,
+    spaceProperties: async (_session: number, _id: number) => {},
     spaceOpenItem: async (_session: number, _id: number) => {},
     spaceStop: async (_session: number) => {},
     spaceClose: async () => {},
