@@ -275,7 +275,9 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     const swap = (names: string[]) => {
       if (switching.current !== turn) return;
       const { key, desc, showHidden, filter } = view;
-      const keep: Kept = { key, desc, showHidden, filter, mode, mapFilter, names, top: scroller.current?.scrollTop ?? 0 };
+      // Chưa đọc xong thì lựa chọn và chỗ cuộn của tab này còn nằm ở lần khôi phục đang chờ.
+      const pending = !searching && !onMap && restore.current?.path === path ? restore.current : undefined;
+      const keep: Kept = { key, desc, showHidden, filter, mode, mapFilter, names: pending?.names ?? names, top: pending?.top ?? scroller.current?.scrollTop ?? 0 };
       leave();
       tabs.activate(target.id, keep);
       if (drop !== undefined) tabs.remove(drop);

@@ -157,3 +157,19 @@ it("khôi phục tab đã lưu và lưu lại khi đổi; không keepTabs thì k
   await screen.findByText("a.txt");
   expect(localStorage.getItem("sfe.tabs")).toBeNull();
 });
+
+it("rời tab khi nó chưa đọc xong thì lựa chọn cất từ trước vẫn còn", async () => {
+  const { ipc } = start();
+  fireEvent.click(await screen.findByText("b.txt"));
+  key("t");
+  await waitFor(() => expect(tabs()).toHaveLength(2));
+  const openDir = ipc.openDir;
+  ipc.openDir = async () => 99; // không bao giờ báo đọc xong
+  fireEvent.click(tabs()[0]);
+  await waitFor(() => expect(tabs()[0].getAttribute("aria-selected")).toBe("true"));
+  fireEvent.click(tabs()[1]);
+  await waitFor(() => expect(tabs()[1].getAttribute("aria-selected")).toBe("true"));
+  ipc.openDir = openDir;
+  fireEvent.click(tabs()[0]);
+  await waitFor(() => expect(chosen("b.txt")).toBe("true"));
+});
