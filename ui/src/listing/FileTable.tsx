@@ -14,6 +14,8 @@ export interface FileTableProps {
   selected: Set<number>;
   onSelect(next: Set<number>): void;
   onOpen(row: Row): void;
+  /** Bấm nút giữa vào một dòng. */
+  onMiddle?(row: Row): void;
   onContextMenu(ids: number[], at: { x: number; y: number }): void;
   onDragOut(ids: number[]): void;
   sort: { key: SortKey; desc: boolean };
@@ -43,7 +45,7 @@ export function taken(e: KeyboardEvent) {
   return (e.key === "Enter" || e.key === " ") && !!target.closest?.("button, summary, a");
 }
 
-export function FileTable({ listing, scroller: given, selected, onSelect, onOpen, onContextMenu, onDragOut, sort, onSort, reveal, showFolder, onReveal, editing, onEdit, onBlankMenu }: FileTableProps) {
+export function FileTable({ listing, scroller: given, selected, onSelect, onOpen, onMiddle, onContextMenu, onDragOut, sort, onSort, reveal, showFolder, onReveal, editing, onEdit, onBlankMenu }: FileTableProps) {
   const own = useRef<HTMLDivElement>(null);
   const scroller = given ?? own;
   const marked = useRef<number>(undefined);
@@ -195,6 +197,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
   // Kéo bắt đầu khi giữ chuột trái và di quá 5 px; ít hơn thế vẫn là một cú bấm.
   const pressed = useRef<{ id: number; x: number; y: number }>(undefined);
   const press = (row: Row, e: MouseEvent) => {
+    if (e.button === 1) e.preventDefault(); // không bật cuộn tự động
     if (e.button === 0) pressed.current = { id: row.id, x: e.clientX, y: e.clientY };
   };
   const move = (e: MouseEvent) => {
@@ -266,6 +269,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
                 onMouseDown={(e) => press(row, e)}
                 onClick={(e) => click(row, item.index, e)}
                 onDoubleClick={() => doubleClick(row)}
+                onAuxClick={(e) => e.button === 1 && onMiddle?.(row)}
                 onContextMenu={(e) => menu(row, item.index, e)}
               >
                 <div role="gridcell" className="name" title={row.name}>

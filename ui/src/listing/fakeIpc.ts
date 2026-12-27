@@ -40,7 +40,11 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
       held = [];
       now.forEach((resolve) => resolve());
     },
-    initialPath: async () => "C:\\x",
+    initialPath: async () => ({ path: "C:\\x", explicit: false }),
+    missingDirs: async (_paths: string[]): Promise<string[]> => [],
+    newWindow: async (_path: string) => {},
+    pin: async (_path: string) => {},
+    unpin: async (_path: string) => {},
     closeWindow: async () => {},
     async openDir(_path: string, _view: View, onEvent: (e: ListEvent) => void) {
       ipc.opened++;
@@ -94,7 +98,7 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     idsIn: async (session: number, start: number, end: number) => (session >= SEARCHES ? found : order).slice(start, end + 1).map((f) => f.id),
     visibleIds: async (session: number, ids: number[]) => ids.filter((id) => (session >= SEARCHES ? found : order).some((f) => f.id === id)),
     namesOf: async (_session: number, ids: number[]) => ids.map((id) => files[id].name),
-    places: async (): Promise<Places> => ({ folders: [], drives: [] }),
+    places: async (): Promise<Places> => ({ folders: [], pinned: [], drives: [] }),
     extensionProblems: async (): Promise<ThemeList["problems"]> => [],
     closeDir: async (_session: number) => {},
     themes: async (): Promise<ThemeList> => ({ selected: "system", themes: [], problems: [] }),

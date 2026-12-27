@@ -68,6 +68,7 @@ export interface Folder {
 }
 export interface Places {
   folders: Folder[];
+  pinned: { name: string; path: string }[];
   drives: Drive[];
 }
 export type ListEvent =
@@ -195,7 +196,13 @@ export interface Ipc {
   fileUndo(session: number): Promise<OpSummary>;
   spaceDelete(session: number, id: number): Promise<OpSummary>;
   spaceClipboard(session: number, id: number, cut: boolean): Promise<void>;
-  initialPath(): Promise<string>;
+  /** `explicit`: thư mục được chỉ định bằng `--open`. */
+  initialPath(): Promise<{ path: string; explicit: boolean }>;
+  /** Những đường dẫn ổ đĩa không còn là thư mục. */
+  missingDirs(paths: string[]): Promise<string[]>;
+  newWindow(path: string): Promise<void>;
+  pin(path: string): Promise<void>;
+  unpin(path: string): Promise<void>;
   /** Đóng cửa sổ này. */
   closeWindow(): Promise<void>;
   openDir(path: string, view: View, onEvent: (e: ListEvent) => void): Promise<number>;
@@ -255,6 +262,10 @@ export const tauriIpc: Ipc = {
   spaceDelete: (session, id) => invoke("space_delete", { session, id }),
   spaceClipboard: (session, id, cut) => invoke("space_clipboard", { session, id, cut }),
   initialPath: () => invoke("initial_path"),
+  missingDirs: (paths) => invoke("missing_dirs", { paths }),
+  newWindow: (path) => invoke("new_window", { path }),
+  pin: (path) => invoke("pin", { path }),
+  unpin: (path) => invoke("unpin", { path }),
   closeWindow: () => invoke("close_window"),
   openDir(path, view, onEvent) {
     const channel = new Channel<ListEvent>();

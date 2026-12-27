@@ -22,7 +22,7 @@ it("menu có lệnh hợp với thứ đang chọn, và không chờ Windows", a
   fireEvent.contextMenu(rowOf("f1"));
   expect(labels()).toEqual(["Mở", "Cắt", "Sao chép", "Đổi tên", "Xóa", ...SHELL]);
   fireEvent.contextMenu(rowOf("kho"));
-  expect(labels()).toEqual(["Mở", "Cắt", "Sao chép", "Dán vào thư mục này", "Đổi tên", "Xóa", ...SHELL]);
+  expect(labels()).toEqual(["Mở", "Mở trong tab mới", "Mở trong cửa sổ mới", "Ghim vào cột trái", "Cắt", "Sao chép", "Dán vào thư mục này", "Đổi tên", "Xóa", ...SHELL]);
   fireEvent.click(rowOf("f1"), { ctrlKey: true });
   fireEvent.contextMenu(rowOf("f1"));
   expect(labels()).toEqual(["Cắt", "Sao chép", "Xóa", ...SHELL]);

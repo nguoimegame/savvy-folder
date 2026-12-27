@@ -21,6 +21,10 @@ fn main() {
     let commands: Box<dyn Fn(Invoke<Wry>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
         commands::initial_path,
         commands::close_window,
+        commands::missing_dirs,
+        commands::new_window,
+        commands::pin,
+        commands::unpin,
         commands::open_dir,
         commands::rows,
         commands::set_view,

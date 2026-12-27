@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { SortKey } from "../ipc";
 import { goBack, goForward, type History, type Place, push, startAt, update } from "../nav/useHistory";
 import type { Mode } from "../nav/TopBar";
+import type { Saved } from "./saved";
 
 /** Cách xem của một tab, giữ lại lúc tab không hiện. */
 export interface Kept {
@@ -24,10 +25,15 @@ export interface Tab {
 
 export const fresh: Kept = { key: "name", desc: false, showHidden: false, filter: "", mode: "list", mapFilter: "", names: [], top: 0 };
 
-export function useTabs(initialPath: string) {
-  const next = useRef(1);
-  const [state, set] = useState(() => ({ tabs: [{ id: 1, history: startAt(initialPath), kept: fresh }] as Tab[], active: 1 }));
-  const now = state.tabs.find((t) => t.id === state.active)!.history;
+export function useTabs(initialPath: string, saved?: Saved) {
+  const [state, set] = useState(() => {
+    const from = saved?.tabs ?? [{ path: initialPath }];
+    const tabs: Tab[] = from.map(({ path, ...kept }, i) => ({ id: i + 1, history: startAt(path), kept: { ...fresh, ...kept } }));
+    return { tabs, active: (saved?.active ?? 0) + 1 };
+  });
+  const next = useRef(state.tabs.length);
+  const shown = state.tabs.find((t) => t.id === state.active)!;
+  const now = shown.history;
 
   /** Đổi lịch sử của tab đang xem, tính lúc áp dụng nên đi đúng tab dù đang chờ chuyển. */
   const step = (change: (h: History) => History) =>
@@ -36,6 +42,8 @@ export function useTabs(initialPath: string) {
   return {
     tabs: state.tabs,
     active: state.active,
+    /** Cách xem cất của tab đang xem; chỉ dùng lúc mở app. */
+    kept: shown.kept,
     history: {
       path: now.now.path,
       search: now.now.search,

@@ -85,3 +85,75 @@ it("bấm giữa vào tab thì đóng tab đó, không chuyển", async () => {
   await waitFor(() => expect(tabs()).toHaveLength(1));
   expect(current()).toBe("y");
 });
+
+const middle = (el: Element) => fireEvent(el, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
+
+function folders() {
+  const ipc = fakeIpc(["Con", "a.txt"], { folders: ["Con"] });
+  ipc.newWindow = vi.fn(async () => {});
+  ipc.places = async () => ({
+    folders: [{ kind: "downloads", name: "Tải xuống", path: "C:\\dl" }],
+    pinned: [{ name: "Ghim sẵn", path: "D:\\ghim" }],
+    drives: [],
+  });
+  ipc.pin = vi.fn(async () => {});
+  ipc.unpin = vi.fn(async () => {});
+  render(<App ipc={ipc} initialPath={"C:\\x"} />);
+  return ipc;
+}
+
+it("bấm giữa vào thư mục, mục cột trái, cấp đường dẫn thì thêm tab mà không chuyển", async () => {
+  folders();
+  middle(await screen.findByText("Con"));
+  await waitFor(() => expect(labels()).toEqual(["x", "Con"]));
+  middle(await screen.findByRole("button", { name: "Tải xuống" }));
+  middle(button("C:"));
+  expect(labels()).toEqual(["x", "Con", "dl", "C:"]);
+  middle(screen.getByText("a.txt"));
+  await new Promise((r) => setTimeout(r));
+  expect(tabs()).toHaveLength(4);
+  expect(current()).toBe("x");
+});
+
+it("menu thư mục: tab mới, cửa sổ mới, ghim; Ctrl N mở cửa sổ ở thư mục đang xem", async () => {
+  const ipc = folders();
+  const menu = async (item: string) => {
+    fireEvent.contextMenu(await screen.findByRole("row", { name: /^Con/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: new RegExp(item) }));
+  };
+  await menu("Mở trong tab mới");
+  await waitFor(() => expect(labels()).toEqual(["x", "Con"]));
+  await menu("Mở trong cửa sổ mới");
+  await waitFor(() => expect(ipc.newWindow).toHaveBeenCalledWith("C:\\x\\Con"));
+  await menu("Ghim vào cột trái");
+  await waitFor(() => expect(ipc.pin).toHaveBeenCalledWith("C:\\x\\Con"));
+  key("n");
+  expect(ipc.newWindow).toHaveBeenLastCalledWith("C:\\x");
+});
+
+it("bấm phải mục ghim thì bỏ ghim được; thư mục có sẵn thì không", async () => {
+  const ipc = folders();
+  fireEvent.contextMenu(await screen.findByRole("button", { name: "Tải xuống" }));
+  expect(screen.queryByRole("menuitem", { name: /Bỏ ghim/ })).toBeNull();
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+  fireEvent.contextMenu(screen.getByRole("button", { name: "Ghim sẵn" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /Bỏ ghim/ }));
+  expect(ipc.unpin).toHaveBeenCalledWith("D:\\ghim");
+});
+
+it("khôi phục tab đã lưu và lưu lại khi đổi; không keepTabs thì không ghi", async () => {
+  localStorage.clear();
+  const saved = { active: 1, tabs: [{ path: "C:\\a", key: "name" as const, desc: false, showHidden: false }, { path: "C:\\b", key: "size" as const, desc: true, showHidden: false }] };
+  const view = render(<App ipc={fakeIpc(["a.txt"])} initialPath={"C:\\x"} saved={saved} keepTabs />);
+  await screen.findByText("a.txt");
+  expect(labels()).toEqual(["a", "b"]);
+  expect(current()).toBe("b");
+  expect(screen.getByRole("columnheader", { name: /^Dung lượng/ }).getAttribute("aria-sort")).toBe("descending");
+  fireEvent.click(button("Lên thư mục cha"));
+  await waitFor(() => expect(JSON.parse(localStorage.getItem("sfe.tabs")!).tabs[1].path).toBe("C:\\"));
+  view.unmount();
+  localStorage.clear();
+  render(<App ipc={fakeIpc(["a.txt"])} initialPath={"C:\\x"} />);
+  await screen.findByText("a.txt");
+  expect(localStorage.getItem("sfe.tabs")).toBeNull();
+});
