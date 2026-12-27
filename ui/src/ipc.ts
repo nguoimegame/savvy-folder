@@ -196,6 +196,8 @@ export interface Ipc {
   spaceDelete(session: number, id: number): Promise<OpSummary>;
   spaceClipboard(session: number, id: number, cut: boolean): Promise<void>;
   initialPath(): Promise<string>;
+  /** Đóng cửa sổ này. */
+  closeWindow(): Promise<void>;
   openDir(path: string, view: View, onEvent: (e: ListEvent) => void): Promise<number>;
   rows(session: number, start: number, len: number): Promise<Page>;
   setView(session: number, view: View): Promise<number>;
@@ -253,6 +255,7 @@ export const tauriIpc: Ipc = {
   spaceDelete: (session, id) => invoke("space_delete", { session, id }),
   spaceClipboard: (session, id, cut) => invoke("space_clipboard", { session, id, cut }),
   initialPath: () => invoke("initial_path"),
+  closeWindow: () => invoke("close_window"),
   openDir(path, view, onEvent) {
     const channel = new Channel<ListEvent>();
     channel.onmessage = onEvent;

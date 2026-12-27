@@ -234,6 +234,12 @@ pub fn initial_path() -> String {
         .into_owned()
 }
 
+/// Đóng tab cuối thì đóng cửa sổ.
+#[tauri::command]
+pub fn close_window(window: WebviewWindow) -> Result<(), SfeError> {
+    window.close().map_err(|e| SfeError::new(ErrorCode::Io, e.to_string()))
+}
+
 /// Đồng bộ để các lần mở chạy đúng thứ tự; việc đọc nằm ở luồng nền.
 #[tauri::command]
 pub fn open_dir(sessions: State<'_, Sessions>, path: String, view: View, on_event: Channel<ListEvent>) -> u32 {

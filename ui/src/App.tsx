@@ -10,7 +10,6 @@ import { type ListingApi, useListing } from "./listing/useListing";
 import { crumbs, parentOf, samePath } from "./nav/path";
 import { Sidebar } from "./nav/Sidebar";
 import { type Mode, TopBar } from "./nav/TopBar";
-import { useHistory } from "./nav/useHistory";
 import { ItemMenu } from "./menu/ItemMenu";
 import type { Entry, Point } from "./menu/Menu";
 import { BlankMenu } from "./ops/BlankMenu";
@@ -21,6 +20,8 @@ import { SearchStatus } from "./search/SearchStatus";
 import { useSearch } from "./search/useSearch";
 import { SettingsPanel } from "./settings/SettingsPanel";
 import { SpaceMap } from "./space/SpaceMap";
+import { TabStrip } from "./tabs/TabStrip";
+import { type Kept, type Tab, useTabs } from "./tabs/useTabs";
 
 /** Việc cần làm lại khi thư mục `path` đọc xong ở một lần mở mới. */
 interface Restore {
@@ -44,7 +45,8 @@ interface Left {
 }
 
 export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
-  const history = useHistory(initialPath);
+  const tabs = useTabs(initialPath);
+  const { history } = tabs;
   const { path } = history;
   const searching = !!history.search;
   const query = history.search?.query ?? "";
@@ -258,16 +260,70 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     return () => void (stale = true);
   }, [rows.version]);
 
+  /** Lần chuyển tab mới nhất; lần cũ còn chờ tên thì bỏ. */
+  const switching = useRef(0);
+  /** Sang tab khác; `drop` là tab đóng sau khi rời nó. */
+  const switchTo = (target: Tab, drop?: number) => {
+    const turn = ++switching.current;
+    if (target.id === tabs.active) return;
+    const session = listing.session;
+    const ids = !searching && !onMap ? [...selected] : [];
+    const swap = (names: string[]) => {
+      if (switching.current !== turn) return;
+      const { key, desc, showHidden, filter } = view;
+      const keep: Kept = { key, desc, showHidden, filter, mode, mapFilter, names, top: scroller.current?.scrollTop ?? 0 };
+      leave();
+      tabs.activate(target.id, keep);
+      if (drop !== undefined) tabs.remove(drop);
+      const to = target.kept;
+      setView({ key: to.key, desc: to.desc, filter: to.filter, showHidden: to.showHidden });
+      setMode(to.mode);
+      setMapFilter(to.mapFilter);
+      // Không thứ gì của tab cũ được nhận lệnh trong tab mới.
+      setSelected(new Set());
+      setEditing(undefined);
+      setItemMenu(undefined);
+      setBlankMenu(undefined);
+      deferred.current = undefined;
+      stay.current = undefined;
+      outdated.current = undefined;
+      left.current = { ids: [], top: 0 };
+      const next = target.history.now;
+      const listed = !next.search && to.mode === "list";
+      restore.current = listed ? { path: next.path, session, top: to.top, names: to.names } : undefined;
+      // Cùng đường dẫn thì danh sách không tự mở lại.
+      if (next.path === path) listing.reload();
+    };
+    if (session === undefined || !ids.length) return swap([]);
+    void ipc.namesOf(session, ids).then(swap, () => swap([]));
+  };
+  const newTab = (at: string) => {
+    const { key, desc, showHidden } = view;
+    switchTo(tabs.add(at, { key, desc, showHidden }));
+  };
+  const closeTab = (tab: Tab) => {
+    if (tabs.tabs.length < 2) return void ipc.closeWindow().catch(failed);
+    if (tab.id !== tabs.active) return tabs.remove(tab.id);
+    const at = tabs.tabs.findIndex((t) => t.id === tab.id);
+    switchTo(tabs.tabs[at + 1] ?? tabs.tabs[at - 1], tab.id);
+  };
+  const stepTab = (by: number) => {
+    const at = tabs.tabs.findIndex((t) => t.id === tabs.active);
+    switchTo(tabs.tabs[(at + by + tabs.tabs.length) % tabs.tabs.length]);
+  };
+
   const failed = (e: SfeError) => setProblem(e.message);
   const open = (row: Row) => {
-    if (rows.session === undefined) return;
+    const session = rows.session;
+    if (session === undefined) return;
     setProblem("");
     if (row.kind === "folder")
-      ipc.rowPath(rows.session, row.id).then((full) => {
+      ipc.rowPath(session, row.id).then((full) => {
+        if (current.current !== session) return;
         if (searching) setMode("list");
         go(full);
       }, failed);
-    else ipc.openItem(rows.session, row.id).catch(failed);
+    else ipc.openItem(session, row.id).catch(failed);
   };
   /** Mở thư mục chứa một kết quả và chọn sẵn nó. */
   const openContaining = (row: Row) => {
@@ -424,6 +480,9 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
     };
     const onFile = fileKey(e);
     if (onFile) run(onFile);
+    else if (ctrl && key === "t") run(() => newTab(path));
+    else if (ctrl && key === "w") run(() => closeTab(tabs.tabs.find((t) => t.id === tabs.active)!));
+    else if (ctrl && key === "tab") run(() => stepTab(e.shiftKey ? -1 : 1));
     else if (key === "f5" || (ctrl && key === "r")) run(reload);
     else if ((ctrl && (key === "f" || key === "e")) || key === "f3") run(searching ? search : () => setFilterRequest((n) => n + 1));
     else if (ctrl && key === "k") run(search);
@@ -499,6 +558,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
       onContextMenu={(e) => !(e.target as HTMLElement).closest("input, textarea") && e.preventDefault()}
     >
       <Backdrop />
+      <TabStrip tabs={tabs.tabs} active={tabs.active} onPick={switchTo} onClose={closeTab} onNew={() => newTab(path)} />
       <TopBar
         path={path}
         canBack={history.canBack}
@@ -536,7 +596,7 @@ export function App({ ipc, initialPath }: { ipc: Ipc; initialPath: string }) {
         <Sidebar ipc={ipc} path={path} onGo={go} />
         {onMap ? (
           // Cả hai đều nghe phím trên `window`, nên không bao giờ gắn cùng lúc.
-          <SpaceMap ipc={ipc} path={path} filter={mapFilter} theme={theme} reload={mapReload} focus={mapFocus} onGo={go} onSelect={(row, session) => {
+          <SpaceMap key={tabs.active} ipc={ipc} path={path} filter={mapFilter} theme={theme} reload={mapReload} focus={mapFocus} onGo={go} onSelect={(row, session) => {
               setSpaceRow(row);
               setSpaceSession(session);
             }}

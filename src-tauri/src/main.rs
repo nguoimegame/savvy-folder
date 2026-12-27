@@ -20,6 +20,7 @@ fn main() {
     let extensions = Arc::new(ExtensionStore::load(&builtin_dir(&exe), &data_dir().join("extensions")));
     let commands: Box<dyn Fn(Invoke<Wry>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
         commands::initial_path,
+        commands::close_window,
         commands::open_dir,
         commands::rows,
         commands::set_view,
