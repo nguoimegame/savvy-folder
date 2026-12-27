@@ -19,13 +19,13 @@ Lập ngày 28/12/2026, bằng cách đọc code nhánh `main` (`9ff3bb2`) và s
 | 4 | Chọn file nhanh, xóa vĩnh viễn, đổi tên hàng loạt | SEL-1, SEL-2, OPS-4, OPS-6 |
 
 ## 1. Cửa sổ và điều hướng
-- [ ] **NAV-1** ⭐ Tab (Ctrl T, Ctrl W) (đang làm: feat/tabs)
-- [ ] **NAV-2** Mở thư mục trong tab mới hoặc cửa sổ mới (đang làm: feat/tabs)
-- [ ] **NAV-3** ⭐ Ghim thư mục vào cột trái (Quick access) (đang làm: feat/tabs)
+- [ ] **NAV-1** ⭐ Tab (Ctrl T, Ctrl W) (đang làm: feat/tabs, https://github.com/nguoimegame/smart-file-explorer/pull/4)
+- [ ] **NAV-2** Mở thư mục trong tab mới hoặc cửa sổ mới (đang làm: feat/tabs, https://github.com/nguoimegame/smart-file-explorer/pull/4)
+- [ ] **NAV-3** ⭐ Ghim thư mục vào cột trái (Quick access) (đang làm: feat/tabs, https://github.com/nguoimegame/smart-file-explorer/pull/4)
 - [ ] **NAV-4** Trang Home: file gần đây, yêu thích
 - [ ] **NAV-5** Cây thư mục mở rộng được ở cột trái
 - [ ] **NAV-6** Thêm vào cột trái: Nhạc, Video, Thùng rác, This PC, Network, OneDrive, Linux (WSL)
-- [ ] **NAV-7** Nhớ thư mục và tab của lần trước (hiện luôn mở ở Tải xuống) (đang làm: feat/tabs)
+- [ ] **NAV-7** Nhớ thư mục và tab của lần trước (hiện luôn mở ở Tải xuống) (đang làm: feat/tabs, https://github.com/nguoimegame/smart-file-explorer/pull/4)
 - [ ] **NAV-8** Thanh địa chỉ: gợi ý khi gõ và lịch sử
 - [ ] **NAV-9** Thanh địa chỉ: menu thư mục con ở dấu `›`
 - [ ] **NAV-10** Thanh địa chỉ: hiểu `%APPDATA%`, `shell:`
