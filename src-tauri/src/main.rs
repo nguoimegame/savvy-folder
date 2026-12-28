@@ -108,6 +108,7 @@ fn main() {
         system::shell_open,
         system::shell_copy_to_downloads,
         system::map_drive,
+        system::open_terminal,
         system::is_default_explorer,
         system::set_default_explorer,
         commands::item_props,

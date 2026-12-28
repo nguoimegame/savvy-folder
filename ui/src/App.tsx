@@ -18,7 +18,9 @@ import { remember as rememberTyped } from "./nav/typed";
 import { Sidebar } from "./nav/Sidebar";
 import { type Mode, TopBar } from "./nav/TopBar";
 import { ItemMenu } from "./menu/ItemMenu";
-import { type Entry, Menu, type Point } from "./menu/Menu";
+import { type Command, type Entry, Menu, type Point } from "./menu/Menu";
+import { Palette } from "./menu/Palette";
+import { QuickLook } from "./details/QuickLook";
 import { BlankMenu } from "./ops/BlankMenu";
 import { CommandBar } from "./ops/CommandBar";
 import { ConfirmDialog, PromptDialog } from "./ops/ConfirmDialog";
@@ -57,6 +59,9 @@ const OPEN_AT_ONCE = 15;
 /** Các kiểu xem từ nhỏ tới lớn. */
 const ZOOM_STEPS: Layout[] = ["content", "tiles", "compact", "details", "list", "medium", "large", "xlarge"];
 const WHEEL_NOTCH = 100;
+
+/** Tên các kiểu xem, để bảng lệnh ghi rõ chúng là kiểu xem. */
+const LAYOUTS_NAMES = new Set<string>(Object.values(LAYOUTS).map((l) => l.label));
 
 /** Đuôi file nén giải được: ZIP do app đọc, còn lại nhờ `tar.exe` của Windows. */
 const ARCHIVES = ["zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "zst"];
@@ -437,8 +442,20 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     const { key, desc, showHidden } = view;
     switchTo(tabs.add(at, { key, desc, showHidden, layout }));
   };
-  const closeTab = (tab: Tab) => {
+  /** Các tab đã đóng, mới nhất ở cuối, để mở lại. */
+  const shut = useRef<{ path: string; kept: Partial<Kept> }[]>([]);
+  const reopenTab = () => {
+    const last = shut.current.pop();
+    if (last) switchTo(tabs.add(last.path, last.kept));
+  };
+  /** `torn`: tab sang cửa sổ mới, không tính là đã đóng. */
+  const closeTab = (tab: Tab, torn = false) => {
     if (tabs.tabs.length < 2) return void ipc.closeWindow().catch(failed);
+    if (!torn) {
+      const { key, desc, showHidden, group } = tab.id === tabs.active ? view : tab.kept;
+      const kept = { key, desc, showHidden, group, layout: tab.id === tabs.active ? layout : tab.kept.layout };
+      shut.current = [...shut.current.slice(-9), { path: tab.history.now.path, kept }];
+    }
     if (tab.id !== tabs.active) return (closed.current.add(tab.id), tabs.remove(tab.id));
     const at = tabs.tabs.findIndex((t) => t.id === tab.id);
     switchTo(tabs.tabs[at + 1] ?? tabs.tabs[at - 1], tab.id);
@@ -720,6 +737,19 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     setDoomed({ session, ids, what });
   };
 
+  const [palette, setPalette] = useState(false);
+  const [peeking, setPeeking] = useState(false);
+  // Chỉ xem được đúng một mục của bảng; chọn khác đi thì đóng.
+  useEffect(() => {
+    if (selected.size !== 1 || onMap || atHome) setPeeking(false);
+  }, [selected, onMap, atHome]);
+  // Terminal mở ở thư mục đang xem, kể cả lúc đang tìm.
+  const canTerminal = !atHome && !onMap && !inZip && listing.session !== undefined;
+  const terminal = () => {
+    setProblem("");
+    ipc.openTerminal(listing.session!).catch(failed);
+  };
+
   /** Lệnh ứng với phím, nếu phím đó đang dành cho file. */
   const fileKey = (e: KeyboardEvent): (() => void) | undefined => {
     if (atHome || settingsOpen || e.repeat || e.defaultPrevented || e.metaKey) return;
@@ -750,7 +780,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   };
 
   /** Hộp thoại đang hỏi: mọi thứ phía sau đứng yên. */
-  const asking = (!!doomed && doomed.session === rows.session) || (!!renaming && onMap) || !!locked;
+  const asking = (!!doomed && doomed.session === rows.session) || (!!renaming && onMap) || !!locked || palette;
   // Phím tắt chung. Chặn cả phím của WebView2: F5 tải lại trang, Ctrl F mở ô tìm của trình duyệt.
   const shortcut = (e: KeyboardEvent) => {
     const key = e.key.toLowerCase();
@@ -766,7 +796,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       if (browser || !inside) e.preventDefault();
       if (inside) return;
       e.stopPropagation();
-      if (key === "escape") (setDoomed(undefined), setRenaming(undefined), setLocked(undefined));
+      if (key === "escape") (setDoomed(undefined), setRenaming(undefined), setLocked(undefined), setPalette(false));
       if (key === "tab") document.querySelector<HTMLElement>("[role=dialog] input, [role=dialog] button.secondary")?.focus();
       return;
     }
@@ -781,6 +811,9 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     if (picked && !atHome) return run(() => choose({ layout: picked }));
     const onFile = fileKey(e);
     if (onFile) run(onFile);
+    else if (ctrl && e.shiftKey && key === "p") run(() => setPalette(true));
+    else if (ctrl && e.shiftKey && key === "t") run(reopenTab);
+    else if (peeking && !typing && (key === "escape" || key === " ")) run(() => setPeeking(false));
     else if (ctrl && key === "t") run(() => newTab(path));
     else if (ctrl && key === "n" && !e.shiftKey) run(() => newWindow(path));
     else if (ctrl && key === "w") run(() => closeTab(tabs.tabs.find((t) => t.id === tabs.active)!));
@@ -917,8 +950,54 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       ] as const
     ).map(([group, label]) => ({ label, checked: view.group === group, run: () => choose({ group }) })),
   ];
+  const commands = (): Command[] => {
+    const files: Command[] = atHome
+      ? []
+      : [
+          { label: "Thư mục mới", keys: "Ctrl Shift N", disabled: !ops.can.create, run: () => ops.create(true) },
+          { label: "Tệp văn bản mới", disabled: !ops.can.create, run: () => ops.create(false) },
+          { label: "Cắt", keys: "Ctrl X", disabled: !ops.can.edit, run: () => ops.copy(true) },
+          { label: "Sao chép", keys: "Ctrl C", disabled: !ops.can.edit, run: () => ops.copy(false) },
+          { label: "Dán", keys: "Ctrl V", disabled: !ops.can.paste, run: () => ops.paste() },
+          { label: "Đổi tên", keys: "F2", disabled: !ops.can.rename, run: startRename },
+          { label: "Xóa", keys: "Delete", disabled: !ops.can.edit, run: () => ops.remove() },
+          { label: "Hoàn tác", keys: "Ctrl Z", run: ops.undo },
+          { label: "Làm lại", keys: "Ctrl Y", run: ops.redo },
+          { label: "Chép đường dẫn", keys: "Ctrl Shift C", disabled: onMap || !selected.size, run: copyPaths },
+          { label: "Mở Terminal tại đây", disabled: !canTerminal, run: terminal },
+          { label: "Tìm trong thư mục con", keys: "Ctrl K", run: search },
+          { label: "Lọc thư mục đang xem", keys: "Ctrl F", run: () => setFilterRequest((n) => n + 1) },
+          ...zipActions,
+          ...shareActions,
+          ...(picks as Command[]),
+          ...(views.filter((v) => v !== "-") as Command[]).map((v) => ({ ...v, label: LAYOUTS_NAMES.has(v.label) ? `Kiểu xem: ${v.label}` : v.label })),
+          { label: "Bản đồ dung lượng", run: () => show("map") },
+          { label: "Danh sách", run: () => show("list") },
+          { label: view.showHidden ? "Ẩn file ẩn" : "Hiện file ẩn", run: () => setView((v) => ({ ...v, showHidden: !v.showHidden })) },
+          { label: prefs.details ? "Ẩn khung chi tiết" : "Hiện khung chi tiết", keys: "Alt Shift P", run: () => changePrefs({ ...prefs, details: !prefs.details }) },
+        ];
+    return [
+      { label: "Tab mới", keys: "Ctrl T", run: () => newTab(path) },
+      { label: "Đóng tab", keys: "Ctrl W", run: () => closeTab(tabs.tabs.find((t) => t.id === tabs.active)!) },
+      { label: "Mở lại tab vừa đóng", keys: "Ctrl Shift T", disabled: !shut.current.length, run: reopenTab },
+      { label: "Cửa sổ mới", keys: "Ctrl N", run: () => newWindow(path) },
+      { label: "Lên thư mục cha", keys: "Alt ↑", disabled: !parentOf(path), run: up },
+      { label: "Quay lại", keys: "Alt ←", disabled: !history.canBack, run: back },
+      { label: "Tiến tới", keys: "Alt →", disabled: !history.canForward, run: forward },
+      { label: "Đọc lại", keys: "F5", run: reload },
+      { label: "Đi tới đường dẫn", keys: "Ctrl L", run: () => setEditRequest((n) => n + 1) },
+      { label: "Trang chủ", run: () => go(HOME) },
+      { label: "Thùng rác", run: () => go(BIN) },
+      { label: "Thư viện ảnh", run: () => go(GALLERY) },
+      { label: "Mạng", run: () => go(NET) },
+      ...files,
+      { label: "Cài đặt", run: () => setSettingsOpen(true) },
+      { label: "Toàn màn hình", keys: "F11", run: () => void ipc.toggleFullscreen().catch(failed) },
+    ];
+  };
   const table = (
     <FileTable
+      onPeek={() => setPeeking(true)}
       key={searching ? "search" : "list"}
       listing={rows}
       scroller={scroller}
@@ -972,7 +1051,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
         // Chỉ một tab thì cửa sổ này đã là cửa sổ của nó.
         if (tabs.tabs.length < 2) return;
         newWindow(tab.history.now.path);
-        closeTab(tab);
+        closeTab(tab, true);
       }}
         onError={failed}
       />
@@ -1020,6 +1099,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           zip={[
             ...zipActions,
             ...shareActions,
+            ...(canTerminal && !searching ? [{ label: "Terminal", run: terminal }] : []),
             { label: prefs.details ? "Ẩn chi tiết" : "Hiện chi tiết", run: () => changePrefs({ ...prefs, details: !prefs.details }) },
           ]}
           onRename={startRename}
@@ -1170,6 +1250,8 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           onClose={() => setDropped(undefined)}
         />
       )}
+      {palette && <Palette commands={commands()} onClose={() => setPalette(false)} />}
+      {peeking && viewed && <QuickLook ipc={ipc} theme={theme} one={viewed} onClose={() => setPeeking(false)} />}
       {blankMenu && !onMap && !searching && <BlankMenu at={blankMenu} ops={ops} types={types} hidden={prefs.menuHidden} onClose={closeBlankMenu} onWindows={() => {
           const session = rows.session;
           if (session !== undefined) shellCommand(session, [], ipc.showFolderMenu(session));

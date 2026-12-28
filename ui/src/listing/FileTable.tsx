@@ -41,6 +41,8 @@ export interface FileTableProps {
   /** Hiện ô đánh dấu trên từng mục. */
   checkboxes?: boolean;
   /** Mở thư mục chứa một dòng. */
+  /** Space khi đang chọn một mục. */
+  onPeek?(): void;
   onReveal?(row: Row): void;
   /** `id` của dòng đang đổi tên. */
   editing?: number;
@@ -70,7 +72,7 @@ export function taken(e: KeyboardEvent) {
 }
 
 export function FileTable({ listing, scroller: given, selected, onSelect, onOpen, onMiddle, onContextMenu, onDragOut, sort, onSort, reveal, showFolder, onOpenMany,
-  hideExt, layout = "details", ipc, columnSet = DEFAULT_COLUMNS, onColumns, group, checkboxes, onReveal, editing, onEdit, cut, onBlankMenu }: FileTableProps) {
+  hideExt, onPeek, layout = "details", ipc, columnSet = DEFAULT_COLUMNS, onColumns, group, checkboxes, onReveal, editing, onEdit, cut, onBlankMenu }: FileTableProps) {
   const own = useRef<HTMLDivElement>(null);
   const scroller = given ?? own;
   const marked = useRef<number>(undefined);
@@ -319,6 +321,10 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
       const id = listing.row(cursor)?.id;
       anchor.current = cursor;
       if (id !== undefined) toggle(id);
+    } else if (e.key === " " && !e.ctrlKey && onPeek && selected.size === 1 && Date.now() - typed.current.at >= 1000) {
+      // Đang gõ dở một tên thì dấu cách là của tên đó.
+      e.preventDefault();
+      if (!e.repeat) onPeek();
     } else if (!e.ctrlKey && e.key.length === 1 && jump(e.key)) {
       e.preventDefault();
     } else if ((e.ctrlKey && e.key.toLowerCase() === "a")) {
