@@ -15,9 +15,16 @@ function targetAt(x: number, y: number, session: number | undefined) {
 }
 
 /** Nhận file kéo vào cửa sổ, từ app này hay app khác, và tô sáng nơi sẽ nhận. */
-export function useDrop(ipc: Ipc, session: number | undefined, onDrop: (paths: string[], target: DropTarget) => void, onPin: (paths: string[]) => void) {
-  const latest = useRef({ session, onDrop, onPin });
-  latest.current = { session, onDrop, onPin };
+export function useDrop(
+  ipc: Ipc,
+  session: number | undefined,
+  onDrop: (paths: string[], target: DropTarget) => void,
+  onPin: (paths: string[]) => void,
+  /** Kéo bằng chuột phải: hỏi người dùng muốn làm gì. */
+  onAsk: (paths: string[], target: DropTarget, at: { x: number; y: number }) => void,
+) {
+  const latest = useRef({ session, onDrop, onPin, onAsk });
+  latest.current = { session, onDrop, onPin, onAsk };
   useEffect(() => {
     let marked: Element | undefined;
     const mark = (next?: Element) => {
@@ -26,12 +33,22 @@ export function useDrop(ipc: Ipc, session: number | undefined, onDrop: (paths: s
       marked?.classList.add(MARK);
     };
     let gone = false;
+    // Lúc thả thì nút đã nhả, nên phải hỏi khi còn đang kéo qua.
+    let asked = false;
+    let right = false;
     const stop = ipc.onDrop(({ type, paths, x, y }) => {
       // Hộp thoại đang mở thì không nhận gì.
       const found = type === "leave" || document.querySelector("[role=dialog]:not([hidden])") ? undefined : targetAt(x, y, latest.current.session);
       mark(type === "over" ? found?.at : undefined);
+      if (type === "over" && !asked) {
+        asked = true;
+        void ipc.rightHeld().then((held) => (right = held), () => {});
+      }
+      const byRight = right;
+      if (type !== "over") asked = right = false;
       if (gone || type !== "drop" || !found) return;
       if (found.target === "pin") latest.current.onPin(paths);
+      else if (byRight) latest.current.onAsk(paths, found.target, { x, y });
       else latest.current.onDrop(paths, found.target);
     });
     return () => {

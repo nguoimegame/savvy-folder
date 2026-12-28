@@ -5,7 +5,7 @@ import { useListPage } from "./useListPage";
 
 interface Props {
   ipc: Ipc;
-  root: "computer" | "network";
+  root: "computer" | "network" | "libraries";
   reload: number;
   /** Mục là thư mục thật trên đĩa thì sang Danh sách. */
   onGo(path: string): void;
@@ -13,7 +13,8 @@ interface Props {
   onError(message: string): void;
 }
 
-const onDisk = (parsing: string) => /^([a-z]:\\|\\\\[^\\]+\\[^\\]+)/i.test(parsing);
+const onDisk = (parsing: string) => /^([a-z]:\\|\\\\[^\\]+\\[^\\]+)/i.test(parsing) && !/\.library-ms$/i.test(parsing);
+const ROOTS = { computer: "Máy này", network: "Mạng", libraries: "Thư viện" };
 
 /** Máy này và Mạng: điện thoại, máy ảnh, máy trong mạng, FTP. */
 export function ShellBrowser({ ipc, root, reload, onGo, onNewTab, onError }: Props) {
@@ -23,7 +24,7 @@ export function ShellBrowser({ ipc, root, reload, onGo, onNewTab, onError }: Pro
   const [message, setMessage] = useState("");
   const [address, setAddress] = useState("");
   const fail = useCallback((e: SfeError) => onError(e.message), [onError]);
-  const place = trail.at(-1)?.parsing ?? root;
+  const place = trail.at(-1)?.parsing ?? (root === "libraries" ? "shell:Libraries" : root);
   useEffect(() => setTrail([]), [root]);
   useEffect(() => {
     let stale = false;
@@ -41,7 +42,7 @@ export function ShellBrowser({ ipc, root, reload, onGo, onNewTab, onError }: Pro
   const copy = (parsing: string[]) => void ipc.shellCopyToDownloads(parsing).then((dest) => setMessage(`Đang chép vào ${dest}`), fail);
   const list = useListPage({
     keys: items?.map((i) => i.parsing) ?? [],
-    label: root === "computer" ? "Mục trên máy này" : "Mục trong mạng",
+    label: `Mục trong ${ROOTS[root]}`,
     open: (chosen) => {
       const item = entry(chosen[0]);
       if (item) open(item);
@@ -62,7 +63,7 @@ export function ShellBrowser({ ipc, root, reload, onGo, onNewTab, onError }: Pro
   };
 
   return (
-    <section className="bin" aria-label={root === "computer" ? "Máy này" : "Mạng"}>
+    <section className="bin" aria-label={ROOTS[root]}>
       <div className="bin-actions">
         <button type="button" className="secondary" disabled={!trail.length} onClick={() => setTrail(trail.slice(0, -1))}>
           Lên một cấp

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { DropTarget, Ipc, OpSummary, SfeError } from "../ipc";
+import type { DropEffect, DropTarget, Ipc, OpSummary, SfeError } from "../ipc";
 
 export interface FileOpsContext {
   ipc: Ipc;
@@ -39,7 +39,7 @@ export interface FileOps {
   redo(): void;
   /** Xóa vĩnh viễn các mục; chỉ gọi sau khi người dùng đã xác nhận. */
   destroy(session: number, ids: number[]): void;
-  drop(paths: string[], target: DropTarget): void;
+  drop(paths: string[], target: DropTarget, effect?: DropEffect): void;
   status?: OpSummary;
   /** Còn lệnh đang chạy. */
   busy: boolean;
@@ -161,8 +161,8 @@ export function useFileOps(context: FileOpsContext): FileOps {
     destroy(session, ids) {
       run(() => ipc.fileDestroy(session, ids));
     },
-    drop(paths, target) {
-      if (paths.length) run(() => ipc.fileDrop(paths, target));
+    drop(paths, target, effect) {
+      if (paths.length) run(() => (effect ? ipc.fileDrop(paths, target, effect) : ipc.fileDrop(paths, target)));
     },
   };
 }

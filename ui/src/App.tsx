@@ -4,20 +4,21 @@ import { Art } from "./decor/Art";
 import { Backdrop } from "./decor/Backdrop";
 import { play, ripple } from "./decor/motion";
 import { Details } from "./details/Details";
-import type { Ipc, MenuOutcome, Row, SfeError, SortKey, SpaceRow, Theme, View, NewType } from "./ipc";
+import type { DropTarget, Ipc, MenuOutcome, Row, SfeError, SortKey, SpaceRow, Theme, View, NewType } from "./ipc";
 import { FileTable } from "./listing/FileTable";
 import { formatSize } from "./listing/format";
 import { hasColumns, type Layout, LAYOUTS } from "./listing/layouts";
 import { type ListingApi, useListing } from "./listing/useListing";
 import { Home } from "./home/Home";
-import { BIN, crumbs, HOME, NET, parentOf, PC, samePath } from "./nav/path";
+import { BIN, crumbs, GALLERY, HOME, LIB, NET, parentOf, PC, samePath } from "./nav/path";
+import { Gallery } from "./nav/Gallery";
 import { ShellBrowser } from "./nav/ShellBrowser";
 import { RecycleBin } from "./nav/RecycleBin";
 import { remember as rememberTyped } from "./nav/typed";
 import { Sidebar } from "./nav/Sidebar";
 import { type Mode, TopBar } from "./nav/TopBar";
 import { ItemMenu } from "./menu/ItemMenu";
-import type { Entry, Point } from "./menu/Menu";
+import { type Entry, Menu, type Point } from "./menu/Menu";
 import { BlankMenu } from "./ops/BlankMenu";
 import { CommandBar } from "./ops/CommandBar";
 import { ConfirmDialog, PromptDialog } from "./ops/ConfirmDialog";
@@ -549,6 +550,8 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   const [types, setTypes] = useState<NewType[]>([]);
   useEffect(() => void ipc.newTypes().then(setTypes, () => {}), [ipc]);
   const [renaming, setRenaming] = useState<{ name: string }>();
+  /** Vừa thả bằng chuột phải, đang đợi người dùng chọn việc. */
+  const [dropped, setDropped] = useState<{ paths: string[]; target: DropTarget; at: Point }>();
   /** Việc đang đợi mật khẩu của file nén. */
   const [locked, setLocked] = useState<{ retry(): void }>();
   const ops = useFileOps({
@@ -588,7 +591,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       for (const at of paths.filter((p) => !missing.includes(p))) await ipc.pin(at);
       pinned();
     }).catch(failed);
-  });
+  }, (paths, target, at) => setDropped({ paths, target, at }));
   const startRename = () => {
     if (!ops.can.rename) return;
     // Bản đồ không có dòng để gõ tại chỗ, nên hỏi bằng hộp thoại.
@@ -1026,8 +1029,10 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
         />}
       <main>
         <Sidebar ipc={ipc} path={path} showHidden={view.showHidden} pins={pinsChanged} onGo={go} onNewTab={tabFor} onNewWindow={newWindow} onPinned={pinned} onError={setProblem} />
-        {path === PC || path === NET ? (
-          <ShellBrowser ipc={ipc} root={path === PC ? "computer" : "network"} reload={homeReload} onGo={go} onNewTab={tabFor} onError={setProblem} />
+        {path === PC || path === NET || path === LIB ? (
+          <ShellBrowser ipc={ipc} root={path === PC ? "computer" : path === NET ? "network" : "libraries"} reload={homeReload} onGo={go} onNewTab={tabFor} onError={setProblem} />
+        ) : path === GALLERY ? (
+          <Gallery ipc={ipc} reload={homeReload} onReveal={revealIn} onError={setProblem} />
         ) : path === BIN ? (
           <RecycleBin ipc={ipc} reload={homeReload} onError={setProblem} />
         ) : atHome ? (
@@ -1139,6 +1144,24 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
             void ipc.zipPassword(password).then(locked.retry, failed);
           }}
           onClose={() => setLocked(undefined)}
+        />
+      )}
+      {dropped && (
+        <Menu
+          at={dropped.at}
+          label="Thả vào đây"
+          entries={[
+            ...(
+              [
+                ["copy", "Chép vào đây"],
+                ["move", "Di chuyển vào đây"],
+                ["link", "Tạo lối tắt ở đây"],
+              ] as const
+            ).map(([effect, label]) => ({ label, run: () => ops.drop(dropped.paths, dropped.target, effect) })),
+            "-",
+            { label: "Hủy", run: () => {} },
+          ]}
+          onClose={() => setDropped(undefined)}
         />
       )}
       {blankMenu && !onMap && !searching && <BlankMenu at={blankMenu} ops={ops} types={types} onClose={closeBlankMenu} onWindows={() => {

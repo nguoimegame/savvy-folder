@@ -357,16 +357,17 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     onContextMenu([row.id], at);
   };
 
-  // Kéo bắt đầu khi giữ chuột trái và di quá 5 px; ít hơn thế vẫn là một cú bấm.
-  const pressed = useRef<{ id: number; x: number; y: number }>(undefined);
+  // Kéo bắt đầu khi giữ chuột trái hay phải và di quá 5 px; ít hơn thế vẫn là một cú bấm.
+  const pressed = useRef<{ id: number; x: number; y: number; held: number }>(undefined);
   const press = (row: Row, e: MouseEvent) => {
     if (e.button === 1) e.preventDefault(); // không bật cuộn tự động
-    if (e.button === 0 && !bandable(e.target as HTMLElement)) pressed.current = { id: row.id, x: e.clientX, y: e.clientY };
+    // `buttons`: bit 1 là trái, bit 2 là phải.
+    if (e.button !== 1 && !bandable(e.target as HTMLElement)) pressed.current = { id: row.id, x: e.clientX, y: e.clientY, held: e.button === 0 ? 1 : 2 };
   };
   const move = (e: MouseEvent) => {
     const from = pressed.current;
     if (!from) return;
-    if (!(e.buttons & 1)) return void (pressed.current = undefined);
+    if (!(e.buttons & from.held)) return void (pressed.current = undefined);
     if (Math.hypot(e.clientX - from.x, e.clientY - from.y) <= 5) return;
     pressed.current = undefined;
     asked.current++;

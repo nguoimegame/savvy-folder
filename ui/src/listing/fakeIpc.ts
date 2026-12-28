@@ -89,7 +89,10 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     }),
     cutIds: async (_session: number): Promise<number[]> => [],
     fileDestroy: (_session: number, _ids: number[]) => summary(),
-    fileDrop: (_paths: string[], _target: { session?: number; id?: number; path?: string }) => summary(),
+    fileDrop: (_paths: string[], _target: { session?: number; id?: number; path?: string }, _effect?: "copy" | "move" | "link") => summary(),
+    rightHeld: async () => false,
+    gallery: async (): Promise<{ name: string; folder: string; modifiedMs: number }[]> => [],
+    photoThumb: async (_path: string): Promise<string | null> => null,
     onDrop: async (_handler: (drop: import("../ipc").Dropping) => void) => () => {},
     findPrefix: async (_session: number, prefix: string, from: number): Promise<number | null> => {
       const n = order.length;

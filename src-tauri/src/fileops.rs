@@ -247,9 +247,33 @@ fn redo_last(
 }
 
 /// Kéo thả không giữ phím nào: cùng ổ thì dời, khác ổ thì chép, như File Explorer.
+/// Việc người dùng chọn khi thả bằng chuột phải.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DropEffect {
+    Copy,
+    Move,
+    Link,
+}
+
 fn moves(paths: &[PathBuf], dest: &Path, ctrl: bool, shift: bool) -> bool {
     let volume = |p: &Path| plain(p).components().next().map(|c| c.as_os_str().to_string_lossy().to_lowercase());
     !ctrl && (shift || paths.iter().all(|p| volume(p) == volume(dest)))
+}
+
+/// Tạo lối tắt trong `dir` trỏ tới từng mục; Ctrl Z xóa được.
+fn link_into(journal: &Mutex<Journal>, paths: &[PathBuf], dir: &Path) -> Result<OpSummary, SfeError> {
+    let mut made = Vec::new();
+    for target in paths {
+        let Some(name) = target.file_name() else { continue };
+        let link = dir.join(free_name(dir, &format!("{} - Lối tắt", name.to_string_lossy()), ".lnk"));
+        if let Err(e) = sfe_shell::paths::create_shortcut(&plain(target), &link) {
+            created(journal, &made, String::new());
+            return Err(e);
+        }
+        made.push(link);
+    }
+    Ok(created(journal, &made, format!("Đã tạo {} lối tắt", made.len())))
 }
 
 /// Dán những gì đang có trên clipboard vào `dest`. Trả thêm: có cần xóa clipboard không.
@@ -500,6 +524,7 @@ pub async fn file_drop(
     path: Option<PathBuf>,
     session: Option<u32>,
     id: Option<u32>,
+    effect: Option<DropEffect>,
 ) -> Result<OpSummary, SfeError> {
     // Đọc phím ngay lúc nhận, trước khi người dùng kịp nhả.
     let (ctrl, shift) = (held(0x11), held(0x10));
@@ -520,9 +545,16 @@ pub async fn file_drop(
     }
     let (journal, run) = (files.journal.clone(), runner(files.exe.clone(), &window));
     blocking(move || {
-        let cut = moves(&paths, &dest, ctrl, shift);
+        // Đã chọn từ menu chuột phải thì không đoán theo phím và ổ đĩa nữa.
+        let cut = match effect {
+            Some(effect) => effect == DropEffect::Move,
+            None => moves(&paths, &dest, ctrl, shift),
+        };
         let dir = plain(&dest);
         refuse_ambiguous(std::slice::from_ref(&dir))?;
+        if effect == Some(DropEffect::Link) {
+            return link_into(&journal, &paths, &dir);
+        }
         // Thả lại đúng chỗ cũ là kéo nhầm: im lặng.
         if cut && paths.iter().all(|p| p.parent().is_some_and(|parent| same_path(parent, &dir))) {
             return Ok(OpSummary::only(""));
@@ -828,6 +860,18 @@ unsafe extern "system" {
     fn GetAsyncKeyState(key: i32) -> i16;
 }
 
+/// Nút chuột phải có đang được giữ không.
+#[tauri::command]
+pub fn right_held() -> bool {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn GetSystemMetrics(index: i32) -> i32;
+    }
+    // Đổi nút chuột (SM_SWAPBUTTON) thì nút "phải" là nút vật lý bên trái.
+    let swapped = unsafe { GetSystemMetrics(23) } != 0;
+    held(if swapped { 0x01 } else { 0x02 })
+}
+
 fn held(key: i32) -> bool {
     unsafe { GetAsyncKeyState(key) < 0 }
 }
@@ -838,6 +882,19 @@ mod tests {
     use sfe_core::fileop::Stamp;
 
     const STAMP: Stamp = Stamp { dir: false, size: 0, modified: 0, digest: 0 };
+
+    #[test]
+    fn right_drop_makes_shortcuts_that_point_at_the_items() {
+        let d = tempfile::tempdir().unwrap();
+        let target = d.path().join("kho");
+        let into = d.path().join("vao");
+        std::fs::create_dir(&target).unwrap();
+        std::fs::create_dir(&into).unwrap();
+        let journal = Mutex::new(Journal::default());
+        let summary = link_into(&journal, std::slice::from_ref(&target), &into).unwrap();
+        assert_eq!(summary.names, ["kho - Lối tắt.lnk"]);
+        assert!(into.join("kho - Lối tắt.lnk").metadata().unwrap().len() > 0);
+    }
 
     #[test]
     #[ignore = "mở trình hướng dẫn thật trên màn hình: cargo test -- --ignored shortcut_wizard"]

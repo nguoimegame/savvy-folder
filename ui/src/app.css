@@ -397,3 +397,6 @@ footer { flex: none; min-height: 33px; padding: 6px 18px; border-radius: var(--c
 .bin-actions input { padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .zip-progress { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; }
 .zip-progress { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.gallery button { aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; border: 0; border-radius: 8px; background: color-mix(in srgb, currentColor 6%, transparent); padding: 0; }
+.gallery img { width: 100%; height: 100%; object-fit: cover; }

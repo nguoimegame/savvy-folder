@@ -4,7 +4,7 @@ import type { Folder, Ipc, Places, SfeError } from "../ipc";
 import { formatSize } from "../listing/format";
 import { type Entry, Menu, type Point } from "../menu/Menu";
 import { PromptDialog } from "../ops/ConfirmDialog";
-import { BIN, HOME, NET, PC, samePath } from "./path";
+import { BIN, HOME, NET, PC, samePath, GALLERY, LIB } from "./path";
 import { Tree } from "./Tree";
 
 const ICONS: Record<Folder["kind"], IconName> = { downloads: "folder", documents: "doc", desktop: "app", pictures: "image", music: "audio", videos: "video", onedrive: "folder", home: "folder" };
@@ -115,6 +115,14 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
       <button className="place root" {...place(PC)}>
         <Icon name="drive" />
         <span>Máy này</span>
+      </button>
+      <button className="place root" {...place(LIB)}>
+        <Icon name="folder" />
+        <span>Thư viện</span>
+      </button>
+      <button className="place root" {...place(GALLERY)}>
+        <Icon name="image" />
+        <span>Gallery</span>
       </button>
       <button className="place root" {...place(NET)}>
         <Icon name="apps" />
