@@ -1,11 +1,30 @@
-import { useEffect, useRef } from "react";
+import { type KeyboardEvent, type MouseEvent, useEffect, useRef } from "react";
+
+/** Giữ phím và con trỏ ở trong hộp thoại. */
+const modal = (onClose: () => void) => ({
+  className: "confirm",
+  onKeyDown(e: KeyboardEvent<HTMLElement>) {
+    // Không cho danh sách hay Bản đồ phía sau nghe thấy.
+    e.stopPropagation();
+    if (e.key === "Escape") return onClose();
+    if (e.key !== "Tab") return;
+    const stops = [...e.currentTarget.querySelectorAll<HTMLElement>("input, button")];
+    const next = stops.indexOf(document.activeElement as HTMLElement) + (e.shiftKey ? -1 : 1);
+    e.preventDefault();
+    stops[(next + stops.length) % stops.length].focus();
+  },
+  // Bấm ra chỗ không nhận con trỏ thì con trỏ rơi ra ngoài hộp thoại.
+  onMouseDown(e: MouseEvent) {
+    if (!(e.target as HTMLElement).closest("input, button")) e.preventDefault();
+  },
+});
 
 /** Hỏi trước một việc không lấy lại được. Con trỏ nằm ở Hủy, nên Enter không làm gì mất. */
 export function ConfirmDialog({ title, text, action, onConfirm, onClose }: { title: string; text: string; action: string; onConfirm(): void; onClose(): void }) {
   const cancel = useRef<HTMLButtonElement>(null);
   useEffect(() => cancel.current?.focus(), []);
   return (
-    <div className="confirm" onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onClose())}>
+    <div {...modal(onClose)}>
       <div role="dialog" aria-modal="true" aria-label={title}>
         <h2>{title}</h2>
         <p>{text}</p>
@@ -27,7 +46,7 @@ export function PromptDialog({ title, value, onDone, onClose }: { title: string;
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.select(), []);
   return (
-    <div className="confirm" onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onClose())}>
+    <div {...modal(onClose)}>
       <form
         role="dialog"
         aria-modal="true"

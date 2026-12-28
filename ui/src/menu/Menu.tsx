@@ -102,7 +102,12 @@ function Panel({ label, entries, anchor, enter, close, leave }: PanelProps) {
     else if (e.key === "Tab") close();
     // Enter và Space để nút tự bấm, nhưng không cho danh sách phía sau nghe thấy.
     else if (e.key === "Enter" || e.key === " ") return e.stopPropagation();
-    else return;
+    else {
+      // Menu đang mở thì không phím nào tới được danh sách; Ctrl A còn bôi đen cả trang.
+      e.stopPropagation();
+      if (e.ctrlKey && e.key.toLowerCase() === "a") e.preventDefault();
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
   };

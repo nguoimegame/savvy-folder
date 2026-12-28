@@ -67,6 +67,12 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   const [deep, setDeep] = useState<Deep>();
   // Gõ câu khác hay rời tìm kiếm thì bỏ kết quả của Windows.
   useEffect(() => setDeep(undefined), [query, searching]);
+  /** Kết quả của Windows đang che bảng: không được còn gì chọn ở phía sau. */
+  const covered = searching && !!deep;
+  const searchDeep = (next: Deep) => {
+    setDeep(next);
+    setSelected(new Set());
+  };
   useEffect(() => {
     const text = query.trim();
     if (!text) return;
@@ -300,7 +306,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   const sideButton = (e: MouseEvent) => {
     if (e.button !== 3 && e.button !== 4) return;
     e.preventDefault();
-    if (e.type === "mouseup" && !settingsOpen) (e.button === 3 ? back : forward)();
+    if (e.type === "mouseup" && !settingsOpen && !document.querySelector(".confirm")) (e.button === 3 ? back : forward)();
   };
   const latestSide = useRef(sideButton);
   latestSide.current = sideButton;
@@ -371,6 +377,8 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
 
   /** Lần chuyển tab mới nhất; lần cũ còn chờ tên thì bỏ. */
   const switching = useRef(0);
+  /** Tab đã đóng, để lần chuyển còn chờ tên không quay về nó. */
+  const closed = useRef(new Set<number>());
   /** Sang tab khác; `drop` là tab đóng sau khi rời nó. */
   const switchTo = (target: Tab, drop?: number) => {
     const turn = ++switching.current;
@@ -378,7 +386,8 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     const session = listing.session;
     const ids = !searching && !onMap ? [...selected] : [];
     const swap = (names: string[]) => {
-      if (switching.current !== turn) return;
+      // Tab đích có thể đã bị đóng trong lúc hỏi tên.
+      if (switching.current !== turn || closed.current.has(target.id)) return;
       const { key, desc, showHidden, filter } = view;
       // Chưa đọc xong thì lựa chọn và chỗ cuộn của tab này còn nằm ở lần khôi phục đang chờ.
       const pending = !searching && !onMap && restore.current?.path === path ? restore.current : undefined;
@@ -415,7 +424,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   };
   const closeTab = (tab: Tab) => {
     if (tabs.tabs.length < 2) return void ipc.closeWindow().catch(failed);
-    if (tab.id !== tabs.active) return tabs.remove(tab.id);
+    if (tab.id !== tabs.active) return (closed.current.add(tab.id), tabs.remove(tab.id));
     const at = tabs.tabs.findIndex((t) => t.id === tab.id);
     switchTo(tabs.tabs[at + 1] ?? tabs.tabs[at - 1], tab.id);
   };
@@ -501,7 +510,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   /** Từ ô tìm sang kết quả đầu tiên. */
   const enterResults = () => {
     const { session, version } = rows;
-    if (session === undefined || !rows.total) return;
+    if (session === undefined || !rows.total || covered) return;
     scroller.current?.closest<HTMLElement>("[role=grid]")?.focus();
     setReveal({ at: 0, version });
     void rows.idsIn(0, 0).then((ids) => current.current === session && setSelected(new Set(ids)), () => {});
@@ -620,8 +629,8 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
         ? ([{ label: "Thêm vào Yêu thích", icon: "home", run: () => void ipc.rowPath(session, one.id).then(ipc.favorite).catch(failed) }] as Entry[])
         : []),
       ...(one ? (["-"] as Entry[]) : []),
-      { label: "Cắt", icon: "cut", keys: "Ctrl X", run: () => ops.copy(true) },
-      { label: "Sao chép", icon: "copy", keys: "Ctrl C", run: () => ops.copy(false) },
+      { label: "Cắt", icon: "cut", keys: "Ctrl X", run: () => ops.copy(true, ids) },
+      { label: "Sao chép", icon: "copy", keys: "Ctrl C", run: () => ops.copy(false, ids) },
       ...(one?.kind === "folder" && !searching ? [{ label: "Dán vào thư mục này", icon: "paste", run: () => ops.paste(one.id) } as const] : []),
       "-",
       ...(one ? [{ label: "Đổi tên", icon: "rename", keys: "F2", run: () => setEditing(one.id) } as const] : []),
@@ -700,6 +709,8 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     if (key === "f2") return startRename;
   };
 
+  /** Hộp thoại đang hỏi: mọi thứ phía sau đứng yên. */
+  const asking = (!!doomed && doomed.session === rows.session) || (!!renaming && onMap);
   // Phím tắt chung. Chặn cả phím của WebView2: F5 tải lại trang, Ctrl F mở ô tìm của trình duyệt.
   const shortcut = (e: KeyboardEvent) => {
     const key = e.key.toLowerCase();
@@ -708,6 +719,17 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     // Windows gửi AltGr thành Ctrl+Alt; đó là gõ ký tự, không phải phím tắt.
     const ctrl = e.ctrlKey && !e.altKey;
     const alt = e.altKey && !e.ctrlKey;
+    if (asking) {
+      const inside = !!target.closest?.("[role=dialog]");
+      // Vẫn chặn phím của WebView2; con trỏ lọt ra ngoài thì không phím nào tới được phía sau.
+      const browser = key === "f3" || key === "f5" || (ctrl && "defgklnprtw".includes(key)) || (alt && key.startsWith("arrow"));
+      if (browser || !inside) e.preventDefault();
+      if (inside) return;
+      e.stopPropagation();
+      if (key === "escape") (setDoomed(undefined), setRenaming(undefined));
+      if (key === "tab") document.querySelector<HTMLElement>("[role=dialog] input, [role=dialog] button.secondary")?.focus();
+      return;
+    }
     // Đang mở Cài đặt hay menu thì vẫn chặn phím của WebView2 nhưng không làm gì phía sau.
     const inMenu = !!target.closest?.("[role=menu]");
     const run = (action: () => void) => {
@@ -979,10 +1001,10 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           <div className="results">
             {!blank && !deep && (
               <div className="deep-bar">
-                <button type="button" className="secondary" onClick={() => setDeep({ query, path })}>
+                <button type="button" className="secondary" onClick={() => searchDeep({ query, path })}>
                   Tìm trong nội dung file
                 </button>
-                <button type="button" className="secondary" onClick={() => setDeep({ query, path: null })}>
+                <button type="button" className="secondary" onClick={() => searchDeep({ query, path: null })}>
                   Tìm trên cả máy
                 </button>
                 <button type="button" className="secondary" aria-pressed={searches.saved.includes(query.trim())} onClick={() => setSearches((all) => toggled(all, query.trim()))}>
