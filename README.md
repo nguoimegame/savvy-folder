@@ -193,3 +193,5 @@ cargo test --workspace --locked
 Copyright (C) 2026 nguoimegame
 
 Phát hành theo [GNU GPL phiên bản 3](LICENSE) (`GPL-3.0-only`). Bạn được dùng, sửa và chia sẻ; nếu phát hành app hay bản sửa thì phải kèm mã nguồn theo cùng giấy phép. App không có bảo hành.
+
+Gói cài kèm `THIRD-PARTY-LICENSES.txt`: giấy phép của các thư viện app dùng, do `scripts/licenses.mjs` tự gom mỗi lần đóng gói.

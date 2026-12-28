@@ -11,6 +11,8 @@ foreach ($exe in 'smart-file-explorer.exe', 'sfe-shell-host.exe', 'sfe.exe') {
 }
 Copy-Item -Recurse (Join-Path $root 'extensions') $app
 Copy-Item (Join-Path $root 'LICENSE') $app
+node (Join-Path $PSScriptRoot 'licenses.mjs') (Join-Path $app 'THIRD-PARTY-LICENSES.txt') | Out-Host
+if ($LASTEXITCODE) { throw 'Không gom được giấy phép của thư viện' }
 Copy-Item (Join-Path $PSScriptRoot 'install.ps1') $app
 Copy-Item (Join-Path $PSScriptRoot 'uninstall.ps1') $app
 $zip = Join-Path $out 'SmartFileExplorer.zip'
