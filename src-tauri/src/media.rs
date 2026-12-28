@@ -5,7 +5,9 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
-use tauri::http::{Response, StatusCode, header};
+use tauri::http::{Request, Response, StatusCode, header};
+
+use crate::sessions::Sessions;
 
 /// Mỗi lần trả lời một đoạn chừng này; trình phát tự xin đoạn kế.
 const CHUNK: u64 = 4 << 20;
@@ -40,7 +42,17 @@ fn range(value: &str, len: u64) -> Option<(u64, u64)> {
     (from <= last).then_some((from, last))
 }
 
-pub fn respond(path: &Path, asked: Option<&str>) -> Response<Vec<u8>> {
+/// Trả lời cho `/<phiên>/<id>`.
+pub fn serve(sessions: &Sessions, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
+    let mut parts = request.uri().path().trim_start_matches('/').split('/').map(|part| part.parse().ok());
+    let (Some(session), Some(id)) = (parts.next().flatten(), parts.next().flatten()) else {
+        return empty(StatusCode::NOT_FOUND);
+    };
+    let Ok(path) = sessions.shell_path(session, id) else { return empty(StatusCode::NOT_FOUND) };
+    respond(&path, request.headers().get(header::RANGE).and_then(|v| v.to_str().ok()))
+}
+
+fn respond(path: &Path, asked: Option<&str>) -> Response<Vec<u8>> {
     let Some(mime) = mime(path) else { return empty(StatusCode::NOT_FOUND) };
     let Ok(mut file) = File::open(sfe_core::path::exact(path)) else { return empty(StatusCode::NOT_FOUND) };
     let Ok(len) = file.metadata().map(|m| m.len()) else { return empty(StatusCode::NOT_FOUND) };

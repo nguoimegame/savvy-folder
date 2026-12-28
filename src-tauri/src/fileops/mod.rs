@@ -1,0 +1,261 @@
+//! Lệnh thao tác file: đổi `id` ra đường dẫn, chạy trong tiến trình phụ, ghi nhật ký để hoàn tác.
+//! File này có xóa, hoàn tác, clipboard và dán; mỗi file con là một nhóm lệnh khác.
+
+pub mod bin;
+pub mod cleanup;
+pub mod create;
+pub mod drop;
+mod engine;
+pub mod rename;
+pub mod zip;
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use sfe_core::clipboard;
+use sfe_core::error::{ErrorCode, SfeError};
+use sfe_core::fileop::{FileOp, Journal, Report};
+use sfe_core::path::plain;
+use sfe_shell::{OpRequest, run_op};
+use tauri::{State, WebviewWindow};
+
+pub(crate) use engine::record_copies;
+use engine::{OpSummary, Verb, same_path};
+
+use crate::sessions::{Sessions, refuse_ambiguous};
+use crate::space::Spaces;
+use crate::support::blocking;
+
+/// Nhật ký dùng chung và chỗ của tiến trình phụ.
+pub struct Files {
+    exe: PathBuf,
+    journal: Arc<Mutex<Journal>>,
+    /// Hoàn tác chạy lần lượt: lệnh sau chỉ xét được khi lệnh trước đã làm xong.
+    undoing: Arc<Mutex<()>>,
+}
+
+impl Files {
+    pub fn new(exe: PathBuf) -> Self {
+        Self { exe, journal: Arc::default(), undoing: Arc::default() }
+    }
+
+    pub(crate) fn journal(&self) -> Arc<Mutex<Journal>> {
+        self.journal.clone()
+    }
+
+    fn operator(&self, window: &WebviewWindow) -> Operator {
+        Operator {
+            exe: self.exe.clone(),
+            owner: window.hwnd().map_or(0, |h| h.0 as isize),
+            journal: self.journal.clone(),
+            undoing: self.undoing.clone(),
+        }
+    }
+}
+
+/// Chạy lệnh thay cho một cửa sổ: hộp thoại của Windows lấy cửa sổ ấy làm chủ, việc đã xong vào
+/// nhật ký chung. Mang được sang luồng khác.
+struct Operator {
+    exe: PathBuf,
+    owner: isize,
+    journal: Arc<Mutex<Journal>>,
+    undoing: Arc<Mutex<()>>,
+}
+
+impl Operator {
+    /// Chạy trong tiến trình phụ, không ghi nhật ký.
+    fn run(&self, request: &OpRequest) -> Result<Report, SfeError> {
+        run_op(&self.exe, &OpRequest { ops: request.ops.clone(), owner: self.owner, ..*request })
+    }
+
+    /// `dest`: thư mục mà các mục mới trong đó sẽ được chọn.
+    fn execute(&self, ops: Vec<FileOp>, verb: Verb, dest: Option<&Path>) -> Result<OpSummary, SfeError> {
+        engine::execute(&self.journal, ops, verb, dest, |request| self.run(request))
+    }
+
+    fn undo(&self, view: Option<&Path>) -> Result<OpSummary, SfeError> {
+        engine::undo_last(&self.journal, &self.undoing, view, |request| self.run(request))
+    }
+
+    fn redo(&self, view: Option<&Path>) -> Result<OpSummary, SfeError> {
+        engine::redo_last(&self.journal, &self.undoing, view, |request| self.run(request))
+    }
+
+    fn paste(&self, held: Option<(Vec<PathBuf>, bool)>, dest: &Path) -> Result<(OpSummary, bool), SfeError> {
+        engine::paste(&self.journal, held, dest, |request| self.run(request))
+    }
+}
+
+async fn remove(
+    window: &WebviewWindow,
+    files: &Files,
+    sessions: &Sessions,
+    session: u32,
+    ids: Vec<u32>,
+    op: impl FnOnce(Vec<PathBuf>) -> FileOp,
+) -> Result<OpSummary, SfeError> {
+    let ops = vec![op(sessions.shell_paths(session, &ids)?)];
+    let source = sessions.get(session)?;
+    let operator = files.operator(window);
+    blocking(move || {
+        let summary = operator.execute(ops, Verb::Delete, None)?;
+        source.refresh(&ids);
+        Ok(summary)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn file_delete(
+    window: WebviewWindow,
+    files: State<'_, Files>,
+    sessions: State<'_, Sessions>,
+    session: u32,
+    ids: Vec<u32>,
+) -> Result<OpSummary, SfeError> {
+    remove(&window, &files, &sessions, session, ids, |paths| FileOp::Delete { paths }).await
+}
+
+/// Xóa vĩnh viễn. Giao diện đã hỏi người dùng.
+#[tauri::command]
+pub async fn file_destroy(
+    window: WebviewWindow,
+    files: State<'_, Files>,
+    sessions: State<'_, Sessions>,
+    session: u32,
+    ids: Vec<u32>,
+) -> Result<OpSummary, SfeError> {
+    remove(&window, &files, &sessions, session, ids, |paths| FileOp::Destroy { paths }).await
+}
+
+#[tauri::command]
+pub async fn space_delete(
+    window: WebviewWindow,
+    files: State<'_, Files>,
+    spaces: State<'_, Arc<Spaces>>,
+    session: u32,
+    id: u32,
+) -> Result<OpSummary, SfeError> {
+    let spaces = spaces.inner().clone();
+    let operator = files.operator(&window);
+    blocking(move || {
+        let (space, path) = spaces.target(session, id)?;
+        let summary = operator.execute(vec![FileOp::Delete { paths: vec![path] }], Verb::Delete, None)?;
+        space.refresh(id);
+        Ok(summary)
+    })
+    .await
+}
+
+/// Thư mục đang xem, để chọn lại các mục trong đó. Kết quả tìm kiếm không phải một thư mục: khi đó
+/// không chọn lại gì.
+fn view_of(sessions: &Sessions, session: u32) -> Option<PathBuf> {
+    sessions.folder(session).ok().map(|folder| plain(folder.dir()))
+}
+
+#[tauri::command]
+pub async fn file_undo(
+    window: WebviewWindow,
+    files: State<'_, Files>,
+    sessions: State<'_, Sessions>,
+    session: u32,
+) -> Result<OpSummary, SfeError> {
+    let (view, operator) = (view_of(&sessions, session), files.operator(&window));
+    blocking(move || operator.undo(view.as_deref())).await
+}
+
+#[tauri::command]
+pub async fn file_redo(
+    window: WebviewWindow,
+    files: State<'_, Files>,
+    sessions: State<'_, Sessions>,
+    session: u32,
+) -> Result<OpSummary, SfeError> {
+    let (view, operator) = (view_of(&sessions, session), files.operator(&window));
+    blocking(move || operator.redo(view.as_deref())).await
+}
+
+#[tauri::command(async)]
+pub fn file_clipboard(sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>, cut: bool) -> Result<(), SfeError> {
+    if cut && sessions.zip_of(session).is_some() {
+        return Err(SfeError::new(ErrorCode::Unsupported, "Trong file ZIP chỉ sao chép được, chưa cắt được."));
+    }
+    let paths: Vec<PathBuf> = sessions.real_paths(session, &ids)?.iter().map(|p| plain(p)).collect();
+    clipboard::write(&paths, cut)
+}
+
+#[tauri::command(async)]
+pub fn space_clipboard(spaces: State<'_, Arc<Spaces>>, session: u32, id: u32, cut: bool) -> Result<(), SfeError> {
+    let (_, path) = spaces.target(session, id)?;
+    clipboard::write(&[plain(&path)], cut)
+}
+
+/// Các mục của thư mục đang mở đã được Cắt, để làm mờ.
+#[tauri::command(async)]
+pub fn cut_ids(sessions: State<'_, Sessions>, session: u32) -> Result<Vec<u32>, SfeError> {
+    let listing = sessions.folder(session)?;
+    let dir = plain(listing.dir());
+    let names: Vec<String> = clipboard::read()
+        .filter(|(_, cut)| *cut)
+        .map(|(paths, _)| paths)
+        .unwrap_or_default()
+        .iter()
+        .filter(|p| p.parent().is_some_and(|parent| same_path(parent, &dir)))
+        .filter_map(|p| Some(p.file_name()?.to_string_lossy().into_owned()))
+        .collect();
+    Ok(if names.is_empty() { Vec::new() } else { listing.ids_of(&names) })
+}
+
+async fn paste_into(files: &Files, window: &WebviewWindow, dest: PathBuf) -> Result<OpSummary, SfeError> {
+    let operator = files.operator(window);
+    blocking(move || {
+        let held = clipboard::read();
+        let seen = clipboard::sequence();
+        let (summary, clear) = operator.paste(held, &dest)?;
+        if clear {
+            // Đã dời xong thì không dán lần hai được; lỗi ở đây không đáng báo.
+            let _ = clipboard::clear_if(seen);
+        }
+        Ok(summary)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn file_paste(
+    window: WebviewWindow,
+    files: State<'_, Files>,
+    sessions: State<'_, Sessions>,
+    session: u32,
+) -> Result<OpSummary, SfeError> {
+    if let Some((archive, inner)) = sessions.zip_of(session) {
+        let Some((paths, _)) = clipboard::read() else { return Ok(OpSummary::only("")) };
+        return zip::add_to_zip(archive, inner, paths).await;
+    }
+    let dest = sessions.shell_dir(session)?;
+    paste_into(&files, &window, dest).await
+}
+
+/// Dán vào một thư mục đang chọn (lệnh Paste của menu Windows).
+#[tauri::command]
+pub async fn file_paste_into(
+    window: WebviewWindow,
+    files: State<'_, Files>,
+    sessions: State<'_, Sessions>,
+    session: u32,
+    id: u32,
+) -> Result<OpSummary, SfeError> {
+    let dest = plain(&sessions.shell_path(session, id)?);
+    if !dest.is_dir() {
+        return Err(SfeError::new(ErrorCode::Invalid, "Đây không phải thư mục."));
+    }
+    paste_into(&files, &window, dest).await
+}
+
+/// Dán vào một thư mục theo đường dẫn: ô của Bản đồ, hay thư mục đang tìm.
+#[tauri::command]
+pub async fn file_paste_at(window: WebviewWindow, files: State<'_, Files>, path: PathBuf) -> Result<OpSummary, SfeError> {
+    let dest = plain(&path);
+    refuse_ambiguous(std::slice::from_ref(&dest))?;
+    paste_into(&files, &window, dest).await
+}

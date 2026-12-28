@@ -9,9 +9,13 @@ use sfe_core::path::exact;
 use sfe_core::settings::{data_dir, load_settings, update_settings};
 use sfe_shell::ShellHost;
 use sfe_shell::paths::link_targets;
+use sfe_core::path::same_place;
 use tauri::State;
 
-use crate::commands::{Sessions, add_pin, on_a_drive, refuse_ambiguous, same_place};
+use crate::places::add_pin;
+use crate::sessions::{Sessions, refuse_ambiguous};
+use crate::support::change_settings;
+use crate::window::on_a_drive;
 
 const RECENT: usize = 30;
 /// Số lối tắt mới nhất được xem để tìm đủ `RECENT` file còn đó.
@@ -72,11 +76,7 @@ pub fn favorite(sessions: State<'_, Sessions>, path: String) -> Result<(), SfeEr
 
 #[tauri::command(async)]
 pub fn unfavorite(path: String) -> Result<(), SfeError> {
-    update_settings(&data_dir(), |settings| {
-        settings.favorites.retain(|p| !same_place(p, Path::new(&path)));
-        Ok(())
-    })
-    .map(drop)
+    change_settings(|settings| settings.favorites.retain(|p| !same_place(p, Path::new(&path))))
 }
 
 /// Mở một file của trang Home bằng chương trình mặc định.

@@ -21,6 +21,10 @@ pub fn is_cloud_only_at(path: &Path) -> bool {
     path.symlink_metadata().is_ok_and(|meta| is_cloud_only(meta.file_attributes()))
 }
 
+pub fn is_hidden(attributes: u32) -> bool {
+    attributes & ATTR_HIDDEN != 0
+}
+
 pub fn is_hidden_or_system(attributes: u32) -> bool {
     attributes & (ATTR_HIDDEN | ATTR_SYSTEM) != 0
 }

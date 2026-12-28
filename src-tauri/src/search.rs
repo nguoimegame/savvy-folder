@@ -10,7 +10,8 @@ use sfe_core::search::{Search, SearchEvent, SearchView};
 use tauri::ipc::{Channel, CommandArg, CommandItem, Invoke, InvokeError};
 use tauri::{AppHandle, Manager, State, Wry};
 
-use crate::commands::{Sessions, blocking};
+use crate::sessions::Sessions;
+use crate::support::blocking;
 use crate::space::{Spaces, closed_error};
 
 #[derive(Debug, Serialize)]

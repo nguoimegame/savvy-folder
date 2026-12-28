@@ -9,10 +9,13 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use sfe_core::error::{ErrorCode, SfeError};
-use sfe_shell::{BrowseRequest, ShellEntry, browse, browse_detached, host_beside};
+use sfe_core::process::background;
+use sfe_core::sync::lock;
+use sfe_shell::{BrowseRequest, ShellEntry, browse, browse_detached};
 use tauri::State;
 
-use crate::commands::{Sessions, blocking, inside_zip};
+use crate::sessions::Sessions;
+use crate::support::{app_exe, blocking, host_exe};
 
 const CREATE_NEW_CONSOLE: u32 = 0x10;
 
@@ -31,10 +34,7 @@ fn terminals(dir: &Path) -> [Command; 2] {
 
 #[tauri::command(async)]
 pub fn open_terminal(sessions: State<'_, Sessions>, session: u32) -> Result<(), SfeError> {
-    if sessions.in_zip(session) {
-        return Err(inside_zip());
-    }
-    let dir = sessions.folder(session)?.dir().to_path_buf();
+    let dir = sessions.shell_dir(session)?;
     let mut failed = None;
     for mut command in terminals(&dir) {
         match command.spawn() {
@@ -51,7 +51,7 @@ pub struct Browsed(Mutex<HashSet<String>>);
 
 impl Browsed {
     fn allow(&self, parsing: &[String]) -> Result<(), SfeError> {
-        let seen = self.0.lock().unwrap_or_else(|p| p.into_inner());
+        let seen = lock(&self.0);
         if parsing.iter().all(|p| seen.contains(p)) {
             return Ok(());
         }
@@ -59,27 +59,23 @@ impl Browsed {
     }
 }
 
-fn host() -> Result<PathBuf, SfeError> {
-    Ok(host_beside(&std::env::current_exe().map_err(|e| SfeError::from_io(&e))?))
-}
-
 /// `place`: `network`, hoặc tên Shell đọc được (`\\máy`, `ftp://…`, `::{…}`).
 #[tauri::command]
 pub async fn shell_list(browsed: State<'_, Browsed>, place: String) -> Result<Vec<ShellEntry>, SfeError> {
-    let exe = host()?;
+    let exe = host_exe()?;
     let request = match place.as_str() {
         "network" => BrowseRequest::Network,
         _ => BrowseRequest::Folder(place),
     };
     let found = blocking(move || browse(&exe, &request, Duration::from_secs(30))).await?;
-    browsed.0.lock().unwrap_or_else(|p| p.into_inner()).extend(found.iter().map(|e| e.parsing.clone()));
+    lock(&browsed.0).extend(found.iter().map(|e| e.parsing.clone()));
     Ok(found)
 }
 
 #[tauri::command(async)]
 pub fn shell_open(browsed: State<'_, Browsed>, parsing: String) -> Result<(), SfeError> {
     browsed.allow(std::slice::from_ref(&parsing))?;
-    browse_detached(&host()?, &BrowseRequest::Open(parsing))
+    browse_detached(&host_exe()?, &BrowseRequest::Open(parsing))
 }
 
 /// Chép vào thư mục Tải xuống; Windows hiện tiến trình của nó.
@@ -88,7 +84,7 @@ pub fn shell_copy_to_downloads(browsed: State<'_, Browsed>, items: Vec<String>) 
     browsed.allow(&items)?;
     let profile = std::env::var_os("USERPROFILE").ok_or_else(|| SfeError::new(ErrorCode::NotFound, "Không tìm thấy thư mục người dùng."))?;
     let dest = PathBuf::from(profile).join("Downloads").to_string_lossy().into_owned();
-    browse_detached(&host()?, &BrowseRequest::Copy { items, dest: dest.clone(), silent: false })?;
+    browse_detached(&host_exe()?, &BrowseRequest::Copy { items, dest: dest.clone(), silent: false })?;
     Ok(dest)
 }
 
@@ -100,7 +96,7 @@ pub fn drive_mask() -> u32 {
 #[tauri::command(async)]
 pub fn map_drive(connect: bool) -> Result<(), SfeError> {
     let request = if connect { BrowseRequest::MapDrive } else { BrowseRequest::UnmapDrive };
-    browse_detached(&host()?, &request)
+    browse_detached(&host_exe()?, &request)
 }
 
 /// Khóa mà Win E dùng để mở cửa sổ File Explorer mới.
@@ -115,9 +111,7 @@ fn holds(key: &str, value: &str) -> bool {
 }
 
 fn reg(args: &[&str]) -> Result<bool, SfeError> {
-    use std::os::windows::process::CommandExt;
-    // Không hiện cửa sổ lệnh.
-    let out = Command::new("reg.exe").args(args).creation_flags(0x0800_0000).output().map_err(|e| SfeError::from_io(&e))?;
+    let out = background("reg.exe").args(args).output().map_err(|e| SfeError::from_io(&e))?;
     Ok(out.status.success())
 }
 
@@ -173,13 +167,13 @@ fn write_default(base: &str, exe: &Path, on: bool) -> Result<(), SfeError> {
 
 #[tauri::command(async)]
 pub fn is_default_explorer() -> Result<bool, SfeError> {
-    let exe = std::env::current_exe().map_err(|e| SfeError::from_io(&e))?;
+    let exe = app_exe()?;
     Ok(is_default(CLASSES, &exe))
 }
 
 #[tauri::command(async)]
 pub fn set_default_explorer(on: bool) -> Result<(), SfeError> {
-    let exe = std::env::current_exe().map_err(|e| SfeError::from_io(&e))?;
+    let exe = app_exe()?;
     write_default(CLASSES, &exe, on)
 }
 

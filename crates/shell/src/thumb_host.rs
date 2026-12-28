@@ -8,6 +8,7 @@ use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+use sfe_core::attributes::is_cloud_only_at;
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::sync::lock;
 
@@ -73,6 +74,8 @@ impl Drop for Proc {
     }
 }
 
+/// Vẽ ảnh và đọc thuộc tính. Cả hai đều phải đọc nội dung file, nên file chỉ có trên mây thì không
+/// làm: Windows sẽ tải nó về.
 pub struct ThumbHost {
     exe: PathBuf,
     proc: Mutex<Option<Proc>>,
@@ -83,8 +86,9 @@ impl ThumbHost {
         Self { exe, proc: Mutex::new(None) }
     }
 
-    /// `None` khi không vẽ được.
+    /// `None` khi không vẽ được. File chỉ có trên mây thì chỉ có icon.
     pub fn image(&self, path: &Path, size: i32, icon_only: bool) -> Option<String> {
+        let icon_only = icon_only || is_cloud_only_at(path);
         match self.ask(path, ThumbAsk::Image { size, icon_only })? {
             ThumbReply::Image(png) => png,
             _ => None,
@@ -92,14 +96,14 @@ impl ThumbHost {
     }
 
     pub fn details(&self, path: &Path) -> Option<Details> {
-        match self.ask(path, ThumbAsk::Details)? {
+        match self.read(path, ThumbAsk::Details)? {
             ThumbReply::Details(details) => details,
             _ => None,
         }
     }
 
     pub fn props(&self, path: &Path) -> Option<Props> {
-        match self.ask(path, ThumbAsk::ReadProps)? {
+        match self.read(path, ThumbAsk::ReadProps)? {
             ThumbReply::Props(props) => props,
             _ => None,
         }
@@ -110,6 +114,10 @@ impl ThumbHost {
             Some(ThumbReply::Written(result)) => result,
             _ => Err(SfeError::new(ErrorCode::Io, "Không ghi được thuộc tính.")),
         }
+    }
+
+    fn read(&self, path: &Path, ask: ThumbAsk) -> Option<ThumbReply> {
+        if is_cloud_only_at(path) { None } else { self.ask(path, ask) }
     }
 
     /// Tiến trình vẽ lỗi hay treo thì bỏ, lần sau mở cái mới.

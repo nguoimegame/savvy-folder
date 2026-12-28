@@ -3,21 +3,19 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
-use std::time::UNIX_EPOCH;
 
 use serde::Serialize;
 use sfe_core::error::{ErrorCode, SfeError};
-use sfe_core::settings::{data_dir, load_settings, update_settings};
+use sfe_core::path::{key, long, plain};
+use sfe_core::settings::{data_dir, load_settings};
+use sfe_core::sync::lock;
 use tauri::State;
 
-use crate::commands::{Found, FoundFile, Sessions, blocking, lock};
+use crate::found::{Found, FoundFile};
+use crate::sessions::Sessions;
+use crate::support::{blocking, change_settings};
 
 const COLORS: [&str; 6] = ["red", "orange", "yellow", "green", "blue", "purple"];
-
-/// Khóa theo chữ thường: Windows không phân biệt hoa thường trong đường dẫn.
-fn key(path: &Path) -> String {
-    sfe_core::path::plain(path).to_string_lossy().trim_end_matches('\\').to_lowercase()
-}
 
 #[tauri::command(async)]
 pub fn labels() -> std::collections::BTreeMap<String, String> {
@@ -32,16 +30,14 @@ pub async fn set_labels(sessions: State<'_, Sessions>, session: u32, ids: Vec<u3
     }
     let paths = sessions.shell_paths(session, &ids)?;
     blocking(move || {
-        update_settings(&data_dir(), |settings| {
+        change_settings(|settings| {
             for path in &paths {
                 match &color {
                     Some(color) => settings.labels.insert(key(path), color.clone()),
                     None => settings.labels.remove(&key(path)),
                 };
             }
-            Ok(())
         })
-        .map(drop)
     })
     .await
 }
@@ -64,16 +60,9 @@ fn labelled_in(labels: &std::collections::BTreeMap<String, String>, path: &Path,
         .filter_map(|(at, _)| {
             let at = PathBuf::from(at);
             // Khóa đã bị viết thường; lấy lại tên đúng như trên đĩa.
-            let at = sfe_core::path::long(&at).map(|p| sfe_core::path::plain(&p)).unwrap_or(at);
-            let meta = std::fs::metadata(&at).ok()?;
-            let modified = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok());
-            Some(FoundFile {
-                name: at.file_name()?.to_string_lossy().into_owned(),
-                folder: drive_upper(&at.parent()?.to_string_lossy()),
-                size: if meta.is_dir() { 0 } else { meta.len() },
-                modified_ms: modified.map_or(0, |d| d.as_millis() as i64),
-                is_folder: meta.is_dir(),
-            })
+            let at = long(&at).map(|p| plain(&p)).unwrap_or(at);
+            let found = FoundFile::read(&at)?;
+            Some(FoundFile { folder: drive_upper(&found.folder), ..found })
         })
         .collect()
 }
@@ -92,7 +81,7 @@ pub struct Hashes {
 
 #[tauri::command]
 pub async fn file_hashes(sessions: State<'_, Sessions>, session: u32, id: u32) -> Result<Hashes, SfeError> {
-    let path = sessions.shell_paths(session, &[id])?.remove(0);
+    let path = sessions.shell_path(session, id)?;
     blocking(move || {
         let (md5, sha256) = sfe_core::hashes::hashes(&path).map_err(|e| SfeError::from_io(&e))?;
         Ok(Hashes { md5, sha256 })

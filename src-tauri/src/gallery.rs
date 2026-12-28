@@ -3,17 +3,16 @@
 use std::os::windows::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
-use std::time::UNIX_EPOCH;
 
 use serde::Serialize;
+use sfe_core::attributes::{is_hidden, is_link};
+use sfe_core::clock::modified_ms;
 use sfe_shell::ThumbHost;
 use tauri::{AppHandle, Manager, State};
 
 /// Nhiều hơn thì chỉ giữ những ảnh mới nhất.
 const LIMIT: usize = 2000;
 const KINDS: [&str; 8] = ["jpg", "jpeg", "png", "gif", "bmp", "webp", "heic", "tif"];
-const HIDDEN: u32 = 0x2;
-const REPARSE: u32 = 0x400;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -31,13 +30,11 @@ fn photos(root: &Path, limit: usize) -> Vec<Photo> {
         let Ok(inside) = std::fs::read_dir(&folder) else { continue };
         for entry in inside.filter_map(Result::ok) {
             let Ok(meta) = entry.metadata() else { continue };
-            if meta.file_attributes() & HIDDEN != 0 || meta.file_type().is_symlink() {
+            if is_hidden(meta.file_attributes()) || is_link(&meta) {
                 continue;
             }
             if meta.is_dir() {
-                if meta.file_attributes() & REPARSE == 0 {
-                    folders.push(entry.path());
-                }
+                folders.push(entry.path());
                 continue;
             }
             let path = entry.path();
@@ -45,8 +42,7 @@ fn photos(root: &Path, limit: usize) -> Vec<Photo> {
                 continue;
             }
             let (Some(name), Some(folder)) = (path.file_name().and_then(|n| n.to_str()), folder.to_str()) else { continue };
-            let modified_ms = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as i64);
-            found.push(Photo { name: name.into(), folder: folder.into(), modified_ms });
+            found.push(Photo { name: name.into(), folder: folder.into(), modified_ms: modified_ms(&meta) });
         }
     }
     found.sort_by(|a, b| b.modified_ms.cmp(&a.modified_ms).then_with(|| a.name.cmp(&b.name)));
@@ -79,6 +75,8 @@ pub fn photo_thumb(app: AppHandle, thumbs: State<'_, Arc<ThumbHost>>, path: Path
 
 #[cfg(test)]
 mod tests {
+    use std::time::UNIX_EPOCH;
+
     use super::*;
 
     #[test]

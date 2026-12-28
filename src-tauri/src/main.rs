@@ -1,20 +1,28 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod commands;
 mod drag_out;
 mod ext_protocol;
-mod media;
-mod system;
-mod gallery;
-mod zips;
 mod fileops;
+mod found;
+mod gallery;
 mod home;
-mod nav;
 mod manage;
+mod media;
+mod menus;
+mod nav;
+mod places;
 mod power;
+mod preferences;
+mod preview;
+mod rows;
 mod search;
+mod sessions;
 mod smart;
 mod space;
+mod support;
+mod system;
+mod window;
+mod zips;
 
 use std::sync::Arc;
 
@@ -28,24 +36,19 @@ fn main() {
     let exe = std::env::current_exe().expect("không biết đường dẫn của app");
     let extensions = Arc::new(ExtensionStore::load(&builtin_dir(&exe), &data_dir().join("extensions")));
     let commands: Box<dyn Fn(Invoke<Wry>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
-        commands::initial_path,
-        commands::close_window,
-        commands::toggle_fullscreen,
-        commands::minimize_window,
-        commands::toggle_maximize,
-        commands::is_maximized,
-        commands::move_pin,
-        gallery::gallery,
-        gallery::photo_thumb,
-        fileops::right_held,
-        zips::zip_password,
-        zips::zip_progress,
-        zips::zip_cancel,
-        system::drive_mask,
-        commands::missing_dirs,
-        commands::new_window,
-        commands::pin,
-        commands::unpin,
+        window::initial_path,
+        window::missing_dirs,
+        window::new_window,
+        window::close_window,
+        window::minimize_window,
+        window::toggle_maximize,
+        window::is_maximized,
+        window::toggle_fullscreen,
+        places::places,
+        places::pin,
+        places::move_pin,
+        places::unpin,
+        places::drive_rename,
         nav::resolve_address,
         nav::suggest,
         nav::subfolders,
@@ -54,105 +57,73 @@ fn main() {
         home::favorite,
         home::unfavorite,
         home::open_path,
-        commands::open_dir,
-        commands::rows,
-        commands::set_view,
-        commands::row_path,
-        commands::show_context_menu,
-        commands::find_windows,
-        smart::find_in_images,
-        smart::meaning_search,
-        smart::summarize_item,
-        smart::related_items,
-        smart::model_settings,
-        smart::set_model_settings,
-        commands::share_items,
-        commands::open_with,
-        commands::send_targets,
-        commands::send_to,
-        commands::show_folder_menu,
-        commands::drive_command,
-        commands::drive_rename,
-        commands::menu_load,
-        commands::menu_run,
-        commands::menu_release,
-        commands::file_properties,
+        rows::open_dir,
+        rows::close_dir,
+        rows::rows,
+        rows::set_view,
+        rows::row_path,
+        rows::find_prefix,
+        rows::folder_size,
+        rows::size_of,
+        rows::find_ids,
+        rows::ids_in,
+        rows::visible_ids,
+        rows::names_of,
+        rows::start_drag,
+        preview::viewer_for,
+        preview::thumbnail,
+        preview::item_details,
+        preview::item_props,
+        preview::set_item_props,
+        preview::office_text,
+        preview::read_range,
+        menus::show_context_menu,
+        menus::show_folder_menu,
+        menus::menu_load,
+        menus::menu_run,
+        menus::menu_release,
+        menus::share_items,
+        menus::open_with,
+        menus::send_targets,
+        menus::send_to,
+        menus::file_properties,
+        menus::open_item,
+        menus::drive_command,
         fileops::file_delete,
+        fileops::file_destroy,
         fileops::space_delete,
+        fileops::file_undo,
+        fileops::file_redo,
         fileops::file_clipboard,
         fileops::space_clipboard,
-        fileops::file_rename,
-        fileops::file_new,
+        fileops::cut_ids,
         fileops::file_paste,
         fileops::file_paste_into,
-        fileops::file_undo,
-        commands::start_drag,
-        commands::close_dir,
-        commands::themes,
-        commands::set_theme,
-        commands::viewer_for,
-        commands::read_range,
-        commands::ai_settings,
-        commands::open_item,
-        commands::thumbnail,
-        fileops::file_redo,
-        fileops::file_destroy,
-        fileops::file_drop,
-        fileops::file_rename_many,
-        fileops::rename_items,
-        fileops::file_rename_list,
-        fileops::new_types,
-        fileops::file_new_from,
-        fileops::new_shortcut,
         fileops::file_paste_at,
-        fileops::space_rename,
-        fileops::cut_ids,
-        fileops::bin_list,
-        fileops::bin_restore,
-        fileops::bin_empty,
-        fileops::cleanup_suggest,
-        fileops::cleanup_apply,
-        fileops::delete_duplicates,
-        fileops::sync_folders,
-        manage::labels,
-        manage::set_labels,
-        manage::labelled,
-        manage::file_hashes,
-        manage::find_duplicates,
-        manage::compare_folders,
-        power::user_commands,
-        power::set_user_commands,
-        power::run_user_command,
-        power::queue_state,
-        power::queue_control,
-        power::queue_paste,
-        power::git_status,
-        power::convert_images,
-        fileops::zip_compress,
-        fileops::zip_extract,
-        commands::find_prefix,
-        commands::size_of,
-        commands::folder_size,
-        commands::item_details,
-        system::shell_list,
-        system::shell_open,
-        system::shell_copy_to_downloads,
-        system::map_drive,
-        system::open_terminal,
-        system::is_default_explorer,
-        system::set_default_explorer,
-        commands::item_props,
-        commands::set_item_props,
-        commands::office_text,
-        commands::find_ids,
-        commands::ids_in,
-        commands::visible_ids,
-        commands::names_of,
-        commands::places,
-        commands::extension_problems,
-        commands::set_ai_enabled,
-        commands::add_ai_root,
-        commands::remove_ai_root,
+        fileops::create::file_new,
+        fileops::create::new_types,
+        fileops::create::file_new_from,
+        fileops::create::new_shortcut,
+        fileops::rename::file_rename,
+        fileops::rename::file_rename_many,
+        fileops::rename::rename_items,
+        fileops::rename::file_rename_list,
+        fileops::rename::space_rename,
+        fileops::drop::file_drop,
+        fileops::drop::right_held,
+        fileops::cleanup::cleanup_suggest,
+        fileops::cleanup::cleanup_apply,
+        fileops::cleanup::delete_duplicates,
+        fileops::cleanup::sync_folders,
+        fileops::zip::zip_compress,
+        fileops::zip::zip_extract,
+        zips::zip_password,
+        zips::zip_progress,
+        zips::zip_cancel,
+        fileops::bin::bin_list,
+        fileops::bin::bin_restore,
+        fileops::bin::bin_empty,
+        found::find_windows,
         search::search_set_view,
         search::search_stop,
         space::space_tiles,
@@ -165,6 +136,43 @@ fn main() {
         space::space_open_item,
         space::space_stop,
         space::space_close,
+        manage::labels,
+        manage::set_labels,
+        manage::labelled,
+        manage::file_hashes,
+        manage::find_duplicates,
+        manage::compare_folders,
+        gallery::gallery,
+        gallery::photo_thumb,
+        smart::find_in_images,
+        smart::meaning_search,
+        smart::summarize_item,
+        smart::related_items,
+        smart::model_settings,
+        smart::set_model_settings,
+        power::user_commands,
+        power::set_user_commands,
+        power::run_user_command,
+        power::queue_state,
+        power::queue_control,
+        power::queue_paste,
+        power::git_status,
+        power::convert_images,
+        system::open_terminal,
+        system::shell_list,
+        system::shell_open,
+        system::shell_copy_to_downloads,
+        system::drive_mask,
+        system::map_drive,
+        system::is_default_explorer,
+        system::set_default_explorer,
+        preferences::extension_problems,
+        preferences::themes,
+        preferences::set_theme,
+        preferences::ai_settings,
+        preferences::set_ai_enabled,
+        preferences::add_ai_root,
+        preferences::remove_ai_root,
     ]);
     tauri::Builder::default()
         .manage(extensions)
@@ -174,21 +182,10 @@ fn main() {
         })
         .register_asynchronous_uri_scheme_protocol("sfe-file", |ctx, request, responder| {
             let app = ctx.app_handle().clone();
-            std::thread::spawn(move || {
-                let mut parts = request.uri().path().trim_start_matches('/').split('/').map(|p| p.parse::<u32>().ok());
-                let path = match (parts.next().flatten(), parts.next().flatten()) {
-                    (Some(session), Some(id)) => app.state::<commands::Sessions>().shell_paths(session, &[id]).ok().and_then(|mut p| p.pop()),
-                    _ => None,
-                };
-                let asked = request.headers().get("range").and_then(|v| v.to_str().ok());
-                responder.respond(match path {
-                    Some(path) => media::respond(&path, asked),
-                    None => media::respond(std::path::Path::new(""), None),
-                });
-            });
+            std::thread::spawn(move || responder.respond(media::serve(&app.state::<sessions::Sessions>(), &request)));
         })
         .manage(Arc::new(ShellHost::new(host_beside(&exe))))
-        .manage(commands::Sessions::default())
+        .manage(sessions::Sessions::default())
         .manage(system::Browsed::default())
         .manage(Arc::new(ThumbHost::new(host_beside(&exe))))
         .manage(fileops::Files::new(host_beside(&exe)))

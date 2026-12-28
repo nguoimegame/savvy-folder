@@ -4,17 +4,20 @@ use std::collections::HashMap;
 use std::io::Read;
 use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, UNIX_EPOCH};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::attributes::is_off_limits;
+use sfe_core::clock::modified_ms;
+use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::path::exact;
-use sfe_core::settings::{ModelSettings, data_dir, load_settings, update_settings};
+use sfe_core::settings::{ModelSettings, data_dir, load_settings};
 use sfe_core::text::fold;
 use tauri::State;
 
-use crate::commands::{Found, FoundFile, Sessions, blocking};
+use crate::found::{Found, FoundFile};
+use crate::sessions::Sessions;
+use crate::support::{blocking, change_settings, host_exe};
 
 /// Đọc quá nhiều file một lần thì người dùng chờ không nổi; lần sau đọc tiếp nhờ bộ nhớ đệm.
 const IMAGES: usize = 500;
@@ -41,7 +44,7 @@ fn collect(root: &Path, wanted: &[&str], most: usize, deep: bool) -> (Vec<Doc>, 
         for entry in entries.flatten() {
             walked += 1;
             let Ok(meta) = entry.metadata() else { continue };
-            // Ẩn (2), hệ thống (4): không phải thứ người dùng đi tìm.
+            // Mục ẩn hay của hệ thống không phải thứ người dùng đi tìm; file trên mây thì đọc là tải về.
             if meta.file_type().is_symlink() || is_off_limits(meta.file_attributes()) {
                 continue;
             }
@@ -51,8 +54,7 @@ fn collect(root: &Path, wanted: &[&str], most: usize, deep: bool) -> (Vec<Doc>, 
                     pending.push(path);
                 }
             } else if path.extension().is_some_and(|e| wanted.iter().any(|w| e.eq_ignore_ascii_case(w))) {
-                let modified = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok());
-                docs.push(Doc { path, size: meta.len(), modified_ms: modified.map_or(0, |d| d.as_millis() as i64) });
+                docs.push(Doc { path, size: meta.len(), modified_ms: modified_ms(&meta) });
             }
         }
         if walked >= WALKED {
@@ -127,8 +129,7 @@ fn says(text: &str, query: &str) -> bool {
 #[tauri::command]
 pub async fn find_in_images(sessions: State<'_, Sessions>, query: String, path: String) -> Result<Found, SfeError> {
     let root = sessions.resolve(&path);
-    let exe = std::env::current_exe().map_err(|e| SfeError::from_io(&e))?;
-    let exe = sfe_shell::host_beside(&exe);
+    let exe = host_exe()?;
     blocking(move || {
         let (docs, cut) = collect(&root, &PICTURES, IMAGES, true);
         let mut cache: Cache<String> = Cache::open("ocr.json");
@@ -292,7 +293,7 @@ fn summary_of(text: &str, settings: &ModelSettings) -> Result<Summary, SfeError>
 
 #[tauri::command]
 pub async fn summarize_item(sessions: State<'_, Sessions>, session: u32, id: u32) -> Result<Summary, SfeError> {
-    let path = sessions.shell_paths(session, &[id])?.remove(0);
+    let path = sessions.shell_path(session, id)?;
     blocking(move || summary_of(&read_text(&path), &model())).await
 }
 
@@ -312,7 +313,7 @@ fn related_to(path: &Path) -> Vec<FoundFile> {
 
 #[tauri::command]
 pub async fn related_items(sessions: State<'_, Sessions>, session: u32, id: u32) -> Result<Vec<FoundFile>, SfeError> {
-    let path = sessions.shell_paths(session, &[id])?.remove(0);
+    let path = sessions.shell_path(session, id)?;
     blocking(move || Ok(related_to(&path))).await
 }
 
@@ -323,11 +324,7 @@ pub fn model_settings() -> ModelSettings {
 
 #[tauri::command(async)]
 pub fn set_model_settings(settings: ModelSettings) -> Result<(), SfeError> {
-    update_settings(&data_dir(), |all| {
-        all.model = settings;
-        Ok(())
-    })
-    .map(drop)
+    change_settings(|all| all.model = settings)
 }
 
 #[cfg(test)]
