@@ -392,3 +392,6 @@ footer { flex: none; min-height: 33px; padding: 6px 18px; border-radius: var(--c
 .props label { display: grid; gap: 2px; font-size: 12px; }
 .props input { padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
 .stars button { border: 0; background: none; font-size: 20px; cursor: pointer; }
+.bin td .ic { width: 16px; height: 16px; vertical-align: -3px; }
+.bin-actions { flex-wrap: wrap; }
+.bin-actions input { padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }

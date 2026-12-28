@@ -28,6 +28,7 @@ unsafe extern "system" {
 const DRIVE_REMOVABLE: u32 = 2;
 const DRIVE_FIXED: u32 = 3;
 const DRIVE_RAMDISK: u32 = 6;
+const DRIVE_REMOTE: u32 = 4;
 const SEM_FAILCRITICALERRORS: u32 = 0x0001;
 
 #[derive(Debug, Clone, Serialize)]
@@ -75,17 +76,27 @@ impl Drop for ErrorMode {
     }
 }
 
+/// Chỗ trống và tổng dung lượng của một ổ.
+fn space(root: [u16; 4]) -> (Option<u64>, Option<u64>) {
+    let (mut avail, mut cap) = (0u64, 0u64);
+    let ok = unsafe { GetDiskFreeSpaceExW(root.as_ptr(), &mut avail, &mut cap, std::ptr::null_mut()) };
+    if ok != 0 { (Some(avail), Some(cap)) } else { (None, None) }
+}
+
 /// Ổ mang chữ cái này. Chỉ hỏi đúng ổ đó, không đánh thức các ổ khác.
 pub(crate) fn drive(letter: u8) -> Drive {
     let letter = letter.to_ascii_uppercase();
     let _mode = ErrorMode::suppress_dialogs();
     let root = [u16::from(letter), u16::from(b':'), u16::from(b'\\'), 0];
     let kind = unsafe { GetDriveTypeW(root.as_ptr()) };
-    // Không hỏi dung lượng ổ mạng hay ổ đĩa quang vì có thể đứng chờ rất lâu.
+    // Không hỏi dung lượng ổ đĩa quang vì có thể đứng chờ rất lâu; ổ mạng thì chỉ chờ một lúc.
     let (free, total) = if matches!(kind, DRIVE_REMOVABLE | DRIVE_FIXED | DRIVE_RAMDISK) {
-        let (mut avail, mut cap) = (0u64, 0u64);
-        let ok = unsafe { GetDiskFreeSpaceExW(root.as_ptr(), &mut avail, &mut cap, std::ptr::null_mut()) };
-        if ok != 0 { (Some(avail), Some(cap)) } else { (None, None) }
+        space(root)
+    } else if kind == DRIVE_REMOTE {
+        // Máy chủ mất kết nối có thể giữ lệnh hỏi hàng chục giây.
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || tx.send(space(root)));
+        rx.recv_timeout(std::time::Duration::from_secs(1)).unwrap_or((None, None))
     } else {
         (None, None)
     };

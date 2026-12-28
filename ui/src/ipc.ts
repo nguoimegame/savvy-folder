@@ -78,6 +78,11 @@ export interface Props {
   stars: number;
   comment: string;
 }
+export interface ShellEntry {
+  name: string;
+  parsing: string;
+  folder: boolean;
+}
 export interface Details {
   dimensions: string;
   author: string;
@@ -299,6 +304,14 @@ export interface Ipc {
   /** Các mục của thư mục đang mở đã được Cắt. */
   cutIds(session: number): Promise<number[]>;
   binList(): Promise<Trashed[]>;
+  /** `computer`, `network`, hay tên Shell đọc được (`\\máy`, `ftp://…`). */
+  shellList(place: string): Promise<ShellEntry[]>;
+  shellOpen(parsing: string): Promise<void>;
+  /** Trả về thư mục đích. */
+  shellCopyToDownloads(items: string[]): Promise<string>;
+  mapDrive(connect: boolean): Promise<void>;
+  isDefaultExplorer(): Promise<boolean>;
+  setDefaultExplorer(on: boolean): Promise<void>;
   itemProps(session: number, id: number): Promise<Props | null>;
   setItemProps(session: number, id: number, props: Props): Promise<void>;
   /** Phần chữ của docx, xlsx, pptx. */
@@ -410,6 +423,12 @@ export const tauriIpc: Ipc = {
   spaceRename: (session, id, name) => invoke("space_rename", { session, id, name }),
   cutIds: (session) => invoke("cut_ids", { session }),
   binList: () => invoke("bin_list"),
+  shellList: (place) => invoke("shell_list", { place }),
+  shellOpen: (parsing) => invoke("shell_open", { parsing }),
+  shellCopyToDownloads: (items) => invoke("shell_copy_to_downloads", { items }),
+  mapDrive: (connect) => invoke("map_drive", { connect }),
+  isDefaultExplorer: () => invoke("is_default_explorer"),
+  setDefaultExplorer: (on) => invoke("set_default_explorer", { on }),
   itemProps: (session, id) => invoke("item_props", { session, id }),
   setItemProps: (session, id, props) => invoke("set_item_props", { session, id, props }),
   officeText: (session, id) => invoke("office_text", { session, id }),

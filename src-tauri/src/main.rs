@@ -4,6 +4,7 @@ mod commands;
 mod drag_out;
 mod ext_protocol;
 mod media;
+mod system;
 mod fileops;
 mod home;
 mod nav;
@@ -89,6 +90,12 @@ fn main() {
         commands::find_prefix,
         commands::size_of,
         commands::item_details,
+        system::shell_list,
+        system::shell_open,
+        system::shell_copy_to_downloads,
+        system::map_drive,
+        system::is_default_explorer,
+        system::set_default_explorer,
         commands::item_props,
         commands::set_item_props,
         commands::office_text,
@@ -137,6 +144,7 @@ fn main() {
         })
         .manage(Arc::new(ShellHost::new(host_beside(&exe))))
         .manage(commands::Sessions::default())
+        .manage(system::Browsed::default())
         .manage(Arc::new(ThumbHost::new(host_beside(&exe))))
         .manage(fileops::Files::new(host_beside(&exe)))
         .setup(|app| {

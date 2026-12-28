@@ -5,10 +5,12 @@ pub mod paths;
 mod drag;
 mod templates;
 mod find_host;
+mod browse_host;
 mod recycle;
 mod thumb_host;
 
 pub use drag::drag;
+pub use browse_host::{BROWSE, BrowseRequest, ShellEntry, browse, browse_detached};
 pub use find_host::{FIND, FindRequest, aqs, find};
 pub use recycle::empty_recycle_bin;
 pub use templates::{Template, new_templates};
