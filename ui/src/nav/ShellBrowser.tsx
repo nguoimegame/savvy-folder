@@ -10,19 +10,24 @@ interface Props {
   onGo(path: string): void;
   onNewTab(path: string): void;
   onError(message: string): void;
+  /** Đang xem một điện thoại hay máy ảnh thay vì Mạng. */
+  device?: { name: string; parsing: string };
 }
 
 const onDisk = (parsing: string) => /^([a-z]:\\|\\\\[^\\]+\\[^\\]+)/i.test(parsing);
 
 /** Mạng: máy trong mạng, FTP. */
-export function ShellBrowser({ ipc, reload, onGo, onNewTab, onError }: Props) {
+export function ShellBrowser({ ipc, reload, onGo, onNewTab, onError, device }: Props) {
   /** Đường đi từ gốc, không tính gốc. */
   const [trail, setTrail] = useState<{ name: string; parsing: string }[]>([]);
   const [items, setItems] = useState<ShellEntry[]>();
   const [message, setMessage] = useState("");
   const [address, setAddress] = useState("");
   const fail = useCallback((e: SfeError) => onError(e.message), [onError]);
-  const place = trail.at(-1)?.parsing ?? "network";
+  const place = trail.at(-1)?.parsing ?? device?.parsing ?? "network";
+  /** Gốc của Mạng chỉ là danh sách máy, không dán vào được. */
+  const writable = trail.length > 0 || !!device;
+  const label = device?.name ?? "Mạng";
   useEffect(() => {
     let stale = false;
     setItems(undefined);
@@ -39,7 +44,7 @@ export function ShellBrowser({ ipc, reload, onGo, onNewTab, onError }: Props) {
   const copy = (parsing: string[]) => void ipc.shellCopyToDownloads(parsing).then((dest) => setMessage(`Đang chép vào ${dest}`), fail);
   const list = useListPage({
     keys: items?.map((i) => i.parsing) ?? [],
-    label: "Mục trong Mạng",
+    label: `Mục trong ${label}`,
     open: (chosen) => {
       const item = entry(chosen[0]);
       if (item) open(item);
@@ -60,7 +65,7 @@ export function ShellBrowser({ ipc, reload, onGo, onNewTab, onError }: Props) {
   };
 
   return (
-    <section className="bin" aria-label="Mạng">
+    <section className="bin" aria-label={label}>
       <div className="bin-actions">
         <button type="button" className="secondary" disabled={!trail.length} onClick={() => setTrail(trail.slice(0, -1))}>
           Lên một cấp
@@ -76,7 +81,7 @@ export function ShellBrowser({ ipc, reload, onGo, onNewTab, onError }: Props) {
         <button
           type="button"
           className="secondary"
-          disabled={!trail.length || !items}
+          disabled={!writable || !items}
           onClick={() => {
             setMessage("Đang dán…");
             void ipc.shellPaste(place).then(setMessage, (e: SfeError) => (setMessage(""), fail(e)));
@@ -84,6 +89,8 @@ export function ShellBrowser({ ipc, reload, onGo, onNewTab, onError }: Props) {
         >
           Dán vào đây
         </button>
+        {!device && (
+          <>
         <button type="button" className="secondary" onClick={() => void ipc.mapDrive(true).catch(fail)}>
           Gắn ổ mạng…
         </button>
@@ -100,6 +107,8 @@ export function ShellBrowser({ ipc, reload, onGo, onNewTab, onError }: Props) {
         >
           <input aria-label="Địa chỉ FTP hoặc máy" placeholder="ftp://máy hoặc \\máy" value={address} onChange={(e) => setAddress(e.target.value)} />
         </form>
+          </>
+        )}
         <span role="status">{message || (items ? trail.map((t) => t.name).join(" › ") : "Đang đọc…")}</span>
       </div>
       <table {...list.table}>

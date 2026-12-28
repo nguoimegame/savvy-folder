@@ -13,6 +13,14 @@ export const HOME = "sfe:home";
 export const BIN = "sfe:bin";
 /** Mạng: duyệt qua Shell của Windows. */
 export const NET = "sfe:net";
+/** Một điện thoại hay máy ảnh: tên để hiện, rồi tên Shell đọc được. */
+const DEVICE = "sfe:dev:";
+export const devicePath = (name: string, parsing: string) => `${DEVICE}${encodeURIComponent(name)}|${parsing}`;
+export function deviceOf(path: string): { name: string; parsing: string } | undefined {
+  if (!path.startsWith(DEVICE)) return undefined;
+  const at = path.indexOf("|");
+  return { name: decodeURIComponent(path.slice(DEVICE.length, at)), parsing: path.slice(at + 1) };
+}
 /** Mọi ảnh trong thư mục Ảnh. */
 export const GALLERY = "sfe:gallery";
 
@@ -21,6 +29,8 @@ export function crumbs(path: string): Crumb[] {
   if (path === BIN) return [{ label: "Thùng rác", path }];
   if (path === NET) return [{ label: "Mạng", path }];
   if (path === GALLERY) return [{ label: "Gallery", path }];
+  const device = deviceOf(path);
+  if (device) return [{ label: device.name, path }];
   const text = path.replace(/\//g, "\\");
   const prefix = /^\\\\\?\\(UNC\\)?/i.exec(text)?.[0] ?? "";
   let rest = text.slice(prefix.length);

@@ -1,12 +1,12 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { Icon, type IconName } from "../Icon";
-import type { Folder, Ipc, Places, SfeError } from "../ipc";
+import type { Folder, Ipc, Places, SfeError, ShellEntry } from "../ipc";
 import { useWindowEvent } from "../lib/hooks";
 import { readStored, texts, writeStored } from "../lib/store";
 import { formatSize } from "../listing/format";
 import { type Entry, Menu, type Point } from "../menu/Menu";
 import { PromptDialog } from "../ops/ConfirmDialog";
-import { BIN, HOME, NET, samePath, GALLERY } from "./path";
+import { BIN, devicePath, HOME, NET, samePath, GALLERY } from "./path";
 import { Tree } from "./Tree";
 
 const ICONS: Record<Folder["kind"], IconName> = { downloads: "folder", documents: "doc", desktop: "app", pictures: "image", music: "audio", videos: "video", onedrive: "folder", home: "folder" };
@@ -42,6 +42,11 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
   const load = () => void ipc.places().then(setPlaces, () => {});
   useEffect(load, [ipc, pins, changes]);
   useWindowEvent("focus", load);
+  // Điện thoại không có chữ ổ: hỏi lúc mở app và mỗi lần quay về cửa sổ.
+  const [devices, setDevices] = useState<ShellEntry[]>([]);
+  const find = () => void ipc.devices().then(setDevices, () => {});
+  useEffect(find, [ipc]);
+  useWindowEvent("focus", find);
 
   // Cắm hay rút ổ lúc app đang mở: chỉ hỏi chữ ổ (rẻ), đổi mới đọc lại cả cột.
   useEffect(() => {
@@ -193,6 +198,15 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
             </button>,
           );
         }),
+      )}
+      {group(
+        "Thiết bị",
+        devices.map((d) => (
+          <button key={d.parsing} className="place" {...place(devicePath(d.name, d.parsing))}>
+            <Icon name="drive" />
+            <span>{d.name}</span>
+          </button>
+        )),
       )}
       {group(
         "Linux",

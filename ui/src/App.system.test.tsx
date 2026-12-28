@@ -53,3 +53,16 @@ it("Mạng: dán file đã sao chép vào máy chủ FTP đang mở", async () =
   expect(paste).toHaveBeenCalledWith("ftp://may");
   await screen.findByText("Đã gửi 1 file lên máy chủ");
 });
+
+it("Thiết bị đang cắm hiện ở cột trái, mở được và dán vào được", async () => {
+  const ipc = fakeIpc(["a.txt"]);
+  ipc.devices = async () => [{ name: "Điện thoại của tôi", parsing: "::{pc}\\\\?\\usb#1", folder: true }];
+  const list = vi.fn(async () => [{ name: "DCIM", parsing: "::{pc}\\dcim", folder: true }]);
+  ipc.shellList = list;
+  render(<App ipc={ipc} initialPath={"C:\\x"} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Điện thoại của tôi" }));
+  await screen.findByText("DCIM");
+  expect(list).toHaveBeenLastCalledWith("::{pc}\\\\?\\usb#1");
+  expect(screen.getByRole("button", { name: "Dán vào đây" })).toHaveProperty("disabled", false);
+  expect(screen.queryByRole("button", { name: "Gắn ổ mạng…" })).toBeNull();
+});

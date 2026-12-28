@@ -1,7 +1,7 @@
 import { Art } from "../decor/Art";
 import { Home } from "../home/Home";
 import { Gallery } from "../nav/Gallery";
-import { BIN, GALLERY, NET, parentOf } from "../nav/path";
+import { BIN, deviceOf, GALLERY, NET, parentOf } from "../nav/path";
 import { RecycleBin } from "../nav/RecycleBin";
 import { ShellBrowser } from "../nav/ShellBrowser";
 import { SpaceMap } from "../space/SpaceMap";
@@ -15,7 +15,8 @@ export function MainPane({ app }: { app: AppApi }) {
   const { path, atHome, onMap, searching, listing, rows, view, homeReload, go, tabFor, revealIn, setProblem, setBlankMenu } = explorer;
   if (atHome) {
     const page = { ipc, reload: homeReload, onError: setProblem };
-    if (path === NET) return <ShellBrowser {...page} onGo={go} onNewTab={tabFor} />;
+    const device = deviceOf(path);
+    if (path === NET || device) return <ShellBrowser key={path} {...page} device={device} onGo={go} onNewTab={tabFor} />;
     if (path === GALLERY) return <Gallery {...page} onReveal={revealIn} />;
     if (path === BIN) return <RecycleBin {...page} />;
     return <Home {...page} pins={actions.pins} onGo={go} onNewTab={tabFor} onReveal={revealIn} />;

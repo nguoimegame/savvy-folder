@@ -77,6 +77,7 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     binList: async (): Promise<{ id: string; name: string; from: string; deletedMs: number; size: number; folder: boolean }[]> => [],
     binRestore: (_ids: string[]) => summary(),
     binEmpty: async () => {},
+    devices: async (): Promise<{ name: string; parsing: string; folder: boolean }[]> => [],
     shellList: async (_place: string): Promise<{ name: string; parsing: string; folder: boolean }[]> => [],
     shellOpen: async (_parsing: string) => {},
     shellCopyToDownloads: async (_items: string[]) => "C:\\Users\\x\\Downloads",
