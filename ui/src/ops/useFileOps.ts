@@ -33,6 +33,7 @@ export interface FileOps {
   createFrom(ext: string): void;
   createShortcut(): void;
   rename(id: number, name: string): void;
+  renameList(session: number, ids: number[], names: string[]): void;
   undo(): void;
   compress(ids: number[]): void;
   extract(ids: number[]): void;
@@ -141,6 +142,9 @@ export function useFileOps(context: FileOpsContext): FileOps {
       } else if (session === undefined) return;
       else if (!searching && ids.length > 1 && ids.includes(id)) run(() => ipc.fileRenameMany(session, ids, id, name));
       else run(() => ipc.fileRename(session, id, name));
+    },
+    renameList(session, ids, names) {
+      run(() => ipc.fileRenameList(session, ids, names));
     },
     compress(ids) {
       const { session } = latest.current;

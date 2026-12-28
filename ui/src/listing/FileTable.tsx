@@ -1,3 +1,4 @@
+import { FolderSize } from "./folderSizes";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type RefObject } from "react";
 import { Icon } from "../Icon";
@@ -41,6 +42,11 @@ export interface FileTableProps {
   /** Hiện ô đánh dấu trên từng mục. */
   checkboxes?: boolean;
   /** Mở thư mục chứa một dòng. */
+  folderSizes?: boolean;
+  /** Khung khác đang được dùng: không nghe phím. */
+  inactive?: boolean;
+  /** Space khi đang chọn một mục. */
+  onPeek?(): void;
   onReveal?(row: Row): void;
   /** `id` của dòng đang đổi tên. */
   editing?: number;
@@ -70,7 +76,7 @@ export function taken(e: KeyboardEvent) {
 }
 
 export function FileTable({ listing, scroller: given, selected, onSelect, onOpen, onMiddle, onContextMenu, onDragOut, sort, onSort, reveal, showFolder, onOpenMany,
-  hideExt, layout = "details", ipc, columnSet = DEFAULT_COLUMNS, onColumns, group, checkboxes, onReveal, editing, onEdit, cut, onBlankMenu }: FileTableProps) {
+  hideExt, inactive, onPeek, folderSizes, layout = "details", ipc, columnSet = DEFAULT_COLUMNS, onColumns, group, checkboxes, onReveal, editing, onEdit, cut, onBlankMenu }: FileTableProps) {
   const own = useRef<HTMLDivElement>(null);
   const scroller = given ?? own;
   const marked = useRef<number>(undefined);
@@ -292,7 +298,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
   };
 
   const keys = (e: KeyboardEvent) => {
-    if (taken(e) || !listing.total) return;
+    if (inactive || taken(e) || !listing.total) return;
     const last = listing.total - 1;
     const page = across * Math.max(1, Math.floor((scroller.current?.clientHeight ?? 0) / height) - 1);
     const first = () => across * Math.ceil((scroller.current?.scrollTop ?? 0) / height);
@@ -319,6 +325,10 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
       const id = listing.row(cursor)?.id;
       anchor.current = cursor;
       if (id !== undefined) toggle(id);
+    } else if (e.key === " " && !e.ctrlKey && onPeek && selected.size === 1 && Date.now() - typed.current.at >= 1000) {
+      // Đang gõ dở một tên thì dấu cách là của tên đó.
+      e.preventDefault();
+      if (!e.repeat) onPeek();
     } else if (!e.ctrlKey && e.key.length === 1 && jump(e.key)) {
       e.preventDefault();
     } else if ((e.ctrlKey && e.key.toLowerCase() === "a")) {
@@ -590,7 +600,11 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
                         ) : id === "type" ? (
                           typeName(row)
                         ) : id === "size" ? (
-                          formatSize(row.size)
+                          row.kind === "folder" && folderSizes && ipc && listing.session !== undefined && !showFolder ? (
+                            <FolderSize ipc={ipc} session={listing.session} row={row} />
+                          ) : (
+                            formatSize(row.size)
+                          )
                         ) : ipc && listing.session !== undefined ? (
                           <Detail ipc={ipc} session={listing.session} row={row} field={id} />
                         ) : null}

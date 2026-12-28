@@ -8,7 +8,7 @@ use sfe_core::archive::{Job, add, compress_with, extract_other, extract_with, is
 use sfe_core::clipboard;
 use sfe_core::recycle::{self, Trashed};
 use sfe_core::error::{ErrorCode, SfeError};
-use sfe_core::fileop::{Done, FileOp, Journal, Report, Undo, free_name, plan_paste, MoveItem, plan_rename_many, plan_undo, stamp};
+use sfe_core::fileop::{Done, FileOp, Journal, Report, Undo, free_name, plan_paste, MoveItem, plan_rename_list, plan_rename_many, plan_undo, stamp};
 use sfe_core::path::{exact, long, plain};
 use sfe_shell::{OpRequest, new_templates, run_op};
 use tauri::{State, WebviewWindow};
@@ -590,6 +590,46 @@ pub async fn file_rename_many(
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenameItem {
+    id: u32,
+    name: String,
+    folder: bool,
+    modified_ms: i64,
+}
+
+/// Các mục sắp đổi tên, theo thứ tự đang hiện.
+#[tauri::command(async)]
+pub fn rename_items(sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>) -> Result<Vec<RenameItem>, SfeError> {
+    let ids = sessions.folder(session)?.in_order(&ids);
+    ids.into_iter()
+        .map(|id| {
+            let path = sessions.shell_paths(session, &[id])?.remove(0);
+            let meta = std::fs::symlink_metadata(exact(&path)).map_err(|e| SfeError::from_io(&e))?;
+            let modified = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok());
+            let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            Ok(RenameItem { id, name, folder: meta.is_dir(), modified_ms: modified.map_or(0, |d| d.as_millis() as i64) })
+        })
+        .collect()
+}
+
+/// Đổi mỗi mục thành tên ở cùng vị trí trong `names`, hoàn tác một lần là về hết.
+#[tauri::command]
+pub async fn file_rename_list(
+    window: WebviewWindow,
+    files: State<'_, Files>,
+    sessions: State<'_, Sessions>,
+    session: u32,
+    ids: Vec<u32>,
+    names: Vec<String>,
+) -> Result<OpSummary, SfeError> {
+    let paths = ids.iter().map(|&id| Ok(sessions.shell_paths(session, &[id])?.remove(0))).collect::<Result<Vec<_>, SfeError>>()?;
+    let dir = folder_of(&sessions, session)?;
+    let (journal, run) = (files.journal.clone(), runner(files.exe.clone(), &window));
+    blocking(move || execute(&journal, plan_rename_list(&paths, &names)?, Verb::Rename, Some(&dir), run)).await
+}
+
+#[derive(Serialize)]
 pub struct NewType {
     ext: &'static str,
     label: &'static str,
@@ -1080,7 +1120,7 @@ mod tests {
         let exact = PathBuf::from(format!(r"\\?\{}\foo.", d.path().display()));
         std::fs::create_dir(&exact).unwrap();
         let sessions = Sessions::default();
-        let id = sessions.open_folder(&d.path().join("foo."), Default::default(), |_| {});
+        let id = sessions.open_folder(0, &d.path().join("foo."), Default::default(), |_| {});
         let refused = folder_of(&sessions, id).is_err();
         sessions.folder(id).unwrap().cancel();
         let _ = std::fs::remove_dir(&exact);

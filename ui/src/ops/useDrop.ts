@@ -8,6 +8,9 @@ function targetAt(x: number, y: number, session: number | undefined) {
   const at = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-drop-row], [data-drop], [data-drop-here], [data-pin-here]");
   if (!at) return;
   const { dropRow, drop, pinHere } = at.dataset;
+  // Khung thứ hai có phiên của riêng nó.
+  const other = at.closest<HTMLElement>("[data-drop-session]")?.dataset.dropSession;
+  if (other !== undefined) session = Number(other);
   if (pinHere !== undefined) return { at, target: "pin" as const };
   if (dropRow !== undefined) return session === undefined ? undefined : { at, target: { session, id: Number(dropRow) } };
   if (drop !== undefined) return { at, target: { path: drop } };

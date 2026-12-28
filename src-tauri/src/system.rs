@@ -2,6 +2,7 @@
 //! mặc định.
 
 use std::collections::HashSet;
+use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
@@ -11,7 +12,38 @@ use sfe_core::error::{ErrorCode, SfeError};
 use sfe_shell::{BrowseRequest, ShellEntry, browse, browse_detached, host_beside};
 use tauri::State;
 
-use crate::commands::blocking;
+use crate::commands::{Sessions, blocking, inside_zip};
+
+const CREATE_NEW_CONSOLE: u32 = 0x10;
+
+/// Các cách mở cửa sổ lệnh, cách đầu được ưu tiên. Thư mục đi bằng thư mục làm việc chứ không
+/// qua dòng lệnh: `wt` coi `;` là ngăn cách lệnh, nên tên thư mục có thể thành lệnh.
+fn terminals(dir: &Path) -> [Command; 2] {
+    let mut wt = Command::new("wt.exe");
+    wt.args(["-d", "."]);
+    let mut shell = Command::new("powershell.exe");
+    shell.creation_flags(CREATE_NEW_CONSOLE);
+    [wt, shell].map(|mut command| {
+        command.current_dir(dir);
+        command
+    })
+}
+
+#[tauri::command(async)]
+pub fn open_terminal(sessions: State<'_, Sessions>, session: u32) -> Result<(), SfeError> {
+    if sessions.in_zip(session) {
+        return Err(inside_zip());
+    }
+    let dir = sessions.folder(session)?.dir().to_path_buf();
+    let mut failed = None;
+    for mut command in terminals(&dir) {
+        match command.spawn() {
+            Ok(_) => return Ok(()),
+            Err(e) => failed = Some(e),
+        }
+    }
+    Err(SfeError::from_io(&failed.expect("có ít nhất một cách mở")))
+}
 
 /// Chỉ mở và chép được những mục đã liệt kê, để webview không chạy được đường dẫn tùy ý.
 #[derive(Default)]
@@ -154,6 +186,15 @@ pub fn set_default_explorer(on: bool) -> Result<(), SfeError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn terminal_gets_the_folder_without_putting_it_on_the_command_line() {
+        let dir = Path::new(r"C:\a; calc & x");
+        for command in terminals(dir) {
+            assert_eq!(command.get_current_dir(), Some(dir));
+            assert!(command.get_args().all(|a| a == "-d" || a == "."));
+        }
+    }
 
     #[test]
     fn default_explorer_keys_are_added_and_removed() {

@@ -160,6 +160,32 @@ pub fn plan_rename_many(paths: &[PathBuf], base: &str) -> Vec<FileOp> {
         .collect()
 }
 
+/// Đổi tên từng mục thành tên riêng của nó; mục giữ nguyên tên thì bỏ qua. Không nhận tên đang
+/// có người dùng, kể cả bởi một mục khác trong cùng lượt: đổi chỗ hai tên dễ làm mất file.
+pub fn plan_rename_list(paths: &[PathBuf], names: &[String]) -> Result<Vec<FileOp>, SfeError> {
+    let refuse = |message: String| SfeError::new(ErrorCode::Invalid, message);
+    if paths.len() != names.len() {
+        return Err(refuse("Số tên mới không khớp số mục.".into()));
+    }
+    let mut taken = std::collections::HashSet::new();
+    let mut ops = Vec::new();
+    for (path, name) in paths.iter().zip(names) {
+        check_name(name)?;
+        let new = path.with_file_name(name);
+        if !taken.insert(folder_key(&new)) {
+            return Err(refuse(format!("Hai mục cùng tên “{name}”.")));
+        }
+        if path.file_name().is_some_and(|old| old == name.as_str()) {
+            continue;
+        }
+        if folder_key(&new) != folder_key(path) && exact(&new).symlink_metadata().is_ok() {
+            return Err(refuse(format!("Đã có “{name}” trong thư mục.")));
+        }
+        ops.push(FileOp::Rename { path: path.clone(), name: name.clone() });
+    }
+    Ok(ops)
+}
+
 /// Thư mục cha, so không phân biệt hoa thường.
 fn folder_key(dir: &Path) -> String {
     plain(dir).to_string_lossy().trim_end_matches('\\').to_lowercase()

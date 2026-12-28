@@ -18,7 +18,12 @@ import { remember as rememberTyped } from "./nav/typed";
 import { Sidebar } from "./nav/Sidebar";
 import { type Mode, TopBar } from "./nav/TopBar";
 import { ItemMenu } from "./menu/ItemMenu";
-import { type Entry, Menu, type Point } from "./menu/Menu";
+import { type Command, type Entry, Menu, type Point } from "./menu/Menu";
+import { Palette } from "./menu/Palette";
+import { QuickLook } from "./details/QuickLook";
+import { RenameDialog } from "./ops/RenameDialog";
+import type { RenameItem } from "./ops/renamePlan";
+import { type SideHandle, SidePane } from "./listing/SidePane";
 import { BlankMenu } from "./ops/BlankMenu";
 import { CommandBar } from "./ops/CommandBar";
 import { ConfirmDialog, PromptDialog } from "./ops/ConfirmDialog";
@@ -57,6 +62,9 @@ const OPEN_AT_ONCE = 15;
 /** Các kiểu xem từ nhỏ tới lớn. */
 const ZOOM_STEPS: Layout[] = ["content", "tiles", "compact", "details", "list", "medium", "large", "xlarge"];
 const WHEEL_NOTCH = 100;
+
+/** Tên các kiểu xem, để bảng lệnh ghi rõ chúng là kiểu xem. */
+const LAYOUTS_NAMES = new Set<string>(Object.values(LAYOUTS).map((l) => l.label));
 
 /** Đuôi file nén giải được: ZIP do app đọc, còn lại nhờ `tar.exe` của Windows. */
 const ARCHIVES = ["zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "zst"];
@@ -437,8 +445,20 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     const { key, desc, showHidden } = view;
     switchTo(tabs.add(at, { key, desc, showHidden, layout }));
   };
-  const closeTab = (tab: Tab) => {
+  /** Các tab đã đóng, mới nhất ở cuối, để mở lại. */
+  const shut = useRef<{ path: string; kept: Partial<Kept> }[]>([]);
+  const reopenTab = () => {
+    const last = shut.current.pop();
+    if (last) switchTo(tabs.add(last.path, last.kept));
+  };
+  /** `torn`: tab sang cửa sổ mới, không tính là đã đóng. */
+  const closeTab = (tab: Tab, torn = false) => {
     if (tabs.tabs.length < 2) return void ipc.closeWindow().catch(failed);
+    if (!torn) {
+      const { key, desc, showHidden, group } = tab.id === tabs.active ? view : tab.kept;
+      const kept = { key, desc, showHidden, group, layout: tab.id === tabs.active ? layout : tab.kept.layout };
+      shut.current = [...shut.current.slice(-9), { path: tab.history.now.path, kept }];
+    }
     if (tab.id !== tabs.active) return (closed.current.add(tab.id), tabs.remove(tab.id));
     const at = tabs.tabs.findIndex((t) => t.id === tab.id);
     switchTo(tabs.tabs[at + 1] ?? tabs.tabs[at - 1], tab.id);
@@ -601,6 +621,14 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     if (onMap) setRenaming({ name: spaceRow!.name });
     else setEditing([...selected][0]);
   };
+  /** Hộp đổi tên nhiều mục; chỉ đúng khi bảng còn ở phiên `session`. */
+  const [renameMany, setRenameMany] = useState<{ session: number; items: RenameItem[] }>();
+  const canRenameMany = !searching && !onMap && !atHome && selected.size > 1 && rows.session !== undefined;
+  const askRenameMany = () => {
+    const session = rows.session!;
+    setProblem("");
+    ipc.renameItems(session, [...selected]).then((items) => current.current === session && setRenameMany({ session, items }), failed);
+  };
   const copyPaths = () => {
     const session = rows.session;
     if (session === undefined || !selected.size) return;
@@ -720,6 +748,45 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     setDoomed({ session, ids, what });
   };
 
+  const [palette, setPalette] = useState(false);
+  const [peeking, setPeeking] = useState(false);
+  // Chỉ xem được đúng một mục của bảng; chọn khác đi thì đóng.
+  useEffect(() => {
+    if (selected.size !== 1 || onMap || atHome) setPeeking(false);
+  }, [selected, onMap, atHome]);
+  // Terminal mở ở thư mục đang xem, kể cả lúc đang tìm.
+  const canTerminal = !atHome && !onMap && !inZip && listing.session !== undefined;
+  const terminal = () => {
+    setProblem("");
+    ipc.openTerminal(listing.session!).catch(failed);
+  };
+
+  /** Khung thứ hai, mở ở thư mục lúc bật. */
+  const [dual, setDual] = useState<{ start: string; active: boolean }>();
+  const sidePane = useRef<SideHandle>(null);
+  const [sideStatus, setSideStatus] = useState("");
+  // Hai khung chỉ có nghĩa khi khung chính là một danh sách thư mục.
+  const dualShown = dual && !atHome && !onMap && !searching;
+  const toggleDual = () => {
+    if (dual) setDual(undefined);
+    else if (!atHome) {
+      show("list");
+      setDual({ start: path, active: false });
+    }
+  };
+  const focusPane = (side: boolean) => dual && dual.active !== side && setDual({ ...dual, active: side });
+  /** Chép hay chuyển các mục của phiên `from` vào thư mục của phiên `to`. */
+  const transfer = (from: number, ids: number[], to: number | undefined, move: boolean) => {
+    if (to === undefined || !ids.length) return;
+    setProblem("");
+    Promise.all(ids.map((id) => ipc.rowPath(from, id)))
+      .then((paths) => ipc.fileDrop(paths, { session: to }, move ? "move" : "copy"))
+      .then((summary) => setSideStatus(summary.message), failed);
+  };
+  const sendAcross = (move: boolean) => {
+    if (rows.session !== undefined) transfer(rows.session, [...selected], sidePane.current?.session, move);
+  };
+
   /** Lệnh ứng với phím, nếu phím đó đang dành cho file. */
   const fileKey = (e: KeyboardEvent): (() => void) | undefined => {
     if (atHome || settingsOpen || e.repeat || e.defaultPrevented || e.metaKey) return;
@@ -750,7 +817,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   };
 
   /** Hộp thoại đang hỏi: mọi thứ phía sau đứng yên. */
-  const asking = (!!doomed && doomed.session === rows.session) || (!!renaming && onMap) || !!locked;
+  const asking = (!!doomed && doomed.session === rows.session) || (!!renaming && onMap) || !!locked || palette || (!!renameMany && renameMany.session === rows.session);
   // Phím tắt chung. Chặn cả phím của WebView2: F5 tải lại trang, Ctrl F mở ô tìm của trình duyệt.
   const shortcut = (e: KeyboardEvent) => {
     const key = e.key.toLowerCase();
@@ -766,7 +833,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       if (browser || !inside) e.preventDefault();
       if (inside) return;
       e.stopPropagation();
-      if (key === "escape") (setDoomed(undefined), setRenaming(undefined), setLocked(undefined));
+      if (key === "escape") (setDoomed(undefined), setRenaming(undefined), setLocked(undefined), setPalette(false), setRenameMany(undefined));
       if (key === "tab") document.querySelector<HTMLElement>("[role=dialog] input, [role=dialog] button.secondary")?.focus();
       return;
     }
@@ -776,11 +843,20 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       e.preventDefault();
       if (!settingsOpen && !inMenu) action();
     };
+    // Khung thứ hai đang được dùng thì phím file và phím đi lại là của nó.
+    if (dualShown && !typing && !inMenu && !settingsOpen && !e.metaKey) {
+      if (dual.active && sidePane.current?.key(e)) return e.preventDefault();
+      if (!dual.active && key === "f6" && !e.ctrlKey && !e.altKey) return run(() => sendAcross(e.shiftKey));
+    }
     const digit = ctrl && e.shiftKey ? /^Digit([1-9])$/.exec(e.code)?.[1] : undefined;
     const picked = digit && (Object.keys(LAYOUTS) as Layout[]).find((name) => LAYOUTS[name].digit === digit);
     if (picked && !atHome) return run(() => choose({ layout: picked }));
     const onFile = fileKey(e);
     if (onFile) run(onFile);
+    else if (ctrl && e.shiftKey && key === "p") run(() => setPalette(true));
+    else if (ctrl && e.shiftKey && key === "t") run(reopenTab);
+    else if (ctrl && e.shiftKey && key === "d") run(toggleDual);
+    else if (peeking && !typing && (key === "escape" || key === " ")) run(() => setPeeking(false));
     else if (ctrl && key === "t") run(() => newTab(path));
     else if (ctrl && key === "n" && !e.shiftKey) run(() => newWindow(path));
     else if (ctrl && key === "w") run(() => closeTab(tabs.tabs.find((t) => t.id === tabs.active)!));
@@ -916,9 +992,61 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
         ["size", "Nhóm theo Dung lượng"],
       ] as const
     ).map(([group, label]) => ({ label, checked: view.group === group, run: () => choose({ group }) })),
+    "-",
+    { label: "Dung lượng thư mục", checked: !!prefs.folderSizes, run: () => changePrefs({ ...prefs, folderSizes: !prefs.folderSizes }) },
   ];
+  const commands = (): Command[] => {
+    const files: Command[] = atHome
+      ? []
+      : [
+          { label: "Thư mục mới", keys: "Ctrl Shift N", disabled: !ops.can.create, run: () => ops.create(true) },
+          { label: "Tệp văn bản mới", disabled: !ops.can.create, run: () => ops.create(false) },
+          { label: "Cắt", keys: "Ctrl X", disabled: !ops.can.edit, run: () => ops.copy(true) },
+          { label: "Sao chép", keys: "Ctrl C", disabled: !ops.can.edit, run: () => ops.copy(false) },
+          { label: "Dán", keys: "Ctrl V", disabled: !ops.can.paste, run: () => ops.paste() },
+          { label: "Đổi tên", keys: "F2", disabled: !ops.can.rename, run: startRename },
+          { label: "Đổi tên nhiều mục", disabled: !canRenameMany, run: askRenameMany },
+          { label: "Xóa", keys: "Delete", disabled: !ops.can.edit, run: () => ops.remove() },
+          { label: "Hoàn tác", keys: "Ctrl Z", run: ops.undo },
+          { label: "Làm lại", keys: "Ctrl Y", run: ops.redo },
+          { label: "Chép đường dẫn", keys: "Ctrl Shift C", disabled: onMap || !selected.size, run: copyPaths },
+          { label: dual ? "Đóng khung thứ hai" : "Hai khung cạnh nhau", keys: "Ctrl Shift D", run: toggleDual },
+          { label: "Mở Terminal tại đây", disabled: !canTerminal, run: terminal },
+          { label: "Tìm trong thư mục con", keys: "Ctrl K", run: search },
+          { label: "Lọc thư mục đang xem", keys: "Ctrl F", run: () => setFilterRequest((n) => n + 1) },
+          ...zipActions,
+          ...shareActions,
+          ...(picks as Command[]),
+          ...(views.filter((v) => v !== "-") as Command[]).map((v) => ({ ...v, label: LAYOUTS_NAMES.has(v.label) ? `Kiểu xem: ${v.label}` : v.label })),
+          { label: "Bản đồ dung lượng", run: () => show("map") },
+          { label: "Danh sách", run: () => show("list") },
+          { label: view.showHidden ? "Ẩn file ẩn" : "Hiện file ẩn", run: () => setView((v) => ({ ...v, showHidden: !v.showHidden })) },
+          { label: prefs.details ? "Ẩn khung chi tiết" : "Hiện khung chi tiết", keys: "Alt Shift P", run: () => changePrefs({ ...prefs, details: !prefs.details }) },
+        ];
+    return [
+      { label: "Tab mới", keys: "Ctrl T", run: () => newTab(path) },
+      { label: "Đóng tab", keys: "Ctrl W", run: () => closeTab(tabs.tabs.find((t) => t.id === tabs.active)!) },
+      { label: "Mở lại tab vừa đóng", keys: "Ctrl Shift T", disabled: !shut.current.length, run: reopenTab },
+      { label: "Cửa sổ mới", keys: "Ctrl N", run: () => newWindow(path) },
+      { label: "Lên thư mục cha", keys: "Alt ↑", disabled: !parentOf(path), run: up },
+      { label: "Quay lại", keys: "Alt ←", disabled: !history.canBack, run: back },
+      { label: "Tiến tới", keys: "Alt →", disabled: !history.canForward, run: forward },
+      { label: "Đọc lại", keys: "F5", run: reload },
+      { label: "Đi tới đường dẫn", keys: "Ctrl L", run: () => setEditRequest((n) => n + 1) },
+      { label: "Trang chủ", run: () => go(HOME) },
+      { label: "Thùng rác", run: () => go(BIN) },
+      { label: "Thư viện ảnh", run: () => go(GALLERY) },
+      { label: "Mạng", run: () => go(NET) },
+      ...files,
+      { label: "Cài đặt", run: () => setSettingsOpen(true) },
+      { label: "Toàn màn hình", keys: "F11", run: () => void ipc.toggleFullscreen().catch(failed) },
+    ];
+  };
   const table = (
     <FileTable
+      inactive={!!dualShown && dual.active}
+      onPeek={() => setPeeking(true)}
+      folderSizes={prefs.folderSizes}
       key={searching ? "search" : "list"}
       listing={rows}
       scroller={scroller}
@@ -972,7 +1100,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
         // Chỉ một tab thì cửa sổ này đã là cửa sổ của nó.
         if (tabs.tabs.length < 2) return;
         newWindow(tab.history.now.path);
-        closeTab(tab);
+        closeTab(tab, true);
       }}
         onError={failed}
       />
@@ -1020,6 +1148,15 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           zip={[
             ...zipActions,
             ...shareActions,
+            ...(canRenameMany ? [{ label: "Đổi tên nhiều…", run: askRenameMany }] : []),
+            ...(canTerminal && !searching ? [{ label: "Terminal", run: terminal }] : []),
+            ...(dualShown && selected.size
+              ? [
+                  { label: "Chép ▶", run: () => sendAcross(false) },
+                  { label: "Chuyển ▶", run: () => sendAcross(true) },
+                ]
+              : []),
+            ...(!onMap && !searching ? [{ label: dual ? "Một khung" : "Hai khung", run: toggleDual }] : []),
             { label: prefs.details ? "Ẩn chi tiết" : "Hiện chi tiết", run: () => changePrefs({ ...prefs, details: !prefs.details }) },
           ]}
           onRename={startRename}
@@ -1033,7 +1170,10 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
                 ]
           }
         />}
-      <main>
+      <main
+        className={dualShown ? "dual" : undefined}
+        onPointerDownCapture={(e) => focusPane(!!(e.target as HTMLElement).closest(".side-pane"))}
+      >
         <Sidebar ipc={ipc} path={path} showHidden={view.showHidden} pins={pinsChanged} onGo={go} onNewTab={tabFor} onNewWindow={newWindow} onPinned={pinned} onError={setProblem} />
         {path === NET ? (
           <ShellBrowser ipc={ipc} reload={homeReload} onGo={go} onNewTab={tabFor} onError={setProblem} />
@@ -1118,7 +1258,23 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
         ) : (
           table
         )}
-        {!atHome && prefs.details && <Details width={prefs.detailsWidth} onResize={(detailsWidth) => changePrefs({ ...prefs, detailsWidth })} ipc={ipc} theme={theme} one={viewed} count={selected.size} space={spaceRow} map={onMap} filtered={!!mapFilter.trim()} />}
+        {dualShown && (
+            <SidePane
+              ipc={ipc}
+              start={dual.start}
+              active={dual.active}
+              showHidden={view.showHidden}
+              showSystem={!!prefs.showSystem}
+              hideExt={prefs.hideExt}
+              folderSizes={prefs.folderSizes}
+              handle={sidePane}
+              onSend={(from, ids, move) => transfer(from, ids, rows.session, move)}
+              onError={setProblem}
+              onStatus={setSideStatus}
+              onPassword={(retry) => setLocked({ retry })}
+            />
+        )}
+        {!atHome && !dualShown && prefs.details && <Details width={prefs.detailsWidth} onResize={(detailsWidth) => changePrefs({ ...prefs, detailsWidth })} ipc={ipc} theme={theme} one={viewed} count={selected.size} space={spaceRow} map={onMap} filtered={!!mapFilter.trim()} />}
       </main>
       {itemMenu && !onMap && itemMenu.session === rows.session && itemMenuOf(itemMenu)}
       {doomed && doomed.session === rows.session && (
@@ -1170,6 +1326,18 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           onClose={() => setDropped(undefined)}
         />
       )}
+      {renameMany && renameMany.session === rows.session && (
+        <RenameDialog
+          items={renameMany.items}
+          onDone={(names) => {
+            setRenameMany(undefined);
+            ops.renameList(renameMany.session, renameMany.items.map((i) => i.id), names);
+          }}
+          onClose={() => setRenameMany(undefined)}
+        />
+      )}
+      {palette && <Palette commands={commands()} onClose={() => setPalette(false)} />}
+      {peeking && viewed && <QuickLook ipc={ipc} theme={theme} one={viewed} onClose={() => setPeeking(false)} />}
       {blankMenu && !onMap && !searching && <BlankMenu at={blankMenu} ops={ops} types={types} hidden={prefs.menuHidden} onClose={closeBlankMenu} onWindows={() => {
           const session = rows.session;
           if (session !== undefined) shellCommand(session, [], ipc.showFolderMenu(session));
@@ -1185,7 +1353,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
             {chosenSize !== null && ` · ${formatSize(chosenSize)}`}
           </span>
         )}
-        <span role="status"> {problem || ops.status?.message}</span>
+        <span role="status"> {problem || (dualShown && sideStatus) || ops.status?.message}</span>
         {ops.busy && <ZipProgress ipc={ipc} />}
         {ops.status?.undoable && (
           <button type="button" className="undo" onClick={ops.undo}>

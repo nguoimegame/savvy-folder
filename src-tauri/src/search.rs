@@ -368,7 +368,7 @@ mod tests {
 
     fn list(app: &App, dir: &Path) -> u32 {
         let (tx, rx) = mpsc::channel();
-        let session = app.sessions.open_folder(dir, View::default(), move |e| {
+        let session = app.sessions.open_folder(0, dir, View::default(), move |e| {
             let _ = tx.send(e);
         });
         while !matches!(rx.recv_timeout(WAIT).unwrap(), ListEvent::Done { .. }) {}
