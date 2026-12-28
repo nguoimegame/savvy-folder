@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
+use std::os::windows::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf, Prefix};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -14,7 +15,7 @@ use sfe_core::places::Drive;
 use sfe_core::search::Search;
 use sfe_core::settings::{AiSettings, broken_copy, data_dir, load_settings, update_settings};
 use sfe_core::theme::{Issue, Theme, load_themes};
-use sfe_shell::{LoadedMenu, MenuOutcome, ShellHost};
+use sfe_shell::{LoadedMenu, MenuOutcome, ShellHost, ThumbHost};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 
@@ -429,6 +430,22 @@ pub async fn open_item(
     let path = sessions.shell_paths(session, &[id])?.remove(0);
     let shell = shell.inner().clone();
     blocking(move || shell.open(&path)).await
+}
+
+/// Ảnh thu nhỏ hoặc icon thật của một mục; `None` thì giao diện dùng icon của app.
+#[tauri::command(async)]
+pub fn thumbnail(
+    sessions: State<'_, Sessions>,
+    thumbs: State<'_, Arc<ThumbHost>>,
+    session: u32,
+    id: u32,
+    size: u32,
+    icon_only: bool,
+) -> Option<String> {
+    let path = sessions.shell_paths(session, &[id]).ok()?.pop()?;
+    // Vẽ ảnh thu nhỏ của file chỉ có trên mây là tải nó về.
+    let cloud = std::fs::symlink_metadata(&path).is_ok_and(|m| sfe_core::listing::is_cloud_only(m.file_attributes()));
+    thumbs.image(&path, size.clamp(16, 256) as i32, icon_only || cloud)
 }
 
 #[tauri::command(async)]

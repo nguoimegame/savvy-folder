@@ -11,11 +11,16 @@ const LARGEST: i32 = 128;
 
 /// `None` nếu không có icon hoặc không đọc được: lệnh vẫn dùng được khi thiếu icon.
 pub fn data_url(bitmap: HBITMAP) -> Option<String> {
+    data_url_up_to(bitmap, LARGEST)
+}
+
+/// Như `data_url`, cho ảnh tới `largest` px mỗi chiều.
+pub fn data_url_up_to(bitmap: HBITMAP, largest: i32) -> Option<String> {
     // Các giá trị nhỏ và -1 là hằng số của Windows (nút đóng, tự vẽ...), không phải ảnh.
     if (-1..=16).contains(&(bitmap.0 as isize)) {
         return None;
     }
-    let (width, height, pixels) = read(bitmap)?;
+    let (width, height, pixels) = read(bitmap, largest)?;
     let mut file = Vec::new();
     let mut encoder = png::Encoder::new(&mut file, width, height);
     encoder.set_color(png::ColorType::Rgba);
@@ -24,11 +29,11 @@ pub fn data_url(bitmap: HBITMAP) -> Option<String> {
     Some(format!("data:image/png;base64,{}", STANDARD.encode(file)))
 }
 
-fn read(bitmap: HBITMAP) -> Option<(u32, u32, Vec<u8>)> {
+fn read(bitmap: HBITMAP, largest: i32) -> Option<(u32, u32, Vec<u8>)> {
     let mut size = BITMAP::default();
     let known = unsafe { GetObjectW(bitmap.into(), size_of::<BITMAP>() as i32, Some((&raw mut size).cast())) };
     let (width, height) = (size.bmWidth, size.bmHeight.abs());
-    if known == 0 || !(1..=LARGEST).contains(&width) || !(1..=LARGEST).contains(&height) {
+    if known == 0 || !(1..=largest).contains(&width) || !(1..=largest).contains(&height) {
         return None;
     }
     let mut info = BITMAPINFO {
