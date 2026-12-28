@@ -1,4 +1,4 @@
-import { crumbs } from "../nav/path";
+import { crumbs, HOME } from "../nav/path";
 import type { Tab } from "./useTabs";
 
 export function TabStrip({ tabs, active, onPick, onClose, onNew }: {
@@ -20,6 +20,7 @@ export function TabStrip({ tabs, active, onPick, onClose, onNew }: {
               role="tab"
               aria-selected={tab.id === active}
               title={path}
+              data-drop={path === HOME ? undefined : path}
               onClick={() => onPick(tab)}
               // Nút giữa mặc định bật cuộn tự động của WebView2.
               onMouseDown={(e) => e.button === 1 && e.preventDefault()}

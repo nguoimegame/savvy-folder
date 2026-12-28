@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { Ipc, OpSummary, SfeError } from "../ipc";
+import type { DropTarget, Ipc, OpSummary, SfeError } from "../ipc";
 
 export interface FileOpsContext {
   ipc: Ipc;
@@ -28,6 +28,10 @@ export interface FileOps {
   create(folder: boolean): void;
   rename(id: number, name: string): void;
   undo(): void;
+  redo(): void;
+  /** Xóa vĩnh viễn các mục; chỉ gọi sau khi người dùng đã xác nhận. */
+  destroy(session: number, ids: number[]): void;
+  drop(paths: string[], target: DropTarget): void;
   status?: OpSummary;
   can: { edit: boolean; rename: boolean; paste: boolean };
 }
@@ -98,6 +102,16 @@ export function useFileOps(context: FileOpsContext): FileOps {
     undo() {
       const { session } = latest.current;
       if (session !== undefined) run(() => ipc.fileUndo(session));
+    },
+    redo() {
+      const { session } = latest.current;
+      if (session !== undefined) run(() => ipc.fileRedo(session));
+    },
+    destroy(session, ids) {
+      run(() => ipc.fileDestroy(session, ids));
+    },
+    drop(paths, target) {
+      if (paths.length) run(() => ipc.fileDrop(paths, target));
     },
   };
 }

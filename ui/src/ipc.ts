@@ -1,3 +1,4 @@
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { Channel, invoke } from "@tauri-apps/api/core";
 
 export type SortKey = "name" | "modified" | "created" | "size" | "type";
@@ -34,6 +35,19 @@ export interface Group {
   /** Nhóm theo loại thì là đuôi file; còn lại là chữ để hiện. */
   label: string;
   count: number;
+}
+/** Thư mục nhận: một dòng của bảng, một đường dẫn, hoặc thư mục đang mở. */
+export interface DropTarget {
+  session?: number;
+  id?: number;
+  path?: string;
+}
+export interface Dropping {
+  type: "over" | "drop" | "leave";
+  paths: string[];
+  /** Theo điểm ảnh CSS của cửa sổ. */
+  x: number;
+  y: number;
 }
 export interface Details {
   dimensions: string;
@@ -244,6 +258,12 @@ export interface Ipc {
   thumbnail(session: number, id: number, size: number, iconOnly: boolean): Promise<string | null>;
   itemDetails(session: number, id: number): Promise<Details | null>;
   /** Vị trí mục đầu tiên có tên bắt đầu bằng `prefix`, tìm vòng từ `from`. */
+  fileRedo(session: number): Promise<OpSummary>;
+  /** Xóa vĩnh viễn; hỏi người dùng trước khi gọi. */
+  fileDestroy(session: number, ids: number[]): Promise<OpSummary>;
+  fileDrop(paths: string[], target: DropTarget): Promise<OpSummary>;
+  /** File đang được kéo qua cửa sổ (`over`) hay vừa thả. Trả về hàm thôi nghe. */
+  onDrop(handler: (drop: Dropping) => void): Promise<() => void>;
   findPrefix(session: number, prefix: string, from: number): Promise<number | null>;
   /** Tổng dung lượng; `null` khi trong đó có thư mục. */
   sizeOf(session: number, ids: number[]): Promise<number | null>;
@@ -322,6 +342,19 @@ export const tauriIpc: Ipc = {
   openPath: (path) => invoke("open_path", { path }),
   thumbnail: (session, id, size, iconOnly) => invoke("thumbnail", { session, id, size, iconOnly }),
   itemDetails: (session, id) => invoke("item_details", { session, id }),
+  fileRedo: (session) => invoke("file_redo", { session }),
+  fileDestroy: (session, ids) => invoke("file_destroy", { session, ids }),
+  fileDrop: (paths, target) => invoke("file_drop", { paths, path: null, session: null, id: null, ...target }),
+  onDrop: (handler) => {
+    // Đường dẫn chỉ có lúc vào và lúc thả; lúc rê qua thì giữ lại của lúc vào.
+    let paths: string[] = [];
+    return getCurrentWebview().onDragDropEvent(({ payload }) => {
+      if (payload.type === "leave") return handler({ type: "leave", paths, x: 0, y: 0 });
+      if (payload.type !== "over") paths = payload.paths;
+      const { x, y } = payload.position;
+      handler({ type: payload.type === "drop" ? "drop" : "over", paths, x: x / devicePixelRatio, y: y / devicePixelRatio });
+    });
+  },
   findPrefix: (session, prefix, from) => invoke("find_prefix", { session, prefix, from }),
   sizeOf: (session, ids) => invoke("size_of", { session, ids }),
   suggest: (text, showHidden) => invoke("suggest", { text, showHidden }),

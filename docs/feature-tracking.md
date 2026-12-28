@@ -56,11 +56,11 @@ Lập ngày 28/12/2026, bằng cách đọc code nhánh `main` (`9ff3bb2`) và s
 - [ ] **SEL-6** Tổng dung lượng các mục đang chọn (đang làm: feat/selection)
 
 ## 4. Thao tác file
-- [ ] **OPS-1** ⭐ Thả file từ app khác vào app
-- [ ] **OPS-2** ⭐ Kéo thả giữa các thư mục trong app
-- [ ] **OPS-3** Kéo ra app khác: cho phép di chuyển, và thử bằng chuột thật (đã có code, chỉ sao chép, chưa ai thử)
-- [ ] **OPS-4** Xóa vĩnh viễn (Shift Delete)
-- [ ] **OPS-5** Làm lại (Ctrl Y)
+- [ ] **OPS-1** ⭐ Thả file từ app khác vào app (đang làm: feat/file-ops)
+- [ ] **OPS-2** ⭐ Kéo thả giữa các thư mục trong app (đang làm: feat/file-ops)
+- [ ] **OPS-3** Kéo ra app khác: cho phép di chuyển, và thử bằng chuột thật (đã có code, chỉ sao chép, chưa ai thử) (đang làm: feat/file-ops)
+- [ ] **OPS-4** Xóa vĩnh viễn (Shift Delete) (đang làm: feat/file-ops)
+- [ ] **OPS-5** Làm lại (Ctrl Y) (đang làm: feat/file-ops)
 - [ ] **OPS-6** Đổi tên hàng loạt
 - [ ] **OPS-7** Tab để sang đổi tên file kế tiếp
 - [ ] **OPS-8** Menu "Mới" đầy đủ: Word, Excel, lối tắt... (hiện có thư mục và tệp văn bản)

@@ -73,22 +73,53 @@ const KEPT: usize = 50;
 /// Các lệnh đã chạy, mới nhất ở cuối. Chỉ giữ trong bộ nhớ.
 #[derive(Default)]
 pub struct Journal {
-    entries: VecDeque<Vec<Done>>,
+    /// Lệnh đã ra và những gì nó làm được.
+    entries: VecDeque<(Vec<FileOp>, Vec<Done>)>,
+    /// Lệnh vừa hoàn tác, chờ làm lại.
+    redo: Vec<Vec<FileOp>>,
 }
 
 impl Journal {
     pub fn push(&mut self, done: Vec<Done>) {
+        self.record(Vec::new(), done);
+    }
+
+    /// Ghi một lệnh người dùng vừa ra: các lệnh chờ làm lại hết giá trị.
+    pub fn record(&mut self, ops: Vec<FileOp>, done: Vec<Done>) {
         if done.is_empty() {
             return;
         }
-        self.entries.push_back(done);
+        self.redo.clear();
+        self.replayed(ops, done);
+    }
+
+    /// Ghi một lệnh được làm lại, để còn hoàn tác nó.
+    pub fn replayed(&mut self, ops: Vec<FileOp>, done: Vec<Done>) {
+        if done.is_empty() {
+            return;
+        }
+        self.entries.push_back((ops, done));
         if self.entries.len() > KEPT {
             self.entries.pop_front();
         }
     }
 
-    pub fn pop(&mut self) -> Option<Vec<Done>> {
+    pub fn take(&mut self) -> Option<(Vec<FileOp>, Vec<Done>)> {
         self.entries.pop_back()
+    }
+
+    pub fn pop(&mut self) -> Option<Vec<Done>> {
+        self.take().map(|(_, done)| done)
+    }
+
+    pub fn redo_push(&mut self, ops: Vec<FileOp>) {
+        if !ops.is_empty() {
+            self.redo.push(ops);
+        }
+    }
+
+    pub fn redo_pop(&mut self) -> Option<Vec<FileOp>> {
+        self.redo.pop()
     }
 }
 

@@ -50,6 +50,7 @@ enum Verb {
     Move,
     Rename,
     Create,
+    Redo,
 }
 
 fn result_of(done: &Done) -> &Path {
@@ -91,6 +92,7 @@ fn summarize(report: &Report, verb: Verb, dest: Option<&Path>) -> OpSummary {
         Verb::Move => format!("Đã chuyển {count} mục"),
         Verb::Rename => "Đã đổi tên".into(),
         Verb::Create => "Đã tạo mục mới".into(),
+        Verb::Redo => "Đã làm lại".into(),
     };
     if let Some(error) = &report.error {
         message = sentence(&[(1, error.message.clone())], message);
@@ -116,9 +118,13 @@ fn execute(
     dest: Option<&Path>,
     run: impl FnOnce(&OpRequest) -> Result<Report, SfeError>,
 ) -> Result<OpSummary, SfeError> {
-    let report = run(&OpRequest { ops, owner: 0, recycle_only: false, silent: false })?;
+    let request = OpRequest { ops, owner: 0, recycle_only: false, silent: false };
+    let report = run(&request)?;
     let summary = summarize(&report, verb, dest);
-    lock(journal).push(report.done);
+    // Xóa vĩnh viễn không hoàn tác được: để Ctrl Z vẫn là lệnh trước đó.
+    if !matches!(request.ops.first(), Some(FileOp::Destroy { .. })) {
+        lock(journal).record(request.ops, report.done);
+    }
     Ok(summary)
 }
 
@@ -138,7 +144,7 @@ fn missing(ops: &[FileOp], done: &[Done]) -> u32 {
         .iter()
         .flat_map(|op| match op {
             FileOp::Rename { path, .. } => vec![path.as_path()],
-            FileOp::Delete { paths } => paths.iter().map(PathBuf::as_path).collect(),
+            FileOp::Delete { paths } | FileOp::Destroy { paths } => paths.iter().map(PathBuf::as_path).collect(),
             FileOp::Move { items } => items.iter().map(|i| i.from.as_path()).collect(),
             _ => Vec::new(),
         })
@@ -173,15 +179,17 @@ fn undo_last(
     run: impl FnOnce(&OpRequest) -> Result<Report, SfeError>,
 ) -> Result<OpSummary, SfeError> {
     let _turn = lock(undoing);
-    let Some(done) = lock(journal).pop() else {
+    let Some((ran, done)) = lock(journal).take() else {
         return Ok(OpSummary::only("Không còn gì để hoàn tác"));
     };
     let Undo { ops, skipped, overwritten, permanent } = plan_undo(&done);
     let (mut first, mut names, mut left) = (String::new(), Vec::new(), 0);
+    let mut clean = skipped == 0 && overwritten == 0 && permanent == 0;
     if !ops.is_empty() {
         let request = OpRequest { ops, owner: 0, recycle_only: true, silent: false };
         let report = run(&request)?;
         left = missing(&request.ops, &report.done);
+        clean = clean && left == 0 && report.error.is_none() && !report.aborted;
         first = match &report.error {
             Some(error) => format!("Hoàn tác gặp lỗi: {}", error.message),
             None if report.aborted => "Đã dừng hoàn tác".into(),
@@ -197,6 +205,10 @@ fn undo_last(
             .filter_map(|p| Some(p.file_name()?.to_string_lossy().into_owned()))
             .collect();
     }
+    // Chỉ làm lại được khi hoàn tác trọn vẹn; nửa vời thì làm lại dễ sai chỗ.
+    if clean {
+        lock(journal).redo_push(ran);
+    }
     let message = sentence(
         &[
             (left, format!("{left} mục chưa hoàn tác được")),
@@ -207,6 +219,35 @@ fn undo_last(
         first,
     );
     Ok(OpSummary { message, names, undoable: false })
+}
+
+/// Chạy lại lệnh vừa hoàn tác.
+fn redo_last(
+    journal: &Mutex<Journal>,
+    undoing: &Mutex<()>,
+    view: Option<&Path>,
+    run: impl FnOnce(&OpRequest) -> Result<Report, SfeError>,
+) -> Result<OpSummary, SfeError> {
+    let _turn = lock(undoing);
+    let Some(ops) = lock(journal).redo_pop() else {
+        return Ok(OpSummary::only("Không còn gì để làm lại"));
+    };
+    let request = OpRequest { ops, owner: 0, recycle_only: false, silent: false };
+    let report = run(&request)?;
+    let mut summary = summarize(&report, Verb::Redo, view);
+    summary.message = match &report.error {
+        Some(error) => format!("Làm lại gặp lỗi: {}", error.message),
+        None if report.done.is_empty() => String::new(),
+        None => "Đã làm lại".into(),
+    };
+    lock(journal).replayed(request.ops, report.done);
+    Ok(summary)
+}
+
+/// Kéo thả không giữ phím nào: cùng ổ thì dời, khác ổ thì chép, như File Explorer.
+fn moves(paths: &[PathBuf], dest: &Path, ctrl: bool, shift: bool) -> bool {
+    let volume = |p: &Path| plain(p).components().next().map(|c| c.as_os_str().to_string_lossy().to_lowercase());
+    !ctrl && (shift || paths.iter().all(|p| volume(p) == volume(dest)))
 }
 
 /// Dán những gì đang có trên clipboard vào `dest`. Trả thêm: có cần xóa clipboard không.
@@ -404,6 +445,84 @@ pub async fn file_undo(
     blocking(move || undo_last(&journal, &undoing, view.as_deref(), run)).await
 }
 
+#[tauri::command]
+pub async fn file_redo(
+    window: WebviewWindow,
+    files: State<'_, Files>,
+    sessions: State<'_, Sessions>,
+    session: u32,
+) -> Result<OpSummary, SfeError> {
+    // Kết quả tìm kiếm không phải một thư mục: khi đó không chọn lại gì.
+    let view = sessions.folder(session).ok().map(|folder| plain(folder.dir()));
+    let (journal, undoing, run) = (files.journal.clone(), files.undoing.clone(), runner(files.exe.clone(), &window));
+    blocking(move || redo_last(&journal, &undoing, view.as_deref(), run)).await
+}
+
+#[tauri::command]
+pub async fn file_destroy(
+    window: WebviewWindow,
+    files: State<'_, Files>,
+    sessions: State<'_, Sessions>,
+    session: u32,
+    ids: Vec<u32>,
+) -> Result<OpSummary, SfeError> {
+    let paths = sessions.shell_paths(session, &ids)?;
+    let source = sessions.get(session)?;
+    let (journal, run) = (files.journal.clone(), runner(files.exe.clone(), &window));
+    blocking(move || {
+        let summary = execute(&journal, vec![FileOp::Destroy { paths }], Verb::Delete, None, run)?;
+        refresh(&source, &ids);
+        Ok(summary)
+    })
+    .await
+}
+
+/// Thả file vào một thư mục: `id` là thư mục trong bảng đang hiện, không thì `path`.
+#[tauri::command]
+pub async fn file_drop(
+    window: WebviewWindow,
+    files: State<'_, Files>,
+    sessions: State<'_, Sessions>,
+    paths: Vec<PathBuf>,
+    path: Option<PathBuf>,
+    session: Option<u32>,
+    id: Option<u32>,
+) -> Result<OpSummary, SfeError> {
+    // Đọc phím ngay lúc nhận, trước khi người dùng kịp nhả.
+    let (ctrl, shift) = (held(0x11), held(0x10));
+    let dest = match (session, id, path) {
+        (Some(session), Some(id), _) => sessions.shell_paths(session, &[id])?.remove(0),
+        (_, _, Some(path)) => path,
+        (Some(session), None, None) => folder_of(&sessions, session)?,
+        _ => return Ok(OpSummary::only("")),
+    };
+    // Thả một thư mục lên chính nó hay vào bên trong nó thì không làm gì.
+    if paths.iter().any(|p| plain(&dest).starts_with(plain(p))) {
+        return Ok(OpSummary::only(""));
+    }
+    let (journal, run) = (files.journal.clone(), runner(files.exe.clone(), &window));
+    blocking(move || {
+        let cut = moves(&paths, &dest, ctrl, shift);
+        let dir = plain(&dest);
+        refuse_ambiguous(std::slice::from_ref(&dir))?;
+        // Thả lại đúng chỗ cũ là kéo nhầm: im lặng.
+        if cut && paths.iter().all(|p| p.parent().is_some_and(|parent| same_path(parent, &dir))) {
+            return Ok(OpSummary::only(""));
+        }
+        Ok(paste(&journal, Some((paths, cut)), &dir, run)?.0)
+    })
+    .await
+}
+
+#[link(name = "user32")]
+unsafe extern "system" {
+    fn GetAsyncKeyState(key: i32) -> i16;
+}
+
+fn held(key: i32) -> bool {
+    unsafe { GetAsyncKeyState(key) < 0 }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -421,6 +540,15 @@ mod tests {
 
     fn delete() -> Vec<FileOp> {
         vec![FileOp::Delete { paths: vec!["C:\\x\\a".into()] }]
+    }
+
+    #[test]
+    fn drop_moves_within_a_volume_and_copies_across() {
+        let from = vec![PathBuf::from(r"C:\a\x.txt")];
+        assert!(moves(&from, Path::new(r"c:\b"), false, false));
+        assert!(!moves(&from, Path::new(r"D:\b"), false, false));
+        assert!(moves(&from, Path::new(r"D:\b"), false, true));
+        assert!(!moves(&from, Path::new(r"C:\b"), true, false));
     }
 
     #[test]

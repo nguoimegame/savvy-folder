@@ -43,6 +43,11 @@ pub enum FileOp {
         #[serde(with = "wire::list")]
         paths: Vec<PathBuf>,
     },
+    /// Xóa vĩnh viễn, không qua Thùng rác. App phải hỏi người dùng trước khi gửi lệnh này.
+    Destroy {
+        #[serde(with = "wire::list")]
+        paths: Vec<PathBuf>,
+    },
     Copy {
         #[serde(with = "wire::list")]
         paths: Vec<PathBuf>,

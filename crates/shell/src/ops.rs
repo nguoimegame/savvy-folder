@@ -254,7 +254,7 @@ fn queue(fo: &IFileOperation, op: &FileOp, undoing: bool) -> Result<usize, SfeEr
                 fo.NewItem(&parent, attributes, PCWSTR(named(name).as_ptr()), PCWSTR::null(), None).map_err(win_error)?;
                 Ok(1)
             }
-            FileOp::Delete { paths } => {
+            FileOp::Delete { paths } | FileOp::Destroy { paths } => {
                 let paths = outermost(paths);
                 for path in &paths {
                     fo.DeleteItem(&item(path)?, None).map_err(win_error)?;
@@ -301,6 +301,10 @@ fn one(request: &OpRequest, op: &FileOp, sink: &IFileOperationProgressSink) -> R
         let fo: IFileOperation = CoCreateInstance(&FileOperation, None, CLSCTX_ALL).map_err(win_error)?;
         // WANTNUKEWARNING: không vào Thùng rác được thì Windows phải hỏi trước khi xóa hẳn.
         let mut flags = FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE | FOF_WANTNUKEWARNING;
+        // App đã hỏi người dùng rồi mới gửi lệnh xóa vĩnh viễn.
+        if matches!(op, FileOp::Destroy { .. }) {
+            flags = FOF_NOCONFIRMATION;
+        }
         if matches!(op, FileOp::Copy { keep_both: true, .. }) {
             flags |= FOF_RENAMEONCOLLISION;
         }

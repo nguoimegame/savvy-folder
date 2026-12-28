@@ -151,3 +151,21 @@ fn outermost_drops_items_inside_other_items() {
     let paths: Vec<PathBuf> = [r"C:\kho\a", r"C:\Kho", r"C:\khoa", r"C:\kho\sau\b"].iter().map(PathBuf::from).collect();
     assert_eq!(outermost(&paths), [PathBuf::from(r"C:\Kho"), PathBuf::from(r"C:\khoa")]);
 }
+
+#[test]
+fn undone_commands_can_be_run_again_until_a_new_command() {
+    let mut journal = Journal::default();
+    let ops = vec![FileOp::NewFolder { dir: "C:\\x".into(), name: "a".into() }];
+    let done = vec![Done::Created { path: "C:\\x\\a".into(), stamp: sfe_core::fileop::Stamp { dir: true, size: 0, modified: 0, digest: 0 } }];
+    journal.record(ops.clone(), done.clone());
+    let (ran, _) = journal.take().unwrap();
+    journal.redo_push(ran);
+    assert_eq!(journal.redo_pop(), Some(ops.clone()));
+    // Làm lại không làm mất các lệnh còn chờ làm lại; lệnh mới thì làm mất.
+    journal.redo_push(ops.clone());
+    journal.replayed(ops.clone(), done.clone());
+    assert_eq!(journal.redo_pop(), Some(ops.clone()));
+    journal.redo_push(ops.clone());
+    journal.record(ops, done);
+    assert_eq!(journal.redo_pop(), None);
+}
