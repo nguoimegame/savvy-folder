@@ -42,16 +42,6 @@ it("giữ chuột phải rồi kéo một dòng thì cũng kéo file đi", async
   expect(out).toHaveBeenCalledOnce();
 });
 
-it("Thư viện liệt kê qua Shell của Windows", async () => {
-  const { ipc } = await start();
-  const list = vi.fn(async () => [{ name: "Tài liệu", parsing: "C:\\l\\Docs.library-ms", folder: true }]);
-  ipc.shellList = list;
-  fireEvent.click(screen.getByRole("button", { name: "Thư viện" }));
-  fireEvent.doubleClick(await screen.findByText("Tài liệu"));
-  // File .library-ms là thư viện, không phải thư mục trên đĩa.
-  expect(list.mock.calls).toEqual([["shell:Libraries"], ["C:\\l\\Docs.library-ms"]]);
-});
-
 it("Gallery hiện ảnh mới nhất, bấm đúp để mở", async () => {
   const { ipc } = await start();
   ipc.gallery = async () => Array.from({ length: 70 }, (_, i) => ({ name: `anh${i}.jpg`, folder: "C:\\anh", modifiedMs: 0 }));

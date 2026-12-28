@@ -312,7 +312,7 @@ export interface Ipc {
   /** Các mục của thư mục đang mở đã được Cắt. */
   cutIds(session: number): Promise<number[]>;
   binList(): Promise<Trashed[]>;
-  /** `computer`, `network`, hay tên Shell đọc được (`\\máy`, `ftp://…`). */
+  /** `network`, hay tên Shell đọc được (`\\máy`, `ftp://…`). */
   shellList(place: string): Promise<ShellEntry[]>;
   shellOpen(parsing: string): Promise<void>;
   /** Trả về thư mục đích. */
@@ -357,6 +357,10 @@ export interface Ipc {
   /** Đóng cửa sổ này. */
   closeWindow(): Promise<void>;
   toggleFullscreen(): Promise<void>;
+  minimizeWindow(): Promise<void>;
+  /** Phóng to, đang to thì thu về. */
+  toggleMaximize(): Promise<void>;
+  isMaximized(): Promise<boolean>;
   /** Mỗi bit là một chữ ổ đĩa đang có. */
   driveMask(): Promise<number>;
   /** Đưa mục ghim `path` tới chỗ của mục `before`. */
@@ -485,6 +489,9 @@ export const tauriIpc: Ipc = {
   linkFolder: (session, id) => invoke("link_folder", { session, id }),
   closeWindow: () => invoke("close_window"),
   toggleFullscreen: () => invoke("toggle_fullscreen"),
+  minimizeWindow: () => invoke("minimize_window"),
+  toggleMaximize: () => invoke("toggle_maximize"),
+  isMaximized: () => invoke("is_maximized"),
   driveMask: () => invoke("drive_mask"),
   movePin: (path, before) => invoke("move_pin", { path, before }),
   openDir(path, view, onEvent) {

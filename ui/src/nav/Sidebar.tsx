@@ -4,13 +4,24 @@ import type { Folder, Ipc, Places, SfeError } from "../ipc";
 import { formatSize } from "../listing/format";
 import { type Entry, Menu, type Point } from "../menu/Menu";
 import { PromptDialog } from "../ops/ConfirmDialog";
-import { BIN, HOME, NET, PC, samePath, GALLERY, LIB } from "./path";
+import { BIN, HOME, NET, samePath, GALLERY } from "./path";
 import { Tree } from "./Tree";
 
 const ICONS: Record<Folder["kind"], IconName> = { downloads: "folder", documents: "doc", desktop: "app", pictures: "image", music: "audio", videos: "video", onedrive: "folder", home: "folder" };
 
 /** Ổ dùng từ chừng này trở lên thì báo bằng màu. */
 const NEARLY_FULL = 0.9;
+
+/** Tên các nhóm đang thu gọn, nhớ cho lần sau. */
+const CLOSED = "sfe.side";
+function readClosed(): string[] {
+  try {
+    const read = JSON.parse(localStorage.getItem(CLOSED) ?? "[]");
+    return Array.isArray(read) ? read : [];
+  } catch {
+    return []; // chuỗi hỏng thì mở hết
+  }
+}
 
 interface Props {
   ipc: Ipc;
@@ -30,6 +41,7 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
   const [menu, setMenu] = useState<{ at: Point; path: string; pinned: boolean }>();
   const [renaming, setRenaming] = useState<string>();
   const [changes, setChanges] = useState(0);
+  const [closed, setClosed] = useState(readClosed);
 
   useEffect(() => {
     // Đọc lại khi quay về cửa sổ: USB vừa cắm, dung lượng vừa đổi, cửa sổ khác vừa ghim.
@@ -106,25 +118,107 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
     </Tree>
   );
 
+  const toggle = (title: string) => {
+    const next = closed.includes(title) ? closed.filter((t) => t !== title) : [...closed, title];
+    setClosed(next);
+    try {
+      localStorage.setItem(CLOSED, JSON.stringify(next));
+    } catch {
+      // đầy hoặc bị chặn: lần sau mở hết
+    }
+  };
+  /** Một nhóm có tiêu đề bấm được để thu gọn; nhóm rỗng thì không hiện. */
+  const group = (title: string, rows: ReactNode[]) => {
+    if (!rows.length) return null;
+    const open = !closed.includes(title);
+    return (
+      <>
+        <h2>
+          <button type="button" aria-expanded={open} onClick={() => toggle(title)}>
+            <Icon name="right" />
+            {title}
+          </button>
+        </h2>
+        {open && rows}
+      </>
+    );
+  };
+
   return (
     <nav className="side" aria-label="Vị trí" data-pin-here="">
       <button className="place root" {...place(HOME)}>
         <Icon name="home" />
         <span>Home</span>
       </button>
-      <button className="place root" {...place(PC)}>
-        <Icon name="drive" />
-        <span>Máy này</span>
-      </button>
-      <button className="place root" {...place(LIB)}>
-        <Icon name="folder" />
-        <span>Thư viện</span>
-      </button>
       <button className="place root" {...place(GALLERY)}>
         <Icon name="image" />
         <span>Gallery</span>
       </button>
-      <button className="place root" {...place(NET)}>
+      {group(
+        "Thư mục",
+        places.folders.map((f) =>
+          branch(
+            f.path,
+            f.name,
+            <button className="place" {...place(f.path)}>
+              <Icon name={ICONS[f.kind] ?? "folder"} />
+              <span>{f.name}</span>
+            </button>,
+          ),
+        ),
+      )}
+      {group(
+        "Đã ghim",
+        places.pinned.map((p) =>
+          branch(
+            p.path,
+            p.name,
+            <button className="place" title={p.path} {...place(p.path, true)} data-pin={p.path} onMouseDown={(e) => (e.button === 1 ? e.preventDefault() : hold(e, p.path))}>
+              <Icon name="folder" />
+              <span>{p.name}</span>
+            </button>,
+          ),
+        ),
+      )}
+      {group(
+        "Ổ đĩa",
+        places.drives.map((d) => {
+          const used = d.free !== null && d.total ? 1 - d.free / d.total : undefined;
+          const name = d.path.replace(/\\$/, "");
+          return branch(
+            d.path,
+            name,
+            <button className="place drive" {...place(d.path)}>
+              <Icon name="drive" />
+              <span>
+                <span className="drive-name">
+                  {name}
+                  {d.free !== null && <small>{formatSize(d.free)} trống</small>}
+                </span>
+                {used !== undefined && (
+                  <span className={used >= NEARLY_FULL ? "meter full" : "meter"} aria-hidden="true">
+                    <span style={{ width: `${Math.round(used * 100)}%` }} />
+                  </span>
+                )}
+              </span>
+            </button>,
+          );
+        }),
+      )}
+      {group(
+        "Linux",
+        places.wsl.map((w) =>
+          branch(
+            w.path,
+            w.name,
+            <button className="place" title={w.path} {...place(w.path)}>
+              <Icon name="drive" />
+              <span>{w.name}</span>
+            </button>,
+          ),
+        ),
+      )}
+      <button className="place root apart" {...place(NET)}>
         <Icon name="apps" />
         <span>Mạng</span>
       </button>
@@ -132,61 +226,6 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
         <Icon name="trash" />
         <span>Thùng rác</span>
       </button>
-      {places.folders.map((f) =>
-        branch(
-          f.path,
-          f.name,
-          <button className="place" {...place(f.path)}>
-            <Icon name={ICONS[f.kind] ?? "folder"} />
-            <span>{f.name}</span>
-          </button>,
-        ),
-      )}
-      {places.pinned.length > 0 && <h2>Đã ghim</h2>}
-      {places.pinned.map((p) =>
-        branch(
-          p.path,
-          p.name,
-          <button className="place" title={p.path} {...place(p.path, true)} data-pin={p.path} onMouseDown={(e) => (e.button === 1 ? e.preventDefault() : hold(e, p.path))}>
-            <Icon name="folder" />
-            <span>{p.name}</span>
-          </button>,
-        ),
-      )}
-      {places.drives.length > 0 && <h2>Ổ đĩa</h2>}
-      {places.drives.map((d) => {
-        const used = d.free !== null && d.total ? 1 - d.free / d.total : undefined;
-        const name = d.path.replace(/\\$/, "");
-        return branch(
-          d.path,
-          name,
-          <button className="place drive" {...place(d.path)}>
-            <Icon name="drive" />
-            <span>
-              <span className="drive-name">
-                {name}
-                {d.free !== null && <small>{formatSize(d.free)} trống</small>}
-              </span>
-              {used !== undefined && (
-                <span className={used >= NEARLY_FULL ? "meter full" : "meter"} aria-hidden="true">
-                  <span style={{ width: `${Math.round(used * 100)}%` }} />
-                </span>
-              )}
-            </span>
-          </button>,
-        );
-      })}
-      {places.wsl.length > 0 && <h2>Linux</h2>}
-      {places.wsl.map((w) =>
-        branch(
-          w.path,
-          w.name,
-          <button className="place" title={w.path} {...place(w.path)}>
-            <Icon name="drive" />
-            <span>{w.name}</span>
-          </button>,
-        ),
-      )}
       {menu && <Menu at={menu.at} label="Lệnh cho mục ở cột trái" entries={entries(menu)} onClose={() => setMenu(undefined)} />}
       {renaming && (
         <PromptDialog

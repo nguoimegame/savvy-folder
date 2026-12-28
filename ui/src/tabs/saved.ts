@@ -1,5 +1,6 @@
 import { isLayout, type Layout } from "../listing/layouts";
 import type { SortKey } from "../ipc";
+import { HOME } from "../nav/path";
 
 const KEY = "sfe.tabs";
 
@@ -21,7 +22,8 @@ export function load(): Saved | undefined {
     const tabs: SavedTab[] = (read?.tabs ?? [])
       .filter((t: SavedTab) => typeof t?.path === "string" && t.path)
       .map((t: SavedTab) => ({
-        path: t.path,
+        // Hai trang đã bỏ: tab lưu từ bản cũ thì về Home.
+        path: t.path === "sfe:pc" || t.path === "sfe:libraries" ? HOME : t.path,
         key: t.key === "size" || t.key === "modified" || t.key === "type" ? t.key : "name",
         desc: t.desc === true,
         showHidden: t.showHidden === true,

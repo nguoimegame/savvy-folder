@@ -10,7 +10,7 @@ import { formatSize } from "./listing/format";
 import { hasColumns, type Layout, LAYOUTS } from "./listing/layouts";
 import { type ListingApi, useListing } from "./listing/useListing";
 import { Home } from "./home/Home";
-import { BIN, crumbs, GALLERY, HOME, LIB, NET, parentOf, PC, samePath } from "./nav/path";
+import { BIN, crumbs, GALLERY, HOME, NET, parentOf, samePath } from "./nav/path";
 import { Gallery } from "./nav/Gallery";
 import { ShellBrowser } from "./nav/ShellBrowser";
 import { RecycleBin } from "./nav/RecycleBin";
@@ -105,7 +105,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   const [reveal, setReveal] = useState<{ at: number; version: number }>();
   const scroller = useRef<HTMLDivElement>(null);
   // Danh sách vẫn mở trong lúc tìm, để đóng tìm kiếm là thấy ngay.
-  // Home, Máy này, Mạng và Thùng rác là trang ảo: không có danh sách, thanh lệnh hay cột chi tiết.
+  // Home, Mạng và Thùng rác là trang ảo: không có danh sách, thanh lệnh hay cột chi tiết.
   const atHome = path.startsWith("sfe:");
   const listing = useListing(ipc, atHome ? undefined : path, { ...view, showSystem: prefs.showSystem });
   const found = useSearch(ipc, searching ? path : undefined, { query, key: view.key, desc: view.desc, showHidden: view.showHidden });
@@ -968,12 +968,14 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       onContextMenu={(e) => !(e.target as HTMLElement).closest("input, textarea") && e.preventDefault()}
     >
       <Backdrop />
-      <TabStrip tabs={tabs.tabs} active={tabs.active} onPick={switchTo} onClose={closeTab} onNew={() => newTab(path)} onMove={tabs.move} onTear={(tab) => {
+      <TabStrip ipc={ipc} tabs={tabs.tabs} active={tabs.active} onPick={switchTo} onClose={closeTab} onNew={() => newTab(path)} onMove={tabs.move} onTear={(tab) => {
         // Chỉ một tab thì cửa sổ này đã là cửa sổ của nó.
         if (tabs.tabs.length < 2) return;
         newWindow(tab.history.now.path);
         closeTab(tab);
-      }} />
+      }}
+        onError={failed}
+      />
       <TopBar
         path={path}
         backList={history.backList}
@@ -1033,8 +1035,8 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
         />}
       <main>
         <Sidebar ipc={ipc} path={path} showHidden={view.showHidden} pins={pinsChanged} onGo={go} onNewTab={tabFor} onNewWindow={newWindow} onPinned={pinned} onError={setProblem} />
-        {path === PC || path === NET || path === LIB ? (
-          <ShellBrowser ipc={ipc} root={path === PC ? "computer" : path === NET ? "network" : "libraries"} reload={homeReload} onGo={go} onNewTab={tabFor} onError={setProblem} />
+        {path === NET ? (
+          <ShellBrowser ipc={ipc} reload={homeReload} onGo={go} onNewTab={tabFor} onError={setProblem} />
         ) : path === GALLERY ? (
           <Gallery ipc={ipc} reload={homeReload} onReveal={revealIn} onError={setProblem} />
         ) : path === BIN ? (

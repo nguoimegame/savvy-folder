@@ -107,6 +107,9 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     linkFolder: async (_session: number, _id: number): Promise<string | null> => null,
     closeWindow: async () => {},
     toggleFullscreen: async () => {},
+    minimizeWindow: async () => {},
+    toggleMaximize: async () => {},
+    isMaximized: async () => false,
     driveMask: async () => 4,
     movePin: async (_path: string, _before: string) => {},
     async openDir(_path: string, _view: View, onEvent: (e: ListEvent) => void) {

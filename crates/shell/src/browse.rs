@@ -1,5 +1,5 @@
-//! `sfe-shell-host --browse`: duyệt những nơi chỉ Shell của Windows đọc được (điện thoại, máy ảnh,
-//! mạng, FTP), mở và chép mục ở đó, gắn hay ngắt ổ mạng.
+//! `sfe-shell-host --browse`: duyệt những nơi chỉ Shell của Windows đọc được (mạng, FTP), mở và chép
+//! mục ở đó, gắn hay ngắt ổ mạng.
 
 use std::io::{BufRead, Write};
 
@@ -9,9 +9,9 @@ use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree};
 use windows::Win32::System::Ole::OleInitialize;
 use windows::Win32::System::SystemServices::SFGAO_FOLDER;
 use windows::Win32::UI::Shell::{
-    BHID_EnumItems, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FOF_RENAMEONCOLLISION, FOLDERID_ComputerFolder,
-    FOLDERID_NetworkFolder, FileOperation, IEnumShellItems, IFileOperation, ILFree, IShellItem, SEE_MASK_INVOKEIDLIST,
-    SEE_MASK_NOASYNC, SHCreateItemFromParsingName, SHELLEXECUTEINFOW, SHGetIDListFromObject, SHGetKnownFolderItem,
+    BHID_EnumItems, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FOF_RENAMEONCOLLISION, FOLDERID_NetworkFolder,
+    FileOperation, IEnumShellItems, IFileOperation, ILFree, IShellItem, SEE_MASK_INVOKEIDLIST, SEE_MASK_NOASYNC,
+    SHCreateItemFromParsingName, SHELLEXECUTEINFOW, SHGetIDListFromObject, SHGetKnownFolderItem,
     SIGDN, SIGDN_DESKTOPABSOLUTEPARSING, SIGDN_NORMALDISPLAY, ShellExecuteExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
@@ -46,7 +46,6 @@ unsafe fn handle(request: BrowseRequest) -> windows::core::Result<()> {
     unsafe {
         OleInitialize(None).ok();
         match request {
-            BrowseRequest::Computer => list(&SHGetKnownFolderItem(&FOLDERID_ComputerFolder, Default::default(), None)?),
             BrowseRequest::Network => list(&SHGetKnownFolderItem(&FOLDERID_NetworkFolder, Default::default(), None)?),
             BrowseRequest::Folder(parsing) => list(&item(&parsing)?),
             BrowseRequest::Open(parsing) => {
