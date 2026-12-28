@@ -4,9 +4,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
+use sfe_core::archive::{compress, extract};
 use sfe_core::clipboard;
 use sfe_core::error::{ErrorCode, SfeError};
-use sfe_core::fileop::{Done, FileOp, Journal, Report, Undo, free_name, plan_paste, plan_rename_many, plan_undo};
+use sfe_core::fileop::{Done, FileOp, Journal, Report, Undo, free_name, plan_paste, plan_rename_many, plan_undo, stamp};
 use sfe_core::path::{long, plain};
 use sfe_shell::{OpRequest, new_templates, run_op};
 use tauri::{State, WebviewWindow};
@@ -286,7 +287,11 @@ fn runner(exe: PathBuf, window: &WebviewWindow) -> impl FnOnce(&OpRequest) -> Re
 
 /// Thư mục đang mở. Kết quả tìm kiếm không phải một thư mục nên bị từ chối.
 fn folder_of(sessions: &Sessions, session: u32) -> Result<PathBuf, SfeError> {
-    let dir = plain(sessions.folder(session)?.dir());
+    let listing = sessions.folder(session)?;
+    if listing.archive().is_some() {
+        return Err(crate::commands::inside_zip());
+    }
+    let dir = plain(listing.dir());
     refuse_ambiguous(std::slice::from_ref(&dir))?;
     Ok(dir)
 }
@@ -630,6 +635,76 @@ pub fn cut_ids(sessions: State<'_, Sessions>, session: u32) -> Result<Vec<u32>, 
         .filter_map(|p| Some(p.file_name()?.to_string_lossy().into_owned()))
         .collect();
     Ok(if names.is_empty() { Vec::new() } else { listing.ids_of(&names) })
+}
+
+/// Ghi các mục mới do app tự tạo (không qua Windows) để còn hoàn tác được.
+fn created(journal: &Mutex<Journal>, paths: &[PathBuf], message: String) -> OpSummary {
+    let done: Vec<Done> = paths
+        .iter()
+        .filter_map(|path| Some(Done::Created { stamp: stamp(path).ok()?, path: path.clone() }))
+        .collect();
+    let names = paths.iter().filter_map(|p| Some(p.file_name()?.to_string_lossy().into_owned())).collect();
+    let undoable = !done.is_empty();
+    lock(journal).record(Vec::new(), done);
+    OpSummary { message, names, undoable }
+}
+
+/// Nén các mục đang chọn thành một file ZIP cạnh chúng.
+#[tauri::command]
+pub async fn zip_compress(files: State<'_, Files>, sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>) -> Result<OpSummary, SfeError> {
+    let dir = folder_of(&sessions, session)?;
+    let paths = sessions.shell_paths(session, &sessions.folder(session)?.in_order(&ids))?;
+    let journal = files.journal.clone();
+    blocking(move || {
+        let Some(first) = paths.first() else { return Ok(OpSummary::only("Chưa chọn gì để nén")) };
+        let stem = if first.is_dir() { first.file_name() } else { first.file_stem() };
+        let out = dir.join(free_name(&dir, &stem.unwrap_or_default().to_string_lossy(), ".zip"));
+        compress(&paths, &out)?;
+        Ok(created(&journal, &[out], format!("Đã nén {} mục", paths.len())))
+    })
+    .await
+}
+
+/// Một thư mục mới mang tên file ZIP, nằm cạnh nó.
+fn beside(archive: &Path) -> Result<PathBuf, SfeError> {
+    let dir = archive.parent().ok_or_else(|| SfeError::new(ErrorCode::Invalid, "Không có thư mục chứa."))?;
+    let out = dir.join(free_name(dir, &archive.file_stem().unwrap_or_default().to_string_lossy(), ""));
+    std::fs::create_dir(&out).map_err(|e| SfeError::from_io(&e))?;
+    Ok(out)
+}
+
+/// Giải nén: các file ZIP đang chọn, hoặc (đang ở trong ZIP) các mục đang chọn; `ids` rỗng là tất cả.
+#[tauri::command]
+pub async fn zip_extract(files: State<'_, Files>, sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>) -> Result<OpSummary, SfeError> {
+    let listing = sessions.folder(session)?;
+    let journal = files.journal.clone();
+    let jobs: Vec<(PathBuf, String, Vec<String>)> = match listing.archive() {
+        Some((archive, inner)) => vec![(archive.clone(), inner.clone(), listing.names_of(&ids))],
+        None => sessions.shell_paths(session, &ids)?.into_iter().map(|p| (p, String::new(), Vec::new())).collect(),
+    };
+    let inside = listing.archive().is_some();
+    blocking(move || {
+        let mut made = Vec::new();
+        for (archive, inner, only) in jobs {
+            let out = beside(&archive)?;
+            if let Err(e) = extract(&archive, &inner, &only, &out) {
+                // Phần đã giải nén vẫn ghi lại để Ctrl Z dọn được.
+                created(&journal, &[out], String::new());
+                return Err(e);
+            }
+            made.push(out);
+        }
+        let message = match made.first() {
+            Some(first) if inside => format!("Đã giải nén vào {}", first.display()),
+            _ => format!("Đã giải nén {} file ZIP", made.len()),
+        };
+        let mut summary = created(&journal, &made, message);
+        if inside {
+            summary.names.clear();
+        }
+        Ok(summary)
+    })
+    .await
 }
 
 #[link(name = "user32")]

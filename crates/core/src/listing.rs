@@ -139,6 +139,30 @@ struct Entry {
 }
 
 impl Entry {
+    fn zipped(item: crate::archive::Item) -> Self {
+        let name = OsString::from(&item.name);
+        let wide: Vec<u16> = name.encode_wide().collect();
+        let ext = match Path::new(&name).extension() {
+            Some(ext) if !item.folder => ext.to_string_lossy().to_lowercase(),
+            _ => String::new(),
+        };
+        Self {
+            ext,
+            folded: fold(&item.name),
+            sort_key: sort_key(&wide),
+            kind: if item.folder { Kind::Folder } else { Kind::File },
+            size: item.size,
+            modified_ms: item.modified_ms,
+            created_ms: item.modified_ms,
+            hidden: false,
+            system: false,
+            cloud_only: false,
+            sync: SyncState::Local,
+            gone: false,
+            name,
+        }
+    }
+
     fn read(found: &std::fs::DirEntry) -> Option<Self> {
         // Trên Windows, metadata lấy từ kết quả liệt kê nên không tốn thêm lời gọi.
         let meta = found.metadata().ok()?;
@@ -263,6 +287,8 @@ pub struct Listing {
     dir: PathBuf,
     /// Thư mục nằm trong OneDrive.
     synced: bool,
+    /// Đang xem bên trong một file ZIP: các mục không có trên đĩa.
+    archive: Option<(PathBuf, String)>,
     state: Mutex<State>,
     cancelled: AtomicBool,
 }
@@ -281,6 +307,7 @@ impl Listing {
         let listing = Arc::new(Listing {
             synced: in_onedrive(&normalize(dir)),
             dir: normalize(dir),
+            archive: Some(normalize(dir)).filter(|d| !d.is_dir()).and_then(|d| crate::archive::split(&d)),
             state: Mutex::new(State { view, ..State::default() }),
             cancelled: AtomicBool::new(false),
         });
@@ -300,6 +327,15 @@ impl Listing {
         let fail = |error| on_event(ListEvent::Failed { error });
         if !self.dir.is_absolute() {
             return fail(SfeError::new(ErrorCode::Invalid, "Đường dẫn phải đầy đủ, ví dụ C:\\Users."));
+        }
+        if let Some((archive, inner)) = &self.archive {
+            let items = match crate::archive::list(archive, inner) {
+                Ok(items) => items,
+                Err(e) => return fail(e),
+            };
+            let mut batch = items.into_iter().map(Entry::zipped).collect();
+            let (version, total) = self.append(&mut batch);
+            return on_event(ListEvent::Done { version, total });
         }
         let found = match std::fs::read_dir(&self.dir) {
             Ok(found) => found,
@@ -418,6 +454,11 @@ impl Listing {
         state.view = view;
         state.reorder();
         state.version
+    }
+
+    /// File ZIP và đường dẫn bên trong, khi đang xem trong ZIP.
+    pub fn archive(&self) -> Option<&(PathBuf, String)> {
+        self.archive.as_ref()
     }
 
     /// Thư mục đang đọc.

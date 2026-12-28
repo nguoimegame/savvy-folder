@@ -443,7 +443,8 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     const session = rows.session;
     if (session === undefined) return;
     setProblem("");
-    if (row.kind === "folder")
+    // File ZIP mở như thư mục.
+    if (row.kind === "folder" || row.ext.toLowerCase() === "zip")
       ipc.rowPath(session, row.id).then((full) => {
         if (current.current !== session) return;
         if (searching) setMode("list");
@@ -586,6 +587,8 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       failed,
     );
   };
+  // Đang xem bên trong file ZIP (thư mục tên *.zip thì phần lõi vẫn coi là thư mục thường).
+  const inZip = /\.zip(\\|$)/i.test(path);
   const itemMenuOf = ({ session, ids, at }: { session: number; ids: number[]; at: Point }) => {
     const one = ids.length === 1 ? rows.find(ids[0]) : undefined;
     const commands: Entry[] = [
@@ -606,6 +609,14 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       ...(one?.kind === "folder" && !searching ? [{ label: "Dán vào thư mục này", icon: "paste", run: () => ops.paste(one.id) } as const] : []),
       "-",
       ...(one ? [{ label: "Đổi tên", icon: "rename", keys: "F2", run: () => setEditing(one.id) } as const] : []),
+      ...(searching
+        ? []
+        : ([
+            { label: "Nén thành ZIP", run: () => ops.compress(ids) },
+            ...(one?.ext.toLowerCase() === "zip" || inZip
+              ? [{ label: inZip ? "Giải nén mục đã chọn" : "Giải nén tất cả", run: () => ops.extract(ids) }]
+              : []),
+          ] as Entry[])),
       { label: "Xóa", icon: "trash", keys: "Delete", run: () => ops.remove(ids) },
     ];
     return (
@@ -734,6 +745,15 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   const { error } = rows;
   // Câu tìm sai ngay từ lúc mở thì chưa có kết quả nào, nên cũng coi như trống.
   const blank = !query.trim() || (!!found.queryError && !found.total);
+  const one = selected.size === 1 ? rows.find([...selected][0]) : undefined;
+  const zipActions = searching || onMap
+    ? []
+    : inZip
+      ? [{ label: "Giải nén", run: () => ops.extract([...selected]) }]
+      : [
+          ...(selected.size ? [{ label: "Nén", run: () => ops.compress([...selected]) }] : []),
+          ...(one?.kind === "file" && one.ext.toLowerCase() === "zip" ? [{ label: "Giải nén", run: () => ops.extract([one.id]) }] : []),
+        ];
   const selectAll = (invert: boolean) => {
     const session = rows.session;
     if (session === undefined || !rows.total) return;
@@ -871,6 +891,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       {!atHome && <CommandBar
           ops={ops}
           types={types}
+          zip={zipActions}
           onRename={startRename}
           menus={onMap ? [] : [{ label: "Chọn", entries: picks }, { label: "Kiểu xem", entries: views }]}
         />}
