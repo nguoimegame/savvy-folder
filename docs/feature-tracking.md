@@ -105,26 +105,26 @@ Nén, giải nén, chia sẻ, Open with, Send to có thể đã hiện trong "�
 So lại trên `main` (`0425b46`) bằng cách đọc code. Chưa đối chiếu bằng tay với File Explorer đang chạy.
 
 ### File ZIP và file nén
-- [ ] **WIN-7** ⭐ Sao chép, cắt, dán, kéo file từ trong ZIP ra (hiện chỉ có nút Giải nén)
-- [ ] **WIN-8** Mở ZIP có mật khẩu
-- [ ] **WIN-9** Giải nén RAR, 7z, TAR; ZIP nén kiểu khác Deflate
-- [ ] **WIN-10** Thanh tiến trình và nút Hủy khi nén, giải nén
-- [ ] **WIN-11** Thả hoặc dán file vào trong ZIP
+- [ ] **WIN-7** ⭐ Sao chép, cắt, dán, kéo file từ trong ZIP ra (hiện chỉ có nút Giải nén) (chờ merge: [#24](https://github.com/nguoimegame/smart-file-explorer/pull/24); chưa hỗ trợ cắt từ trong ZIP)
+- [ ] **WIN-8** Mở ZIP có mật khẩu (chờ merge: [#27](https://github.com/nguoimegame/smart-file-explorer/pull/27))
+- [ ] **WIN-9** Giải nén RAR, 7z, TAR; ZIP nén kiểu khác Deflate (chờ merge: [#27](https://github.com/nguoimegame/smart-file-explorer/pull/27); chưa mở được RAR, 7z có mật khẩu)
+- [ ] **WIN-10** Thanh tiến trình và nút Hủy khi nén, giải nén (chờ merge: [#27](https://github.com/nguoimegame/smart-file-explorer/pull/27))
+- [ ] **WIN-11** Thả hoặc dán file vào trong ZIP (chờ merge: [#27](https://github.com/nguoimegame/smart-file-explorer/pull/27))
 
 ### Thao tác và điều hướng
-- [ ] **OPS-13** ⭐ Enter mở mọi mục đang chọn (hiện chỉ mở khi chọn đúng một)
-- [ ] **OPS-14** Kéo bằng chuột phải để chọn sao chép, di chuyển hay tạo lối tắt
-- [ ] **NAV-14** ⭐ Menu chuột phải ở Thùng rác, Máy này, Mạng và kết quả tìm của Windows
-- [ ] **NAV-15** Chọn và mở bằng bàn phím ở các trang đó
-- [ ] **NAV-16** Kéo đổi chỗ tab, kéo tab ra cửa sổ mới
-- [ ] **NAV-17** Kéo thư mục vào cột trái để ghim, kéo đổi thứ tự mục ghim
-- [ ] **NAV-18** Phím F4 (thanh địa chỉ), F11 (toàn màn hình)
-- [ ] **NAV-19** Cột trái thấy USB vừa cắm mà không cần rời cửa sổ rồi quay lại
-- [ ] **NAV-20** Trang Gallery và Libraries
+- [ ] **OPS-13** ⭐ Enter mở mọi mục đang chọn (hiện chỉ mở khi chọn đúng một) (chờ merge: [#23](https://github.com/nguoimegame/smart-file-explorer/pull/23))
+- [ ] **OPS-14** Kéo bằng chuột phải để chọn sao chép, di chuyển hay tạo lối tắt (chờ merge: [#28](https://github.com/nguoimegame/smart-file-explorer/pull/28))
+- [ ] **NAV-14** ⭐ Menu chuột phải ở Thùng rác, Máy này, Mạng và kết quả tìm của Windows (chờ merge: [#23](https://github.com/nguoimegame/smart-file-explorer/pull/23))
+- [ ] **NAV-15** Chọn và mở bằng bàn phím ở các trang đó (chờ merge: [#23](https://github.com/nguoimegame/smart-file-explorer/pull/23))
+- [ ] **NAV-16** Kéo đổi chỗ tab, kéo tab ra cửa sổ mới (chờ merge: [#26](https://github.com/nguoimegame/smart-file-explorer/pull/26))
+- [ ] **NAV-17** Kéo thư mục vào cột trái để ghim, kéo đổi thứ tự mục ghim (chờ merge: [#26](https://github.com/nguoimegame/smart-file-explorer/pull/26))
+- [ ] **NAV-18** Phím F4 (thanh địa chỉ), F11 (toàn màn hình) (chờ merge: [#25](https://github.com/nguoimegame/smart-file-explorer/pull/25))
+- [ ] **NAV-19** Cột trái thấy USB vừa cắm mà không cần rời cửa sổ rồi quay lại (chờ merge: [#25](https://github.com/nguoimegame/smart-file-explorer/pull/25))
+- [ ] **NAV-20** Trang Gallery và Libraries (chờ merge: [#28](https://github.com/nguoimegame/smart-file-explorer/pull/28))
 
 ### Hiển thị
-- [ ] **VIEW-13** Ctrl + lăn chuột để đổi cỡ, kiểu xem
-- [ ] **VIEW-14** Sắp theo mọi cột (hiện chỉ Tên, Ngày sửa, Ngày tạo, Loại, Dung lượng)
+- [ ] **VIEW-13** Ctrl + lăn chuột để đổi cỡ, kiểu xem (chờ merge: [#25](https://github.com/nguoimegame/smart-file-explorer/pull/25))
+- [ ] **VIEW-14** Sắp theo mọi cột (hiện chỉ Tên, Ngày sửa, Ngày tạo, Loại, Dung lượng) (chờ merge: [#29](https://github.com/nguoimegame/smart-file-explorer/pull/29))
 
 ## Không làm
 - Thay hộp thoại Open/Save, desktop, taskbar của Windows: đã loại trong [bản thiết kế gốc](superpowers/specs/2026-12-25-smart-file-explorer-design.md), mục 2.
