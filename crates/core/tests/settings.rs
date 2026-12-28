@@ -24,7 +24,7 @@ fn broken_settings_are_kept_and_defaults_used() {
 fn settings_round_trip() {
     let d = tempdir().unwrap();
     let dir = d.path().join("chưa có");
-    let saved = Settings { theme: "dark".into(), ai: AiSettings { enabled: true, roots: vec!["C:\\Ảnh".into()] } };
+    let saved = Settings { theme: "dark".into(), ai: AiSettings { enabled: true, roots: vec!["C:\\Ảnh".into()] }, pins: vec!["D:\\Ghim".into()] };
     save_settings(&dir, &saved).unwrap();
     save_settings(&dir, &saved).unwrap();
     assert_eq!(load_settings(&dir), saved);
@@ -35,4 +35,13 @@ fn settings_saved_with_bom_are_read() {
     let d = tempdir().unwrap();
     fs::write(d.path().join("settings.json"), "\u{feff}{\"theme\":\"dark\"}").unwrap();
     assert_eq!(load_settings(d.path()).theme, "dark");
+}
+
+#[test]
+fn settings_written_before_pins_still_load() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("settings.json"), r#"{"theme":"dark","ai":{"enabled":false,"roots":[]}}"#).unwrap();
+    let settings = sfe_core::settings::load_settings(dir.path());
+    assert_eq!(settings.theme, "dark");
+    assert!(settings.pins.is_empty());
 }

@@ -28,6 +28,7 @@ export interface TopBarProps {
   onForward(): void;
   onUp(): void;
   onGo(path: string): void;
+  onNewTab(path: string): void;
   onFilter(filter: string): void;
   onSearch(): void;
   onToggleHidden(): void;
@@ -63,7 +64,13 @@ export function TopBar(p: TopBarProps) {
           {parts.map((part, i) => (
             <span key={part.path} className="crumb">
               {i > 0 && <span aria-hidden="true">›</span>}
-              <button type="button" aria-current={i === parts.length - 1 ? "page" : undefined} onClick={() => p.onGo(part.path)}>
+              <button
+                type="button"
+                aria-current={i === parts.length - 1 ? "page" : undefined}
+                onClick={() => p.onGo(part.path)}
+                onMouseDown={(e) => e.button === 1 && e.preventDefault()}
+                onAuxClick={(e) => e.button === 1 && p.onNewTab(part.path)}
+              >
                 {part.label}
               </button>
             </span>

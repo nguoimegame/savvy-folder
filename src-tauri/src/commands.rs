@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf, Prefix};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -9,7 +9,7 @@ use serde::Serialize;
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::extension::{ExtensionStore, Manifest};
 use sfe_core::listing::{ListEvent, Listing, Page, View};
-use sfe_core::path::{MIXED_FOLDERS, is_ambiguous, same_folder};
+use sfe_core::path::{MIXED_FOLDERS, exact, is_ambiguous, same_folder};
 use sfe_core::places::Drive;
 use sfe_core::search::Search;
 use sfe_core::settings::{AiSettings, broken_copy, data_dir, load_settings, update_settings};
@@ -224,14 +224,85 @@ pub(crate) fn refuse_ambiguous(paths: &[PathBuf]) -> Result<(), SfeError> {
 }
 
 #[tauri::command]
-pub fn initial_path() -> String {
-    let mut args = std::env::args_os().skip_while(|a| a != "--open").skip(1);
-    args.next()
-        .map(PathBuf::from)
+pub fn initial_path(sessions: State<'_, Sessions>) -> Initial {
+    let asked = std::env::args_os().skip_while(|a| a != "--open").nth(1).map(PathBuf::from);
+    let explicit = asked.is_some();
+    let path = asked
         .or_else(|| std::env::var_os("USERPROFILE").map(|home| PathBuf::from(home).join("Downloads")))
-        .unwrap_or_else(|| PathBuf::from("C:\\"))
-        .to_string_lossy()
-        .into_owned()
+        .unwrap_or_else(|| PathBuf::from("C:\\"));
+    Initial { path: sessions.remember(path), explicit }
+}
+
+#[derive(Serialize)]
+pub struct Initial {
+    path: String,
+    explicit: bool,
+}
+
+/// Đường dẫn ổ đĩa mà không còn là thư mục. Đường dẫn mạng không hỏi: máy kia tắt thì đứng rất lâu.
+fn gone(paths: Vec<String>, resolve: impl Fn(&str) -> PathBuf) -> Vec<String> {
+    paths
+        .into_iter()
+        .filter(|shown| {
+            let path = resolve(shown);
+            let local = matches!(path.components().next(), Some(Component::Prefix(p)) if matches!(p.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_)));
+            local && !exact(&path).is_dir()
+        })
+        .collect()
+}
+
+#[tauri::command(async)]
+pub fn missing_dirs(sessions: State<'_, Sessions>, paths: Vec<String>) -> Vec<String> {
+    gone(paths, |shown| sessions.resolve(shown))
+}
+
+/// Cửa sổ mới là một bản app nữa, nên không đụng gì tới phiên của cửa sổ này.
+#[tauri::command(async)]
+pub fn new_window(sessions: State<'_, Sessions>, path: String) -> Result<(), SfeError> {
+    let failed = |e: std::io::Error| SfeError::from_io(&e);
+    std::process::Command::new(std::env::current_exe().map_err(failed)?)
+        .arg("--open")
+        .arg(sessions.resolve(&path))
+        .spawn()
+        .map(drop)
+        .map_err(failed)
+}
+
+fn same_place(a: &Path, b: &Path) -> bool {
+    let key = |p: &Path| p.to_string_lossy().trim_end_matches('\\').to_lowercase();
+    key(a) == key(b)
+}
+
+fn add_pin(pins: &mut Vec<PathBuf>, path: PathBuf) -> Result<(), SfeError> {
+    // Tên không phải Unicode thì không ghi được vào settings.json.
+    if path.to_str().is_none() || !path.is_absolute() {
+        return Err(SfeError::new(ErrorCode::Unsupported, "Không ghim được thư mục này."));
+    }
+    if !pins.iter().any(|p| same_place(p, &path)) {
+        pins.push(path);
+    }
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn pin(sessions: State<'_, Sessions>, path: String) -> Result<(), SfeError> {
+    let path = sessions.resolve(&path);
+    update_settings(&data_dir(), |settings| add_pin(&mut settings.pins, path)).map(drop)
+}
+
+#[tauri::command(async)]
+pub fn unpin(path: String) -> Result<(), SfeError> {
+    update_settings(&data_dir(), |settings| {
+        settings.pins.retain(|p| !same_place(p, Path::new(&path)));
+        Ok(())
+    })
+    .map(drop)
+}
+
+/// Đóng tab cuối thì đóng cửa sổ.
+#[tauri::command]
+pub fn close_window(window: WebviewWindow) -> Result<(), SfeError> {
+    window.close().map_err(|e| SfeError::new(ErrorCode::Io, e.to_string()))
 }
 
 /// Đồng bộ để các lần mở chạy đúng thứ tự; việc đọc nằm ở luồng nền.
@@ -385,9 +456,16 @@ pub struct Folder {
 }
 
 #[derive(Serialize)]
+pub struct Pinned {
+    pub name: String,
+    pub path: String,
+}
+
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Places {
     pub folders: Vec<Folder>,
+    pub pinned: Vec<Pinned>,
     pub drives: Vec<Drive>,
 }
 
@@ -408,7 +486,15 @@ pub fn places(app: AppHandle) -> Places {
             Some(Folder { kind, name: name.into(), path: path.to_string_lossy().into_owned() })
         })
         .collect();
-    Places { folders, drives: sfe_core::places::drives() }
+    let pinned = load_settings(&data_dir())
+        .pins
+        .into_iter()
+        .map(|path| {
+            let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned();
+            Pinned { name, path: path.to_string_lossy().into_owned() }
+        })
+        .collect();
+    Places { folders, pinned, drives: sfe_core::places::drives() }
 }
 
 #[tauri::command]
@@ -643,6 +729,24 @@ mod tests {
         }
         let all: Vec<u32> = rows.iter().map(|r| r.id).collect();
         assert!(sessions.shell_paths(1, &all).is_err());
+    }
+
+    #[test]
+    fn pins_are_absolute_and_listed_once() {
+        let mut pins = Vec::new();
+        add_pin(&mut pins, "C:\\A".into()).unwrap();
+        add_pin(&mut pins, "c:\\a\\".into()).unwrap();
+        assert!(add_pin(&mut pins, "tương đối".into()).is_err());
+        assert_eq!(pins, [PathBuf::from("C:\\A")]);
+    }
+
+    #[test]
+    fn only_local_folders_can_be_reported_gone() {
+        let d = tempfile::tempdir().unwrap();
+        let here = d.path().to_str().unwrap().to_owned();
+        let missing = format!("{here}\\không-có");
+        let asked = vec![here, missing.clone(), r"\\máy-không-có\chia-sẻ".into()];
+        assert_eq!(gone(asked, |s| PathBuf::from(s)), [missing]);
     }
 
     #[test]

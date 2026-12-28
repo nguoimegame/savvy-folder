@@ -1,0 +1,104 @@
+# Theo dõi tính năng còn thiếu so với File Explorer
+
+Lập ngày 28/12/2026, bằng cách đọc code nhánh `main` (`9ff3bb2`) và so với File Explorer của Windows 11. Chưa chạy app để thử từng mục.
+
+**Cách dùng**
+- `[ ]` chưa làm, `[x]` đã xong và đã vào `main`.
+- Đang làm thì giữ `[ ]` và ghi thêm cuối dòng: `(đang làm: tên nhánh)`. Xong thì ghi link PR.
+- Quyết định không làm thì chuyển xuống mục "Không làm", kèm lý do.
+- ⭐ là mục nên làm trước *(đề xuất)*.
+- Mã (`NAV-1`...) không đổi và không dùng lại, để nhắc tới trong spec, commit, PR.
+
+## Thứ tự làm *(đề xuất)*
+
+| Đợt | Nội dung | Mã |
+|---|---|---|
+| 1 | Tự làm mới, kéo thả | VIEW-1, OPS-1, OPS-2, OPS-3 |
+| 2 | Tab, ghim thư mục | NAV-1, NAV-2, NAV-3 |
+| 3 | Thumbnail, kiểu xem Icons | VIEW-2, VIEW-4 |
+| 4 | Chọn file nhanh, xóa vĩnh viễn, đổi tên hàng loạt | SEL-1, SEL-2, OPS-4, OPS-6 |
+
+## 1. Cửa sổ và điều hướng
+- [ ] **NAV-1** ⭐ Tab (Ctrl T, Ctrl W) (đang làm: feat/tabs, https://github.com/nguoimegame/smart-file-explorer/pull/4)
+- [ ] **NAV-2** Mở thư mục trong tab mới hoặc cửa sổ mới (đang làm: feat/tabs, https://github.com/nguoimegame/smart-file-explorer/pull/4)
+- [ ] **NAV-3** ⭐ Ghim thư mục vào cột trái (Quick access) (đang làm: feat/tabs, https://github.com/nguoimegame/smart-file-explorer/pull/4)
+- [ ] **NAV-4** Trang Home: file gần đây, yêu thích
+- [ ] **NAV-5** Cây thư mục mở rộng được ở cột trái
+- [ ] **NAV-6** Thêm vào cột trái: Nhạc, Video, Thùng rác, This PC, Network, OneDrive, Linux (WSL)
+- [ ] **NAV-7** Nhớ thư mục và tab của lần trước (hiện luôn mở ở Tải xuống) (đang làm: feat/tabs, https://github.com/nguoimegame/smart-file-explorer/pull/4)
+- [ ] **NAV-8** Thanh địa chỉ: gợi ý khi gõ và lịch sử
+- [ ] **NAV-9** Thanh địa chỉ: menu thư mục con ở dấu `›`
+- [ ] **NAV-10** Thanh địa chỉ: hiểu `%APPDATA%`, `shell:`
+- [ ] **NAV-11** Nút Back/Forward trên chuột
+- [ ] **NAV-12** Danh sách lịch sử của nút Back
+- [ ] **NAV-13** Mở lối tắt (`.lnk`) tới thư mục ngay trong app (cần kiểm tra hành vi hiện tại)
+
+## 2. Hiển thị danh sách
+- [ ] **VIEW-1** ⭐ Tự cập nhật Danh sách khi app khác đổi file (hiện phải bấm F5)
+- [ ] **VIEW-2** ⭐ Thumbnail ảnh, video, PDF
+- [ ] **VIEW-3** Icon thật của file và chương trình
+- [ ] **VIEW-4** Kiểu xem Icons nhiều cỡ
+- [ ] **VIEW-5** Kiểu xem List, Tiles, Content, Compact
+- [ ] **VIEW-6** Nhóm theo ngày, loại...
+- [ ] **VIEW-7** Sắp xếp theo Loại (hiện chỉ có Tên, Ngày sửa, Dung lượng)
+- [ ] **VIEW-8** Chọn, kéo rộng, đổi thứ tự cột
+- [ ] **VIEW-9** Thêm cột: ngày tạo, tác giả, kích thước ảnh...
+- [ ] **VIEW-10** Nhớ kiểu xem cho từng thư mục
+- [ ] **VIEW-11** Tùy chọn ẩn đuôi file và hiện file hệ thống
+- [ ] **VIEW-12** Trạng thái OneDrive trên từng dòng
+
+## 3. Chọn file
+- [ ] **SEL-1** Kéo khung chuột để chọn
+- [ ] **SEL-2** Gõ chữ cái để nhảy tới file
+- [ ] **SEL-3** Đảo lựa chọn
+- [ ] **SEL-4** Ô đánh dấu trên từng dòng
+- [ ] **SEL-5** Ctrl + mũi tên, Ctrl + Space
+- [ ] **SEL-6** Tổng dung lượng các mục đang chọn
+
+## 4. Thao tác file
+- [ ] **OPS-1** ⭐ Thả file từ app khác vào app
+- [ ] **OPS-2** ⭐ Kéo thả giữa các thư mục trong app
+- [ ] **OPS-3** Kéo ra app khác: cho phép di chuyển, và thử bằng chuột thật (đã có code, chỉ sao chép, chưa ai thử)
+- [ ] **OPS-4** Xóa vĩnh viễn (Shift Delete)
+- [ ] **OPS-5** Làm lại (Ctrl Y)
+- [ ] **OPS-6** Đổi tên hàng loạt
+- [ ] **OPS-7** Tab để sang đổi tên file kế tiếp
+- [ ] **OPS-8** Menu "Mới" đầy đủ: Word, Excel, lối tắt... (hiện có thư mục và tệp văn bản)
+- [ ] **OPS-9** Làm mờ mục đang cắt
+- [ ] **OPS-10** Ctrl Shift C chép đường dẫn, Alt Enter mở Thuộc tính
+- [ ] **OPS-11** Dán và đổi tên ở Bản đồ
+- [ ] **OPS-12** Dán trong kết quả tìm kiếm
+
+## 5. Lệnh có sẵn của Windows
+Nén, giải nén, chia sẻ, Open with, Send to có thể đã hiện trong "Ứng dụng khác" hoặc "Menu Windows đầy đủ".
+
+- [ ] **WIN-1** Nút riêng cho Nén và Giải nén
+- [ ] **WIN-2** Nút riêng cho Chia sẻ, Open with, Send to
+- [ ] **WIN-3** Duyệt bên trong file ZIP như thư mục
+- [ ] **WIN-4** Dọn và khôi phục Thùng rác (ngoài nút Hoàn tác)
+- [ ] **WIN-5** Menu chuột phải cho cột trái: đẩy USB, format, đổi tên ổ
+- [ ] **WIN-6** Lệnh của Windows và app khác khi bấm phải vào vùng trống
+
+## 6. Tìm kiếm
+- [ ] **FIND-1** Tìm trong nội dung file
+- [ ] **FIND-2** Tìm trên cả máy trong một lần
+- [ ] **FIND-3** Lọc theo thuộc tính: tác giả, ngày chụp, thẻ
+- [ ] **FIND-4** Lưu câu tìm, lịch sử tìm
+
+## 7. Xem trước và chi tiết
+- [ ] **PREV-1** Xem PDF
+- [ ] **PREV-2** Xem Office
+- [ ] **PREV-3** Xem video, âm thanh
+- [ ] **PREV-4** Sửa thuộc tính, thẻ, xếp hạng
+- [ ] **PREV-5** Bật/tắt và kéo rộng khung chi tiết
+
+## 8. Mạng và tích hợp hệ thống
+- [ ] **SYS-1** Duyệt máy trong mạng, gắn ổ mạng
+- [ ] **SYS-2** FTP
+- [ ] **SYS-3** Điện thoại, máy ảnh (MTP)
+- [ ] **SYS-4** Hiện dung lượng ổ mạng
+- [ ] **SYS-5** Đặt làm trình duyệt file mặc định, Win E
+- [ ] **SYS-6** Bộ cài đặt (`bundle.active` đang là `false`)
+
+## Không làm
+- Thay hộp thoại Open/Save, desktop, taskbar của Windows: đã loại trong [bản thiết kế gốc](superpowers/specs/2026-12-25-smart-file-explorer-design.md), mục 2.

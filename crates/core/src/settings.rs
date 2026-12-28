@@ -10,6 +10,8 @@ use crate::error::{ErrorCode, SfeError};
 pub struct Settings {
     pub theme: String,
     pub ai: AiSettings,
+    /// Thư mục ghim vào cột trái, theo thứ tự ghim.
+    pub pins: Vec<PathBuf>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -21,7 +23,7 @@ pub struct AiSettings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { theme: "system".into(), ai: AiSettings::default() }
+        Self { theme: "system".into(), ai: AiSettings::default(), pins: Vec::new() }
     }
 }
 

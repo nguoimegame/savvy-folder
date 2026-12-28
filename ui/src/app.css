@@ -81,6 +81,15 @@ button:disabled { cursor: default; opacity: 0.4; }
 .bar, .commands, .side, aside, footer { background: var(--glass); backdrop-filter: blur(24px) saturate(1.6); border: 1px solid var(--edge); }
 .bar, .commands, .side, aside, .table, .state, .space, .results { box-shadow: var(--float); }
 
+/* Dải tab */
+.tabs { flex: none; display: flex; align-items: center; gap: 4px; min-width: 0; margin-bottom: calc(var(--gap) * -0.5); }
+.tab { display: flex; align-items: center; flex: 0 1 200px; min-width: 72px; height: 30px; border-radius: 15px; border: 1px solid transparent; }
+.tab.current { background: var(--glass); border-color: var(--edge); box-shadow: var(--float); }
+.tab:not(.current):hover { background: var(--tint); }
+.tab [role="tab"] { flex: 1; min-width: 0; height: 100%; padding: 0 4px 0 14px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabs .close, .tabs .add { flex: none; width: 24px; height: 24px; display: grid; place-items: center; margin-right: 3px; border-radius: 50%; }
+.tabs .close:hover, .tabs .add:hover { background: var(--tint); }
+
 /* Thanh trên */
 /* z-index: lời báo câu tìm sai thả xuống đè lên vùng dưới. */
 .bar { position: relative; z-index: 2; flex: none; display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-radius: var(--corner); }
