@@ -382,6 +382,9 @@ footer { flex: none; min-height: 33px; padding: 6px 18px; border-radius: var(--c
 .settings form { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; }
 .settings form input { flex: 1 1 180px; min-width: 0; height: 36px; padding: 0 14px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; }
 .settings input::placeholder { color: var(--mute); }
+.settings form label.set-line { flex: 1 1 100%; padding: 0; }
+.settings form label.set-line > span { flex: 0 0 110px; }
+.settings form label.set-line > input { flex: 1; }
 .settings textarea { display: block; width: 100%; padding: 10px 14px; background: none; color: var(--ink); border: 0; border-top: 1px solid var(--line); font: 12px/1.5 Consolas, monospace; resize: vertical; }
 .switch { cursor: pointer; }
 .switch input { appearance: none; position: relative; flex: none; width: 40px; height: 22px; margin: 0; border-radius: 11px; background: color-mix(in srgb, var(--ink) 45%, transparent); cursor: pointer; transition: background-color 150ms var(--ease); }
@@ -553,3 +556,18 @@ main.dual .side-pane:not(.active) [aria-selected="true"] { background-color: var
 .hashes dd { margin: 0 0 4px; font-family: monospace; overflow-wrap: anywhere; }
 .rename-many .groups { overflow: auto; display: grid; gap: 8px; }
 .rename-many .groups fieldset { display: grid; gap: 4px; border: 1px solid var(--line); border-radius: var(--corner); }
+
+/* Hàng đợi, trạng thái Git, kiểu xem cột */
+.queue { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; }
+.git-mark { flex: none; font-size: 11px; font-weight: 700; }
+.git-mark[data-git="modified"], .git-mark[data-git="renamed"] { color: #b7791f; }
+.git-mark[data-git="added"], .git-mark[data-git="untracked"] { color: #27945a; }
+.git-mark[data-git="deleted"], .git-mark[data-git="conflicted"] { color: #d64541; }
+.column { flex: 0 1 170px; min-width: 110px; margin: 0; padding: 6px; list-style: none; overflow: auto; border: 1px solid var(--line); border-radius: var(--corner); background: var(--panel); }
+.column button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 8px; border: 0; background: none; text-align: left; }
+.column button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.column button[aria-current] { background: var(--hover); font-weight: 600; }
+main.miller > :not(.column, .side) { min-width: 0; }
+/* Cột lồng nhau: danh sách giữa chỉ giữ tên và dung lượng. */
+main.miller .cols { grid-template-columns: minmax(0, 1fr) 90px; }
+main.miller .c-extra { display: none; }

@@ -6,6 +6,7 @@ mod drag;
 mod templates;
 mod find_host;
 mod holders;
+mod images_host;
 mod ocr_host;
 mod browse_host;
 mod recycle;
@@ -16,6 +17,7 @@ pub use browse_host::{BROWSE, BrowseRequest, ShellEntry, browse, browse_detached
 pub use find_host::{FIND, FindRequest, aqs, find};
 pub use ocr_host::{OCR, OcrText, ocr};
 pub use holders::holders;
+pub use images_host::{IMAGES, ImageDone, ImageJob, convert_images};
 pub use recycle::empty_recycle_bin;
 pub use templates::{Template, new_templates};
 pub use thumb_host::{Details, THUMBS, ThumbHost, ThumbReply, ThumbRequest, Props, PropsAsk};

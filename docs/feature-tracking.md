@@ -147,21 +147,21 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 - [ ] **PREV-7** Tóm tắt nội dung file và gợi ý file liên quan, chạy trên máy (PR #33)
 
 ### Đợt 3: dọn dẹp và quản lý
-- [ ] **FIND-8** Tìm file trùng (XYplorer, Opus, Total Commander) (đang làm: feat/manage)
-- [ ] **OPS-17** So sánh và đồng bộ hai thư mục (Opus, Total Commander; làm sau NAV-21) (đang làm: feat/manage)
-- [ ] **VIEW-16** Nhãn màu và lọc theo nhãn (Files, XYplorer, Opus; hiện chỉ sửa được thẻ chữ) (đang làm: feat/manage)
-- [ ] **VIEW-17** Xem phẳng: gộp file của mọi thư mục con vào một danh sách (XYplorer, File Pilot) (đang làm: feat/manage)
-- [ ] **OPS-18** Giá tạm: gom file từ nhiều nơi rồi chép một lần (Paper Folders của XYplorer) (đang làm: feat/manage)
-- [ ] **OPS-19** Báo app nào đang giữ file khi không xóa, di chuyển được (File Explorer bản 2026) (đang làm: feat/manage)
-- [ ] **PREV-8** Mã băm MD5, SHA-256 (Files; XYplorer có kiểm tra mã băm) (đang làm: feat/manage)
+- [ ] **FIND-8** Tìm file trùng (XYplorer, Opus, Total Commander) (PR #34)
+- [ ] **OPS-17** So sánh và đồng bộ hai thư mục (Opus, Total Commander; làm sau NAV-21) (PR #34)
+- [ ] **VIEW-16** Nhãn màu và lọc theo nhãn (Files, XYplorer, Opus; hiện chỉ sửa được thẻ chữ) (PR #34)
+- [ ] **VIEW-17** Xem phẳng: gộp file của mọi thư mục con vào một danh sách (XYplorer, File Pilot) (PR #34)
+- [ ] **OPS-18** Giá tạm: gom file từ nhiều nơi rồi chép một lần (Paper Folders của XYplorer) (PR #34)
+- [ ] **OPS-19** Báo app nào đang giữ file khi không xóa, di chuyển được (File Explorer bản 2026) (PR #34)
+- [ ] **PREV-8** Mã băm MD5, SHA-256 (Files; XYplorer có kiểm tra mã băm) (PR #34)
 
 ### Đợt 4: cho người dùng nâng cao
-- [ ] **SYS-7** Tự đổi phím tắt (Files, File Pilot, XYplorer, Opus)
-- [ ] **SYS-8** Lệnh và script tự đặt (OneCommander, XYplorer, Opus)
-- [ ] **OPS-20** Hàng đợi sao chép (XYplorer, Opus); tiến độ ở thanh trạng thái, có Tạm dừng (thiết kế gốc)
-- [ ] **VIEW-18** Trạng thái Git: file đã đổi, nhánh đang mở (Files)
-- [ ] **OPS-21** Đổi định dạng và cỡ ảnh hàng loạt (OneCommander, Opus)
-- [ ] **VIEW-19** Kiểu xem cột lồng nhau như Finder (OneCommander)
+- [ ] **SYS-7** Tự đổi phím tắt (Files, File Pilot, XYplorer, Opus) (PR #35)
+- [ ] **SYS-8** Lệnh và script tự đặt (OneCommander, XYplorer, Opus) (PR #35)
+- [ ] **OPS-20** Hàng đợi sao chép (XYplorer, Opus); tiến độ ở thanh trạng thái, có Tạm dừng (thiết kế gốc) (PR #35)
+- [ ] **VIEW-18** Trạng thái Git: file đã đổi, nhánh đang mở (Files) (PR #35)
+- [ ] **OPS-21** Đổi định dạng và cỡ ảnh hàng loạt (OneCommander, Opus) (PR #35)
+- [ ] **VIEW-19** Kiểu xem cột lồng nhau như Finder (OneCommander) (PR #35)
 
 ### Chưa nên làm *(đề xuất)*
 - [ ] **SYS-9** SFTP và ổ đám mây riêng: tốn công, OneDrive đã có

@@ -45,6 +45,8 @@ export interface FileTableProps {
   folderSizes?: boolean;
   /** Nhãn màu của một dòng. */
   labelOf?(row: Row): string | undefined;
+  /** Trạng thái Git của một dòng. */
+  gitOf?(row: Row): string | undefined;
   /** Khung khác đang được dùng: không nghe phím. */
   inactive?: boolean;
   /** Space khi đang chọn một mục. */
@@ -78,7 +80,7 @@ export function taken(e: KeyboardEvent) {
 }
 
 export function FileTable({ listing, scroller: given, selected, onSelect, onOpen, onMiddle, onContextMenu, onDragOut, sort, onSort, reveal, showFolder, onOpenMany,
-  hideExt, inactive, onPeek, folderSizes, labelOf, layout = "details", ipc, columnSet = DEFAULT_COLUMNS, onColumns, group, checkboxes, onReveal, editing, onEdit, cut, onBlankMenu }: FileTableProps) {
+  hideExt, inactive, onPeek, folderSizes, labelOf, gitOf, layout = "details", ipc, columnSet = DEFAULT_COLUMNS, onColumns, group, checkboxes, onReveal, editing, onEdit, cut, onBlankMenu }: FileTableProps) {
   const own = useRef<HTMLDivElement>(null);
   const scroller = given ?? own;
   const marked = useRef<number>(undefined);
@@ -566,6 +568,11 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
                     />
                   ) : (
                     <span>{shown(row)}</span>
+                  )}
+                  {gitOf?.(row) && (
+                    <i className="git-mark" data-git={gitOf(row)} role="img" aria-label={`Git: ${gitOf(row)}`}>
+                      {gitOf(row)![0].toUpperCase()}
+                    </i>
                   )}
                   {labelOf?.(row) && <i className="label-dot" data-label={labelOf(row)} role="img" aria-label="Có nhãn" />}
                   {row.sync && (

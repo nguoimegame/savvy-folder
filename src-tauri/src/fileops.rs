@@ -30,6 +30,10 @@ impl Files {
     pub fn new(exe: PathBuf) -> Self {
         Self { exe, journal: Arc::default(), undoing: Arc::default() }
     }
+
+    pub(crate) fn journal(&self) -> Arc<Mutex<Journal>> {
+        self.journal.clone()
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -876,6 +880,17 @@ pub async fn sync_folders(window: WebviewWindow, files: State<'_, Files>, sessio
     let journal = files.journal.clone();
     let run = runner(files.exe.clone(), &window);
     blocking(move || execute(&journal, ops, Verb::Copy, None, run)).await
+}
+
+/// Ghi những mục hàng đợi đã chép, để Ctrl Z bỏ được.
+pub(crate) fn record_copies(journal: &Mutex<Journal>, created: &[PathBuf]) {
+    let done: Vec<Done> = created
+        .iter()
+        .filter_map(|to| Some(Done::Copied { stamp: stamp(to).ok()?, to: to.clone(), replaced: false }))
+        .collect();
+    if !done.is_empty() {
+        lock(journal).record(Vec::new(), done);
+    }
 }
 
 /// Nén các mục đang chọn thành một file ZIP cạnh chúng.
