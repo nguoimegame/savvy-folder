@@ -140,11 +140,11 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 - [ ] **WIN-12** ⭐ Nút riêng cho Mở Terminal tại đây (có thể đã hiện trong menu Windows) (đang làm: feat/quick-wins)
 
 ### Đợt 2: tính năng thông minh trong thiết kế gốc
-- [ ] **FIND-5** Tìm bằng câu thường, hiện từng điều kiện app đã hiểu và bỏ được
-- [ ] **FIND-6** Tìm theo nghĩa, model chạy trên máy
-- [ ] **FIND-7** Tìm chữ trong ảnh bằng OCR của Windows
-- [ ] **OPS-16** Đề xuất dọn dẹp: duyệt từng dòng, chỉ đổi khi bấm Áp dụng
-- [ ] **PREV-7** Tóm tắt nội dung file và gợi ý file liên quan, chạy trên máy
+- [ ] **FIND-5** Tìm bằng câu thường, hiện từng điều kiện app đã hiểu và bỏ được (đang làm: feat/smart)
+- [ ] **FIND-6** Tìm theo nghĩa, model chạy trên máy (đang làm: feat/smart)
+- [ ] **FIND-7** Tìm chữ trong ảnh bằng OCR của Windows (đang làm: feat/smart)
+- [ ] **OPS-16** Đề xuất dọn dẹp: duyệt từng dòng, chỉ đổi khi bấm Áp dụng (đang làm: feat/smart)
+- [ ] **PREV-7** Tóm tắt nội dung file và gợi ý file liên quan, chạy trên máy (đang làm: feat/smart)
 
 ### Đợt 3: dọn dẹp và quản lý
 - [ ] **FIND-8** Tìm file trùng (XYplorer, Opus, Total Commander)

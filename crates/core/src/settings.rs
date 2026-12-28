@@ -14,6 +14,7 @@ pub struct Settings {
     pub pins: Vec<PathBuf>,
     /// File đánh dấu Yêu thích, theo thứ tự thêm.
     pub favorites: Vec<PathBuf>,
+    pub model: ModelSettings,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -23,9 +24,28 @@ pub struct AiSettings {
     pub roots: Vec<PathBuf>,
 }
 
+/// Máy chủ model chạy trên máy này (LM Studio, Ollama), dùng khi người dùng bật.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ModelSettings {
+    pub enabled: bool,
+    pub port: u16,
+    /// Tên model embedding, cho tìm theo nghĩa.
+    pub embed: String,
+    /// Tên model chat, cho tóm tắt.
+    pub chat: String,
+}
+
+impl Default for ModelSettings {
+    fn default() -> Self {
+        // Cổng mặc định của LM Studio.
+        Self { enabled: false, port: 1234, embed: String::new(), chat: String::new() }
+    }
+}
+
 impl Default for Settings {
     fn default() -> Self {
-        Self { theme: "system".into(), ai: AiSettings::default(), pins: Vec::new(), favorites: Vec::new() }
+        Self { theme: "system".into(), ai: AiSettings::default(), pins: Vec::new(), favorites: Vec::new(), model: ModelSettings::default() }
     }
 }
 

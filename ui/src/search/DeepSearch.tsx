@@ -7,6 +7,8 @@ export interface Deep {
   query: string;
   /** `null`: cả máy. */
   path: string | null;
+  /** Chữ trong ảnh hay theo nghĩa; không có thì là bộ tìm kiếm của Windows. */
+  kind?: "images" | "meaning";
 }
 
 /** Kết quả của bộ tìm kiếm Windows: trong nội dung file, theo thuộc tính, hoặc trên cả máy. */
@@ -24,7 +26,9 @@ export function DeepSearch({ ipc, deep, onGo, onReveal, onClose, onError }: {
     let stale = false;
     setFound(undefined);
     setError("");
-    ipc.findWindows(deep.query, deep.path).then(
+    const search =
+      deep.kind === "images" ? ipc.findInImages(deep.query, deep.path!) : deep.kind === "meaning" ? ipc.meaningSearch(deep.query, deep.path!) : ipc.findWindows(deep.query, deep.path);
+    search.then(
       (result) => !stale && setFound(result),
       (e: SfeError) => !stale && setError(e.message),
     );
@@ -71,7 +75,7 @@ export function DeepSearch({ ipc, deep, onGo, onReveal, onClose, onError }: {
           {error ||
             (found
               ? `${found.files.length} mục${found.complete ? "" : " (hết thời gian, có thể còn thiếu)"}`
-              : "Đang tìm bằng Windows…")}
+              : deep.kind === "images" ? "Đang đọc chữ trong ảnh…" : deep.kind === "meaning" ? "Đang so nghĩa…" : "Đang tìm bằng Windows…")}
         </span>
       </div>
       <table {...list.table}>

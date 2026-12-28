@@ -470,19 +470,19 @@ pub async fn show_context_menu(
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FoundFile {
-    name: String,
+    pub(crate) name: String,
     /// Thư mục chứa.
-    folder: String,
-    size: u64,
-    modified_ms: i64,
-    is_folder: bool,
+    pub(crate) folder: String,
+    pub(crate) size: u64,
+    pub(crate) modified_ms: i64,
+    pub(crate) is_folder: bool,
 }
 
 #[derive(Serialize)]
 pub struct Found {
-    files: Vec<FoundFile>,
+    pub(crate) files: Vec<FoundFile>,
     /// `false`: hết giờ, còn có thể thiếu.
-    complete: bool,
+    pub(crate) complete: bool,
 }
 
 /// Tìm bằng bộ tìm kiếm của Windows: trong nội dung file, theo thuộc tính, hoặc trên cả máy.

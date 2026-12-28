@@ -21,6 +21,7 @@ import { ItemMenu } from "./menu/ItemMenu";
 import { type Command, type Entry, Menu, type Point } from "./menu/Menu";
 import { Palette } from "./menu/Palette";
 import { QuickLook } from "./details/QuickLook";
+import { CleanupDialog } from "./ops/CleanupDialog";
 import { RenameDialog } from "./ops/RenameDialog";
 import type { RenameItem } from "./ops/renamePlan";
 import { type SideHandle, SidePane } from "./listing/SidePane";
@@ -32,6 +33,7 @@ import { ZipProgress } from "./ops/ZipProgress";
 import { useFileOps } from "./ops/useFileOps";
 import { DeepSearch, type Deep } from "./search/DeepSearch";
 import { loadSearches, remembered, toggled } from "./search/saved";
+import { Understood } from "./search/Understood";
 import { SearchHints } from "./search/SearchHints";
 import { SearchStatus } from "./search/SearchStatus";
 import { useSearch } from "./search/useSearch";
@@ -622,6 +624,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     else setEditing([...selected][0]);
   };
   /** Hộp đổi tên nhiều mục; chỉ đúng khi bảng còn ở phiên `session`. */
+  const [cleaning, setCleaning] = useState<number>();
   const [renameMany, setRenameMany] = useState<{ session: number; items: RenameItem[] }>();
   const canRenameMany = !searching && !onMap && !atHome && selected.size > 1 && rows.session !== undefined;
   const askRenameMany = () => {
@@ -817,7 +820,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   };
 
   /** Hộp thoại đang hỏi: mọi thứ phía sau đứng yên. */
-  const asking = (!!doomed && doomed.session === rows.session) || (!!renaming && onMap) || !!locked || palette || (!!renameMany && renameMany.session === rows.session);
+  const asking = (!!doomed && doomed.session === rows.session) || (!!renaming && onMap) || !!locked || palette || (cleaning !== undefined && cleaning === rows.session) || (!!renameMany && renameMany.session === rows.session);
   // Phím tắt chung. Chặn cả phím của WebView2: F5 tải lại trang, Ctrl F mở ô tìm của trình duyệt.
   const shortcut = (e: KeyboardEvent) => {
     const key = e.key.toLowerCase();
@@ -994,6 +997,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     ).map(([group, label]) => ({ label, checked: view.group === group, run: () => choose({ group }) })),
     "-",
     { label: "Dung lượng thư mục", checked: !!prefs.folderSizes, run: () => changePrefs({ ...prefs, folderSizes: !prefs.folderSizes }) },
+    { label: "Dọn thư mục này…", disabled: !ops.can.create, run: () => setCleaning(rows.session) },
   ];
   const commands = (): Command[] => {
     const files: Command[] = atHome
@@ -1221,11 +1225,18 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
                 <button type="button" className="secondary" onClick={() => searchDeep({ query, path: null })}>
                   Tìm trên cả máy
                 </button>
+                <button type="button" className="secondary" onClick={() => searchDeep({ query, path, kind: "images" })}>
+                  Tìm chữ trong ảnh
+                </button>
+                <button type="button" className="secondary" onClick={() => searchDeep({ query, path, kind: "meaning" })}>
+                  Tìm theo nghĩa
+                </button>
                 <button type="button" className="secondary" aria-pressed={searches.saved.includes(query.trim())} onClick={() => setSearches((all) => toggled(all, query.trim()))}>
                   {searches.saved.includes(query.trim()) ? "Bỏ lưu câu tìm" : "Lưu câu tìm"}
                 </button>
               </div>
             )}
+            {!blank && !deep && <Understood key={query} query={query} onApply={(next) => history.update({ query: next })} />}
             {deep ? (
               <DeepSearch ipc={ipc} deep={deep} onGo={go} onReveal={revealIn} onClose={() => setDeep(undefined)} onError={setProblem} />
             ) : (
@@ -1324,6 +1335,17 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
             { label: "Hủy", run: () => {} },
           ]}
           onClose={() => setDropped(undefined)}
+        />
+      )}
+      {cleaning !== undefined && cleaning === rows.session && (
+        <CleanupDialog
+          ipc={ipc}
+          session={cleaning}
+          onClose={() => setCleaning(undefined)}
+          onApply={(names) => {
+            setCleaning(undefined);
+            ops.cleanup(cleaning, names);
+          }}
         />
       )}
       {renameMany && renameMany.session === rows.session && (

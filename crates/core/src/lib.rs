@@ -1,7 +1,9 @@
 pub mod access;
 pub mod action;
 pub mod actions;
+pub mod cleanup;
 pub mod clipboard;
+pub mod digest;
 pub mod error;
 pub mod extension;
 pub mod fileop;

@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 use sfe_core::archive::{Job, add, compress_with, extract_other, extract_with, is_other_archive};
+use sfe_core::cleanup;
 use sfe_core::clipboard;
 use sfe_core::recycle::{self, Trashed};
 use sfe_core::error::{ErrorCode, SfeError};
@@ -737,6 +738,83 @@ fn created(journal: &Mutex<Journal>, paths: &[PathBuf], message: String) -> OpSu
     let undoable = !done.is_empty();
     lock(journal).record(Vec::new(), done);
     OpSummary { message, names, undoable }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CleanupItem {
+    name: String,
+    /// Thư mục con sẽ chuyển vào; `None` là đưa vào Thùng rác.
+    folder: Option<String>,
+    reason: String,
+    size: u64,
+}
+
+fn suggestions(dir: &Path) -> Result<Vec<CleanupItem>, SfeError> {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
+    let found = cleanup::suggest(dir, now).map_err(|e| SfeError::from_io(&e))?;
+    Ok(found
+        .into_iter()
+        .map(|s| CleanupItem {
+            name: s.path.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+            folder: match s.action {
+                cleanup::Action::MoveTo(folder) => Some(folder),
+                cleanup::Action::Delete => None,
+            },
+            reason: s.reason,
+            size: s.size,
+        })
+        .collect())
+}
+
+/// Làm đúng những đề xuất người dùng đã chọn. Đề xuất được tính lại, nên không thể bị xúi làm việc
+/// ngoài danh sách; xóa đi qua Thùng rác, và cả đợt hoàn tác bằng một lần Ctrl Z.
+fn clean(journal: &Mutex<Journal>, dir: &Path, names: &[String], run: impl FnOnce(&OpRequest) -> Result<Report, SfeError>) -> Result<OpSummary, SfeError> {
+    let (mut moves, mut deletes) = (Vec::new(), Vec::new());
+    for item in suggestions(dir)?.into_iter().filter(|i| names.contains(&i.name)) {
+        let from = dir.join(&item.name);
+        match item.folder {
+            Some(folder) => {
+                let to_dir = dir.join(folder);
+                std::fs::create_dir_all(exact(&to_dir)).map_err(|e| SfeError::from_io(&e))?;
+                moves.push(MoveItem { from, to_dir, name: None });
+            }
+            None => deletes.push(from),
+        }
+    }
+    let count = moves.len() + deletes.len();
+    if count == 0 {
+        return Ok(OpSummary::only("Không còn gì để dọn"));
+    }
+    let mut ops = Vec::new();
+    if !moves.is_empty() {
+        ops.push(FileOp::Move { items: moves });
+    }
+    if !deletes.is_empty() {
+        ops.push(FileOp::Delete { paths: deletes });
+    }
+    let mut left = 0;
+    let mut summary = execute(journal, ops.clone(), Verb::Move, None, |request| {
+        let report = run(request)?;
+        left = missing(&ops, &report.done);
+        Ok(report)
+    })?;
+    summary.message = sentence(&[(left, format!("{left} mục chưa dọn được"))], format!("Đã dọn {} mục", count - left as usize));
+    Ok(summary)
+}
+
+#[tauri::command]
+pub async fn cleanup_suggest(sessions: State<'_, Sessions>, session: u32) -> Result<Vec<CleanupItem>, SfeError> {
+    let dir = folder_of(&sessions, session)?;
+    blocking(move || suggestions(&dir)).await
+}
+
+#[tauri::command]
+pub async fn cleanup_apply(window: WebviewWindow, files: State<'_, Files>, sessions: State<'_, Sessions>, session: u32, names: Vec<String>) -> Result<OpSummary, SfeError> {
+    let dir = folder_of(&sessions, session)?;
+    let journal = files.journal.clone();
+    let run = runner(files.exe.clone(), &window);
+    blocking(move || clean(&journal, &dir, &names, run)).await
 }
 
 /// Nén các mục đang chọn thành một file ZIP cạnh chúng.

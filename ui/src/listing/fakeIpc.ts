@@ -1,4 +1,4 @@
-import type { AiView, Ipc, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
+import type { AiView, CleanupItem, Ipc, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
 
 const folder: SpaceRow = { id: 0, name: "x", ext: "", kind: "folder", size: 0, files: 0, modifiedMs: 0, unreadable: false };
 
@@ -108,6 +108,14 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     folderSize: async (_session: number, _id: number): Promise<number | null> => null,
     renameItems: async (_session: number, _ids: number[]) => [] as { id: number; name: string; folder: boolean; modifiedMs: number }[],
     fileRenameList: async (_session: number, _ids: number[], _names: string[]) => ({ message: "", names: [] as string[], undoable: true }),
+    cleanupSuggest: async (_session: number): Promise<CleanupItem[]> => [],
+    cleanupApply: async (_session: number, _names: string[]) => ({ message: "", names: [], undoable: false }),
+    findInImages: async (_query: string, _path: string) => ({ files: [], complete: true }),
+    meaningSearch: async (_query: string, _path: string) => ({ files: [], complete: true }),
+    summarize: async (_session: number, _id: number) => ({ lines: [] as string[], byModel: false }),
+    related: async (_session: number, _id: number) => [],
+    modelSettings: async () => ({ enabled: false, port: 1234, embed: "", chat: "" }),
+    setModelSettings: async (_settings: unknown) => {},
     openTerminal: async (_session: number) => {},
     closeWindow: async () => {},
     toggleFullscreen: async () => {},

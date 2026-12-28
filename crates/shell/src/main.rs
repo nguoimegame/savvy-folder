@@ -4,6 +4,7 @@ mod browse;
 mod find;
 mod icon;
 mod menu;
+mod ocr;
 mod ops;
 mod props;
 mod thumbs;
@@ -14,6 +15,8 @@ fn main() {
         ops::run();
     } else if mode.as_ref().is_some_and(|a| a == sfe_shell::THUMBS) {
         thumbs::run();
+    } else if mode.as_ref().is_some_and(|a| a == sfe_shell::OCR) {
+        ocr::run();
     } else if mode.as_ref().is_some_and(|a| a == sfe_shell::FIND) {
         find::run();
     } else if mode.as_ref().is_some_and(|a| a == sfe_shell::BROWSE) {
