@@ -214,20 +214,20 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   const goTyped = (text: string) => {
     setProblem("");
     const arrive = (path: string) => {
-      go(path);
+      latestGo.current(path);
       // Chỗ không có thì không đáng nhớ.
       void ipc.missingDirs([path]).then((missing) => missing.length || rememberTyped(text), ignore);
     };
     // Đường dẫn thường thì đi ngay, khỏi hỏi Windows.
     if (!text.includes("%") && !/^shell:/i.test(text)) return arrive(text);
     const tab = tabs.active;
-    ipc.resolveAddress(text).then((path) => activeTab.current === tab && latestArrive.current(path), failed);
-    latestArrive.current = arrive;
+    ipc.resolveAddress(text).then((path) => activeTab.current === tab && arrive(path), failed);
   };
-  // `arrive` của lần vẽ mới nhất, vì câu trả lời về sau đó.
+  // Câu trả lời về sau một lần vẽ khác, nên phải đọc tab và `go` mới nhất.
+  const latestGo = useRef(go);
+  latestGo.current = go;
   const activeTab = useRef(tabs.active);
   activeTab.current = tabs.active;
-  const latestArrive = useRef<(path: string) => void>(ignore);
 
   const jumpTo = (by: number) => {
     leave();

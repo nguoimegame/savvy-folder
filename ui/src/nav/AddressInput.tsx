@@ -71,7 +71,14 @@ export function AddressInput({ path, suggest, onGo, onClose }: AddressInputProps
         }}
       />
       {options.length > 0 && (
-        <ul id="suggest" className="suggest" role="listbox" aria-label="Gợi ý">
+        <ul
+          id="suggest"
+          className="suggest"
+          role="listbox"
+          aria-label="Gợi ý"
+          // Giữ con trỏ trong ô, để bấm vào mục hay thanh cuộn không đóng ô.
+          onMouseDown={(e) => e.preventDefault()}
+        >
           {options.map((option, i) => (
             <li
               key={option.value}
@@ -79,8 +86,7 @@ export function AddressInput({ path, suggest, onGo, onClose }: AddressInputProps
               role="option"
               aria-selected={i === at}
               title={option.value}
-              // Giữ con trỏ trong ô, để ô không đóng trước khi nhận cú bấm.
-              onMouseDown={(e) => e.preventDefault()}
+              ref={i === at ? (item) => item?.scrollIntoView?.({ block: "nearest" }) : undefined}
               onClick={() => go(i)}
             >
               {option.label}

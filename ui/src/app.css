@@ -106,7 +106,9 @@ button:disabled { cursor: default; opacity: 0.4; }
 .crumb:last-of-type { flex-shrink: 0; max-width: 75%; color: var(--ink); font-weight: 600; }
 .crumb button { min-width: 0; height: 26px; padding: 0 8px; border-radius: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crumb button:hover { background: var(--tint); }
-.crumb .chevron { flex: none; min-width: 16px; padding: 0 4px; color: var(--mute); }
+.crumb .chevron { flex: none; min-width: 14px; padding: 0 2px; color: var(--mute); }
+.crumb .name { padding: 0 5px; }
+.crumb:first-of-type .name { flex: none; }
 .address.editing { position: relative; overflow: visible; }
 .suggest { position: absolute; top: 100%; left: 0; right: 0; z-index: 3; margin: 6px 0 0; padding: 4px; list-style: none; max-height: 60vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px -6px var(--shadow); }
 .suggest li { padding: 5px 10px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
