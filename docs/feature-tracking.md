@@ -126,5 +126,46 @@ So lại trên `main` (`0425b46`) bằng cách đọc code. Chưa đối chiếu
 - [x] **VIEW-13** Ctrl + lăn chuột để đổi cỡ, kiểu xem ([#25](https://github.com/nguoimegame/smart-file-explorer/pull/25))
 - [x] **VIEW-14** Sắp theo mọi cột (hiện chỉ Tên, Ngày sửa, Ngày tạo, Loại, Dung lượng) ([#29](https://github.com/nguoimegame/smart-file-explorer/pull/29))
 
+## Đợt rà thứ ba (28/12/2026): so với file explorer khác
+
+So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Commander và File Explorer bản 2026. Phần của app chỉ đọc code trên `main` (`91d1057`), chưa chạy app. Phần của app khác lấy từ trang giới thiệu của họ. Thứ tự các đợt là *(đề xuất)*.
+
+### Đợt 1: nên làm trước
+- [ ] **NAV-21** ⭐ Hai khung cạnh nhau, có lệnh chép/chuyển sang khung kia (Files, OneCommander, XYplorer, Opus; màn 4 của [bản thiết kế gốc](superpowers/specs/2026-12-25-smart-file-explorer-design.md))
+- [ ] **PREV-6** ⭐ Xem nhanh bằng phím Space (OneCommander)
+- [ ] **VIEW-15** ⭐ Dung lượng thư mục ngay trong danh sách, kèm vạch so sánh (Files, XYplorer; có trong thiết kế gốc)
+- [ ] **NAV-22** ⭐ Bảng lệnh: gõ tên để chạy lệnh (Files, File Pilot; Ctrl K hiện là tìm trong thư mục con nên phải chọn phím)
+- [ ] **OPS-15** ⭐ Đổi tên hàng loạt nâng cao: tìm/thay, regex, số thứ tự, ngày, xem trước (XYplorer, OneCommander, Total Commander; hiện chỉ ra `tên (1)`, `tên (2)`)
+- [ ] **NAV-23** ⭐ Mở lại tab vừa đóng, Ctrl Shift T (Files)
+- [ ] **WIN-12** ⭐ Nút riêng cho Mở Terminal tại đây (có thể đã hiện trong menu Windows)
+
+### Đợt 2: tính năng thông minh trong thiết kế gốc
+- [ ] **FIND-5** Tìm bằng câu thường, hiện từng điều kiện app đã hiểu và bỏ được
+- [ ] **FIND-6** Tìm theo nghĩa, model chạy trên máy
+- [ ] **FIND-7** Tìm chữ trong ảnh bằng OCR của Windows
+- [ ] **OPS-16** Đề xuất dọn dẹp: duyệt từng dòng, chỉ đổi khi bấm Áp dụng
+- [ ] **PREV-7** Tóm tắt nội dung file và gợi ý file liên quan, chạy trên máy
+
+### Đợt 3: dọn dẹp và quản lý
+- [ ] **FIND-8** Tìm file trùng (XYplorer, Opus, Total Commander)
+- [ ] **OPS-17** So sánh và đồng bộ hai thư mục (Opus, Total Commander; làm sau NAV-21)
+- [ ] **VIEW-16** Nhãn màu và lọc theo nhãn (Files, XYplorer, Opus; hiện chỉ sửa được thẻ chữ)
+- [ ] **VIEW-17** Xem phẳng: gộp file của mọi thư mục con vào một danh sách (XYplorer, File Pilot)
+- [ ] **OPS-18** Giá tạm: gom file từ nhiều nơi rồi chép một lần (Paper Folders của XYplorer)
+- [ ] **OPS-19** Báo app nào đang giữ file khi không xóa, di chuyển được (File Explorer bản 2026)
+- [ ] **PREV-8** Mã băm MD5, SHA-256 (Files; XYplorer có kiểm tra mã băm)
+
+### Đợt 4: cho người dùng nâng cao
+- [ ] **SYS-7** Tự đổi phím tắt (Files, File Pilot, XYplorer, Opus)
+- [ ] **SYS-8** Lệnh và script tự đặt (OneCommander, XYplorer, Opus)
+- [ ] **OPS-20** Hàng đợi sao chép (XYplorer, Opus); tiến độ ở thanh trạng thái, có Tạm dừng (thiết kế gốc)
+- [ ] **VIEW-18** Trạng thái Git: file đã đổi, nhánh đang mở (Files)
+- [ ] **OPS-21** Đổi định dạng và cỡ ảnh hàng loạt (OneCommander, Opus)
+- [ ] **VIEW-19** Kiểu xem cột lồng nhau như Finder (OneCommander)
+
+### Chưa nên làm *(đề xuất)*
+- [ ] **SYS-9** SFTP và ổ đám mây riêng: tốn công, OneDrive đã có
+- [ ] **SYS-10** Hệ thống plugin lớn hơn: đã có extension xem file và MCP
+
 ## Không làm
 - Thay hộp thoại Open/Save, desktop, taskbar của Windows: đã loại trong [bản thiết kế gốc](superpowers/specs/2026-12-25-smart-file-explorer-design.md), mục 2.
