@@ -11,6 +11,10 @@ pub enum ErrorCode {
     Disabled,
     TooLarge,
     Unsupported,
+    /// File nén cần mật khẩu, hoặc mật khẩu sai.
+    Password,
+    /// Người dùng bấm Hủy.
+    Cancelled,
     Invalid,
     Io,
 }

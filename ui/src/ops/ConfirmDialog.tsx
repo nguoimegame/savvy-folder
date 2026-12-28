@@ -42,7 +42,15 @@ export function ConfirmDialog({ title, text, action, onConfirm, onClose }: { tit
 }
 
 /** Hỏi một cái tên. */
-export function PromptDialog({ title, value, onDone, onClose }: { title: string; value: string; onDone(value: string): void; onClose(): void }) {
+export function PromptDialog({ title, value, label = "Tên mới", action = "Đổi tên", secret, onDone, onClose }: {
+  title: string;
+  value: string;
+  label?: string;
+  action?: string;
+  secret?: boolean;
+  onDone(value: string): void;
+  onClose(): void;
+}) {
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.select(), []);
   return (
@@ -59,10 +67,10 @@ export function PromptDialog({ title, value, onDone, onClose }: { title: string;
         }}
       >
         <h2>{title}</h2>
-        <input ref={input} aria-label="Tên mới" defaultValue={value} spellCheck={false} autoFocus />
+        <input ref={input} aria-label={label} type={secret ? "password" : "text"} defaultValue={value} spellCheck={false} autoFocus />
         <div className="confirm-actions">
           <button type="submit" className="secondary">
-            Đổi tên
+            {action}
           </button>
           <button type="button" className="secondary" onClick={onClose}>
             Hủy

@@ -42,6 +42,16 @@ fn zip_staging() -> Result<PathBuf, SfeError> {
     Ok(dir)
 }
 
+/// Giải nén với mật khẩu vừa gõ, nếu có.
+fn unzip(archive: &Path, inner: &str, names: &[String], dest: &Path) -> Result<Vec<PathBuf>, SfeError> {
+    sfe_core::archive::extract_with(archive, inner, names, dest, crate::zips::password().as_deref(), &Default::default())
+}
+
+/// File này nằm trong thư mục tạm của ZIP.
+pub(crate) fn is_staged(path: &Path) -> bool {
+    path.starts_with(std::env::temp_dir().join("sfe-zip"))
+}
+
 /// Nơi bảng file lấy các dòng: một thư mục, hoặc kết quả tìm kiếm.
 #[derive(Clone)]
 pub enum Source {
@@ -218,7 +228,7 @@ impl Sessions {
         if names.is_empty() {
             return Err(SfeError::new(ErrorCode::NotFound, "Không tìm thấy mục này."));
         }
-        sfe_core::archive::extract(archive, inner, &names, &zip_staging()?)
+        unzip(archive, inner, &names, &zip_staging()?)
     }
 
     /// Đường dẫn để mở menu của Windows: phải nằm chung một thư mục.
@@ -619,7 +629,7 @@ pub async fn open_item(
     if let Some((archive, inner, name)) = inside {
         // Mở file trong ZIP: giải nén ra thư mục tạm rồi mở bản đó.
         return blocking(move || {
-            let made = sfe_core::archive::extract(&archive, &inner, &[name], &zip_staging()?)?;
+            let made = unzip(&archive, &inner, &[name], &zip_staging()?)?;
             made.first().map_or(Ok(()), |path| shell.open(path))
         })
         .await;

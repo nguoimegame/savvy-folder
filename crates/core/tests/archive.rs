@@ -2,7 +2,8 @@ use std::fs;
 use std::io::Write;
 use std::time::{Duration, UNIX_EPOCH};
 
-use sfe_core::archive::{compress, extract, list, split};
+use sfe_core::archive::{Job, add, compress, compress_with, extract, extract_other, extract_with, is_other_archive, list, split};
+use sfe_core::error::ErrorCode;
 use zip::write::SimpleFileOptions;
 
 #[test]
@@ -101,4 +102,87 @@ fn names_that_climb_out_are_ignored() {
     assert_eq!(made, [out.join("tot.txt")]);
     assert!(!d.path().join("thoat.txt").exists() && !d.path().join("thoat2.txt").exists());
     assert_eq!(list(&path, "").unwrap().len(), 1);
+}
+
+#[test]
+fn encrypted_zips_need_the_right_password() {
+    let d = tempfile::tempdir().unwrap();
+    let path = d.path().join("kin.zip");
+    let mut zip = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+    let options = SimpleFileOptions::default().with_aes_encryption(zip::AesMode::Aes256, "bi-mat");
+    zip.start_file("a.txt", options).unwrap();
+    zip.write_all(b"noi dung").unwrap();
+    zip.finish().unwrap();
+    let out = d.path().join("ra");
+    fs::create_dir(&out).unwrap();
+    for password in [None, Some("sai")] {
+        let err = extract_with(&path, "", &[], &out, password, &Job::default()).unwrap_err();
+        assert_eq!(err.code, ErrorCode::Password);
+        assert_eq!(fs::read_dir(&out).unwrap().count(), 0);
+    }
+    let made = extract_with(&path, "", &[], &out, Some("bi-mat"), &Job::default()).unwrap();
+    assert_eq!(fs::read_to_string(&made[0]).unwrap(), "noi dung");
+}
+
+#[test]
+fn a_job_counts_bytes_and_can_be_cancelled() {
+    let d = tempfile::tempdir().unwrap();
+    let file = d.path().join("a.bin");
+    fs::write(&file, vec![7u8; 300_000]).unwrap();
+    let zip = d.path().join("g.zip");
+    let job = Job::default();
+    compress_with(std::slice::from_ref(&file), &zip, &job).unwrap();
+    assert_eq!((job.done(), job.total()), (300_000, 300_000));
+
+    let cancelled = Job::default();
+    cancelled.cancel();
+    let other = d.path().join("h.zip");
+    assert_eq!(compress_with(&[file], &other, &cancelled).unwrap_err().code, ErrorCode::Cancelled);
+    assert!(!other.exists());
+    let out = d.path().join("ra");
+    fs::create_dir(&out).unwrap();
+    assert_eq!(extract_with(&zip, "", &[], &out, None, &cancelled).unwrap_err().code, ErrorCode::Cancelled);
+}
+
+#[test]
+fn tar_is_extracted_by_windows_and_keeps_the_download_mark() {
+    let d = tempfile::tempdir().unwrap();
+    fs::write(d.path().join("a.txt"), "a").unwrap();
+    let tar = d.path().join("g.tar");
+    let windows = std::env::var("SystemRoot").unwrap();
+    let made = std::process::Command::new(format!(r"{windows}\System32\tar.exe"))
+        .args(["-cf"]).arg(&tar).arg("-C").arg(d.path()).arg("a.txt").status().unwrap();
+    assert!(made.success() && is_other_archive(&tar));
+    fs::write(format!("{}:Zone.Identifier", tar.display()), "[ZoneTransfer]").unwrap();
+    let out = d.path().join("ra");
+    fs::create_dir(&out).unwrap();
+    extract_other(&tar, &out, &Job::default()).unwrap();
+    assert_eq!(fs::read_to_string(out.join("a.txt")).unwrap(), "a");
+    assert_eq!(fs::read_to_string(format!("{}:Zone.Identifier", out.join("a.txt").display())).unwrap(), "[ZoneTransfer]");
+}
+
+#[test]
+fn files_are_added_into_an_existing_zip() {
+    let d = tempfile::tempdir().unwrap();
+    let folder = d.path().join("thu");
+    fs::create_dir(&folder).unwrap();
+    fs::write(folder.join("a.txt"), "cu").unwrap();
+    let zip = d.path().join("g.zip");
+    compress(&[folder], &zip).unwrap();
+    fs::write(format!("{}:Zone.Identifier", zip.display()), "[ZoneTransfer]").unwrap();
+    let new = d.path().join("a.txt");
+    fs::write(&new, "moi").unwrap();
+
+    add(&zip, "thu", std::slice::from_ref(&new), &Job::default()).unwrap();
+    let names: Vec<String> = list(&zip, "thu").unwrap().into_iter().map(|i| i.name).collect();
+    assert_eq!(names, ["a (2).txt", "a.txt"]);
+    assert_eq!(fs::read_to_string(format!("{}:Zone.Identifier", zip.display())).unwrap(), "[ZoneTransfer]");
+    let out = d.path().join("ra");
+    fs::create_dir(&out).unwrap();
+    extract(&zip, "thu", &[], &out).unwrap();
+    assert_eq!(fs::read_to_string(out.join("a.txt")).unwrap(), "cu");
+    assert_eq!(fs::read_to_string(out.join("a (2).txt")).unwrap(), "moi");
+    // Không thêm file ZIP vào chính nó, và không để lại file nháp.
+    assert!(add(&zip, "", std::slice::from_ref(&zip), &Job::default()).is_err());
+    assert_eq!(fs::read_dir(d.path()).unwrap().count(), 4);
 }

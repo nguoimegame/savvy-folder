@@ -44,6 +44,12 @@ pub fn drive_mask() -> u32 {
     unsafe { GetLogicalDrives() }
 }
 
+/// Junction hay symlink: đi theo là ra ngoài cây đang làm.
+pub(crate) fn is_link(meta: &std::fs::Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    meta.file_type().is_symlink() || meta.is_dir() && meta.file_attributes() & ATTR_REPARSE_POINT != 0
+}
+
 /// Luồng chạy nền nhường CPU cho giao diện. Không hạ được thì thôi.
 pub(crate) fn lower_thread_priority() {
     unsafe {
