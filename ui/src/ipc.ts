@@ -1,4 +1,5 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import type { RenameItem } from "./ops/renamePlan";
 import { Channel, invoke } from "@tauri-apps/api/core";
 
 export type SortKey = "name" | "modified" | "created" | "size" | "type" | "dimensions" | "author";
@@ -304,6 +305,9 @@ export interface Ipc {
   fileRedo(session: number): Promise<OpSummary>;
   /** Đổi tên `ids` thành `name (1)`, `name (2)`…; `first` là mục đang gõ tên. */
   fileRenameMany(session: number, ids: number[], first: number, name: string): Promise<OpSummary>;
+  renameItems(session: number, ids: number[]): Promise<RenameItem[]>;
+  /** `names[i]` là tên mới của `ids[i]`. */
+  fileRenameList(session: number, ids: number[], names: string[]): Promise<OpSummary>;
   newTypes(): Promise<NewType[]>;
   fileNewFrom(session: number, ext: string): Promise<OpSummary>;
   newShortcut(session: number): Promise<void>;
@@ -447,6 +451,8 @@ export const tauriIpc: Ipc = {
   itemDetails: (session, id) => invoke("item_details", { session, id }),
   fileRedo: (session) => invoke("file_redo", { session }),
   fileRenameMany: (session, ids, first, name) => invoke("file_rename_many", { session, ids, first, name }),
+  renameItems: (session, ids) => invoke("rename_items", { session, ids }),
+  fileRenameList: (session, ids, names) => invoke("file_rename_list", { session, ids, names }),
   newTypes: () => invoke("new_types"),
   fileNewFrom: (session, ext) => invoke("file_new_from", { session, ext }),
   newShortcut: (session) => invoke("new_shortcut", { session }),

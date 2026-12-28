@@ -90,6 +90,8 @@ fn main() {
         fileops::file_destroy,
         fileops::file_drop,
         fileops::file_rename_many,
+        fileops::rename_items,
+        fileops::file_rename_list,
         fileops::new_types,
         fileops::file_new_from,
         fileops::new_shortcut,

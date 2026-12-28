@@ -21,6 +21,8 @@ import { ItemMenu } from "./menu/ItemMenu";
 import { type Command, type Entry, Menu, type Point } from "./menu/Menu";
 import { Palette } from "./menu/Palette";
 import { QuickLook } from "./details/QuickLook";
+import { RenameDialog } from "./ops/RenameDialog";
+import type { RenameItem } from "./ops/renamePlan";
 import { BlankMenu } from "./ops/BlankMenu";
 import { CommandBar } from "./ops/CommandBar";
 import { ConfirmDialog, PromptDialog } from "./ops/ConfirmDialog";
@@ -618,6 +620,14 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     if (onMap) setRenaming({ name: spaceRow!.name });
     else setEditing([...selected][0]);
   };
+  /** Hộp đổi tên nhiều mục; chỉ đúng khi bảng còn ở phiên `session`. */
+  const [renameMany, setRenameMany] = useState<{ session: number; items: RenameItem[] }>();
+  const canRenameMany = !searching && !onMap && !atHome && selected.size > 1 && rows.session !== undefined;
+  const askRenameMany = () => {
+    const session = rows.session!;
+    setProblem("");
+    ipc.renameItems(session, [...selected]).then((items) => current.current === session && setRenameMany({ session, items }), failed);
+  };
   const copyPaths = () => {
     const session = rows.session;
     if (session === undefined || !selected.size) return;
@@ -780,7 +790,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   };
 
   /** Hộp thoại đang hỏi: mọi thứ phía sau đứng yên. */
-  const asking = (!!doomed && doomed.session === rows.session) || (!!renaming && onMap) || !!locked || palette;
+  const asking = (!!doomed && doomed.session === rows.session) || (!!renaming && onMap) || !!locked || palette || (!!renameMany && renameMany.session === rows.session);
   // Phím tắt chung. Chặn cả phím của WebView2: F5 tải lại trang, Ctrl F mở ô tìm của trình duyệt.
   const shortcut = (e: KeyboardEvent) => {
     const key = e.key.toLowerCase();
@@ -796,7 +806,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       if (browser || !inside) e.preventDefault();
       if (inside) return;
       e.stopPropagation();
-      if (key === "escape") (setDoomed(undefined), setRenaming(undefined), setLocked(undefined), setPalette(false));
+      if (key === "escape") (setDoomed(undefined), setRenaming(undefined), setLocked(undefined), setPalette(false), setRenameMany(undefined));
       if (key === "tab") document.querySelector<HTMLElement>("[role=dialog] input, [role=dialog] button.secondary")?.focus();
       return;
     }
@@ -962,6 +972,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           { label: "Sao chép", keys: "Ctrl C", disabled: !ops.can.edit, run: () => ops.copy(false) },
           { label: "Dán", keys: "Ctrl V", disabled: !ops.can.paste, run: () => ops.paste() },
           { label: "Đổi tên", keys: "F2", disabled: !ops.can.rename, run: startRename },
+          { label: "Đổi tên nhiều mục", disabled: !canRenameMany, run: askRenameMany },
           { label: "Xóa", keys: "Delete", disabled: !ops.can.edit, run: () => ops.remove() },
           { label: "Hoàn tác", keys: "Ctrl Z", run: ops.undo },
           { label: "Làm lại", keys: "Ctrl Y", run: ops.redo },
@@ -1102,6 +1113,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           zip={[
             ...zipActions,
             ...shareActions,
+            ...(canRenameMany ? [{ label: "Đổi tên nhiều…", run: askRenameMany }] : []),
             ...(canTerminal && !searching ? [{ label: "Terminal", run: terminal }] : []),
             { label: prefs.details ? "Ẩn chi tiết" : "Hiện chi tiết", run: () => changePrefs({ ...prefs, details: !prefs.details }) },
           ]}
@@ -1251,6 +1263,16 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
             { label: "Hủy", run: () => {} },
           ]}
           onClose={() => setDropped(undefined)}
+        />
+      )}
+      {renameMany && renameMany.session === rows.session && (
+        <RenameDialog
+          items={renameMany.items}
+          onDone={(names) => {
+            setRenameMany(undefined);
+            ops.renameList(renameMany.session, renameMany.items.map((i) => i.id), names);
+          }}
+          onClose={() => setRenameMany(undefined)}
         />
       )}
       {palette && <Palette commands={commands()} onClose={() => setPalette(false)} />}

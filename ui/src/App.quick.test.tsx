@@ -87,3 +87,20 @@ it("bật Dung lượng thư mục trong Kiểu xem thì thư mục hiện tổn
   expect(ipc.folderSize).toHaveBeenCalledTimes(1);
   localStorage.clear();
 });
+
+it("Đổi tên nhiều… xem trước rồi gửi tên mới theo thứ tự trên bảng", async () => {
+  const ipc = start();
+  ipc.renameItems = vi.fn(async () => [
+    { id: 0, name: "a.txt", folder: false, modifiedMs: 0 },
+    { id: 1, name: "b.txt", folder: false, modifiedMs: 0 },
+  ]);
+  ipc.fileRenameList = vi.fn(async () => ({ message: "xong", names: [], undoable: true }));
+  await screen.findByText("a.txt");
+  key("a", { ctrlKey: true });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Đổi tên nhiều…" })).toBeTruthy());
+  fireEvent.click(screen.getByRole("button", { name: "Đổi tên nhiều…" }));
+  const box = await screen.findByRole("dialog", { name: "Đổi tên nhiều mục" });
+  fireEvent.change(within(box).getByLabelText("Mẫu tên"), { target: { value: "ảnh {n}" } });
+  fireEvent.submit(box);
+  await waitFor(() => expect(ipc.fileRenameList).toHaveBeenCalledWith(expect.any(Number), [0, 1], ["ảnh 1.txt", "ảnh 2.txt"]));
+});

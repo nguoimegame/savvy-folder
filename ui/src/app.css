@@ -500,3 +500,14 @@ footer { flex: none; min-height: 33px; padding: 6px 18px; border-radius: var(--c
 /* Dung lượng thư mục, kèm vạch so với thư mục lớn nhất đã tính. */
 .folder-size { position: relative; display: inline-block; }
 .folder-size::after { content: ""; position: absolute; right: 0; bottom: -2px; width: var(--part); height: 2px; border-radius: 2px; background: var(--acc); opacity: .6; }
+
+/* Đổi tên nhiều mục */
+.rename-many > [role="dialog"] { display: flex; flex-direction: column; gap: 10px; width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--corner); box-shadow: 0 16px 40px -8px var(--shadow); }
+.rename-many h2 { margin: 0; font-size: 16px; }
+.rename-many .fields { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.rename-many label { display: grid; gap: 3px; font-size: 12px; color: var(--mute); }
+.rename-many label.check { display: flex; align-items: center; gap: 6px; }
+.rename-many input:not([type="checkbox"]), .rename-many select { width: 100%; margin: 0; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.rename-many table { display: block; min-height: 80px; overflow: auto; border-collapse: collapse; }
+.rename-many td { padding: 2px 16px 2px 0; overflow-wrap: anywhere; }
+.rename-many p { margin: 0; }
