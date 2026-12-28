@@ -60,6 +60,36 @@ pub fn zip_cancel() {
     }
 }
 
+/// Vừa Cắt từ trong một file ZIP. Chỉ bỏ mục khỏi ZIP sau khi app đã dán xong chúng ra chỗ mới.
+pub(crate) struct ZipCut {
+    pub archive: PathBuf,
+    pub inner: String,
+    pub names: Vec<String>,
+    /// Bản giải nén tạm đang nằm trên clipboard.
+    pub staged: Vec<PathBuf>,
+    /// Giờ sửa và cỡ của ZIP lúc cắt: ZIP đã đổi thì không bỏ gì nữa.
+    seen: Option<(std::time::SystemTime, u64)>,
+}
+
+static CUT: Mutex<Option<ZipCut>> = Mutex::new(None);
+
+fn seen(path: &Path) -> Option<(std::time::SystemTime, u64)> {
+    let meta = std::fs::metadata(path).ok()?;
+    Some((meta.modified().ok()?, meta.len()))
+}
+
+pub(crate) fn remember_cut(archive: PathBuf, inner: String, names: Vec<String>, staged: Vec<PathBuf>) {
+    let seen = seen(&archive);
+    *lock(&CUT) = Some(ZipCut { archive, inner, names, staged, seen });
+}
+
+/// Lần cắt ứng với những gì đang nằm trên clipboard, nếu ZIP chưa đổi từ lúc đó. Lấy ra một lần.
+pub(crate) fn take_cut(held: &[PathBuf]) -> Option<ZipCut> {
+    let mut cut = lock(&CUT);
+    let matches = cut.as_ref().is_some_and(|c| c.staged == held && c.seen.is_some() && c.seen == seen(&c.archive));
+    matches.then(|| cut.take()).flatten()
+}
+
 /// Nơi giải nén tạm của mọi bản app đang chạy.
 fn staging() -> PathBuf {
     std::env::temp_dir().join("sfe-zip")

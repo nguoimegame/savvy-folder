@@ -2,7 +2,7 @@ use std::fs;
 use std::io::Write;
 use std::time::{Duration, UNIX_EPOCH};
 
-use sfe_core::archive::{Job, add, compress, compress_with, extract, extract_other, extract_with, is_other_archive, list, split};
+use sfe_core::archive::{Job, add, compress, compress_with, extract, extract_other, extract_with, is_other_archive, list, remove, split};
 use sfe_core::error::ErrorCode;
 use zip::write::SimpleFileOptions;
 
@@ -185,4 +185,24 @@ fn files_are_added_into_an_existing_zip() {
     // Không thêm file ZIP vào chính nó, và không để lại file nháp.
     assert!(add(&zip, "", std::slice::from_ref(&zip), &Job::default()).is_err());
     assert_eq!(fs::read_dir(d.path()).unwrap().count(), 4);
+}
+
+#[test]
+fn removes_entries_and_keeps_the_rest() {
+    let d = tempfile::tempdir().unwrap();
+    let folder = d.path().join("dir");
+    fs::create_dir(&folder).unwrap();
+    fs::write(folder.join("bỏ.txt"), "x").unwrap();
+    fs::write(folder.join("giữ.txt"), "giữ").unwrap();
+    fs::write(d.path().join("bỏ.txt"), "ở gốc").unwrap();
+    let zip = d.path().join("g.zip");
+    compress(&[folder, d.path().join("bỏ.txt")], &zip).unwrap();
+
+    remove(&zip, "dir", &["bỏ.txt".into()]).unwrap();
+    let names = |inner: &str| list(&zip, inner).unwrap().into_iter().map(|i| i.name).collect::<Vec<_>>();
+    assert_eq!(names(""), ["bỏ.txt", "dir"]);
+    assert_eq!(names("dir"), ["giữ.txt"]);
+    remove(&zip, "", &["dir".into()]).unwrap();
+    assert_eq!(names(""), ["bỏ.txt"]);
+    assert!(!d.path().join("g.zip.sfe-tmp").exists());
 }

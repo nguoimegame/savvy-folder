@@ -219,6 +219,23 @@ pub(super) fn redo_last(
     Ok(summary)
 }
 
+/// Chép file đã giải nén tạm ra `dest`, không ghi đè và không vào nhật ký: hoàn tác sẽ xóa bản duy
+/// nhất còn lại sau khi mục đã rời khỏi ZIP. Trả thêm: mọi mục đã tới nơi hay chưa.
+pub(super) fn paste_out(
+    paths: Vec<PathBuf>,
+    dest: &Path,
+    run: impl FnOnce(&OpRequest) -> Result<Report, SfeError>,
+) -> Result<(OpSummary, bool), SfeError> {
+    let count = paths.len();
+    let ops = vec![FileOp::Copy { paths, dest: dest.to_path_buf(), keep_both: true }];
+    let request = OpRequest { ops, owner: 0, recycle_only: false, silent: false };
+    let report = run(&request)?;
+    let mut summary = summarize(&report, Verb::Move, Some(dest));
+    summary.undoable = false;
+    let arrived = summary.names.len() == count && report.error.is_none() && !report.aborted;
+    Ok((summary, arrived))
+}
+
 /// Dán những gì đang có trên clipboard vào `dest`. Trả thêm: có cần xóa clipboard không.
 pub(super) fn paste(
     journal: &Mutex<Journal>,

@@ -12,6 +12,7 @@ pub mod zip;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use sfe_core::archive::remove as remove_from_zip;
 use sfe_core::clipboard;
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::fileop::{FileOp, Journal, Report};
@@ -25,6 +26,7 @@ use engine::{OpSummary, Verb, same_path};
 use crate::sessions::{Sessions, refuse_ambiguous};
 use crate::space::Spaces;
 use crate::support::blocking;
+use crate::zips;
 
 /// Nhật ký dùng chung và chỗ của tiến trình phụ.
 pub struct Files {
@@ -177,11 +179,14 @@ pub async fn file_redo(
 
 #[tauri::command(async)]
 pub fn file_clipboard(sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>, cut: bool) -> Result<(), SfeError> {
-    if cut && sessions.zip_of(session).is_some() {
-        return Err(SfeError::new(ErrorCode::Unsupported, "Trong file ZIP chỉ sao chép được, chưa cắt được."));
-    }
+    let zipped = sessions.zip_of(session).filter(|_| cut);
     let paths: Vec<PathBuf> = sessions.real_paths(session, &ids)?.iter().map(|p| plain(p)).collect();
-    clipboard::write(&paths, cut)
+    clipboard::write(&paths, cut)?;
+    if let Some((archive, inner)) = zipped {
+        let names = paths.iter().filter_map(|p| Some(p.file_name()?.to_string_lossy().into_owned())).collect();
+        zips::remember_cut(archive, inner, names, paths);
+    }
+    Ok(())
 }
 
 #[tauri::command(async)]
@@ -211,6 +216,18 @@ async fn paste_into(files: &Files, window: &WebviewWindow, dest: PathBuf) -> Res
     blocking(move || {
         let held = clipboard::read();
         let seen = clipboard::sequence();
+        if let Some((paths, true)) = &held
+            && let Some(cut) = zips::take_cut(paths)
+        {
+            let (mut summary, arrived) = engine::paste_out(cut.staged.clone(), &dest, |request| operator.run(request))?;
+            if !arrived {
+                summary.message = format!("{} · Các mục vẫn còn trong file ZIP", summary.message);
+                return Ok(summary);
+            }
+            remove_from_zip(&cut.archive, &cut.inner, &cut.names)?;
+            let _ = clipboard::clear_if(seen);
+            return Ok(summary);
+        }
         let (summary, clear) = operator.paste(held, &dest)?;
         if clear {
             // Đã dời xong thì không dán lần hai được; lỗi ở đây không đáng báo.

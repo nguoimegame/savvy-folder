@@ -364,6 +364,39 @@ pub fn add(archive: &Path, inner: &str, paths: &[PathBuf], job: &Job) -> Result<
     done
 }
 
+/// Bỏ các mục `names` của thư mục `inner`, kể cả mọi thứ bên trong. Làm trên bản nháp rồi mới thay.
+pub fn remove(archive: &Path, inner: &str, names: &[String]) -> Result<(), SfeError> {
+    let under: Vec<&str> = inner.split('/').filter(|p| !p.is_empty()).collect();
+    let gone = |name: &str| {
+        parts(name).is_some_and(|parts| {
+            parts.len() > under.len() && parts[..under.len()] == under[..] && names.iter().any(|n| n == parts[under.len()])
+        })
+    };
+    let mut draft = archive.as_os_str().to_owned();
+    draft.push(".sfe-tmp");
+    let draft = exact(Path::new(&draft));
+    let done = (|| {
+        let mut from = open(archive)?;
+        let mut to = ZipWriter::new(File::create_new(&draft).map_err(io)?);
+        to.set_raw_comment(from.comment().into()).map_err(unzippable)?;
+        for i in 0..from.len() {
+            // Chép nguyên khối đã nén: không giải nén, mục có mật khẩu vẫn giữ mật khẩu.
+            let entry = from.by_index_raw(i).map_err(broken)?;
+            if entry.name().is_ok_and(|name| gone(&name)) {
+                continue;
+            }
+            to.raw_copy_file(entry).map_err(unzippable)?;
+        }
+        to.finish().map_err(unzippable)?;
+        drop(from);
+        std::fs::rename(&draft, exact(archive)).map_err(io)
+    })();
+    if done.is_err() {
+        let _ = std::fs::remove_file(&draft);
+    }
+    done
+}
+
 /// Các kiểu file nén mà app không đọc được nhưng `tar.exe` của Windows thì được.
 pub fn is_other_archive(path: &Path) -> bool {
     const KINDS: [&str; 8] = ["rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "zst"];

@@ -105,7 +105,7 @@ Nén, giải nén, chia sẻ, Open with, Send to có thể đã hiện trong "�
 So lại trên `main` (`0425b46`) bằng cách đọc code. Chưa đối chiếu bằng tay với File Explorer đang chạy.
 
 ### File ZIP và file nén
-- [ ] **WIN-7** ⭐ Sao chép, cắt, dán, kéo file từ trong ZIP ra (hiện chỉ có nút Giải nén) (một phần: [#24](https://github.com/nguoimegame/smart-file-explorer/pull/24); chưa hỗ trợ cắt từ trong ZIP)
+- [ ] **WIN-7** ⭐ Sao chép, cắt, dán, kéo file từ trong ZIP ra (hiện chỉ có nút Giải nén) (một phần: [#24](https://github.com/nguoimegame/smart-file-explorer/pull/24); chưa hỗ trợ cắt từ trong ZIP) (đang làm: feat/cat-tu-zip)
 - [x] **WIN-8** Mở ZIP có mật khẩu ([#27](https://github.com/nguoimegame/smart-file-explorer/pull/27))
 - [x] **WIN-9** Giải nén RAR, 7z, TAR; ZIP nén kiểu khác Deflate ([#27](https://github.com/nguoimegame/smart-file-explorer/pull/27); chưa mở được RAR, 7z có mật khẩu)
 - [x] **WIN-10** Thanh tiến trình và nút Hủy khi nén, giải nén ([#27](https://github.com/nguoimegame/smart-file-explorer/pull/27))
@@ -173,7 +173,11 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 
 ## Yêu cầu thêm
 - [x] **WIN-13** Giải phóng dung lượng ổ đĩa như Disk Cleanup của Windows (https://github.com/nguoimegame/savvy-folder/pull/48)
-- [ ] **SYS-12** Trang giới thiệu trên GitHub Pages (https://github.com/nguoimegame/savvy-folder/pull/50)
+- [x] **SYS-12** Trang giới thiệu trên GitHub Pages (https://github.com/nguoimegame/savvy-folder/pull/50)
+- [ ] **OPS-22** Chép file lên FTP từ trong app
+- [ ] **WIN-14** Giải nén RAR, 7z có mật khẩu
+- [ ] **VIEW-21** Nhãn màu theo file khi đổi tên ngoài app
+- [ ] **SYS-13** Giao diện tiếng Anh
 
 ## Không làm
 - Thay hộp thoại Open/Save, desktop, taskbar của Windows: đã loại trong [bản thiết kế gốc](superpowers/specs/2026-12-25-smart-file-explorer-design.md), mục 2.
