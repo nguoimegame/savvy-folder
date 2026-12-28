@@ -344,7 +344,10 @@ pub async fn space_delete(
 
 #[tauri::command(async)]
 pub fn file_clipboard(sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>, cut: bool) -> Result<(), SfeError> {
-    let paths: Vec<PathBuf> = sessions.shell_paths(session, &ids)?.iter().map(|p| plain(p)).collect();
+    if cut && sessions.in_zip(session) {
+        return Err(SfeError::new(ErrorCode::Unsupported, "Trong file ZIP chỉ sao chép được, chưa cắt được."));
+    }
+    let paths: Vec<PathBuf> = sessions.real_paths(session, &ids)?.iter().map(|p| plain(p)).collect();
     clipboard::write(&paths, cut)
 }
 
