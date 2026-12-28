@@ -1,3 +1,4 @@
+import { ModelPage } from "./ModelPage";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "../Icon";
 import type { AiView, Ipc, SfeError, Theme, ThemeList } from "../ipc";
@@ -98,6 +99,7 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, expl
       },
     );
   }
+  pages.push({ id: "model", title: "Model trên máy", icon: "app", body: <ModelPage ipc={ipc} /> });
   pages.push(
     {
       id: "system",

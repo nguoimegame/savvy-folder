@@ -73,6 +73,23 @@ export interface WindowsFound {
   files: FoundFile[];
   complete: boolean;
 }
+export interface ModelSettings {
+  enabled: boolean;
+  port: number;
+  embed: string;
+  chat: string;
+}
+export interface CleanupItem {
+  name: string;
+  /** Thư mục con sẽ chuyển vào; null là đưa vào Thùng rác. */
+  folder: string | null;
+  reason: string;
+  size: number;
+}
+export interface Summary {
+  lines: string[];
+  byModel: boolean;
+}
 export interface Props {
   title: string;
   tags: string;
@@ -330,6 +347,14 @@ export interface Ipc {
   officeText(session: number, id: number): Promise<string>;
   /** Tìm bằng bộ tìm kiếm của Windows; `path` là `null` thì tìm cả máy. */
   findWindows(query: string, path: string | null): Promise<WindowsFound>;
+  findInImages(query: string, path: string): Promise<WindowsFound>;
+  cleanupSuggest(session: number): Promise<CleanupItem[]>;
+  cleanupApply(session: number, names: string[]): Promise<OpSummary>;
+  meaningSearch(query: string, path: string): Promise<WindowsFound>;
+  summarize(session: number, id: number): Promise<Summary>;
+  related(session: number, id: number): Promise<FoundFile[]>;
+  modelSettings(): Promise<ModelSettings>;
+  setModelSettings(settings: ModelSettings): Promise<void>;
   binRestore(ids: string[]): Promise<OpSummary>;
   binEmpty(): Promise<void>;
   zipCompress(session: number, ids: number[]): Promise<OpSummary>;
@@ -471,6 +496,14 @@ export const tauriIpc: Ipc = {
   setItemProps: (session, id, props) => invoke("set_item_props", { session, id, props }),
   officeText: (session, id) => invoke("office_text", { session, id }),
   findWindows: (query, path) => invoke("find_windows", { query, path }),
+  cleanupSuggest: (session) => invoke("cleanup_suggest", { session }),
+  cleanupApply: (session, names) => invoke("cleanup_apply", { session, names }),
+  findInImages: (query, path) => invoke("find_in_images", { query, path }),
+  meaningSearch: (query, path) => invoke("meaning_search", { query, path }),
+  summarize: (session, id) => invoke("summarize_item", { session, id }),
+  related: (session, id) => invoke("related_items", { session, id }),
+  modelSettings: () => invoke("model_settings"),
+  setModelSettings: (settings) => invoke("set_model_settings", { settings }),
   binRestore: (ids) => invoke("bin_restore", { ids }),
   binEmpty: () => invoke("bin_empty"),
   zipCompress: (session, ids) => invoke("zip_compress", { session, ids }),

@@ -11,6 +11,7 @@ mod fileops;
 mod home;
 mod nav;
 mod search;
+mod smart;
 mod space;
 
 use std::sync::Arc;
@@ -57,6 +58,12 @@ fn main() {
         commands::row_path,
         commands::show_context_menu,
         commands::find_windows,
+        smart::find_in_images,
+        smart::meaning_search,
+        smart::summarize_item,
+        smart::related_items,
+        smart::model_settings,
+        smart::set_model_settings,
         commands::share_items,
         commands::open_with,
         commands::send_targets,
@@ -101,6 +108,8 @@ fn main() {
         fileops::bin_list,
         fileops::bin_restore,
         fileops::bin_empty,
+        fileops::cleanup_suggest,
+        fileops::cleanup_apply,
         fileops::zip_compress,
         fileops::zip_extract,
         commands::find_prefix,

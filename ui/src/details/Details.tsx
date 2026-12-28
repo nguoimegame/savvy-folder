@@ -6,6 +6,7 @@ import { formatDate, formatSize } from "../listing/format";
 import { iconOf, typeName } from "../listing/kinds";
 import { ViewerHost } from "../viewer/ViewerHost";
 import { EditProps } from "./EditProps";
+import { Insight } from "./Insight";
 import { builtIn, Media } from "./Media";
 
 // Bấm vào chữ trong khung phải đưa con trỏ vào đó, để Ctrl A và phím mũi tên không chạy sang danh sách.
@@ -107,6 +108,7 @@ export function Details({ width, onResize, ipc, theme, one, count, space, map, f
       {/* Khóa đổi thì khối này gắn lại và hiện dần. */}
       <About key={`${session}:${row.id}`} row={row} />
       {row.kind === "file" && <EditProps key={`p:${session}:${row.id}`} ipc={ipc} session={session} id={row.id} />}
+      {row.kind === "file" && !row.cloudOnly && <Insight key={`i:${session}:${row.id}`} ipc={ipc} session={session} id={row.id} ext={row.ext} />}
       {row.kind === "file" &&
         (builtIn(row.ext) ? (
           <Media key={`m:${session}:${row.id}`} ipc={ipc} session={session} row={row} />
