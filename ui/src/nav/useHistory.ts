@@ -1,7 +1,7 @@
 const KEPT = 100;
 
 /** Tìm kiếm đang mở ở một chỗ. */
-export interface SearchPlace {
+interface SearchPlace {
   query: string;
   /** Vị trí cuộn và mục đang chọn lúc rời đi. */
   top?: number;

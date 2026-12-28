@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type { DropEffect, DropTarget, Ipc, OpSummary, SfeError } from "../ipc";
+import { useLatest } from "../lib/hooks";
 
-export interface FileOpsContext {
+interface FileOpsContext {
   ipc: Ipc;
   /** Phiên của bảng đang hiện. */
   session?: number;
@@ -52,8 +53,7 @@ export function useFileOps(context: FileOpsContext): FileOps {
   const [status, setStatus] = useState<OpSummary>();
   const [running, setRunning] = useState(0);
   // Lệnh chạy lâu; lúc xong phải dùng trạng thái mới nhất của màn hình.
-  const latest = useRef(context);
-  latest.current = context;
+  const latest = useLatest(context);
   const { ipc, session, ids, searching, onMap, space } = context;
   const can = {
     edit: onMap ? !!space : session !== undefined && ids.length > 0,

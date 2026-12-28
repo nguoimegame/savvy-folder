@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import type { DropTarget, Ipc } from "../ipc";
+import { useLatest } from "../lib/hooks";
 
 const MARK = "drop-over";
 
@@ -26,8 +27,7 @@ export function useDrop(
   /** Kéo bằng chuột phải: hỏi người dùng muốn làm gì. */
   onAsk: (paths: string[], target: DropTarget, at: { x: number; y: number }) => void,
 ) {
-  const latest = useRef({ session, onDrop, onPin, onAsk });
-  latest.current = { session, onDrop, onPin, onAsk };
+  const latest = useLatest({ session, onDrop, onPin, onAsk });
   useEffect(() => {
     let marked: Element | undefined;
     const mark = (next?: Element) => {

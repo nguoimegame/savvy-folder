@@ -78,4 +78,14 @@ describe("không đụng nhầm thứ phía sau", () => {
     await act(async () => answer(["f1"]));
     expect(screen.getAllByRole("tab")).toHaveLength(1);
   });
+
+  it("Esc đóng mọi hộp thoại, kể cả khi con trỏ đã lọt ra ngoài", async () => {
+    await open();
+    key("p", { ctrlKey: true, shiftKey: true });
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "file trung" } });
+    key("Enter", {}, screen.getByRole("combobox"));
+    await screen.findByRole("dialog", { name: "File trùng" });
+    key("Escape");
+    expect(screen.queryByRole("dialog", { name: "File trùng" })).toBeNull();
+  });
 });

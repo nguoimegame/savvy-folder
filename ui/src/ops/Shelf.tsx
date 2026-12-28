@@ -1,22 +1,11 @@
+import { readStored, texts, writeStored } from "../lib/store";
+import { nameOf } from "../nav/path";
+
 const KEY = "sfe.shelf";
 
 /** Giá tạm nhớ qua lần mở sau. */
-export function loadShelf(): string[] {
-  try {
-    const read: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    return Array.isArray(read) ? read.filter((p): p is string => typeof p === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveShelf(paths: string[]) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(paths));
-  } catch {
-    // đầy hoặc bị chặn: giá chỉ sống tới khi đóng app
-  }
-}
+export const loadShelf = (): string[] => texts(readStored(KEY));
+export const saveShelf = (paths: string[]) => writeStored(KEY, paths);
 
 /** Thanh giá tạm ở cuối cửa sổ: các mục gom từ nhiều nơi. */
 export function Shelf({ paths, canDrop, onDrop, onRemove, onClear }: {
@@ -32,7 +21,7 @@ export function Shelf({ paths, canDrop, onDrop, onRemove, onClear }: {
       <ul>
         {paths.map((path) => (
           <li key={path} title={path}>
-            {path.slice(path.lastIndexOf("\\") + 1) || path}
+            {nameOf(path) || path}
             <button type="button" aria-label={`Bỏ ${path} khỏi giá`} onClick={() => onRemove(path)}>
               ✕
             </button>

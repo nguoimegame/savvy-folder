@@ -1,3 +1,5 @@
+import { readStored, texts, writeStored } from "../lib/store";
+
 /** Câu tìm gần đây và câu tìm đã lưu, nhớ trong máy. */
 export interface Searches {
   recent: string[];
@@ -8,21 +10,12 @@ const KEY = "sfe.searches";
 const RECENT = 8;
 
 export function loadSearches(): Searches {
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Searches>;
-    const texts = (list: unknown) => (Array.isArray(list) ? list.filter((q): q is string => typeof q === "string") : []);
-    return { recent: texts(raw.recent), saved: texts(raw.saved) };
-  } catch {
-    return { recent: [], saved: [] };
-  }
+  const raw = (readStored(KEY) ?? {}) as Partial<Searches>;
+  return { recent: texts(raw.recent), saved: texts(raw.saved) };
 }
 
 function keep(next: Searches): Searches {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(next));
-  } catch {
-    // Hết chỗ lưu thì chỉ mất lịch sử.
-  }
+  writeStored(KEY, next);
   return next;
 }
 

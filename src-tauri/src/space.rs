@@ -13,10 +13,12 @@ use serde::Serialize;
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::space::{Space, SpaceEvent, SpaceRow, TileMap, TileRequest};
 use sfe_shell::{LoadedMenu, MenuOutcome, ShellHost};
+use sfe_core::sync::lock;
 use tauri::ipc::{Channel, CommandArg, CommandItem, Invoke, InvokeError};
 use tauri::{Manager, State, Wry};
 
-use crate::commands::{Sessions, blocking, lock, refuse_ambiguous};
+use crate::sessions::{Sessions, not_found, refuse_ambiguous};
+use crate::support::{blocking, on_shell};
 
 /// Cây đã quét xong được giữ chừng này sau khi về Danh sách.
 pub const KEEP: Duration = Duration::from_secs(5 * 60);
@@ -205,10 +207,6 @@ impl Spaces {
     }
 }
 
-fn not_found() -> SfeError {
-    SfeError::new(ErrorCode::NotFound, "Không tìm thấy mục này.")
-}
-
 /// `space_open(path, force, onEvent)`. Không đi qua `generate_handler!`: lệnh bất đồng bộ của
 /// Tauri đọc tham số và chạy ở luồng khác, không còn theo thứ tự người dùng bấm. Hàm này được gọi
 /// ở luồng chính, nên số thứ tự được cấp đúng thứ tự.
@@ -270,8 +268,8 @@ pub async fn space_menu(
     session: u32,
     id: u32,
 ) -> Result<MenuOutcome, SfeError> {
-    let (spaces, shell) = (spaces.inner().clone(), shell.inner().clone());
-    blocking(move || {
+    let spaces = spaces.inner().clone();
+    on_shell(shell, move |shell| {
         let (space, path) = spaces.target(session, id)?;
         let outcome = shell.show(&[path], None)?;
         if outcome == MenuOutcome::Invoked {
@@ -290,8 +288,8 @@ pub async fn space_menu_load(
     session: u32,
     id: u32,
 ) -> Result<LoadedMenu, SfeError> {
-    let (spaces, shell) = (spaces.inner().clone(), shell.inner().clone());
-    blocking(move || shell.load(&[spaces.target(session, id)?.1])).await
+    let spaces = spaces.inner().clone();
+    on_shell(shell, move |shell| shell.load(&[spaces.target(session, id)?.1])).await
 }
 
 /// Chạy một lệnh của menu đã nạp rồi đọc lại ô này.
@@ -304,8 +302,8 @@ pub async fn space_menu_run(
     token: u32,
     item: u32,
 ) -> Result<MenuOutcome, SfeError> {
-    let (spaces, shell) = (spaces.inner().clone(), shell.inner().clone());
-    blocking(move || {
+    let spaces = spaces.inner().clone();
+    on_shell(shell, move |shell| {
         let (space, _) = spaces.target(session, id)?;
         let outcome = shell.invoke(token, item)?;
         if outcome == MenuOutcome::Invoked {
@@ -323,8 +321,8 @@ pub async fn space_properties(
     session: u32,
     id: u32,
 ) -> Result<(), SfeError> {
-    let (spaces, shell) = (spaces.inner().clone(), shell.inner().clone());
-    blocking(move || shell.properties(&[spaces.target(session, id)?.1])).await
+    let spaces = spaces.inner().clone();
+    on_shell(shell, move |shell| shell.properties(&[spaces.target(session, id)?.1])).await
 }
 
 /// Mở bằng app mặc định. Như `space_menu`, không bao giờ gọi cho ô `rest` hay `free`: `id` của
@@ -336,8 +334,8 @@ pub async fn space_open_item(
     session: u32,
     id: u32,
 ) -> Result<(), SfeError> {
-    let (spaces, shell) = (spaces.inner().clone(), shell.inner().clone());
-    blocking(move || shell.open(&spaces.target(session, id)?.1)).await
+    let spaces = spaces.inner().clone();
+    on_shell(shell, move |shell| shell.open(&spaces.target(session, id)?.1)).await
 }
 
 #[tauri::command(async)]

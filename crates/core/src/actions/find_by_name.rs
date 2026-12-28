@@ -8,12 +8,12 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{Item, input, schema};
+use crate::attributes::ATTR_HIDDEN;
 use crate::access::Caller;
 use crate::action::{Action, ActionSpec, Risk};
 use crate::error::{ErrorCode, SfeError};
 use crate::path::exact;
 use crate::text::fold;
-use crate::win::ATTR_HIDDEN;
 
 const TIME_LIMIT: Duration = Duration::from_secs(10);
 

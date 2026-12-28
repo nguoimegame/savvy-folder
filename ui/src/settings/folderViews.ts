@@ -1,5 +1,6 @@
 /** Kiểu xem, cách sắp và cách nhóm của từng thư mục, nhớ qua lần mở sau. */
 import type { SortKey } from "../ipc";
+import { readStored, writeStored } from "../lib/store";
 import { isLayout, type Layout } from "../listing/layouts";
 
 const KEY = "sfe.views";
@@ -17,12 +18,8 @@ export interface FolderView {
 export const DEFAULT_VIEW: FolderView = { layout: "details", key: "name", desc: false };
 
 function all(): Record<string, Partial<FolderView>> {
-  try {
-    const read = JSON.parse(localStorage.getItem(KEY) ?? "{}");
-    return read && typeof read === "object" ? read : {};
-  } catch {
-    return {};
-  }
+  const read = readStored(KEY);
+  return read && typeof read === "object" ? (read as Record<string, Partial<FolderView>>) : {};
 }
 
 export function folderView(path: string): FolderView | undefined {
@@ -43,9 +40,5 @@ export function rememberView(path: string, view: FolderView) {
   saved[key] = view;
   const names = Object.keys(saved);
   for (const old of names.slice(0, Math.max(0, names.length - KEPT))) delete saved[old];
-  try {
-    localStorage.setItem(KEY, JSON.stringify(saved));
-  } catch {
-    // đầy hoặc bị chặn: lần sau về mặc định
-  }
+  writeStored(KEY, saved);
 }

@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon, type IconName } from "../Icon";
+import { useWindowEvent } from "../lib/hooks";
 import type { MenuCommand } from "./commands";
 
 export interface Point {
@@ -173,23 +174,11 @@ function Panel({ label, entries, anchor, enter, close, leave }: PanelProps) {
 export function Menu({ at, label, entries, onClose }: { at: Point; label: string; entries: Entry[] | string; onClose(): void }) {
   const root = useRef<HTMLDivElement>(null);
   const before = useRef(document.activeElement as HTMLElement | null);
-  const latest = useRef(onClose);
-  latest.current = onClose;
-
-  useEffect(() => {
-    const close = () => latest.current();
-    const outside = (e: Event) => !root.current?.contains(e.target as Node) && close();
-    window.addEventListener("mousedown", outside, true);
-    window.addEventListener("wheel", outside, { capture: true, passive: true });
-    window.addEventListener("resize", close);
-    window.addEventListener("blur", close);
-    return () => {
-      window.removeEventListener("mousedown", outside, true);
-      window.removeEventListener("wheel", outside, true);
-      window.removeEventListener("resize", close);
-      window.removeEventListener("blur", close);
-    };
-  }, []);
+  const outside = (e: Event) => !root.current?.contains(e.target as Node) && onClose();
+  useWindowEvent("mousedown", outside, { capture: true });
+  useWindowEvent("wheel", outside, { capture: true, passive: true });
+  useWindowEvent("resize", onClose);
+  useWindowEvent("blur", onClose);
   const close = () => {
     before.current?.focus({ preventScroll: true });
     onClose();

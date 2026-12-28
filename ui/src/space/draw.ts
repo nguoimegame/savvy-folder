@@ -2,7 +2,7 @@ import type { Tile } from "../ipc";
 import { formatSize } from "../listing/format";
 import { keyOf, tokenOf, visible } from "./tiles";
 
-export interface Scene {
+interface Scene {
   tiles: Tile[];
   /** Khóa của ô đang chọn. */
   picked?: string;

@@ -7,7 +7,7 @@ use sfe_core::error::SfeError;
 use sfe_shell::paths::{link_target, shell_folder};
 use tauri::State;
 
-use crate::commands::Sessions;
+use crate::sessions::Sessions;
 
 /// Số gợi ý khi đang gõ, và số mục của menu ở dấu `›`.
 const SUGGESTED: usize = 10;
@@ -82,7 +82,7 @@ pub fn subfolders(sessions: State<'_, Sessions>, path: String, show_hidden: bool
 /// Thư mục mà lối tắt ở dòng này trỏ tới; `None` thì mở nó như một file.
 #[tauri::command(async)]
 pub fn link_folder(sessions: State<'_, Sessions>, session: u32, id: u32) -> Result<Option<String>, SfeError> {
-    let path: PathBuf = sessions.shell_paths(session, &[id])?.remove(0);
+    let path: PathBuf = sessions.shell_path(session, id)?;
     let is_link = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk"));
     let target = is_link.then(|| link_target(&path)).flatten().filter(|t| t.is_dir());
     Ok(target.map(|t| sessions.remember(t)))

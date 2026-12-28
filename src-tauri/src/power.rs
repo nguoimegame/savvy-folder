@@ -1,6 +1,5 @@
 //! Lệnh tự đặt, hàng đợi sao chép, trạng thái Git và đổi ảnh.
 
-use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -9,10 +8,14 @@ use sfe_core::copyqueue::{self, Control};
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::gitstatus::{self, GitStatus};
 use sfe_core::path::plain;
-use sfe_core::settings::{UserCommand, data_dir, load_settings, update_settings};
+use sfe_core::settings::{UserCommand, data_dir, load_settings};
+use sfe_core::sync::lock;
+use sfe_shell::{ImageJob, wide};
 use tauri::State;
 
-use crate::commands::{Sessions, blocking, lock};
+use crate::fileops::{Files, record_copies};
+use crate::sessions::Sessions;
+use crate::support::{blocking, change_settings, host_exe};
 
 fn invalid(what: &str) -> SfeError {
     SfeError::new(ErrorCode::Invalid, what)
@@ -25,26 +28,13 @@ pub fn user_commands() -> Vec<UserCommand> {
 
 #[tauri::command(async)]
 pub fn set_user_commands(commands: Vec<UserCommand>) -> Result<(), SfeError> {
-    update_settings(&data_dir(), |settings| {
-        settings.commands = commands;
-        Ok(())
-    })
-    .map(drop)
-}
-
-/// Thư mục đang mở của phiên, dạng chương trình ngoài hiểu được.
-fn folder_of(sessions: &Sessions, session: u32) -> Result<PathBuf, SfeError> {
-    let listing = sessions.folder(session)?;
-    if listing.archive().is_some() {
-        return Err(crate::commands::inside_zip());
-    }
-    Ok(plain(listing.dir()))
+    change_settings(|settings| settings.commands = commands)
 }
 
 /// Chạy lệnh đã lưu theo tên. Giao diện không gửi được dòng lệnh tùy ý ở bước này.
 #[tauri::command]
 pub async fn run_user_command(sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>, name: String) -> Result<(), SfeError> {
-    let dir = folder_of(&sessions, session)?;
+    let dir = sessions.shell_dir(session)?;
     let paths = if ids.is_empty() { Vec::new() } else { sessions.shell_paths(session, &ids)? };
     let paths: Vec<String> = paths.iter().map(|p| plain(p).to_string_lossy().into_owned()).collect();
     blocking(move || {
@@ -116,11 +106,11 @@ fn said(outcome: &copyqueue::Outcome) -> String {
 #[tauri::command]
 pub async fn queue_paste(
     queue: State<'_, Queue>,
-    files: State<'_, crate::fileops::Files>,
+    files: State<'_, Files>,
     sessions: State<'_, Sessions>,
     session: u32,
 ) -> Result<String, SfeError> {
-    let dest = folder_of(&sessions, session)?;
+    let dest = sessions.dir(session)?;
     let (turn, current, waiting) = (queue.turn.clone(), queue.current.clone(), queue.waiting.clone());
     let journal = files.journal();
     blocking(move || {
@@ -137,7 +127,7 @@ pub async fn queue_paste(
         *lock(&current) = Some(control.clone());
         let outcome = copyqueue::copy(&sources, &dest, &control);
         *lock(&current) = None;
-        crate::fileops::record_copies(&journal, &outcome.created);
+        record_copies(&journal, &outcome.created);
         Ok(said(&outcome))
     })
     .await
@@ -153,16 +143,14 @@ const FORMATS: [&str; 3] = ["jpg", "png", "bmp"];
 
 #[tauri::command]
 pub async fn convert_images(sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>, format: String, max_side: u32) -> Result<String, SfeError> {
-    use std::os::windows::ffi::OsStrExt;
     if !FORMATS.contains(&format.as_str()) {
         return Err(invalid("Không đổi được sang định dạng này."));
     }
     let paths = sessions.shell_paths(session, &ids)?;
-    let exe = std::env::current_exe().map_err(|e| SfeError::from_io(&e))?;
-    let exe = sfe_shell::host_beside(&exe);
+    let exe = host_exe()?;
     blocking(move || {
-        let sources = paths.iter().map(|p: &PathBuf| Path::new(&plain(p)).as_os_str().encode_wide().collect()).collect();
-        let (made, failed) = sfe_shell::convert_images(&exe, &sfe_shell::ImageJob { sources, format, max_side })?;
+        let sources = paths.iter().map(|p| wide::encode(&plain(p))).collect();
+        let (made, failed) = sfe_shell::convert_images(&exe, &ImageJob { sources, format, max_side })?;
         let mut message = format!("Đã tạo {} ảnh", made.len());
         if failed > 0 {
             message = format!("{message} · {failed} mục không đọc được");

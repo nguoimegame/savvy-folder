@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use crate::listing::Kind;
+use crate::text::extension;
 use crate::win::same_name_ignoring_case;
 
 pub(crate) const ROOT: u32 = 0;
@@ -319,7 +320,7 @@ impl Tree {
         let name = OsString::from_wide(self.name(id));
         let kind = if node.flags & DIR != 0 { Kind::Folder } else { Kind::File };
         let ext = match kind {
-            Kind::File => Path::new(&name).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default(),
+            Kind::File => extension(&name),
             Kind::Folder => String::new(),
         };
         Some(SpaceRow {

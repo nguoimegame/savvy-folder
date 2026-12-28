@@ -9,11 +9,9 @@ use std::sync::atomic::{AtomicBool, Ordering as Atomic};
 
 use serde::Serialize;
 
-use crate::listing::is_cloud_only;
+use crate::attributes::{is_link, is_off_limits};
 use crate::path::exact;
-use crate::win::{ATTR_HIDDEN, is_link};
 
-const ATTR_SYSTEM: u32 = 0x4;
 /// Dung sai thời gian sửa đổi 2 giây theo đơn vị 100 ns của FILETIME (phù hợp FAT32).
 const TIME_TOLERANCE_100NS: u64 = 20_000_000;
 const MAX_ENTRIES: usize = 100_000;
@@ -139,7 +137,7 @@ impl<'a> Walker<'a> {
             }
             let Ok(meta) = found.metadata() else { continue };
             let attrs = meta.file_attributes();
-            if is_link(&meta) || should_skip_attrs(attrs) {
+            if is_link(&meta) || is_off_limits(attrs) {
                 continue;
             }
             let is_dir = meta.is_dir();
@@ -237,11 +235,6 @@ impl<'a> Walker<'a> {
     }
 }
 
-/// Mục ẩn, mục hệ thống hoặc file chỉ có trên mây thì bỏ qua.
-fn should_skip_attrs(attrs: u32) -> bool {
-    attrs & (ATTR_HIDDEN | ATTR_SYSTEM) != 0 || is_cloud_only(attrs)
-}
-
 /// Nối đường dẫn tương đối bằng dấu `\`.
 fn join_rel(prefix: &str, name: &OsStr) -> String {
     let name = name.to_string_lossy();
@@ -269,14 +262,6 @@ mod tests {
 
     fn file_entry(size: u64, modified: u64) -> Entry {
         Entry { name: OsString::from("a.txt"), is_dir: false, size, modified }
-    }
-
-    #[test]
-    fn bo_qua_thuoc_tinh_an_he_thong_va_tren_may() {
-        assert!(!should_skip_attrs(0));
-        assert!(should_skip_attrs(ATTR_HIDDEN));
-        assert!(should_skip_attrs(ATTR_SYSTEM));
-        assert!(should_skip_attrs(0x0040_0000));
     }
 
     #[test]

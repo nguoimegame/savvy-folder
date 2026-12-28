@@ -1,4 +1,5 @@
 /** Lựa chọn hiển thị chỉ giao diện dùng, nhớ qua lần mở sau. */
+import { readStored, writeStored } from "../lib/store";
 import { type Column, readColumns } from "../listing/columns";
 import { type MenuCommand, readHidden } from "../menu/commands";
 
@@ -25,14 +26,14 @@ export interface Prefs {
 }
 
 export function loadPrefs(): Prefs {
-  let read: Partial<Prefs> = {};
-  try {
-    read = JSON.parse(localStorage.getItem(KEY) ?? "{}") ?? {};
-  } catch {
-    // chuỗi hỏng thì dùng mặc định
-  }
+  const read = (readStored(KEY) ?? {}) as Partial<Prefs>;
   return {
-    hideExt: read.hideExt === true, showSystem: read.showSystem === true, checkboxes: read.checkboxes === true, folderSizes: read.folderSizes === true, git: read.git === true, miller: read.miller === true,
+    hideExt: read.hideExt === true,
+    showSystem: read.showSystem === true,
+    checkboxes: read.checkboxes === true,
+    folderSizes: read.folderSizes === true,
+    git: read.git === true,
+    miller: read.miller === true,
     keys: Object.fromEntries(Object.entries(read.keys ?? {}).filter(([, key]) => typeof key === "string")),
     columns: readColumns(read.columns),
     menuHidden: readHidden(read.menuHidden),
@@ -41,10 +42,4 @@ export function loadPrefs(): Prefs {
   };
 }
 
-export function savePrefs(prefs: Prefs) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(prefs));
-  } catch {
-    // đầy hoặc bị chặn: lần sau về mặc định
-  }
-}
+export const savePrefs = (prefs: Prefs) => writeStored(KEY, prefs);

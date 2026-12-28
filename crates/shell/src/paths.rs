@@ -1,7 +1,6 @@
 //! Những đường dẫn chỉ Windows mới đọc được: tên `shell:` và đích của lối tắt.
 
 use std::ffi::OsString;
-use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
 use sfe_core::error::{ErrorCode, SfeError};
@@ -17,17 +16,19 @@ use windows::Win32::UI::Shell::{
 };
 use windows::core::{Interface, PCWSTR, PWSTR, w};
 
+use crate::wide::{decode_z, encode_z};
+
 /// Thư mục mà một tên `shell:...` chỉ tới. Chỗ ảo (Thùng rác, This PC) không có đường dẫn.
 pub fn shell_folder(name: &str) -> Result<PathBuf, SfeError> {
     apartment(|| unsafe {
-        let name = wide(Path::new(name));
+        let name = encode_z(Path::new(name));
         let mut pidl = std::ptr::null_mut();
         SHParseDisplayName(PCWSTR(name.as_ptr()), None, &mut pidl, 0, None)
             .map_err(|_| SfeError::new(ErrorCode::NotFound, "Windows không có chỗ nào tên như vậy."))?;
         let mut path = vec![0u16; 32_768];
         let real = SHGetPathFromIDListEx(pidl, &mut path, GPFIDL_DEFAULT).as_bool();
         CoTaskMemFree(Some(pidl.cast()));
-        real.then(|| from_wide(&path))
+        real.then(|| decode_z(&path))
             .filter(|p| p.is_dir())
             .ok_or_else(|| SfeError::new(ErrorCode::Unsupported, "Chỗ này chưa xem được trong app."))
     })
@@ -54,10 +55,10 @@ pub fn link_targets(links: &[PathBuf], limit: usize, keep: impl Fn(&Path) -> boo
 fn read_link(link: &Path) -> Option<PathBuf> {
     unsafe {
         let shortcut: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
-        shortcut.cast::<IPersistFile>().ok()?.Load(PCWSTR(wide(link).as_ptr()), STGM_READ).ok()?;
+        shortcut.cast::<IPersistFile>().ok()?.Load(PCWSTR(encode_z(link).as_ptr()), STGM_READ).ok()?;
         let mut path = vec![0u16; 32_768];
         shortcut.GetPath(&mut path, std::ptr::null_mut(), 0).ok()?;
-        Some(from_wide(&path)).filter(|p| !p.as_os_str().is_empty())
+        Some(decode_z(&path)).filter(|p| !p.as_os_str().is_empty())
     }
 }
 
@@ -66,8 +67,8 @@ pub fn create_shortcut(target: &Path, link: &Path) -> Result<(), SfeError> {
     let (target, link) = (target.to_path_buf(), link.to_path_buf());
     apartment(move || unsafe {
         let shortcut: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
-        shortcut.SetPath(PCWSTR(wide(&target).as_ptr()))?;
-        shortcut.cast::<IPersistFile>()?.Save(PCWSTR(wide(&link).as_ptr()), true)
+        shortcut.SetPath(PCWSTR(encode_z(&target).as_ptr()))?;
+        shortcut.cast::<IPersistFile>()?.Save(PCWSTR(encode_z(&link).as_ptr()), true)
     })
     .map_err(|e: windows::core::Error| SfeError::new(ErrorCode::Io, format!("Không tạo được lối tắt: {}", e.message())))
 }
@@ -99,7 +100,7 @@ pub fn wsl_distros() -> Vec<String> {
                 Some(&mut size),
             );
             if read.is_ok() {
-                names.push(from_wide(&value).to_string_lossy().into_owned());
+                names.push(decode_z(&value).to_string_lossy().into_owned());
             }
         }
         let _ = RegCloseKey(key);
@@ -109,7 +110,7 @@ pub fn wsl_distros() -> Vec<String> {
 
 /// Giá trị chuỗi mặc định của khóa `HKCU\key`; không có hay không phải chuỗi thì `None`.
 pub fn user_default_value(key: &str) -> Option<OsString> {
-    let key = wide(Path::new(key));
+    let key = encode_z(Path::new(key));
     let mut value = vec![0u16; 32_768];
     let mut size = size_of_val(value.as_slice()) as u32;
     let read = unsafe {
@@ -123,16 +124,7 @@ pub fn user_default_value(key: &str) -> Option<OsString> {
             Some(&mut size),
         )
     };
-    read.is_ok().then(|| from_wide(&value).into_os_string())
-}
-
-fn wide(path: &Path) -> Vec<u16> {
-    path.as_os_str().encode_wide().chain([0]).collect()
-}
-
-fn from_wide(text: &[u16]) -> PathBuf {
-    let len = text.iter().position(|&c| c == 0).unwrap_or(text.len());
-    PathBuf::from(OsString::from_wide(&text[..len]))
+    read.is_ok().then(|| decode_z(&value).into_os_string())
 }
 
 /// Chạy `work` trên một luồng riêng đã mở COM, để không đụng kiểu COM của luồng gọi.
@@ -157,8 +149,8 @@ mod tests {
     fn make(link: &Path, target: &Path) {
         apartment(|| unsafe {
             let shortcut: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).unwrap();
-            shortcut.SetPath(PCWSTR(wide(target).as_ptr())).unwrap();
-            shortcut.cast::<IPersistFile>().unwrap().Save(PCWSTR(wide(link).as_ptr()), true).unwrap();
+            shortcut.SetPath(PCWSTR(encode_z(target).as_ptr())).unwrap();
+            shortcut.cast::<IPersistFile>().unwrap().Save(PCWSTR(encode_z(link).as_ptr()), true).unwrap();
         })
     }
 

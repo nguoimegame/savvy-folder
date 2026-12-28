@@ -1,6 +1,8 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { Icon, type IconName } from "../Icon";
 import type { Folder, Ipc, Places, SfeError } from "../ipc";
+import { useWindowEvent } from "../lib/hooks";
+import { readStored, texts, writeStored } from "../lib/store";
 import { formatSize } from "../listing/format";
 import { type Entry, Menu, type Point } from "../menu/Menu";
 import { PromptDialog } from "../ops/ConfirmDialog";
@@ -14,14 +16,6 @@ const NEARLY_FULL = 0.9;
 
 /** Tên các nhóm đang thu gọn, nhớ cho lần sau. */
 const CLOSED = "sfe.side";
-function readClosed(): string[] {
-  try {
-    const read = JSON.parse(localStorage.getItem(CLOSED) ?? "[]");
-    return Array.isArray(read) ? read : [];
-  } catch {
-    return []; // chuỗi hỏng thì mở hết
-  }
-}
 
 interface Props {
   ipc: Ipc;
@@ -41,15 +35,12 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
   const [menu, setMenu] = useState<{ at: Point; path: string; pinned: boolean }>();
   const [renaming, setRenaming] = useState<string>();
   const [changes, setChanges] = useState(0);
-  const [closed, setClosed] = useState(readClosed);
+  const [closed, setClosed] = useState(() => texts(readStored(CLOSED)));
 
-  useEffect(() => {
-    // Đọc lại khi quay về cửa sổ: USB vừa cắm, dung lượng vừa đổi, cửa sổ khác vừa ghim.
-    const load = () => void ipc.places().then(setPlaces, () => {});
-    load();
-    window.addEventListener("focus", load);
-    return () => window.removeEventListener("focus", load);
-  }, [ipc, pins, changes]);
+  // Đọc lại khi quay về cửa sổ: USB vừa cắm, dung lượng vừa đổi, cửa sổ khác vừa ghim.
+  const load = () => void ipc.places().then(setPlaces, () => {});
+  useEffect(load, [ipc, pins, changes]);
+  useWindowEvent("focus", load);
 
   // Cắm hay rút ổ lúc app đang mở: chỉ hỏi chữ ổ (rẻ), đổi mới đọc lại cả cột.
   useEffect(() => {
@@ -121,11 +112,7 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
   const toggle = (title: string) => {
     const next = closed.includes(title) ? closed.filter((t) => t !== title) : [...closed, title];
     setClosed(next);
-    try {
-      localStorage.setItem(CLOSED, JSON.stringify(next));
-    } catch {
-      // đầy hoặc bị chặn: lần sau mở hết
-    }
+    writeStored(CLOSED, next);
   };
   /** Một nhóm có tiêu đề bấm được để thu gọn; nhóm rỗng thì không hiện. */
   const group = (title: string, rows: ReactNode[]) => {

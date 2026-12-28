@@ -13,11 +13,13 @@ use std::ptr::{NonNull, null, null_mut};
 use std::sync::atomic::{AtomicBool, Ordering as Atomic};
 use std::time::{Duration, Instant};
 
-use super::scan::{Found, Phase, Space, SpaceEvent, list, lock};
+use super::scan::{Found, Phase, Space, SpaceEvent, list};
 use super::tree::{ATTRIBUTES, DIR, LINK, ROOT, Tree, UNREADABLE};
+use crate::clock::unix_ms;
 use crate::error::{ErrorCode, SfeError};
 use crate::path::{exact, long};
-use crate::win::{lower_thread_priority, unix_ms};
+use crate::sync::lock;
+use crate::win::lower_thread_priority;
 
 #[link(name = "kernel32")]
 unsafe extern "system" {

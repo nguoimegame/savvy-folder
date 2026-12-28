@@ -1,0 +1,107 @@
+//! Tạo thư mục, file mới theo mẫu và lối tắt.
+
+use std::path::Path;
+
+use serde::Serialize;
+use sfe_core::error::{ErrorCode, SfeError};
+use sfe_core::fileop::{FileOp, free_name};
+use sfe_shell::new_templates;
+use tauri::{State, WebviewWindow};
+
+use super::Files;
+use super::engine::{OpSummary, Verb};
+use crate::sessions::Sessions;
+use crate::support::blocking;
+
+#[tauri::command]
+pub async fn file_new(
+    window: WebviewWindow,
+    files: State<'_, Files>,
+    sessions: State<'_, Sessions>,
+    session: u32,
+    folder: bool,
+) -> Result<OpSummary, SfeError> {
+    let dir = sessions.shell_dir(session)?;
+    let operator = files.operator(&window);
+    blocking(move || {
+        let op = if folder {
+            FileOp::NewFolder { name: free_name(&dir, "Thư mục mới", ""), dir: dir.clone() }
+        } else {
+            FileOp::NewFile { name: free_name(&dir, "Tệp mới", ".txt"), dir: dir.clone() }
+        };
+        operator.execute(vec![op], Verb::Create, Some(&dir))
+    })
+    .await
+}
+
+#[derive(Serialize)]
+pub struct NewType {
+    ext: &'static str,
+    label: &'static str,
+}
+
+#[tauri::command(async)]
+pub fn new_types() -> Vec<NewType> {
+    new_templates().into_iter().map(|t| NewType { ext: t.ext, label: t.label }).collect()
+}
+
+#[tauri::command]
+pub async fn file_new_from(
+    window: WebviewWindow,
+    files: State<'_, Files>,
+    sessions: State<'_, Sessions>,
+    session: u32,
+    ext: String,
+) -> Result<OpSummary, SfeError> {
+    let dir = sessions.shell_dir(session)?;
+    let operator = files.operator(&window);
+    blocking(move || {
+        let template = new_templates()
+            .into_iter()
+            .find(|t| t.ext == ext)
+            .ok_or_else(|| SfeError::new(ErrorCode::NotFound, "Máy không còn đăng ký loại file này."))?;
+        let name = free_name(&dir, &format!("{} mới", template.label), &format!(".{}", template.ext));
+        let op = match template.source {
+            Some(from) => FileOp::Template { from, dir: dir.clone(), name },
+            None => FileOp::NewFile { dir: dir.clone(), name },
+        };
+        operator.execute(vec![op], Verb::Create, Some(&dir))
+    })
+    .await
+}
+
+/// Lối tắt mới bằng trình hướng dẫn của Windows: nó hỏi đích rồi ghi vào file rỗng này.
+#[tauri::command(async)]
+pub fn new_shortcut(sessions: State<'_, Sessions>, session: u32) -> Result<(), SfeError> {
+    let dir = sessions.shell_dir(session)?;
+    let path = dir.join(free_name(&dir, "Lối tắt mới", ".lnk"));
+    std::fs::File::create_new(&path).map_err(|e| SfeError::from_io(&e))?;
+    shortcut_wizard(&path).spawn().map_err(|e| SfeError::from_io(&e))?;
+    Ok(())
+}
+
+fn shortcut_wizard(path: &Path) -> std::process::Command {
+    use std::os::windows::process::CommandExt;
+    let mut command = std::process::Command::new("rundll32.exe");
+    // Không đóng nháy: rundll32 lấy cả phần còn lại làm đường dẫn, có nháy thì nó thoát ngay.
+    command.raw_arg(format!("appwiz.cpl,NewLinkHere {}", path.display()));
+    command
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "mở trình hướng dẫn thật trên màn hình: cargo test -- --ignored shortcut_wizard"]
+    fn shortcut_wizard_stays_open() {
+        let d = tempfile::tempdir().unwrap();
+        let link = d.path().join("Lối tắt mới.lnk");
+        std::fs::File::create_new(&link).unwrap();
+        let mut wizard = shortcut_wizard(&link).spawn().unwrap();
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        let exited = wizard.try_wait().unwrap();
+        let _ = wizard.kill();
+        assert!(exited.is_none(), "rundll32 thoát ngay: {exited:?}");
+    }
+}

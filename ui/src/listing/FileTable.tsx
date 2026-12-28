@@ -3,6 +3,8 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type RefObject } from "react";
 import { Icon } from "../Icon";
 import type { Group, Ipc, Row, SortKey } from "../ipc";
+import { useLatest, useWindowEvent } from "../lib/hooks";
+import { flipped } from "../lib/sets";
 import { formatDate, formatSize } from "./format";
 import { iconOf, typeName } from "./kinds";
 import { RenameBox } from "../ops/RenameBox";
@@ -13,7 +15,7 @@ import { lines as toLines } from "./lines";
 import { type Entry, Menu, type Point } from "../menu/Menu";
 import type { ListingApi } from "./useListing";
 
-export interface FileTableProps {
+interface FileTableProps {
   listing: ListingApi;
   /** Khung cuộn, để App giữ được vị trí qua một lần đọc lại. */
   scroller?: RefObject<HTMLDivElement | null>;
@@ -57,12 +59,11 @@ export interface FileTableProps {
   /** Xong đổi tên; `null` là bỏ. */
   onEdit?(row: Row, name: string | null, next?: Row): void;
   /** Các mục đã Cắt, vẽ mờ. */
-  cut?: Set<number>;
+  cut?: ReadonlySet<number>;
   /** Bấm phải vào vùng trống. */
   onBlankMenu?(at: { x: number; y: number }): void;
 }
 
-export const ROW_HEIGHT = 37;
 const HEADER_HEIGHT = 34;
 
 /** Chữ của tiêu đề nhóm; nhóm theo loại chỉ có đuôi file. */
@@ -186,11 +187,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
   const doubleClick = (row: Row) => {
     if (clicked.current?.session === listing.session && clicked.current?.id === row.id) onOpen(row);
   };
-  const toggle = (id: number) => {
-    const next = new Set(selected);
-    if (!next.delete(id)) next.add(id);
-    onSelect(next);
-  };
+  const toggle = (id: number) => onSelect(flipped(selected, id));
 
   // Gõ chữ để nhảy tới tên; ngừng gõ 1 giây thì bắt đầu lại.
   const typed = useRef({ text: "", at: 0 });
@@ -285,8 +282,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     window.addEventListener("mousemove", drag);
     window.addEventListener("mouseup", stop);
   };
-  const latestBand = useRef(bandSelect);
-  latestBand.current = bandSelect;
+  const latestBand = useLatest(bandSelect);
 
   const click = (row: Row, index: number, e: MouseEvent) => {
     if (banded.current) return void (banded.current = false);
@@ -296,9 +292,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     anchor.current = index;
     asked.current++;
     if (!e.ctrlKey && !e.metaKey) return onSelect(new Set([row.id]));
-    const next = new Set(selected);
-    if (!next.delete(row.id)) next.add(row.id);
-    onSelect(next);
+    toggle(row.id);
   };
 
   const keys = (e: KeyboardEvent) => {
@@ -350,13 +344,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
       if (row) (e.ctrlKey && onReveal ? onReveal : onOpen)(row);
     }
   };
-  const latest = useRef(keys);
-  latest.current = keys;
-  useEffect(() => {
-    const listen = (e: KeyboardEvent) => latest.current(e);
-    window.addEventListener("keydown", listen);
-    return () => window.removeEventListener("keydown", listen);
-  }, []);
+  useWindowEvent("keydown", keys);
 
   // Bấm phải vào dòng ngoài nhóm đang chọn thì chỉ còn dòng đó, như File Explorer.
   const menu = (row: Row, index: number, e: MouseEvent) => {

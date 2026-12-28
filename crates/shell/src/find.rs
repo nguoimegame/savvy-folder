@@ -1,8 +1,6 @@
 //! Tìm bằng bộ tìm kiếm của Windows: nội dung file, cả máy, và thuộc tính (`author:`, `tag:`,
 //! `datetaken:`). Câu tìm theo cú pháp của File Explorer. In mỗi kết quả một dòng ngay khi có.
 
-use std::io::{BufRead, Write};
-
 use sfe_shell::FindRequest;
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
 use windows::Win32::System::Ole::OleInitialize;
@@ -14,20 +12,14 @@ use windows::Win32::UI::Shell::{
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
+use crate::stdio;
+
 pub fn run() {
-    let mut line = String::new();
-    if std::io::stdin().lock().read_line(&mut line).is_err() {
-        return;
+    let Ok(request) = stdio::request() else { return };
+    if let Err(e) = unsafe { find(&request) } {
+        eprintln!("{}", e.message());
+        std::process::exit(1);
     }
-    let Ok(request) = serde_json::from_str::<FindRequest>(&line) else { return };
-    let code = match unsafe { find(&request) } {
-        Ok(()) => 0,
-        Err(e) => {
-            eprintln!("{}", e.message());
-            1
-        }
-    };
-    std::process::exit(code);
 }
 
 unsafe fn find(request: &FindRequest) -> windows::core::Result<()> {
@@ -61,7 +53,6 @@ unsafe fn find(request: &FindRequest) -> windows::core::Result<()> {
         let folder: IShellItem = factory.GetShellItem()?;
         let items: IEnumShellItems = folder.BindToHandler(None, &BHID_EnumItems)?;
 
-        let mut out = std::io::stdout().lock();
         for _ in 0..request.limit {
             let mut next = [None];
             let mut got = 0;
@@ -71,9 +62,7 @@ unsafe fn find(request: &FindRequest) -> windows::core::Result<()> {
             let Ok(name) = item.GetDisplayName(SIGDN_FILESYSPATH) else { continue };
             let path: Vec<u16> = name.as_wide().to_vec();
             CoTaskMemFree(Some(name.as_ptr().cast()));
-            serde_json::to_writer(&mut out, &path).ok();
-            out.write_all(b"\n").ok();
-            out.flush().ok();
+            stdio::reply(&path).ok();
         }
         Ok(())
     }

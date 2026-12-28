@@ -1,9 +1,9 @@
 //! Đổi định dạng và cỡ ảnh bằng bộ giải mã của Windows, mỗi ảnh ra một file mới.
 
-use std::io::{BufRead, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use sfe_shell::{ImageDone, ImageJob};
+use sfe_shell::{ImageDone, ImageJob, wide};
 use windows::Graphics::Imaging::{
     BitmapAlphaMode, BitmapDecoder, BitmapEncoder, BitmapInterpolationMode, BitmapPixelFormat, BitmapTransform,
     ColorManagementMode, ExifOrientationMode,
@@ -12,6 +12,8 @@ use windows::Storage::{FileAccessMode, StorageFile};
 use windows::Storage::Streams::{DataReader, InMemoryRandomAccessStream};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::core::{Error, HRESULT, HSTRING};
+
+use crate::stdio;
 
 fn convert(source: &[u16], target: &Path, job: &ImageJob) -> windows::core::Result<()> {
     let file = StorageFile::GetFileFromPathAsync(&HSTRING::from_wide(source))?.join()?;
@@ -70,22 +72,13 @@ fn target(source: &Path, format: &str) -> PathBuf {
 }
 
 pub fn run() {
-    let mut line = String::new();
-    if std::io::stdin().lock().read_line(&mut line).is_err() {
-        return;
-    }
-    let Ok(job) = serde_json::from_str::<ImageJob>(&line) else { return };
+    let Ok(job) = stdio::request::<ImageJob>() else { return };
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
     }
-    let mut out = std::io::stdout().lock();
     for source in &job.sources {
-        use std::os::windows::ffi::{OsStrExt, OsStringExt};
-        let path = PathBuf::from(std::ffi::OsString::from_wide(source));
-        let to = target(&path, &job.format);
-        let made = convert(source, &to, &job).is_ok().then(|| to.as_os_str().encode_wide().collect());
-        serde_json::to_writer(&mut out, &ImageDone { made }).ok();
-        out.write_all(b"\n").ok();
-        out.flush().ok();
+        let to = target(&wide::decode(source), &job.format);
+        let made = convert(source, &to, &job).is_ok().then(|| wide::encode(&to));
+        stdio::reply(&ImageDone { made }).ok();
     }
 }

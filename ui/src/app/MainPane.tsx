@@ -1,0 +1,84 @@
+import { Art } from "../decor/Art";
+import { Home } from "../home/Home";
+import { Gallery } from "../nav/Gallery";
+import { BIN, GALLERY, NET, parentOf } from "../nav/path";
+import { RecycleBin } from "../nav/RecycleBin";
+import { ShellBrowser } from "../nav/ShellBrowser";
+import { SpaceMap } from "../space/SpaceMap";
+import { ListTable } from "./ListTable";
+import { ResultsPane } from "./ResultsPane";
+import type { AppApi } from "./useApp";
+
+/** Khung chính: một trang ảo, Bản đồ, kết quả tìm, hay danh sách của thư mục đang mở. */
+export function MainPane({ app }: { app: AppApi }) {
+  const { ipc, explorer, actions } = app;
+  const { path, atHome, onMap, searching, listing, rows, view, homeReload, go, tabFor, revealIn, setProblem, setBlankMenu } = explorer;
+  if (atHome) {
+    const page = { ipc, reload: homeReload, onError: setProblem };
+    if (path === NET) return <ShellBrowser {...page} onGo={go} onNewTab={tabFor} />;
+    if (path === GALLERY) return <Gallery {...page} onReveal={revealIn} />;
+    if (path === BIN) return <RecycleBin {...page} />;
+    return <Home {...page} pins={actions.pins} onGo={go} onNewTab={tabFor} onReveal={revealIn} />;
+  }
+  // Bản đồ và bảng đều nghe phím trên `window`, nên không bao giờ gắn cùng lúc.
+  if (onMap) return <MapPane app={app} />;
+  if (rows.error)
+    return (
+      <div className="state">
+        <Art name="error" />
+        <p>{rows.error.message}</p>
+        <div className="actions">
+          <button type="button" className="primary" onClick={rows.reload}>
+            Thử lại
+          </button>
+          {searching && parentOf(path) && (
+            <button type="button" className="secondary" onClick={explorer.up}>
+              Lên thư mục cha
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  if (searching) return <ResultsPane app={app} />;
+  if (listing.done && listing.total === 0)
+    return (
+      <div
+        className="state"
+        onContextMenu={(e) => {
+          e.preventDefault();
+          setBlankMenu({ x: e.clientX, y: e.clientY });
+        }}
+      >
+        <Art name={view.filter ? "nomatch" : "empty"} />
+        <p>{view.filter ? `Không có mục nào khớp “${view.filter}”` : "Thư mục này đang trống"}</p>
+      </div>
+    );
+  return <ListTable app={app} />;
+}
+
+function MapPane({ app: { ipc, theme, prefs, explorer, actions: { ops } } }: { app: AppApi }) {
+  const { tabs, path, mapFilter, mapReload, requests, go, setSpaceRow, setSpaceSession, setProblem } = explorer;
+  return (
+    <SpaceMap
+      key={tabs.active}
+      ipc={ipc}
+      path={path}
+      filter={mapFilter}
+      theme={theme}
+      reload={mapReload}
+      focus={requests.map}
+      menuHidden={prefs.menuHidden}
+      onGo={go}
+      onSelect={(row, session) => {
+        setSpaceRow(row);
+        setSpaceSession(session);
+      }}
+      onCommand={(outcome, tile) => {
+        if (outcome === "delete") ops.removeTile(tile);
+        else if (outcome === "cut" || outcome === "copy") ops.copyTile(tile, outcome === "cut");
+        else if (outcome === "paste" || outcome === "rename") setProblem("Hãy dán và đổi tên ở Danh sách.");
+      }}
+      onProblem={setProblem}
+    />
+  );
+}

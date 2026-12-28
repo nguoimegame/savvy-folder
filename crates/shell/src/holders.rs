@@ -1,6 +1,5 @@
 //! Hỏi Restart Manager của Windows xem chương trình nào đang giữ file.
 
-use std::os::windows::ffi::OsStrExt;
 use std::path::PathBuf;
 
 use windows::Win32::Foundation::{ERROR_MORE_DATA, ERROR_SUCCESS};
@@ -9,14 +8,16 @@ use windows::Win32::System::RestartManager::{
 };
 use windows::core::{PCWSTR, PWSTR};
 
+use crate::wide;
+
 /// Tên các chương trình đang mở một trong những file này. Thư mục không hỏi được nên bỏ qua.
 pub fn holders(paths: &[PathBuf]) -> Vec<String> {
-    let wide: Vec<Vec<u16>> =
-        paths.iter().filter(|p| p.is_file()).take(64).map(|p| p.as_os_str().encode_wide().chain(Some(0)).collect()).collect();
-    if wide.is_empty() {
+    let files: Vec<Vec<u16>> =
+        paths.iter().filter(|p| p.is_file()).take(64).map(|p| wide::encode_z(p)).collect();
+    if files.is_empty() {
         return Vec::new();
     }
-    let files: Vec<PCWSTR> = wide.iter().map(|w| PCWSTR(w.as_ptr())).collect();
+    let files: Vec<PCWSTR> = files.iter().map(|w| PCWSTR(w.as_ptr())).collect();
     let mut session = 0;
     let mut key = [0u16; CCH_RM_SESSION_KEY as usize + 1];
     let mut names = Vec::new();

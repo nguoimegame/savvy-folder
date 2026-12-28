@@ -1,20 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "../Icon";
 import type { Ipc, Photo, SfeError } from "../ipc";
+import { useLoaded } from "../lib/hooks";
 import { type Point, Menu } from "../menu/Menu";
+import { joinPath } from "./path";
 
 /** Vẽ từng đợt: mỗi ảnh thu nhỏ là một lần đọc file. */
 const PAGE = 60;
 
-const full = (photo: Photo) => `${photo.folder.replace(/\\$/, "")}\\${photo.name}`;
+const full = (photo: Photo) => joinPath(photo.folder, photo.name);
 
 function Thumb({ ipc, path }: { ipc: Ipc; path: string }) {
-  const [image, setImage] = useState<string | null>(null);
-  useEffect(() => {
-    let stale = false;
-    void ipc.photoThumb(path).then((found) => !stale && setImage(found), () => {});
-    return () => void (stale = true);
-  }, [ipc, path]);
+  const image = useLoaded(() => ipc.photoThumb(path), [ipc, path]).value;
   return image ? <img src={image} alt="" draggable={false} /> : <Icon name="image" />;
 }
 

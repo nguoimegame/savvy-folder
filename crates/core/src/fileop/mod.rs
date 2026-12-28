@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 pub use journal::{Journal, Stamp, Undo, plan_undo, stamp, stamp_moved};
 
 use crate::error::{ErrorCode, SfeError};
-use crate::path::{exact, is_ambiguous, plain};
+use crate::path::{exact, is_ambiguous, key, same_place};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MoveItem {
@@ -107,6 +107,42 @@ pub enum Done {
     },
 }
 
+impl FileOp {
+    /// Các mục sẽ rời chỗ cũ khi lệnh xong. Chép và tạo mới không động tới mục nào đang có.
+    pub fn leaving(&self) -> Vec<&Path> {
+        match self {
+            FileOp::Rename { path, .. } => vec![path],
+            FileOp::Delete { paths } | FileOp::Destroy { paths } => paths.iter().map(PathBuf::as_path).collect(),
+            FileOp::Move { items } => items.iter().map(|item| item.from.as_path()).collect(),
+            FileOp::NewFolder { .. } | FileOp::NewFile { .. } | FileOp::Copy { .. } | FileOp::Template { .. } => Vec::new(),
+        }
+    }
+}
+
+impl Done {
+    /// Mục đã rời chỗ này; `None` với mục mới tạo hay bản chép.
+    pub fn left(&self) -> Option<&Path> {
+        match self {
+            Done::Renamed { from, .. } | Done::Moved { from, .. } | Done::Deleted { from, .. } => Some(from),
+            Done::Created { .. } | Done::Copied { .. } => None,
+        }
+    }
+
+    /// Chỗ một việc để lại kết quả (với Xóa: chỗ nó từng nằm).
+    pub fn result(&self) -> &Path {
+        match self {
+            Done::Renamed { to, .. } | Done::Copied { to, .. } | Done::Moved { to, .. } => to,
+            Done::Created { path, .. } => path,
+            Done::Deleted { from, .. } => from,
+        }
+    }
+
+    /// Đã ghi đè lên một mục có sẵn.
+    pub fn replaced(&self) -> bool {
+        matches!(self, Done::Copied { replaced: true, .. } | Done::Moved { replaced: true, .. })
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Report {
     pub done: Vec<Done>,
@@ -172,13 +208,13 @@ pub fn plan_rename_list(paths: &[PathBuf], names: &[String]) -> Result<Vec<FileO
     for (path, name) in paths.iter().zip(names) {
         check_name(name)?;
         let new = path.with_file_name(name);
-        if !taken.insert(folder_key(&new)) {
+        if !taken.insert(key(&new)) {
             return Err(refuse(format!("Hai mục cùng tên “{name}”.")));
         }
         if path.file_name().is_some_and(|old| old == name.as_str()) {
             continue;
         }
-        if folder_key(&new) != folder_key(path) && exact(&new).symlink_metadata().is_ok() {
+        if !same_place(&new, path) && exact(&new).symlink_metadata().is_ok() {
             return Err(refuse(format!("Đã có “{name}” trong thư mục.")));
         }
         ops.push(FileOp::Rename { path: path.clone(), name: name.clone() });
@@ -186,24 +222,18 @@ pub fn plan_rename_list(paths: &[PathBuf], names: &[String]) -> Result<Vec<FileO
     Ok(ops)
 }
 
-/// Thư mục cha, so không phân biệt hoa thường.
-fn folder_key(dir: &Path) -> String {
-    plain(dir).to_string_lossy().trim_end_matches('\\').to_lowercase()
-}
-
 /// Bỏ những đường dẫn nằm trong một đường dẫn khác cùng danh sách: thư mục đã mang chúng theo.
 /// Đưa cả hai cho Windows thì nó làm hai việc rời nhau, hoặc mở hộp thoại lỗi.
 pub fn outermost(paths: &[PathBuf]) -> Vec<PathBuf> {
-    let keys: Vec<String> = paths.iter().map(|p| folder_key(p)).collect();
+    let keys: Vec<String> = paths.iter().map(|p| key(p)).collect();
     let inside = |key: &str| keys.iter().any(|dir| key.strip_prefix(dir.as_str()).is_some_and(|rest| rest.starts_with('\\')));
     paths.iter().zip(&keys).filter(|(_, key)| !inside(key)).map(|(p, _)| p.clone()).collect()
 }
 
 /// Lệnh cho một lần Dán. Cắt rồi dán vào chính thư mục đó thì không làm gì; chép thì tạo bản sao.
 pub fn plan_paste(paths: Vec<PathBuf>, dest: &Path, cut: bool) -> Vec<FileOp> {
-    let here = folder_key(dest);
     let (same, other): (Vec<_>, Vec<_>) =
-        paths.into_iter().partition(|p| p.parent().is_some_and(|dir| folder_key(dir) == here));
+        paths.into_iter().partition(|p| p.parent().is_some_and(|dir| same_place(dir, dest)));
     let mut ops = Vec::new();
     if cut {
         if !other.is_empty() {

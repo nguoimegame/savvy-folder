@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::{Done, FileOp, MoveItem};
+use crate::attributes::{ATTR_DIRECTORY, ATTR_REPARSE_POINT};
 use crate::path::exact;
-use crate::win::{ATTR_DIRECTORY, ATTR_REPARSE_POINT};
 
 /// Dấu để biết một mục có bị đổi từ lúc thao tác xong không.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -132,16 +132,6 @@ pub struct Undo {
     pub permanent: u32,
 }
 
-/// Chỗ một việc để lại kết quả (với Xóa: chỗ nó từng nằm).
-fn result_of(done: &Done) -> (&Path, bool) {
-    match done {
-        Done::Renamed { to, .. } => (to, false),
-        Done::Created { path, .. } => (path, false),
-        Done::Copied { to, replaced, .. } | Done::Moved { to, replaced, .. } => (to, *replaced),
-        Done::Deleted { from, .. } => (from, false),
-    }
-}
-
 fn unchanged(path: &Path, then: Stamp) -> bool {
     stamp(path).is_ok_and(|now| now == then)
 }
@@ -159,16 +149,16 @@ pub fn plan_undo(done: &[Done]) -> Undo {
     let mut undo = Undo::default();
     let (mut remove, mut moves) = (Vec::new(), Vec::new());
     for (i, entry) in done.iter().enumerate() {
-        let (path, replaced) = result_of(entry);
+        let path = entry.result();
         // Mục nằm trong một thư mục mà cả thư mục được làm lại thì đi theo thư mục ấy.
         let covered = done.iter().enumerate().any(|(j, other)| {
-            let (dir, merged) = result_of(other);
-            i != j && !merged && path != dir && path.starts_with(dir)
+            let dir = other.result();
+            i != j && !other.replaced() && path != dir && path.starts_with(dir)
         });
         if covered {
             continue;
         }
-        if replaced {
+        if entry.replaced() {
             undo.overwritten += 1;
             continue;
         }

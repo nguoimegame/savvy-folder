@@ -1,5 +1,5 @@
 /** Đường dẫn thư mục của Windows, để vẽ từng cấp và đi lên thư mục cha. */
-export interface Crumb {
+interface Crumb {
   label: string;
   path: string;
 }
@@ -51,6 +51,12 @@ export function crumbs(path: string): Crumb[] {
 }
 
 export const parentOf = (path: string): string | undefined => crumbs(path).at(-2)?.path;
+
+/** Mục `name` nằm trong `folder`. */
+export const joinPath = (folder: string, name: string) => `${folder.replace(/\\$/, "")}\\${name}`;
+
+/** Tên cuối của đường dẫn. */
+export const nameOf = (path: string): string => path.replace(/\\+$/, "").split("\\").pop()!;
 
 const comparable = (path: string) => path.replace(/\//g, "\\").replace(/\\+$/, "").toLowerCase();
 

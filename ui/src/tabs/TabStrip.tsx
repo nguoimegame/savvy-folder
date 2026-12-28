@@ -2,6 +2,7 @@ import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "../Icon";
 import { BIN, crumbs, GALLERY, HOME, NET } from "../nav/path";
 import type { Ipc, SfeError } from "../ipc";
+import { useWindowEvent } from "../lib/hooks";
 import type { Tab } from "./useTabs";
 
 /** Thả thấp hơn thanh tab chừng này thì tách thành cửa sổ mới. */
@@ -20,13 +21,10 @@ function iconOf(path: string): IconName {
 /** Ba nút của cửa sổ, vì cửa sổ không có thanh tiêu đề của Windows. */
 function Caption({ ipc, onError }: { ipc: Ipc; onError(e: SfeError): void }) {
   const [large, setLarge] = useState(false);
-  useEffect(() => {
-    // Phóng to còn có thể do nhấp đúp, Win + mũi tên hay kéo lên mép, nên hỏi lại mỗi khi đổi cỡ.
-    const ask = () => void ipc.isMaximized().then(setLarge, () => {});
-    ask();
-    window.addEventListener("resize", ask);
-    return () => window.removeEventListener("resize", ask);
-  }, [ipc]);
+  // Phóng to còn có thể do nhấp đúp, Win + mũi tên hay kéo lên mép, nên hỏi lại mỗi khi đổi cỡ.
+  const ask = () => void ipc.isMaximized().then(setLarge, () => {});
+  useEffect(ask, [ipc]);
+  useWindowEvent("resize", ask);
   const name = large ? "Thu về" : "Phóng to";
   return (
     <div className="caption">

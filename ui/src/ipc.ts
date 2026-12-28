@@ -106,7 +106,7 @@ export interface QueueState {
   paused: boolean;
   waiting: number;
 }
-export type GitState = "modified" | "added" | "untracked" | "deleted" | "renamed" | "conflicted";
+type GitState = "modified" | "added" | "untracked" | "deleted" | "renamed" | "conflicted";
 export interface GitStatus {
   branch: string;
   /** Theo tên viết thường của mục con. */
@@ -171,7 +171,7 @@ export interface AiView {
   /** Bản settings.json hỏng đã được giữ lại, nếu có. */
   broken?: string | null;
 }
-export interface Drive {
+interface Drive {
   removable?: boolean;
   path: string;
   /** `null` khi không hỏi được, ví dụ ổ mạng hay ổ đĩa quang. */

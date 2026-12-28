@@ -3,13 +3,13 @@
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 use std::path::{Component, Path, Prefix};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
 use super::filter::Filter;
 use super::scan::Space;
 use super::tree::{DIR, ROOT, SpaceRow, Tree, UNREADABLE};
+use crate::clock::now_ms;
 use crate::error::{ErrorCode, SfeError};
 use crate::listing::Kind;
 use crate::places;
@@ -441,8 +441,7 @@ impl Space {
     /// Các ô của thư mục `focus` trong khung `width` x `height`. Không đọc ổ đĩa trong lúc
     /// giữ khóa cây.
     pub fn tiles(&self, request: &TileRequest) -> Result<TileMap, SfeError> {
-        let now_ms = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
-        let filter = Filter::parse(&request.filter, now_ms)?;
+        let filter = Filter::parse(&request.filter, now_ms())?;
         // Chỗ trống chỉ có nghĩa khi đang xem cả ổ và không lọc.
         let free = if request.focus == ROOT && filter.is_empty() { free_space(&self.root) } else { None };
         let state = self.lock();

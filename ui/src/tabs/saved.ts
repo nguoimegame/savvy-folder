@@ -1,10 +1,11 @@
 import { isLayout, type Layout } from "../listing/layouts";
 import type { SortKey } from "../ipc";
+import { readStored, writeStored } from "../lib/store";
 import { HOME } from "../nav/path";
 
 const KEY = "sfe.tabs";
 
-export interface SavedTab {
+interface SavedTab {
   path: string;
   key: SortKey;
   desc: boolean;
@@ -17,29 +18,20 @@ export interface Saved {
 }
 
 export function load(): Saved | undefined {
-  try {
-    const read = JSON.parse(localStorage.getItem(KEY) ?? "null");
-    const tabs: SavedTab[] = (read?.tabs ?? [])
-      .filter((t: SavedTab) => typeof t?.path === "string" && t.path)
-      .map((t: SavedTab) => ({
-        // Hai trang đã bỏ: tab lưu từ bản cũ thì về Home.
-        path: t.path === "sfe:pc" || t.path === "sfe:libraries" ? HOME : t.path,
-        key: t.key === "size" || t.key === "modified" || t.key === "type" ? t.key : "name",
-        desc: t.desc === true,
-        showHidden: t.showHidden === true,
-        ...(isLayout(t.layout) && t.layout !== "details" ? { layout: t.layout } : {}),
-      }));
-    if (!tabs.length) return;
-    return { tabs, active: tabs[read.active] ? read.active : 0 };
-  } catch {
-    return; // chuỗi hỏng thì coi như chưa lưu
-  }
+  const read = readStored(KEY) as Partial<Saved> | undefined;
+  const tabs = (Array.isArray(read?.tabs) ? read.tabs : [])
+    .filter((t) => typeof t?.path === "string" && t.path)
+    .map((t): SavedTab => ({
+      // Hai trang đã bỏ: tab lưu từ bản cũ thì về Home.
+      path: t.path === "sfe:pc" || t.path === "sfe:libraries" ? HOME : t.path,
+      key: t.key === "size" || t.key === "modified" || t.key === "type" ? t.key : "name",
+      desc: t.desc === true,
+      showHidden: t.showHidden === true,
+      ...(isLayout(t.layout) && t.layout !== "details" ? { layout: t.layout } : {}),
+    }));
+  if (!tabs.length) return;
+  const active = read?.active ?? 0;
+  return { tabs, active: tabs[active] ? active : 0 };
 }
 
-export function save(saved: Saved) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(saved));
-  } catch {
-    // đầy hoặc bị chặn: lần sau mở một tab như thường
-  }
-}
+export const save = (saved: Saved) => writeStored(KEY, saved);

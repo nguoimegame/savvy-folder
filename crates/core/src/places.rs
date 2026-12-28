@@ -1,5 +1,6 @@
 //! Danh sách ổ đĩa trên máy và dung lượng trống.
 
+use crate::attributes::{ATTR_DIRECTORY, ATTR_HIDDEN};
 use crate::error::SfeError;
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::fs::MetadataExt;
@@ -9,7 +10,6 @@ use serde::Serialize;
 
 use crate::path::exact;
 use crate::text::{fold, sort_key};
-use crate::win::{ATTR_DIRECTORY, ATTR_HIDDEN};
 
 #[link(name = "kernel32")]
 unsafe extern "system" {

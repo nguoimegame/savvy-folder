@@ -18,7 +18,7 @@ const MODES: [Mode, IconName, string][] = [
   ["map", "map", "Bản đồ"],
 ];
 
-export interface TopBarProps {
+interface TopBarProps {
   path: string;
   /** Các chỗ đã qua và sắp tới, gần nhất đứng đầu. */
   backList: Place[];

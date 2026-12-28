@@ -1,15 +1,27 @@
-import { useEffect, useState } from "react";
 import type { Ipc, SfeError, WindowsFound } from "../ipc";
+import { copyPathText } from "../lib/clipboard";
+import { useLoaded } from "../lib/hooks";
 import { formatDate, formatSize } from "../listing/format";
+import { joinPath } from "../nav/path";
 import { useListPage } from "../nav/useListPage";
 
 export interface Deep {
   query: string;
   /** `null`: cả máy. */
   path: string | null;
-  /** Chữ trong ảnh hay theo nghĩa; không có thì là bộ tìm kiếm của Windows. */
-  kind?: "images" | "meaning" | "labels";
+  /** Không có thì là bộ tìm kiếm của Windows. */
+  kind?: Kind;
 }
+
+type Kind = "windows" | "images" | "meaning" | "labels";
+
+/** Mỗi cách tìm một dòng: chữ hiện lúc chờ, và lệnh của Rust. */
+const KINDS: Record<Kind, { waiting: string; find(ipc: Ipc, deep: Deep): Promise<WindowsFound> }> = {
+  windows: { waiting: "Đang tìm bằng Windows…", find: (ipc, { query, path }) => ipc.findWindows(query, path) },
+  images: { waiting: "Đang đọc chữ trong ảnh…", find: (ipc, { query, path }) => ipc.findInImages(query, path!) },
+  meaning: { waiting: "Đang so nghĩa…", find: (ipc, { query, path }) => ipc.meaningSearch(query, path!) },
+  labels: { waiting: "Đang xem nhãn…", find: (ipc, { query, path }) => ipc.labelled(path!, query || null) },
+};
 
 /** Kết quả của bộ tìm kiếm Windows: trong nội dung file, theo thuộc tính, hoặc trên cả máy. */
 export function DeepSearch({ ipc, deep, onGo, onReveal, onClose, onError }: {
@@ -20,22 +32,10 @@ export function DeepSearch({ ipc, deep, onGo, onReveal, onClose, onError }: {
   onClose(): void;
   onError(message: string): void;
 }) {
-  const [found, setFound] = useState<WindowsFound>();
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let stale = false;
-    setFound(undefined);
-    setError("");
-    const search =
-      deep.kind === "labels" ? ipc.labelled(deep.path!, deep.query || null) : deep.kind === "images" ? ipc.findInImages(deep.query, deep.path!) : deep.kind === "meaning" ? ipc.meaningSearch(deep.query, deep.path!) : ipc.findWindows(deep.query, deep.path);
-    search.then(
-      (result) => !stale && setFound(result),
-      (e: SfeError) => !stale && setError(e.message),
-    );
-    return () => void (stale = true);
-  }, [ipc, deep]);
+  const kind = KINDS[deep.kind ?? "windows"];
+  const { value: found, error } = useLoaded(() => kind.find(ipc, deep), [ipc, deep]);
 
-  const full = (file: WindowsFound["files"][number]) => `${file.folder.replace(/\\$/, "")}\\${file.name}`;
+  const full = (file: WindowsFound["files"][number]) => joinPath(file.folder, file.name);
   const file = (key: string) => found?.files.find((f) => full(f) === key);
   const open = (key: string) => {
     const hit = file(key);
@@ -59,7 +59,7 @@ export function DeepSearch({ ipc, deep, onGo, onReveal, onClose, onError }: {
         {
           label: "Chép đường dẫn",
           icon: "copy",
-          run: () => void navigator.clipboard.writeText(chosen.map((p) => `"${p}"`).join("\r\n")).catch(() => onError("Không chép được đường dẫn.")),
+          run: () => void copyPathText(chosen).catch(() => onError("Không chép được đường dẫn.")),
         },
       ];
     },
@@ -75,7 +75,7 @@ export function DeepSearch({ ipc, deep, onGo, onReveal, onClose, onError }: {
           {error ||
             (found
               ? `${found.files.length} mục${found.complete ? "" : " (hết thời gian, có thể còn thiếu)"}`
-              : deep.kind === "labels" ? "Đang xem nhãn…" : deep.kind === "images" ? "Đang đọc chữ trong ảnh…" : deep.kind === "meaning" ? "Đang so nghĩa…" : "Đang tìm bằng Windows…")}
+              : kind.waiting)}
         </span>
       </div>
       <table {...list.table}>

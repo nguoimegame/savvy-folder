@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Icon } from "../Icon";
 import type { Ipc, View } from "../ipc";
+import { joinPath } from "../nav/path";
 import { iconOf } from "./kinds";
 import { useListing } from "./useListing";
 
@@ -36,7 +37,7 @@ export function Column({ ipc, path, pane, view, current, label, onGo, onOpen }: 
                 aria-current={row.name === current || undefined}
                 title={row.name}
                 onClick={() => {
-                  if (row.kind === "folder") onGo(`${path.replace(/\\$/, "")}\\${row.name}`);
+                  if (row.kind === "folder") onGo(joinPath(path, row.name));
                   else if (listing.session !== undefined) onOpen(listing.session, row.id);
                 }}
               >
