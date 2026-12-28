@@ -4,7 +4,7 @@ import type { NewType } from "../ipc";
 import type { FileOps } from "./useFileOps";
 
 /** Thanh lệnh có chữ; lệnh không dùng được thì mờ đi. */
-export function CommandBar({ ops, onRename, menus = [], types = [] }: { ops: FileOps; onRename(): void; menus?: { label: string; entries: Entry[] }[]; types?: NewType[] }) {
+export function CommandBar({ ops, onRename, menus = [], types = [], zip = [] }: { ops: FileOps; onRename(): void; menus?: { label: string; entries: Entry[] }[]; types?: NewType[]; zip?: { label: string; run(): void }[] }) {
   const [menu, setMenu] = useState<{ at: Point; label: string }>();
   const command = (label: string, enabled: boolean, run: () => void, keys: string) => (
     <button type="button" disabled={!enabled} title={`${label} (${keys})`} onClick={run}>
@@ -48,6 +48,11 @@ export function CommandBar({ ops, onRename, menus = [], types = [] }: { ops: Fil
       {command("Dán", ops.can.paste, () => ops.paste(), "Ctrl V")}
       {command("Đổi tên", ops.can.rename, onRename, "F2")}
       {command("Xóa", ops.can.edit, () => ops.remove(), "Delete")}
+      {zip.map(({ label, run }) => (
+        <button key={label} type="button" onClick={run}>
+          {label}
+        </button>
+      ))}
       {menus.length > 0 && <span className="split" aria-hidden="true" />}
       {menus.map(({ label }) => (
         <button

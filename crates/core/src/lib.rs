@@ -15,4 +15,5 @@ pub mod text;
 pub mod theme;
 mod watch;
 pub mod groups;
+pub mod archive;
 pub(crate) mod win;

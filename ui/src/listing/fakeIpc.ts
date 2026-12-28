@@ -59,6 +59,8 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     newShortcut: async (_session: number) => {},
     filePasteAt: (_path: string) => summary(),
     spaceRename: (_session: number, _id: number, _name: string) => summary(),
+    zipCompress: (_session: number, _ids: number[]) => summary(),
+    zipExtract: (_session: number, _ids: number[]) => summary(),
     cutIds: async (_session: number): Promise<number[]> => [],
     fileDestroy: (_session: number, _ids: number[]) => summary(),
     fileDrop: (_paths: string[], _target: { session?: number; id?: number; path?: string }) => summary(),

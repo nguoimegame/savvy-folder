@@ -26,6 +26,10 @@ pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+pub(crate) fn inside_zip() -> SfeError {
+    SfeError::new(ErrorCode::Unsupported, "Mục nằm trong file ZIP: giải nén trước đã.")
+}
+
 /// Nơi bảng file lấy các dòng: một thư mục, hoặc kết quả tìm kiếm.
 #[derive(Clone)]
 pub enum Source {
@@ -179,6 +183,9 @@ impl Sessions {
 
     pub(crate) fn shell_paths(&self, session: u32, ids: &[u32]) -> Result<Vec<PathBuf>, SfeError> {
         let source = self.get(session)?;
+        if matches!(&source, Source::Folder(listing) if listing.archive().is_some()) {
+            return Err(inside_zip());
+        }
         let paths = Self::collect_paths(&source, &source.visible(ids))?;
         refuse_ambiguous(&paths)?;
         Ok(paths)
@@ -427,8 +434,22 @@ pub async fn open_item(
     session: u32,
     id: u32,
 ) -> Result<(), SfeError> {
-    let path = sessions.shell_paths(session, &[id])?.remove(0);
+    let inside = sessions.folder(session).ok().and_then(|listing| {
+        let (archive, inner) = listing.archive()?.clone();
+        Some((archive, inner, listing.names_of(&[id]).pop()?))
+    });
     let shell = shell.inner().clone();
+    if let Some((archive, inner, name)) = inside {
+        // Mở file trong ZIP: giải nén ra thư mục tạm rồi mở bản đó.
+        return blocking(move || {
+            let dir = std::env::temp_dir().join("sfe-zip").join(format!("{:x}", std::process::id()));
+            std::fs::create_dir_all(&dir).map_err(|e| SfeError::from_io(&e))?;
+            let made = sfe_core::archive::extract(&archive, &inner, &[name], &dir)?;
+            made.first().map_or(Ok(()), |path| shell.open(path))
+        })
+        .await;
+    }
+    let path = sessions.shell_paths(session, &[id])?.remove(0);
     blocking(move || shell.open(&path)).await
 }
 

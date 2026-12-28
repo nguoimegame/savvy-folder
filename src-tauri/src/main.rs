@@ -72,6 +72,8 @@ fn main() {
         fileops::file_paste_at,
         fileops::space_rename,
         fileops::cut_ids,
+        fileops::zip_compress,
+        fileops::zip_extract,
         commands::find_prefix,
         commands::size_of,
         commands::item_details,

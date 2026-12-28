@@ -32,6 +32,8 @@ export interface FileOps {
   createShortcut(): void;
   rename(id: number, name: string): void;
   undo(): void;
+  compress(ids: number[]): void;
+  extract(ids: number[]): void;
   redo(): void;
   /** Xóa vĩnh viễn các mục; chỉ gọi sau khi người dùng đã xác nhận. */
   destroy(session: number, ids: number[]): void;
@@ -123,6 +125,14 @@ export function useFileOps(context: FileOpsContext): FileOps {
       } else if (session === undefined) return;
       else if (!searching && ids.length > 1 && ids.includes(id)) run(() => ipc.fileRenameMany(session, ids, id, name));
       else run(() => ipc.fileRename(session, id, name));
+    },
+    compress(ids) {
+      const { session } = latest.current;
+      if (session !== undefined) run(() => ipc.zipCompress(session, ids));
+    },
+    extract(ids) {
+      const { session } = latest.current;
+      if (session !== undefined) run(() => ipc.zipExtract(session, ids));
     },
     undo() {
       const { session } = latest.current;
