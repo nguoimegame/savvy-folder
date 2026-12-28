@@ -61,13 +61,13 @@ Lập ngày 28/12/2026, bằng cách đọc code nhánh `main` (`9ff3bb2`) và s
 - [ ] **OPS-3** Kéo ra app khác: cho phép di chuyển, và thử bằng chuột thật (đã có code, chỉ sao chép, chưa ai thử) (đang làm: feat/file-ops)
 - [ ] **OPS-4** Xóa vĩnh viễn (Shift Delete) (đang làm: feat/file-ops)
 - [ ] **OPS-5** Làm lại (Ctrl Y) (đang làm: feat/file-ops)
-- [ ] **OPS-6** Đổi tên hàng loạt
-- [ ] **OPS-7** Tab để sang đổi tên file kế tiếp
-- [ ] **OPS-8** Menu "Mới" đầy đủ: Word, Excel, lối tắt... (hiện có thư mục và tệp văn bản)
-- [ ] **OPS-9** Làm mờ mục đang cắt
-- [ ] **OPS-10** Ctrl Shift C chép đường dẫn, Alt Enter mở Thuộc tính
-- [ ] **OPS-11** Dán và đổi tên ở Bản đồ
-- [ ] **OPS-12** Dán trong kết quả tìm kiếm
+- [ ] **OPS-6** Đổi tên hàng loạt (đang làm: feat/file-ops-2)
+- [ ] **OPS-7** Tab để sang đổi tên file kế tiếp (đang làm: feat/file-ops-2)
+- [ ] **OPS-8** Menu "Mới" đầy đủ: Word, Excel, lối tắt... (hiện có thư mục và tệp văn bản) (đang làm: feat/file-ops-2)
+- [ ] **OPS-9** Làm mờ mục đang cắt (đang làm: feat/file-ops-2)
+- [ ] **OPS-10** Ctrl Shift C chép đường dẫn, Alt Enter mở Thuộc tính (đang làm: feat/file-ops-2)
+- [ ] **OPS-11** Dán và đổi tên ở Bản đồ (đang làm: feat/file-ops-2)
+- [ ] **OPS-12** Dán trong kết quả tìm kiếm (đang làm: feat/file-ops-2)
 
 ## 5. Lệnh có sẵn của Windows
 Nén, giải nén, chia sẻ, Open with, Send to có thể đã hiện trong "Ứng dụng khác" hoặc "Menu Windows đầy đủ".

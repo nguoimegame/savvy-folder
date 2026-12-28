@@ -3,9 +3,11 @@
 
 pub mod paths;
 mod drag;
+mod templates;
 mod thumb_host;
 
 pub use drag::drag;
+pub use templates::{Template, new_templates};
 pub use thumb_host::{Details, THUMBS, ThumbHost, ThumbReply, ThumbRequest};
 
 use std::ffi::OsString;

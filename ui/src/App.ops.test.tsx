@@ -213,14 +213,16 @@ describe("lệnh trong kết quả tìm kiếm", () => {
     return made;
   };
 
-  it("xóa và chép được, không dán hay tạo mới", async () => {
-    const { remove, copy, paste } = await search();
+  it("xóa và chép được, dán vào thư mục đang tìm, không tạo mới", async () => {
+    const { ipc, remove, copy, paste } = await search();
+    const pasteAt = vi.spyOn(ipc, "filePasteAt");
     for (const name of ["Cắt", "Chép", "Đổi tên", "Xóa"]) expect(button(name).disabled).toBe(false);
-    expect(button("Dán").disabled).toBe(true);
+    expect(button("Dán").disabled).toBe(false);
     key("v", { ctrlKey: true });
     key("Delete");
     key("c", { ctrlKey: true });
     expect(paste).not.toHaveBeenCalled();
+    expect(pasteAt).toHaveBeenCalledExactlyOnceWith("C:\\x");
     expect(remove).toHaveBeenCalledExactlyOnceWith(1001, [0]);
     expect(copy).toHaveBeenCalledExactlyOnceWith(1001, [0], false);
   });
@@ -264,17 +266,28 @@ describe("lệnh trên Bản đồ", () => {
     return { ...made, space, canvas, click };
   };
 
-  it("xóa và chép ô đang chọn, không đổi tên hay dán", async () => {
-    const { space, canvas, click, remove } = await map();
+  it("xóa và chép ô đang chọn, đổi tên qua hộp thoại, dán vào thư mục đang xem", async () => {
+    const { ipc, space, canvas, click, remove } = await map();
+    const rename = vi.spyOn(ipc, "spaceRename");
+    const pasteAt = vi.spyOn(ipc, "filePasteAt");
     await click(50);
     expect(button("Xóa").disabled).toBe(false);
-    expect(button("Đổi tên").disabled).toBe(true);
-    expect(button("Dán").disabled).toBe(true);
+    expect(button("Đổi tên").disabled).toBe(false);
+    expect(button("Dán").disabled).toBe(false);
+    key("v", { ctrlKey: true }, canvas);
+    await settle();
+    expect(pasteAt).toHaveBeenCalledExactlyOnceWith("C:\\x");
     key("c", { ctrlKey: true }, canvas);
     key("Delete", {}, canvas);
     expect(space.copy).toHaveBeenCalledExactlyOnceWith(1, 1, false);
     expect(space.remove).toHaveBeenCalledExactlyOnceWith(1, 1);
     expect(remove).not.toHaveBeenCalled();
+    await settle();
+    key("F2", {}, canvas);
+    const box = screen.getByRole("textbox", { name: "Tên mới" }) as HTMLInputElement;
+    fireEvent.change(box, { target: { value: "moi.mp4" } });
+    fireEvent.submit(box.closest("form")!);
+    expect(rename).toHaveBeenCalledExactlyOnceWith(1, 1, "moi.mp4");
   });
 
   it("thư mục đang xem không xóa được", async () => {

@@ -55,3 +55,23 @@ fn wire_keeps_non_unicode_names() {
     let text = serde_json::to_string(&op).unwrap();
     assert_eq!(serde_json::from_str::<FileOp>(&text).unwrap(), op);
 }
+
+#[test]
+fn renaming_many_numbers_them_and_skips_taken_names() {
+    let d = tempfile::tempdir().unwrap();
+    let paths: Vec<_> = ["a.txt", "b.md", "c"].iter().map(|n| d.path().join(n)).collect();
+    for path in &paths[..2] {
+        std::fs::write(path, "x").unwrap();
+    }
+    std::fs::create_dir(&paths[2]).unwrap();
+    std::fs::write(d.path().join("Ảnh (2).md"), "x").unwrap();
+    let ops = sfe_core::fileop::plan_rename_many(&paths, "Ảnh");
+    let names: Vec<String> = ops
+        .into_iter()
+        .map(|op| match op {
+            FileOp::Rename { name, .. } => name,
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(names, ["Ảnh (1).txt", "Ảnh (3).md", "Ảnh (4)"]);
+}

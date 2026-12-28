@@ -478,6 +478,12 @@ impl Listing {
             .sum()
     }
 
+    /// Các `ids` theo thứ tự đang hiện trên bảng.
+    pub fn in_order(&self, ids: &[u32]) -> Vec<u32> {
+        let wanted: HashSet<u32> = ids.iter().copied().collect();
+        self.lock().order.iter().copied().filter(|id| wanted.contains(id)).collect()
+    }
+
     pub fn cancel(&self) {
         self.cancelled.store(true, Atomic::Relaxed);
     }

@@ -269,6 +269,13 @@ fn queue(fo: &IFileOperation, op: &FileOp, undoing: bool) -> Result<usize, SfeEr
                 }
                 Ok(paths.len())
             }
+            FileOp::Template { from, dir, name } => {
+                check_name(name)?;
+                let parent = folder(dir)?;
+                free(&dir.join(name), None)?;
+                fo.CopyItem(&item(from)?, &parent, PCWSTR(named(name).as_ptr()), None).map_err(win_error)?;
+                Ok(1)
+            }
             FileOp::Move { items } => {
                 let kept = outermost(&items.iter().map(|i| i.from.clone()).collect::<Vec<_>>());
                 let mut queued = 0;

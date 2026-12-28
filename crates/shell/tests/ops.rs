@@ -259,3 +259,14 @@ fn destroy_removes_without_the_recycle_bin() {
     assert!(!a.exists());
     assert!(matches!(report.done.as_slice(), [Done::Deleted { bin: None, .. }]), "{:?}", report.done);
 }
+
+#[test]
+fn new_file_from_a_template_is_a_copy_with_the_new_name() {
+    let d = tempfile::tempdir().unwrap();
+    let from = d.path().join("mau.docx");
+    std::fs::write(&from, "mẫu").unwrap();
+    let report = run(FileOp::Template { from, dir: d.path().into(), name: "Mới.docx".into() });
+    assert!(report.error.is_none(), "{:?}", report.error);
+    assert_eq!(std::fs::read_to_string(d.path().join("Mới.docx")).unwrap(), "mẫu");
+    assert!(matches!(report.done.as_slice(), [Done::Copied { replaced: false, .. }]), "{:?}", report.done);
+}

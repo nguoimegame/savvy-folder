@@ -6,9 +6,9 @@ use std::sync::{Arc, Mutex};
 use serde::Serialize;
 use sfe_core::clipboard;
 use sfe_core::error::{ErrorCode, SfeError};
-use sfe_core::fileop::{Done, FileOp, Journal, Report, Undo, free_name, plan_paste, plan_undo};
+use sfe_core::fileop::{Done, FileOp, Journal, Report, Undo, free_name, plan_paste, plan_rename_many, plan_undo};
 use sfe_core::path::{long, plain};
-use sfe_shell::{OpRequest, run_op};
+use sfe_shell::{OpRequest, new_templates, run_op};
 use tauri::{State, WebviewWindow};
 
 use crate::commands::{Sessions, Source, blocking, lock, refuse_ambiguous};
@@ -512,6 +512,124 @@ pub async fn file_drop(
         Ok(paste(&journal, Some((paths, cut)), &dir, run)?.0)
     })
     .await
+}
+
+/// Đổi tên nhiều mục theo một tên; `first` là mục đang gõ tên.
+#[tauri::command]
+pub async fn file_rename_many(
+    window: WebviewWindow,
+    files: State<'_, Files>,
+    sessions: State<'_, Sessions>,
+    session: u32,
+    ids: Vec<u32>,
+    first: u32,
+    name: String,
+) -> Result<OpSummary, SfeError> {
+    let ids = sessions.folder(session)?.in_order(&ids);
+    let paths = sessions.shell_paths(session, &ids)?;
+    let edited = sessions.shell_paths(session, &[first])?.remove(0);
+    let dir = folder_of(&sessions, session)?;
+    // Gõ kèm đuôi của file đang sửa thì đuôi đó không thành một phần của tên chung.
+    let base = edited
+        .extension()
+        .and_then(|ext| name.strip_suffix(&format!(".{}", ext.to_string_lossy())))
+        .unwrap_or(&name)
+        .to_string();
+    let (journal, run) = (files.journal.clone(), runner(files.exe.clone(), &window));
+    blocking(move || execute(&journal, plan_rename_many(&paths, &base), Verb::Rename, Some(&dir), run)).await
+}
+
+#[derive(Serialize)]
+pub struct NewType {
+    ext: &'static str,
+    label: &'static str,
+}
+
+#[tauri::command(async)]
+pub fn new_types() -> Vec<NewType> {
+    new_templates().into_iter().map(|t| NewType { ext: t.ext, label: t.label }).collect()
+}
+
+#[tauri::command]
+pub async fn file_new_from(
+    window: WebviewWindow,
+    files: State<'_, Files>,
+    sessions: State<'_, Sessions>,
+    session: u32,
+    ext: String,
+) -> Result<OpSummary, SfeError> {
+    let dir = folder_of(&sessions, session)?;
+    let (journal, run) = (files.journal.clone(), runner(files.exe.clone(), &window));
+    blocking(move || {
+        let template = new_templates()
+            .into_iter()
+            .find(|t| t.ext == ext)
+            .ok_or_else(|| SfeError::new(ErrorCode::NotFound, "Máy không còn đăng ký loại file này."))?;
+        let name = free_name(&dir, &format!("{} mới", template.label), &format!(".{}", template.ext));
+        let op = match template.source {
+            Some(from) => FileOp::Template { from, dir: dir.clone(), name },
+            None => FileOp::NewFile { dir: dir.clone(), name },
+        };
+        execute(&journal, vec![op], Verb::Create, Some(&dir), run)
+    })
+    .await
+}
+
+/// Lối tắt mới bằng trình hướng dẫn của Windows: nó hỏi đích rồi ghi vào file rỗng này.
+#[tauri::command(async)]
+pub fn new_shortcut(sessions: State<'_, Sessions>, session: u32) -> Result<(), SfeError> {
+    let dir = folder_of(&sessions, session)?;
+    let path = dir.join(free_name(&dir, "Lối tắt mới", ".lnk"));
+    std::fs::File::create_new(&path).map_err(|e| SfeError::from_io(&e))?;
+    std::process::Command::new("rundll32.exe")
+        .arg(format!("appwiz.cpl,NewLinkHere {}", path.display()))
+        .spawn()
+        .map_err(|e| SfeError::from_io(&e))?;
+    Ok(())
+}
+
+/// Dán vào một thư mục theo đường dẫn: ô của Bản đồ, hay thư mục đang tìm.
+#[tauri::command]
+pub async fn file_paste_at(window: WebviewWindow, files: State<'_, Files>, path: PathBuf) -> Result<OpSummary, SfeError> {
+    let dest = plain(&path);
+    refuse_ambiguous(std::slice::from_ref(&dest))?;
+    paste_into(&files, &window, dest).await
+}
+
+#[tauri::command]
+pub async fn space_rename(
+    window: WebviewWindow,
+    files: State<'_, Files>,
+    spaces: State<'_, Arc<Spaces>>,
+    session: u32,
+    id: u32,
+    name: String,
+) -> Result<OpSummary, SfeError> {
+    let spaces = spaces.inner().clone();
+    let (journal, run) = (files.journal.clone(), runner(files.exe.clone(), &window));
+    blocking(move || {
+        let (space, path) = spaces.target(session, id)?;
+        let summary = execute(&journal, vec![FileOp::Rename { path, name }], Verb::Rename, None, run)?;
+        space.refresh(id);
+        Ok(summary)
+    })
+    .await
+}
+
+/// Các mục của thư mục đang mở đã được Cắt, để làm mờ.
+#[tauri::command(async)]
+pub fn cut_ids(sessions: State<'_, Sessions>, session: u32) -> Result<Vec<u32>, SfeError> {
+    let listing = sessions.folder(session)?;
+    let dir = plain(listing.dir());
+    let names: Vec<String> = clipboard::read()
+        .filter(|(_, cut)| *cut)
+        .map(|(paths, _)| paths)
+        .unwrap_or_default()
+        .iter()
+        .filter(|p| p.parent().is_some_and(|parent| same_path(parent, &dir)))
+        .filter_map(|p| Some(p.file_name()?.to_string_lossy().into_owned()))
+        .collect();
+    Ok(if names.is_empty() { Vec::new() } else { listing.ids_of(&names) })
 }
 
 #[link(name = "user32")]

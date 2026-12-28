@@ -49,6 +49,10 @@ export interface Dropping {
   x: number;
   y: number;
 }
+export interface NewType {
+  ext: string;
+  label: string;
+}
 export interface Details {
   dimensions: string;
   author: string;
@@ -259,6 +263,15 @@ export interface Ipc {
   itemDetails(session: number, id: number): Promise<Details | null>;
   /** Vị trí mục đầu tiên có tên bắt đầu bằng `prefix`, tìm vòng từ `from`. */
   fileRedo(session: number): Promise<OpSummary>;
+  /** Đổi tên `ids` thành `name (1)`, `name (2)`…; `first` là mục đang gõ tên. */
+  fileRenameMany(session: number, ids: number[], first: number, name: string): Promise<OpSummary>;
+  newTypes(): Promise<NewType[]>;
+  fileNewFrom(session: number, ext: string): Promise<OpSummary>;
+  newShortcut(session: number): Promise<void>;
+  filePasteAt(path: string): Promise<OpSummary>;
+  spaceRename(session: number, id: number, name: string): Promise<OpSummary>;
+  /** Các mục của thư mục đang mở đã được Cắt. */
+  cutIds(session: number): Promise<number[]>;
   /** Xóa vĩnh viễn; hỏi người dùng trước khi gọi. */
   fileDestroy(session: number, ids: number[]): Promise<OpSummary>;
   fileDrop(paths: string[], target: DropTarget): Promise<OpSummary>;
@@ -343,6 +356,13 @@ export const tauriIpc: Ipc = {
   thumbnail: (session, id, size, iconOnly) => invoke("thumbnail", { session, id, size, iconOnly }),
   itemDetails: (session, id) => invoke("item_details", { session, id }),
   fileRedo: (session) => invoke("file_redo", { session }),
+  fileRenameMany: (session, ids, first, name) => invoke("file_rename_many", { session, ids, first, name }),
+  newTypes: () => invoke("new_types"),
+  fileNewFrom: (session, ext) => invoke("file_new_from", { session, ext }),
+  newShortcut: (session) => invoke("new_shortcut", { session }),
+  filePasteAt: (path) => invoke("file_paste_at", { path }),
+  spaceRename: (session, id, name) => invoke("space_rename", { session, id, name }),
+  cutIds: (session) => invoke("cut_ids", { session }),
   fileDestroy: (session, ids) => invoke("file_destroy", { session, ids }),
   fileDrop: (paths, target) => invoke("file_drop", { paths, path: null, session: null, id: null, ...target }),
   onDrop: (handler) => {
