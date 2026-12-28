@@ -576,6 +576,11 @@ impl Listing {
         self.lock().order.iter().copied().filter(|id| wanted.contains(id)).collect()
     }
 
+    /// Phiên đã đóng: việc làm thêm cho nó nên dừng.
+    pub fn is_cancelled(&self) -> bool {
+        self.cancelled.load(Atomic::Relaxed)
+    }
+
     pub fn cancel(&self) {
         self.cancelled.store(true, Atomic::Relaxed);
     }

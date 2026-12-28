@@ -949,6 +949,8 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
         ["size", "Nhóm theo Dung lượng"],
       ] as const
     ).map(([group, label]) => ({ label, checked: view.group === group, run: () => choose({ group }) })),
+    "-",
+    { label: "Dung lượng thư mục", checked: !!prefs.folderSizes, run: () => changePrefs({ ...prefs, folderSizes: !prefs.folderSizes }) },
   ];
   const commands = (): Command[] => {
     const files: Command[] = atHome
@@ -998,6 +1000,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   const table = (
     <FileTable
       onPeek={() => setPeeking(true)}
+      folderSizes={prefs.folderSizes}
       key={searching ? "search" : "list"}
       listing={rows}
       scroller={scroller}

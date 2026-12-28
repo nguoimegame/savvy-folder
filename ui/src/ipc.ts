@@ -354,6 +354,8 @@ export interface Ipc {
   subfolders(path: string, showHidden: boolean): Promise<Named[]>;
   /** Thư mục mà lối tắt trỏ tới; `null` thì mở như một file. */
   linkFolder(session: number, id: number): Promise<string | null>;
+  /** Tổng mọi file bên dưới một thư mục; `null` khi không tính được. */
+  folderSize(session: number, id: number): Promise<number | null>;
   /** Cửa sổ lệnh ở thư mục của phiên. */
   openTerminal(session: number): Promise<void>;
   /** Đóng cửa sổ này. */
@@ -489,6 +491,7 @@ export const tauriIpc: Ipc = {
   suggest: (text, showHidden) => invoke("suggest", { text, showHidden }),
   subfolders: (path, showHidden) => invoke("subfolders", { path, showHidden }),
   linkFolder: (session, id) => invoke("link_folder", { session, id }),
+  folderSize: (session, id) => invoke("folder_size", { session, id }),
   openTerminal: (session) => invoke("open_terminal", { session }),
   closeWindow: () => invoke("close_window"),
   toggleFullscreen: () => invoke("toggle_fullscreen"),

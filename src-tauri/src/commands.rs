@@ -716,6 +716,17 @@ pub fn find_prefix(sessions: State<'_, Sessions>, session: u32, prefix: String, 
     Ok(sessions.folder(session)?.find_prefix(&prefix, from))
 }
 
+/// Tổng dung lượng một thư mục của danh sách; `None` khi phiên đã đóng hay đang ở trong ZIP.
+#[tauri::command]
+pub async fn folder_size(sessions: State<'_, Sessions>, session: u32, id: u32) -> Result<Option<u64>, SfeError> {
+    let listing = sessions.folder(session)?;
+    if listing.archive().is_some() {
+        return Ok(None);
+    }
+    let Some(path) = listing.path_of(id) else { return Ok(None) };
+    blocking(move || Ok(sfe_core::foldersize::folder_size(&path, || listing.is_cancelled()))).await
+}
+
 #[tauri::command(async)]
 pub fn size_of(sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>) -> Result<Option<u64>, SfeError> {
     Ok(sessions.folder(session)?.size_of(&ids))

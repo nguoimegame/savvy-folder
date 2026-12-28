@@ -103,6 +103,7 @@ fn main() {
         fileops::zip_extract,
         commands::find_prefix,
         commands::size_of,
+        commands::folder_size,
         commands::item_details,
         system::shell_list,
         system::shell_open,

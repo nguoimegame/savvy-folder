@@ -1,3 +1,4 @@
+import { FolderSize } from "./folderSizes";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type RefObject } from "react";
 import { Icon } from "../Icon";
@@ -41,6 +42,7 @@ export interface FileTableProps {
   /** Hiện ô đánh dấu trên từng mục. */
   checkboxes?: boolean;
   /** Mở thư mục chứa một dòng. */
+  folderSizes?: boolean;
   /** Space khi đang chọn một mục. */
   onPeek?(): void;
   onReveal?(row: Row): void;
@@ -72,7 +74,7 @@ export function taken(e: KeyboardEvent) {
 }
 
 export function FileTable({ listing, scroller: given, selected, onSelect, onOpen, onMiddle, onContextMenu, onDragOut, sort, onSort, reveal, showFolder, onOpenMany,
-  hideExt, onPeek, layout = "details", ipc, columnSet = DEFAULT_COLUMNS, onColumns, group, checkboxes, onReveal, editing, onEdit, cut, onBlankMenu }: FileTableProps) {
+  hideExt, onPeek, folderSizes, layout = "details", ipc, columnSet = DEFAULT_COLUMNS, onColumns, group, checkboxes, onReveal, editing, onEdit, cut, onBlankMenu }: FileTableProps) {
   const own = useRef<HTMLDivElement>(null);
   const scroller = given ?? own;
   const marked = useRef<number>(undefined);
@@ -596,7 +598,11 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
                         ) : id === "type" ? (
                           typeName(row)
                         ) : id === "size" ? (
-                          formatSize(row.size)
+                          row.kind === "folder" && folderSizes && ipc && listing.session !== undefined && !showFolder ? (
+                            <FolderSize ipc={ipc} session={listing.session} row={row} />
+                          ) : (
+                            formatSize(row.size)
+                          )
                         ) : ipc && listing.session !== undefined ? (
                           <Detail ipc={ipc} session={listing.session} row={row} field={id} />
                         ) : null}

@@ -5,6 +5,7 @@ pub mod clipboard;
 pub mod error;
 pub mod extension;
 pub mod fileop;
+pub mod foldersize;
 pub mod listing;
 pub mod path;
 pub mod places;

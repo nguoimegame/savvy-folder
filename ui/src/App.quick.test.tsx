@@ -69,3 +69,21 @@ it("Space xem nhanh mục đang chọn, Space lần nữa thì đóng", async ()
   key("Escape");
   expect(peek()).toBeNull();
 });
+
+it("bật Dung lượng thư mục trong Kiểu xem thì thư mục hiện tổng của nó", async () => {
+  const ipc = fakeIpc(["Con", "a.txt"], { folders: ["Con"] });
+  const listed = ipc.rows;
+  ipc.rows = async (...args) => {
+    const page = await listed(...args);
+    return { ...page, rows: page.rows.map((r) => (r.kind === "folder" ? { ...r, size: null } : r)) };
+  };
+  ipc.folderSize = vi.fn(async () => 2048);
+  render(<App ipc={ipc} initialPath="C:\x\y" />);
+  await screen.findByText("Con");
+  expect(ipc.folderSize).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Kiểu xem" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /^Dung lượng thư mục/ }));
+  await waitFor(() => expect(screen.getByRole("row", { name: /^Con/ }).textContent).toContain("2,0 KB"));
+  expect(ipc.folderSize).toHaveBeenCalledTimes(1);
+  localStorage.clear();
+});
