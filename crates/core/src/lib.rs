@@ -13,6 +13,7 @@ pub mod diskclean;
 pub mod duplicates;
 pub mod error;
 pub mod extension;
+pub mod fileid;
 pub mod fileop;
 pub mod foldersize;
 pub mod gitstatus;

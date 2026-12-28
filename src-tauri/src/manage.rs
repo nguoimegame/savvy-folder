@@ -7,7 +7,8 @@ use std::sync::atomic::AtomicBool;
 use serde::Serialize;
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::path::{key, long, plain};
-use sfe_core::settings::{data_dir, load_settings};
+use sfe_core::fileid;
+use sfe_core::settings::{Settings, data_dir, load_settings};
 use sfe_core::sync::lock;
 use tauri::State;
 
@@ -17,9 +18,42 @@ use crate::support::{blocking, change_settings};
 
 const COLORS: [&str; 6] = ["red", "orange", "yellow", "green", "blue", "purple"];
 
+/// Đưa nhãn của những file đã đổi tên hay chuyển chỗ sang đường dẫn mới. Trả về có đổi gì không.
+fn follow(settings: &mut Settings) -> bool {
+    let mut changed = false;
+    for at in settings.labels.keys().cloned().collect::<Vec<_>>() {
+        let path = Path::new(&at);
+        // Còn ở chỗ cũ: ghi mã file hiện giờ (nhiều app lưu file bằng cách thay file mới).
+        if let Some(id) = fileid::id_of(path) {
+            changed |= settings.label_ids.insert(at.clone(), id.clone()) != Some(id);
+            continue;
+        }
+        let Some(id) = settings.label_ids.get(&at) else { continue };
+        let Some(found) = fileid::find(id, path) else { continue };
+        let to = key(&found);
+        // Đang ở Thùng rác thì giữ nguyên, để khôi phục là có lại nhãn.
+        if to == at || to.contains(r"\$recycle.bin\") || settings.labels.contains_key(&to) {
+            continue;
+        }
+        if let (Some(color), Some(id)) = (settings.labels.remove(&at), settings.label_ids.remove(&at)) {
+            settings.labels.insert(to.clone(), color);
+            settings.label_ids.insert(to, id);
+            changed = true;
+        }
+    }
+    changed
+}
+
 #[tauri::command(async)]
 pub fn labels() -> std::collections::BTreeMap<String, String> {
-    load_settings(&data_dir()).labels
+    let mut settings = load_settings(&data_dir());
+    if follow(&mut settings) {
+        // Không ghi được cài đặt thì lần sau tìm lại.
+        let _ = change_settings(|saved| {
+            follow(saved);
+        });
+    }
+    settings.labels
 }
 
 /// `color` là `None` thì bỏ nhãn.
@@ -35,6 +69,10 @@ pub async fn set_labels(sessions: State<'_, Sessions>, session: u32, ids: Vec<u3
                 match &color {
                     Some(color) => settings.labels.insert(key(path), color.clone()),
                     None => settings.labels.remove(&key(path)),
+                };
+                match color.as_ref().and_then(|_| fileid::id_of(path)) {
+                    Some(id) => settings.label_ids.insert(key(path), id),
+                    None => settings.label_ids.remove(&key(path)),
                 };
             }
         })
@@ -155,6 +193,23 @@ pub struct Comparison {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_label_follows_a_renamed_or_moved_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let (from, to) = (dir.path().join("cu.txt"), dir.path().join("sau").join("moi.txt"));
+        std::fs::write(&from, "x").unwrap();
+        let mut settings = Settings::default();
+        settings.labels.insert(key(&from), "red".into());
+        follow(&mut settings);
+        std::fs::create_dir(dir.path().join("sau")).unwrap();
+        std::fs::rename(&from, &to).unwrap();
+        assert!(follow(&mut settings));
+        // Thư mục tạm có thể viết bằng tên ngắn, nên so theo tên đầy đủ.
+        let found = key(&plain(&long(&to).unwrap()));
+        assert_eq!(settings.labels.keys().map(|k| key(Path::new(k))).collect::<Vec<_>>(), [found]);
+        assert!(!follow(&mut settings));
+    }
 
     #[test]
     fn labels_are_listed_below_a_folder_and_by_color() {
