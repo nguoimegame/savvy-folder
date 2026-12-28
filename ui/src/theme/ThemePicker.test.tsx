@@ -15,7 +15,7 @@ function ipcWith(list: Partial<ThemeList>) {
   return Object.assign(ipc, { state, setTheme: vi.fn(async (id: string) => void (state.selected = id)) });
 }
 const bg = () => document.documentElement.style.getPropertyValue("--bg");
-const picker = () => screen.findByRole<HTMLSelectElement>("combobox", { name: "Giao diện" });
+const card = (name: string) => screen.findByRole<HTMLInputElement>("radio", { name });
 const realMatchMedia = window.matchMedia;
 
 afterEach(() => {
@@ -26,8 +26,7 @@ afterEach(() => {
 it("liệt kê Theo Windows, từng theme và lý do theme lỗi", async () => {
   const problems = [{ file: "C:\\themes\\hong.json", issues: [{ path: "tokens.ink", message: "Thiếu màu này." }] }];
   render(<ThemePicker ipc={ipcWith({ problems })} />);
-  const select = await picker();
-  await waitFor(() => expect([...select.options].map((o) => o.textContent)).toEqual(["Theo Windows", "Sáng", "Tối"]));
+  await waitFor(() => expect(screen.getAllByRole<HTMLInputElement>("radio").map((r) => r.labels![0].textContent)).toEqual(["Theo Windows", "Sáng", "Tối"]));
   expect(screen.getByText("1 theme lỗi")).toBeTruthy();
   expect(screen.getByText(/hong\.json.*tokens\.ink.*Thiếu màu này/)).toBeTruthy();
 });
@@ -42,7 +41,7 @@ it("chọn theme thì đổi màu ngay và lưu lại", async () => {
   const ipc = ipcWith({});
   render(<ThemePicker ipc={ipc} />);
   await waitFor(() => expect(bg()).toBe("#ffffff"));
-  fireEvent.change(await picker(), { target: { value: "dark" } });
+  fireEvent.click(await card("Tối"));
   await waitFor(() => expect(bg()).toBe("#000000"));
   expect(ipc.setTheme).toHaveBeenCalledWith("dark");
 });
@@ -64,6 +63,7 @@ it("theme đang dùng bị lỗi thì giữ màu hiện tại", async () => {
   ipc.state.problems = [{ file: "C:\\themes\\dark.json", issues: [{ path: "tokens.ink", message: "Thiếu màu này." }] }];
   act(() => void window.dispatchEvent(new Event("focus")));
   expect(await screen.findByText("1 theme lỗi")).toBeTruthy();
+  expect((await card("dark (đang lỗi)")).checked).toBe(true);
   expect(bg()).toBe("#000000");
 });
 

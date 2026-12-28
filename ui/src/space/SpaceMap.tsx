@@ -4,6 +4,7 @@ import type { Ipc, MenuOutcome, SfeError, SpaceRow, Theme, Tile } from "../ipc";
 import { taken } from "../listing/FileTable";
 import { formatSize } from "../listing/format";
 import { ItemMenu } from "../menu/ItemMenu";
+import type { MenuCommand } from "../menu/commands";
 import type { Point } from "../menu/Menu";
 import { draw } from "./draw";
 import { hit, isItem, keyOf, neighbour, type Arrow } from "./tiles";
@@ -19,6 +20,8 @@ export interface SpaceMapProps {
   reload: number;
   /** Con trỏ vào canvas lúc gắn vào và mỗi lần số này đổi. */
   focus?: number;
+  /** Lệnh người dùng đã ẩn khỏi menu. */
+  menuHidden?: readonly MenuCommand[];
   onGo(path: string): void;
   /** Ô đang chọn, hoặc không có gì; ô gộp và ô còn trống cũng là không có gì. */
   onSelect(row?: SpaceRow, session?: number): void;
@@ -61,7 +64,7 @@ function emptiness({ map, phase, version }: Opening): string {
   return phase === "done" ? "Thư mục này không chiếm dung lượng" : "";
 }
 
-export function SpaceMap({ ipc, path, filter, theme, reload, focus, onGo, onSelect, onProblem, onCommand }: SpaceMapProps) {
+export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, onGo, onSelect, onProblem, onCommand }: SpaceMapProps) {
   const [depth, setDepth] = useState(3);
   const [frame, setFrame] = useState({ width: 0, height: 0, scale: 1 });
   const box = useRef<HTMLDivElement>(null);
@@ -163,13 +166,14 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, onGo, onSele
       <ItemMenu
         key={`${t.id} ${where.x} ${where.y}`}
         at={where}
+        hidden={menuHidden}
         commands={[
-          { label: "Mở", icon: "open", keys: "Enter", disabled: disabled && t.kind === "folder", run: () => open(t) },
+          { id: "open", label: "Mở", icon: "open", keys: "Enter", disabled: disabled && t.kind === "folder", run: () => open(t) },
           "-",
-          { label: "Cắt", icon: "cut", keys: "Ctrl X", disabled, run: () => command("cut") },
-          { label: "Sao chép", icon: "copy", keys: "Ctrl C", disabled, run: () => command("copy") },
+          { id: "cut", label: "Cắt", icon: "cut", keys: "Ctrl X", disabled, run: () => command("cut") },
+          { id: "copy", label: "Sao chép", icon: "copy", keys: "Ctrl C", disabled, run: () => command("copy") },
           "-",
-          { label: "Xóa", icon: "trash", keys: "Delete", disabled, run: () => command("delete") },
+          { id: "delete", label: "Xóa", icon: "trash", keys: "Delete", disabled, run: () => command("delete") },
         ]}
         shell={{
           load: () => ipc.spaceMenuLoad(session, t.id),

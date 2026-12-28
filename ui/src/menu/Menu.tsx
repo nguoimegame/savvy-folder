@@ -1,12 +1,15 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon, type IconName } from "../Icon";
+import type { MenuCommand } from "./commands";
 
 export interface Point {
   x: number;
   y: number;
 }
 export interface Command {
+  /** Có thì người dùng ẩn được lệnh này trong Cài đặt. */
+  id?: MenuCommand;
   label: string;
   icon?: IconName;
   /** Icon của app khác, dạng `data:`. */

@@ -22,7 +22,10 @@ function start(names = ["anh.jpg", "ghi.txt"], extra: Partial<Row>[] = []) {
   render(<App ipc={ipc} initialPath={"C:\\x"} />);
   return { ipc, views, tell: (e: ListEvent) => tell(e) };
 }
-const settings = () => fireEvent.click(screen.getByRole("button", { name: "Cài đặt" }));
+const settings = () => {
+  fireEvent.click(screen.getByRole("button", { name: "Cài đặt" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Hiển thị" }));
+};
 
 it("thư mục đổi trên đĩa thì tổng số mục đổi theo, không mở lại phiên", async () => {
   const { views, tell, ipc } = start();
@@ -60,7 +63,7 @@ it("công tắc file hệ thống được gửi cùng cách xem", async () => {
   const { views } = start();
   await screen.findByText("anh.jpg");
   settings();
-  fireEvent.click(screen.getByRole("checkbox", { name: "Hiện file hệ thống (cần bật cả Hiện file ẩn)" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Hiện file hệ thống" }));
   await waitFor(() => expect(views.at(-1)!.showSystem).toBe(true));
 });
 

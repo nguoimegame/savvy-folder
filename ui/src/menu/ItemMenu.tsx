@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { LoadedMenu, MenuItem, SfeError } from "../ipc";
+import { type MenuCommand, visibleEntries } from "./commands";
 import { type Command, type Entry, Menu, type Point } from "./Menu";
 
 /** Các lệnh của Windows cho những mục đang bấm phải. */
@@ -27,11 +28,13 @@ const entriesOf = (items: MenuItem[], run: (item: number) => void): Entry[] =>
   );
 
 /** Menu cho file, thư mục hay ô của Bản đồ. Hiện ngay với lệnh của app; lệnh của app khác nạp sau. */
-export function ItemMenu({ at, commands, shell, onClose }: { at: Point; commands: Entry[]; shell: Shell; onClose(): void }) {
+export function ItemMenu({ at, commands, shell, hidden = [], onClose }: { at: Point; commands: Entry[]; shell: Shell; hidden?: readonly MenuCommand[]; onClose(): void }) {
   const [others, setOthers] = useState<Command["items"]>("Đang tải…");
   // Mỗi lần bấm phải là một `ItemMenu` mới, nên giữ nguyên các lệnh của lần đó.
   const first = useRef(shell);
+  const wanted = !hidden.includes("others");
   useEffect(() => {
+    if (!wanted) return;
     const { load, release, run } = first.current;
     let gone = false;
     let token: number | undefined;
@@ -53,13 +56,13 @@ export function ItemMenu({ at, commands, shell, onClose }: { at: Point; commands
       // Lệnh chạy ngay sau khi menu đóng: để nó nhận menu trước đã.
       queueMicrotask(() => token !== undefined && drop(token));
     };
-  }, []);
+  }, [wanted]);
   const entries: Entry[] = [
     ...commands,
     "-",
-    { label: "Thuộc tính", icon: "info", run: shell.properties },
-    { label: "Ứng dụng khác", icon: "apps", items: others },
+    { id: "properties", label: "Thuộc tính", icon: "info", run: shell.properties },
+    { id: "others", label: "Ứng dụng khác", icon: "apps", items: others },
     { label: "Menu Windows đầy đủ…", run: shell.full },
   ];
-  return <Menu at={at} label="Lệnh cho mục đang chọn" entries={entries} onClose={onClose} />;
+  return <Menu at={at} label="Lệnh cho mục đang chọn" entries={visibleEntries(entries, hidden)} onClose={onClose} />;
 }

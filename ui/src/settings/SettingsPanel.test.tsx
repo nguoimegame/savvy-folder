@@ -4,9 +4,12 @@ import { App } from "../App";
 import { fakeIpc } from "../listing/fakeIpc";
 import { SettingsPanel } from "./SettingsPanel";
 
+const page = (name: string | RegExp) => fireEvent.click(screen.getByRole("tab", { name }));
+
 function setup() {
   const ipc = fakeIpc([]);
   render(<SettingsPanel ipc={ipc} open currentFolder="C:\Ảnh" onClose={() => {}} />);
+  page("AI");
   return ipc;
 }
 const toggle = () => screen.findByRole<HTMLInputElement>("checkbox");
@@ -16,7 +19,6 @@ it("quyền cho AI mặc định tắt và nói rõ dữ liệu đi đâu", asyn
   expect((await toggle()).checked).toBe(false);
   expect(screen.getByText(/nội dung file nó đọc sẽ rời khỏi máy này/)).toBeTruthy();
   expect(screen.queryByText("Chọn ít nhất một thư mục.")).toBeNull();
-  expect(screen.getByRole("combobox", { name: "Giao diện" })).toBeTruthy();
 });
 
 it("bật mà chưa có thư mục thì nhắc", async () => {
@@ -78,7 +80,41 @@ it("nói rõ trình xem nào không nạp được và bản cài đặt hỏng 
   ipc.ai.broken = "C:\\data\\settings.broken.json";
   ipc.extensionProblems = async () => [{ file: "C:\\data\\extensions\\csv", issues: [{ path: "entry", message: "Không có file này." }] }];
   render(<SettingsPanel ipc={ipc} open currentFolder="C:\x" onClose={() => {}} />);
+  fireEvent.click(await screen.findByRole("tab", { name: "Hệ thống, có lỗi cần xem" }));
   expect(await screen.findByText("1 trình xem lỗi")).toBeTruthy();
   expect(screen.getByText("C:\\data\\extensions\\csv: entry Không có file này.")).toBeTruthy();
   expect(await screen.findByText(/C:\\data\\settings\.broken\.json/)).toBeTruthy();
+});
+
+it("mỗi lúc hiện một mục, đổi được bằng phím mũi tên", async () => {
+  render(<App ipc={fakeIpc([])} initialPath="C:\x" />);
+  const button = screen.getByRole("button", { name: "Cài đặt" });
+  button.focus();
+  fireEvent.click(button);
+  const first = screen.getByRole("tab", { name: "Giao diện" });
+  expect(document.activeElement).toBe(first);
+  expect(screen.getByRole("tabpanel", { name: "Giao diện" })).toBeTruthy();
+  fireEvent.keyDown(first, { key: "ArrowDown" });
+  expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Hiển thị" }));
+  expect(screen.getAllByRole("tabpanel")).toHaveLength(1);
+  expect(screen.getByRole("checkbox", { name: "Ẩn đuôi file" })).toBeTruthy();
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  expect(document.activeElement).toBe(button);
+});
+
+it("Tab không ra khỏi hộp thoại; bấm ra ngoài thì đóng", async () => {
+  const onClose = vi.fn();
+  render(<SettingsPanel ipc={fakeIpc([])} open currentFolder="C:\x" onClose={onClose} />);
+  page("AI");
+  const last = await screen.findByRole("button", { name: "Chép cấu hình MCP" });
+  last.focus();
+  fireEvent.keyDown(last, { key: "Tab" });
+  expect(document.activeElement).toBe(screen.getByRole("tab", { name: "AI" }));
+  fireEvent.keyDown(document.activeElement!, { key: "Tab", shiftKey: true });
+  expect(document.activeElement).toBe(last);
+  const dialog = screen.getByRole("dialog");
+  fireEvent.mouseDown(dialog);
+  expect(onClose).not.toHaveBeenCalled();
+  fireEvent.mouseDown(dialog.parentElement!);
+  expect(onClose).toHaveBeenCalledOnce();
 });

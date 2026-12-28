@@ -1,5 +1,6 @@
 /** Lựa chọn hiển thị chỉ giao diện dùng, nhớ qua lần mở sau. */
 import { type Column, readColumns } from "../listing/columns";
+import { type MenuCommand, readHidden } from "../menu/commands";
 
 const KEY = "sfe.prefs";
 
@@ -11,6 +12,8 @@ export interface Prefs {
   details: boolean;
   detailsWidth: number;
   columns: Column[];
+  /** Lệnh bị ẩn khỏi menu chuột phải. */
+  menuHidden: MenuCommand[];
 }
 
 export function loadPrefs(): Prefs {
@@ -22,6 +25,7 @@ export function loadPrefs(): Prefs {
   }
   return {
     hideExt: read.hideExt === true, showSystem: read.showSystem === true, checkboxes: read.checkboxes === true, columns: readColumns(read.columns),
+    menuHidden: readHidden(read.menuHidden),
     details: read.details !== false,
     detailsWidth: typeof read.detailsWidth === "number" && read.detailsWidth >= 220 && read.detailsWidth <= 720 ? read.detailsWidth : 300,
   };

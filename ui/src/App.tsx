@@ -645,38 +645,38 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   const itemMenuOf = ({ session, ids, at }: { session: number; ids: number[]; at: Point }) => {
     const one = ids.length === 1 ? rows.find(ids[0]) : undefined;
     const commands: Entry[] = [
-      ...(one ? [{ label: "Mở", icon: "open", keys: "Enter", run: () => open(one) } as const] : []),
+      ...(one ? [{ id: "open", label: "Mở", icon: "open", keys: "Enter", run: () => open(one) } as const] : []),
       ...(one?.kind === "folder"
         ? ([
-            { label: "Mở trong tab mới", icon: "open", run: () => withFolder(one, tabFor) },
-            { label: "Mở trong cửa sổ mới", icon: "apps", run: () => withFolder(one, newWindow) },
-            { label: "Ghim vào cột trái", icon: "home", run: () => withFolder(one, (full) => void ipc.pin(full).then(pinned, failed)) },
+            { id: "newTab", label: "Mở trong tab mới", icon: "open", run: () => withFolder(one, tabFor) },
+            { id: "newWindow", label: "Mở trong cửa sổ mới", icon: "apps", run: () => withFolder(one, newWindow) },
+            { id: "pin", label: "Ghim vào cột trái", icon: "home", run: () => withFolder(one, (full) => void ipc.pin(full).then(pinned, failed)) },
           ] as Entry[])
         : []),
       ...(one?.kind === "file"
-        ? ([{ label: "Thêm vào Yêu thích", icon: "home", run: () => void ipc.rowPath(session, one.id).then(ipc.favorite).catch(failed) }] as Entry[])
+        ? ([{ id: "favorite", label: "Thêm vào Yêu thích", icon: "home", run: () => void ipc.rowPath(session, one.id).then(ipc.favorite).catch(failed) }] as Entry[])
         : []),
       ...(one ? (["-"] as Entry[]) : []),
-      { label: "Cắt", icon: "cut", keys: "Ctrl X", run: () => ops.copy(true, ids) },
-      { label: "Sao chép", icon: "copy", keys: "Ctrl C", run: () => ops.copy(false, ids) },
-      ...(one?.kind === "folder" && !searching ? [{ label: "Dán vào thư mục này", icon: "paste", run: () => ops.paste(one.id) } as const] : []),
+      { id: "cut", label: "Cắt", icon: "cut", keys: "Ctrl X", run: () => ops.copy(true, ids) },
+      { id: "copy", label: "Sao chép", icon: "copy", keys: "Ctrl C", run: () => ops.copy(false, ids) },
+      ...(one?.kind === "folder" && !searching ? [{ id: "pasteInto", label: "Dán vào thư mục này", icon: "paste", run: () => ops.paste(one.id) } as const] : []),
       "-",
-      ...(one ? [{ label: "Đổi tên", icon: "rename", keys: "F2", run: () => setEditing(one.id) } as const] : []),
+      ...(one ? [{ id: "rename", label: "Đổi tên", icon: "rename", keys: "F2", run: () => setEditing(one.id) } as const] : []),
       ...(searching
         ? []
         : ([
-            { label: "Nén thành ZIP", run: () => ops.compress(ids) },
+            { id: "compress", label: "Nén thành ZIP", run: () => ops.compress(ids) },
             ...((one && ARCHIVES.includes(one.ext.toLowerCase())) || inZip
-              ? [{ label: inZip ? "Giải nén mục đã chọn" : "Giải nén tất cả", run: () => ops.extract(ids) }]
+              ? [{ id: "extract", label: inZip ? "Giải nén mục đã chọn" : "Giải nén tất cả", run: () => ops.extract(ids) }]
               : []),
           ] as Entry[])),
-      { label: "Xóa", icon: "trash", keys: "Delete", run: () => ops.remove(ids) },
+      { id: "delete", label: "Xóa", icon: "trash", keys: "Delete", run: () => ops.remove(ids) },
     ];
     return (
       <ItemMenu
         key={`${session} ${ids} ${at.x} ${at.y}`}
         at={at}
-        commands={commands}
+        commands={commands} hidden={prefs.menuHidden}
         shell={{
           load: () => ipc.menuLoad(session, ids),
           release: (token) => ipc.menuRelease(token),
@@ -1045,7 +1045,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           <Home ipc={ipc} reload={homeReload} pins={pinsChanged} onGo={go} onNewTab={tabFor} onReveal={revealIn} onError={setProblem} />
         ) : onMap ? (
           // Cả hai đều nghe phím trên `window`, nên không bao giờ gắn cùng lúc.
-          <SpaceMap key={tabs.active} ipc={ipc} path={path} filter={mapFilter} theme={theme} reload={mapReload} focus={mapFocus} onGo={go} onSelect={(row, session) => {
+          <SpaceMap key={tabs.active} ipc={ipc} path={path} filter={mapFilter} theme={theme} reload={mapReload} focus={mapFocus} menuHidden={prefs.menuHidden} onGo={go} onSelect={(row, session) => {
               setSpaceRow(row);
               setSpaceSession(session);
             }}
@@ -1170,7 +1170,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           onClose={() => setDropped(undefined)}
         />
       )}
-      {blankMenu && !onMap && !searching && <BlankMenu at={blankMenu} ops={ops} types={types} onClose={closeBlankMenu} onWindows={() => {
+      {blankMenu && !onMap && !searching && <BlankMenu at={blankMenu} ops={ops} types={types} hidden={prefs.menuHidden} onClose={closeBlankMenu} onWindows={() => {
           const session = rows.session;
           if (session !== undefined) shellCommand(session, [], ipc.showFolderMenu(session));
         }} />}

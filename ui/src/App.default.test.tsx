@@ -81,6 +81,7 @@ it("đặt trong Cài đặt thì lời nhắc tự mất", async () => {
   setup(async () => false);
   await screen.findByText(/chưa phải trình duyệt file mặc định/);
   await click("Cài đặt");
+  fireEvent.click(screen.getByRole("tab", { name: "Hệ thống" }));
   await click("Đặt app này làm mặc định");
   await waitFor(() => expect(banner()).toBeNull());
 });
