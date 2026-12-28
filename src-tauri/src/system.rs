@@ -63,12 +63,17 @@ impl Browsed {
 #[tauri::command]
 pub async fn shell_list(browsed: State<'_, Browsed>, place: String) -> Result<Vec<ShellEntry>, SfeError> {
     let exe = host_exe()?;
+    let shown = place.clone();
     let request = match place.as_str() {
         "network" => BrowseRequest::Network,
         _ => BrowseRequest::Folder(place),
     };
     let found = blocking(move || browse(&exe, &request, Duration::from_secs(30))).await?;
-    lock(&browsed.0).extend(found.iter().map(|e| e.parsing.clone()));
+    let mut seen = lock(&browsed.0);
+    seen.extend(found.iter().map(|e| e.parsing.clone()));
+    // Đã đọc được thì cũng dán vào được.
+    seen.insert(shown);
+    drop(seen);
     Ok(found)
 }
 
@@ -76,6 +81,23 @@ pub async fn shell_list(browsed: State<'_, Browsed>, place: String) -> Result<Ve
 pub fn shell_open(browsed: State<'_, Browsed>, parsing: String) -> Result<(), SfeError> {
     browsed.allow(std::slice::from_ref(&parsing))?;
     browse_detached(&host_exe()?, &BrowseRequest::Open(parsing))
+}
+
+/// Chép các file đang ở clipboard vào một nơi đã mở trong trang Mạng. File gốc luôn được giữ,
+/// kể cả khi trước đó là Cắt.
+#[tauri::command]
+pub async fn shell_paste(browsed: State<'_, Browsed>, place: String) -> Result<String, SfeError> {
+    browsed.allow(std::slice::from_ref(&place))?;
+    let Some((paths, _)) = sfe_core::clipboard::read().filter(|(paths, _)| !paths.is_empty()) else {
+        return Ok("Không có file nào để dán. Hãy sao chép file trước.".into());
+    };
+    if place.to_ascii_lowercase().starts_with("ftp://") {
+        let sent = blocking(move || sfe_core::upload::ftp(&place, &paths, || false)).await?;
+        return Ok(format!("Đã gửi {sent} file lên máy chủ"));
+    }
+    let items = paths.iter().map(|p| p.to_string_lossy().into_owned()).collect();
+    browse_detached(&host_exe()?, &BrowseRequest::Copy { items, dest: place, silent: false })?;
+    Ok("Windows đang chép".into())
 }
 
 /// Chép vào thư mục Tải xuống; Windows hiện tiến trình của nó.

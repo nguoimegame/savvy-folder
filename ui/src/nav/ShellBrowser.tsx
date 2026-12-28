@@ -73,6 +73,17 @@ export function ShellBrowser({ ipc, reload, onGo, onNewTab, onError }: Props) {
         >
           Chép vào Tải xuống
         </button>
+        <button
+          type="button"
+          className="secondary"
+          disabled={!trail.length || !items}
+          onClick={() => {
+            setMessage("Đang dán…");
+            void ipc.shellPaste(place).then(setMessage, (e: SfeError) => (setMessage(""), fail(e)));
+          }}
+        >
+          Dán vào đây
+        </button>
         <button type="button" className="secondary" onClick={() => void ipc.mapDrive(true).catch(fail)}>
           Gắn ổ mạng…
         </button>

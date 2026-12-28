@@ -379,6 +379,8 @@ export interface Ipc {
   shellOpen(parsing: string): Promise<void>;
   /** Trả về thư mục đích. */
   shellCopyToDownloads(items: string[]): Promise<string>;
+  /** Chép file trên clipboard vào nơi đang mở; trả về câu báo. */
+  shellPaste(place: string): Promise<string>;
   mapDrive(connect: boolean): Promise<void>;
   isDefaultExplorer(): Promise<boolean>;
   setDefaultExplorer(on: boolean): Promise<void>;
@@ -551,6 +553,7 @@ export const tauriIpc: Ipc = {
   shellList: (place) => invoke("shell_list", { place }),
   shellOpen: (parsing) => invoke("shell_open", { parsing }),
   shellCopyToDownloads: (items) => invoke("shell_copy_to_downloads", { items }),
+  shellPaste: (place) => invoke("shell_paste", { place }),
   mapDrive: (connect) => invoke("map_drive", { connect }),
   isDefaultExplorer: () => invoke("is_default_explorer"),
   setDefaultExplorer: (on) => invoke("set_default_explorer", { on }),

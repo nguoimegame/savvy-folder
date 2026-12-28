@@ -30,6 +30,7 @@ pub mod space;
 pub mod sync;
 pub mod text;
 pub mod theme;
+pub mod upload;
 pub mod usercmd;
 mod watch;
 pub(crate) mod win;

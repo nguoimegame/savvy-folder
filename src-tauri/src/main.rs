@@ -166,6 +166,7 @@ fn main() {
         system::shell_list,
         system::shell_open,
         system::shell_copy_to_downloads,
+        system::shell_paste,
         system::drive_mask,
         system::map_drive,
         system::is_default_explorer,
