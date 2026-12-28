@@ -90,6 +90,7 @@ export interface AiView {
   broken?: string | null;
 }
 export interface Drive {
+  removable?: boolean;
   path: string;
   /** `null` khi không hỏi được, ví dụ ổ mạng hay ổ đĩa quang. */
   free: number | null;
@@ -299,6 +300,14 @@ export interface Ipc {
   menuRun(session: number, ids: number[], token: number, item: number): Promise<MenuOutcome>;
   menuRelease(token: number): Promise<void>;
   fileProperties(session: number, ids: number[]): Promise<void>;
+  shareItems(session: number, ids: number[]): Promise<void>;
+  openWith(session: number, id: number): Promise<void>;
+  /** Tên các đích của "Gửi đến". */
+  sendTargets(): Promise<string[]>;
+  sendTo(session: number, ids: number[], target: string): Promise<void>;
+  showFolderMenu(session: number): Promise<MenuOutcome>;
+  driveCommand(path: string, verb: "Eject" | "Format"): Promise<void>;
+  driveRename(path: string, label: string): Promise<void>;
   openItem(session: number, id: number): Promise<void>;
   findIds(session: number, names: string[]): Promise<number[]>;
   /** `id` ở các vị trí `start..=end` theo thứ tự đang hiện. */
@@ -399,6 +408,13 @@ export const tauriIpc: Ipc = {
   menuRun: (session, ids, token, item) => invoke("menu_run", { session, ids, token, item }),
   menuRelease: (token) => invoke("menu_release", { token }),
   fileProperties: (session, ids) => invoke("file_properties", { session, ids }),
+  shareItems: (session, ids) => invoke("share_items", { session, ids }),
+  openWith: (session, id) => invoke("open_with", { session, id }),
+  sendTargets: () => invoke("send_targets"),
+  sendTo: (session, ids, target) => invoke("send_to", { session, ids, target }),
+  showFolderMenu: (session) => invoke("show_folder_menu", { session }),
+  driveCommand: (path, verb) => invoke("drive_command", { path, verb }),
+  driveRename: (path, label) => invoke("drive_rename", { path, label }),
   openItem: (session, id) => invoke("open_item", { session, id }),
   findIds: (session, names) => invoke("find_ids", { session, names }),
   idsIn: (session, start, end) => invoke("ids_in", { session, start, end }),

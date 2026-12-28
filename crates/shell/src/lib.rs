@@ -67,6 +67,21 @@ pub enum Action {
     /// Mở mục đầu tiên bằng chương trình mặc định, như bấm đúp.
     Open,
     Properties,
+    /// Chạy một lệnh của Windows theo tên trên các mục.
+    Verb(WinVerb),
+    /// Hộp thoại "Mở bằng" cho mục đầu tiên.
+    OpenWith,
+    /// Gửi các mục còn lại vào mục đầu tiên (một đích trong thư mục SendTo).
+    SendTo,
+    /// Menu của Windows khi bấm phải vào vùng trống của thư mục đầu tiên.
+    Background,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WinVerb {
+    Share,
+    Eject,
+    Format,
 }
 
 /// Đường dẫn đi dưới dạng mã UTF-16 để tên lạ không bị hỏng.
@@ -201,7 +216,7 @@ impl ShellHost {
             None if matches!(action, Action::Invoke { .. } | Action::Release { .. }) => return Err(expired()),
             None => slot.insert(self.spawn(direct)?),
         };
-        if direct || matches!(action, Action::Show | Action::Invoke { .. }) {
+        if direct || matches!(action, Action::Show | Action::Invoke { .. } | Action::Verb(_) | Action::OpenWith | Action::SendTo | Action::Background) {
             unsafe { AllowSetForegroundWindow(proc.child.id()) };
         }
         let mut answer = String::new();
@@ -263,6 +278,23 @@ impl ShellHost {
     /// Mở bằng chương trình mặc định. Chạy trong host để chương trình lỗi không kéo app theo.
     pub fn open(&self, path: &Path) -> Result<(), SfeError> {
         self.outcome(Action::Open, &[path.to_path_buf()], None).map(drop)
+    }
+
+    pub fn verb(&self, verb: WinVerb, paths: &[PathBuf]) -> Result<(), SfeError> {
+        self.outcome(Action::Verb(verb), paths, None).map(drop)
+    }
+
+    pub fn open_with(&self, path: &Path) -> Result<(), SfeError> {
+        self.outcome(Action::OpenWith, &[path.to_path_buf()], None).map(drop)
+    }
+
+    pub fn send_to(&self, target: &Path, paths: &[PathBuf]) -> Result<(), SfeError> {
+        let all: Vec<PathBuf> = std::iter::once(target.to_path_buf()).chain(paths.iter().cloned()).collect();
+        self.outcome(Action::SendTo, &all, None).map(drop)
+    }
+
+    pub fn background_menu(&self, folder: &Path) -> Result<MenuOutcome, SfeError> {
+        self.outcome(Action::Background, &[folder.to_path_buf()], None)
     }
 
     /// Hộp thoại Thuộc tính của Windows; không chờ người dùng đóng nó.

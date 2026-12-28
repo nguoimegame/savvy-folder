@@ -10,17 +10,18 @@ use std::time::{Duration, Instant};
 
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::path::{MIXED_FOLDERS, same_folder};
-use sfe_shell::{Action, MenuItem, MenuOutcome, Reply, Request, expired};
+use sfe_shell::{Action, MenuItem, MenuOutcome, Reply, Request, WinVerb, expired};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::Com::IDataObject;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::Ole::{OleFlushClipboard, OleInitialize};
+use windows::Win32::System::Ole::{DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, IDropTarget, OleFlushClipboard, OleInitialize};
+use windows::Win32::System::SystemServices::MK_LBUTTON;
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{
     CMF_CANRENAME, CMF_NORMAL, CMIC_MASK_PTINVOKE, GCS_VERBW, CMINVOKECOMMANDINFO, CMINVOKECOMMANDINFOEX, IContextMenu,
     IContextMenu2, IContextMenu3, ILFree, IShellFolder, SEE_MASK_INVOKEIDLIST, SEE_MASK_NOASYNC,
-    SEE_MASK_UNICODE, SHBindToParent, SHELLEXECUTEINFOW, SHMultiFileProperties, SHParseDisplayName, ShellExecuteExW,
+    SEE_MASK_UNICODE, OAIF_ALLOW_REGISTRATION, OAIF_EXEC, OPENASINFO, SHBindToParent, SHGetDesktopFolder, SHOpenWithDialog, SHELLEXECUTEINFOW, SHMultiFileProperties, SHParseDisplayName, ShellExecuteExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{Interface, PCSTR, PCWSTR, PSTR, PWSTR, w};
@@ -274,6 +275,69 @@ fn properties(hwnd: HWND, paths: &[PathBuf]) -> Result<Reply, SfeError> {
     Ok(Reply::Outcome(MenuOutcome::Invoked))
 }
 
+fn first(paths: &[PathBuf]) -> Result<&PathBuf, SfeError> {
+    paths.first().ok_or_else(|| SfeError::new(ErrorCode::Invalid, "Chưa chọn mục nào."))
+}
+
+/// Gọi một lệnh theo tên, như bấm vào nó trong menu của Windows.
+fn run_verb(hwnd: HWND, verb: WinVerb, paths: &[PathBuf]) -> Result<Reply, SfeError> {
+    let name: PCSTR = match verb {
+        WinVerb::Share => PCSTR(c"Windows.ModernShare".as_ptr().cast()),
+        WinVerb::Eject => PCSTR(c"eject".as_ptr().cast()),
+        WinVerb::Format => PCSTR(c"format".as_ptr().cast()),
+    };
+    let context: IContextMenu = ui_object(hwnd, paths)?;
+    let _menu = fill(&context)?;
+    let _ = unsafe { SetForegroundWindow(hwnd) };
+    let info = CMINVOKECOMMANDINFO {
+        cbSize: size_of::<CMINVOKECOMMANDINFO>() as u32,
+        hwnd,
+        lpVerb: name,
+        nShow: SW_SHOWNORMAL.0,
+        ..Default::default()
+    };
+    unsafe { context.InvokeCommand(&info) }.map_err(win_error)?;
+    Ok(Reply::Outcome(MenuOutcome::Invoked))
+}
+
+fn open_with(hwnd: HWND, paths: &[PathBuf]) -> Result<Reply, SfeError> {
+    let file: Vec<u16> = first(paths)?.as_os_str().encode_wide().chain([0]).collect();
+    let info = OPENASINFO { pcszFile: PCWSTR(file.as_ptr()), pcszClass: PCWSTR::null(), oaifInFlags: OAIF_EXEC | OAIF_ALLOW_REGISTRATION };
+    let _ = unsafe { SetForegroundWindow(hwnd) };
+    // Người dùng đóng hộp thoại cũng trả lỗi, nên bỏ qua.
+    let _ = unsafe { SHOpenWithDialog(Some(hwnd), &info) };
+    Ok(Reply::Outcome(MenuOutcome::Invoked))
+}
+
+/// Như chọn một đích trong "Gửi đến": thả các file vào đích đó.
+fn send_to(hwnd: HWND, paths: &[PathBuf]) -> Result<Reply, SfeError> {
+    let target = std::slice::from_ref(first(paths)?);
+    let drop_target: IDropTarget = ui_object(hwnd, target)?;
+    let data: IDataObject = ui_object(hwnd, &paths[1..])?;
+    let _ = unsafe { SetForegroundWindow(hwnd) };
+    let mut effect = DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK;
+    let at = Default::default();
+    unsafe {
+        drop_target.DragEnter(&data, MK_LBUTTON, at, &mut effect).map_err(win_error)?;
+        drop_target.Drop(&data, MK_LBUTTON, at, &mut effect).map_err(win_error)?;
+    }
+    Ok(Reply::Outcome(MenuOutcome::Invoked))
+}
+
+fn background(hwnd: HWND, paths: &[PathBuf], at: Option<(i32, i32)>) -> Result<Reply, SfeError> {
+    let pidl = parse(first(paths)?)?;
+    let desktop = unsafe { SHGetDesktopFolder() }.map_err(win_error)?;
+    let folder: IShellFolder = unsafe { desktop.BindToObject(pidl.0, None) }.map_err(win_error)?;
+    let context: IContextMenu = unsafe { folder.CreateViewObject(hwnd) }.map_err(win_error)?;
+    LOADED.take();
+    wait_for_extensions();
+    let menu = fill(&context)?;
+    ACTIVE.with(|a| *a.borrow_mut() = Some(context.clone()));
+    let reply = show(hwnd, &context, &menu, at);
+    ACTIVE.with(|a| *a.borrow_mut() = None);
+    reply
+}
+
 fn handle(hwnd: HWND, request: &Request) -> Result<Reply, SfeError> {
     match request.action {
         Action::Open => {
@@ -282,6 +346,10 @@ fn handle(hwnd: HWND, request: &Request) -> Result<Reply, SfeError> {
             return open(hwnd, first);
         }
         Action::Properties => return properties(hwnd, &request.paths()),
+        Action::Verb(verb) => return run_verb(hwnd, verb, &request.paths()),
+        Action::OpenWith => return open_with(hwnd, &request.paths()),
+        Action::SendTo => return send_to(hwnd, &request.paths()),
+        Action::Background => return background(hwnd, &request.paths(), request.at),
         Action::Invoke { token, id } => {
             // Lấy hẳn ra: lệnh có thể mở hộp thoại, và mỗi menu chỉ chạy một lệnh.
             let loaded = take_loaded(token).ok_or_else(expired)?;

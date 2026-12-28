@@ -1,5 +1,6 @@
 //! Danh sách ổ đĩa trên máy và dung lượng trống.
 
+use crate::error::SfeError;
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::fs::MetadataExt;
 use std::path::Path;
@@ -14,6 +15,7 @@ use crate::win::{ATTR_DIRECTORY, ATTR_HIDDEN};
 unsafe extern "system" {
     fn GetLogicalDrives() -> u32;
     fn GetDriveTypeW(root: *const u16) -> u32;
+    fn SetVolumeLabelW(root: *const u16, label: *const u16) -> i32;
     fn GetDiskFreeSpaceExW(
         dir: *const u16,
         available: *mut u64,
@@ -33,6 +35,19 @@ pub struct Drive {
     pub path: String,
     pub free: Option<u64>,
     pub total: Option<u64>,
+    /// USB, thẻ nhớ, ổ đĩa quang: đẩy ra được.
+    pub removable: bool,
+}
+
+/// Đổi nhãn ổ đĩa. Ổ cứng thường cần quyền quản trị.
+pub fn set_label(root: &std::path::Path, label: &str) -> Result<(), SfeError> {
+    use std::os::windows::ffi::OsStrExt;
+    let wide = |s: &std::ffi::OsStr| s.encode_wide().chain([0]).collect::<Vec<u16>>();
+    let (root, label) = (wide(root.as_os_str()), wide(label.as_ref()));
+    if unsafe { SetVolumeLabelW(root.as_ptr(), label.as_ptr()) } == 0 {
+        return Err(SfeError::from_io(&std::io::Error::last_os_error()));
+    }
+    Ok(())
 }
 
 /// Tạm tắt hộp thoại "insert disk" khi hỏi dung lượng ổ tháo lắp.
@@ -74,7 +89,9 @@ pub(crate) fn drive(letter: u8) -> Drive {
     } else {
         (None, None)
     };
-    Drive { path: format!("{}:\\", letter as char), free, total }
+    // 2: tháo lắp, 5: ổ quang.
+    let removable = matches!(kind, DRIVE_REMOVABLE | 5);
+    Drive { path: format!("{}:\\", letter as char), free, total, removable }
 }
 
 pub fn drives() -> Vec<Drive> {

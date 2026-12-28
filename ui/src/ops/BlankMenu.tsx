@@ -3,7 +3,7 @@ import type { NewType } from "../ipc";
 import type { FileOps } from "./useFileOps";
 
 /** Menu khi bấm phải vào vùng trống của danh sách: các lệnh không cần chọn gì. */
-export function BlankMenu({ at, ops, types = [], onClose }: { at: Point; ops: FileOps; types?: NewType[]; onClose(): void }) {
+export function BlankMenu({ at, ops, types = [], onWindows, onClose }: { at: Point; ops: FileOps; types?: NewType[]; onWindows(): void; onClose(): void }) {
   const disabled = !ops.can.create;
   return (
     <Menu
@@ -17,6 +17,8 @@ export function BlankMenu({ at, ops, types = [], onClose }: { at: Point; ops: Fi
         { label: "Tệp văn bản mới", icon: "doc", disabled, run: () => ops.create(false) },
         ...types.map(({ ext, label }) => ({ label, icon: "doc" as const, disabled, run: () => ops.createFrom(ext) })),
         { label: "Lối tắt…", disabled, run: () => ops.createShortcut() },
+        "-",
+        { label: "Menu Windows đầy đủ…", disabled, run: onWindows },
       ]}
     />
   );
