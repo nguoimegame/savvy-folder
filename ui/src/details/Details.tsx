@@ -5,11 +5,16 @@ import type { Ipc, Row, SpaceRow, Theme } from "../ipc";
 import { formatDate, formatSize } from "../listing/format";
 import { iconOf, typeName } from "../listing/kinds";
 import { ViewerHost } from "../viewer/ViewerHost";
+import { EditProps } from "./EditProps";
+import { builtIn, Media } from "./Media";
 
 // Bấm vào chữ trong khung phải đưa con trỏ vào đó, để Ctrl A và phím mũi tên không chạy sang danh sách.
 const pane = { "aria-label": "Chi tiết", tabIndex: -1 } as const;
 
 interface Props {
+  /** Bề rộng người dùng đã kéo. */
+  width?: number;
+  onResize?(width: number): void;
   ipc: Ipc;
   theme?: Theme;
   /** Dòng duy nhất đang chọn. */
@@ -21,6 +26,26 @@ interface Props {
   map?: boolean;
   /** Bản đồ đang lọc: ô chỉ tính phần khớp, còn ở đây là số của cả thư mục. */
   filtered?: boolean;
+}
+
+/** Mép trái của khung, kéo để đổi bề rộng. */
+function Grip({ width, onResize }: { width: number; onResize?(width: number): void }) {
+  return (
+    <div
+      className="grip-pane"
+      role="separator"
+      aria-label="Kéo để đổi bề rộng khung chi tiết"
+      aria-orientation="vertical"
+      onPointerDown={(e) => {
+        const from = e.clientX;
+        const move = (to: PointerEvent) => onResize?.(Math.round(Math.min(720, Math.max(220, width + from - to.clientX))));
+        const done = () => (removeEventListener("pointermove", move), removeEventListener("pointerup", done));
+        addEventListener("pointermove", move);
+        addEventListener("pointerup", done);
+        e.preventDefault();
+      }}
+    />
+  );
 }
 
 function About({ row, children }: { row: Pick<Row, "name" | "kind" | "ext" | "size" | "modifiedMs">; children?: ReactNode }) {
@@ -40,10 +65,11 @@ function About({ row, children }: { row: Pick<Row, "name" | "kind" | "ext" | "si
   );
 }
 
-export function Details({ ipc, theme, one, count, space, map, filtered }: Props) {
+export function Details({ width, onResize, ipc, theme, one, count, space, map, filtered }: Props) {
   if (space)
     return (
-      <aside {...pane}>
+      <aside {...pane} style={{ width }}>
+        <Grip width={width ?? 300} onResize={onResize} />
         <About key={space.id} row={space}>
           {space.kind === "folder" && (
             <>
@@ -56,7 +82,8 @@ export function Details({ ipc, theme, one, count, space, map, filtered }: Props)
     );
   if (map)
     return (
-      <aside {...pane}>
+      <aside {...pane} style={{ width }}>
+        <Grip width={width ?? 300} onResize={onResize} />
         <div className="hint">
           <Art name="pick" />
           <p className="mute">Chọn một ô để xem chi tiết</p>
@@ -65,7 +92,8 @@ export function Details({ ipc, theme, one, count, space, map, filtered }: Props)
     );
   if (!one)
     return (
-      <aside {...pane}>
+      <aside {...pane} style={{ width }}>
+        <Grip width={width ?? 300} onResize={onResize} />
         <div className="hint">
           <Art name="pick" />
           <p className="mute">{count ? `Đang chọn ${count} mục` : "Chọn một file để xem"}</p>
@@ -74,10 +102,17 @@ export function Details({ ipc, theme, one, count, space, map, filtered }: Props)
     );
   const { row, session } = one;
   return (
-    <aside {...pane}>
+    <aside {...pane} style={{ width }}>
+        <Grip width={width ?? 300} onResize={onResize} />
       {/* Khóa đổi thì khối này gắn lại và hiện dần. */}
       <About key={`${session}:${row.id}`} row={row} />
-      {row.kind === "file" && <ViewerHost ipc={ipc} session={session} row={row} theme={theme} />}
+      {row.kind === "file" && <EditProps key={`p:${session}:${row.id}`} ipc={ipc} session={session} id={row.id} />}
+      {row.kind === "file" &&
+        (builtIn(row.ext) ? (
+          <Media key={`m:${session}:${row.id}`} ipc={ipc} session={session} row={row} />
+        ) : (
+          <ViewerHost ipc={ipc} session={session} row={row} theme={theme} />
+        ))}
     </aside>
   );
 }

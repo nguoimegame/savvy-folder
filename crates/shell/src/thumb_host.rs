@@ -9,6 +9,7 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+use sfe_core::error::{ErrorCode, SfeError};
 
 /// Trình vẽ lâu hơn chừng này thì coi là treo.
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -22,6 +23,26 @@ pub struct ThumbRequest {
     pub icon_only: bool,
     /// Đọc thuộc tính thay vì vẽ ảnh.
     pub details: bool,
+    /// Đọc hay ghi thuộc tính sửa được.
+    #[serde(default)]
+    pub props: Option<PropsAsk>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub enum PropsAsk {
+    Read,
+    Write(Props),
+}
+
+/// Thuộc tính người dùng sửa được; chuỗi rỗng là không có.
+#[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Props {
+    pub title: String,
+    /// Các thẻ, cách nhau bằng `;`.
+    pub tags: String,
+    /// 0 đến 5 sao.
+    pub stars: u32,
+    pub comment: String,
 }
 
 /// Thuộc tính Windows đọc được từ trong file; chuỗi rỗng là không có.
@@ -36,6 +57,10 @@ pub struct ThumbReply {
     /// Ảnh PNG dạng `data:`; `None` khi Windows không vẽ được.
     pub png: Option<String>,
     pub details: Option<Details>,
+    #[serde(default)]
+    pub props: Option<Props>,
+    #[serde(default)]
+    pub error: Option<SfeError>,
 }
 
 struct Proc {
@@ -63,16 +88,29 @@ impl ThumbHost {
 
     /// `None` khi không vẽ được.
     pub fn image(&self, path: &Path, size: i32, icon_only: bool) -> Option<String> {
-        self.ask(path, size, icon_only, false)?.png
+        self.ask(path, size, icon_only, false, None)?.png
     }
 
     pub fn details(&self, path: &Path) -> Option<Details> {
-        self.ask(path, 0, false, true)?.details
+        self.ask(path, 0, false, true, None)?.details
+    }
+
+    pub fn props(&self, path: &Path) -> Option<Props> {
+        self.ask(path, 0, false, false, Some(PropsAsk::Read))?.props
+    }
+
+    pub fn set_props(&self, path: &Path, props: Props) -> Result<(), SfeError> {
+        let reply = self.ask(path, 0, false, false, Some(PropsAsk::Write(props)));
+        match reply {
+            Some(ThumbReply { error: None, .. }) => Ok(()),
+            Some(ThumbReply { error: Some(e), .. }) => Err(e),
+            None => Err(SfeError::new(ErrorCode::Io, "Không ghi được thuộc tính.")),
+        }
     }
 
     /// Tiến trình vẽ lỗi hay treo thì bỏ, lần sau mở cái mới.
-    fn ask(&self, path: &Path, size: i32, icon_only: bool, details: bool) -> Option<ThumbReply> {
-        let request = ThumbRequest { path: path.as_os_str().encode_wide().collect(), size, icon_only, details };
+    fn ask(&self, path: &Path, size: i32, icon_only: bool, details: bool, props: Option<PropsAsk>) -> Option<ThumbReply> {
+        let request = ThumbRequest { path: path.as_os_str().encode_wide().collect(), size, icon_only, details, props };
         let line = serde_json::to_string(&request).ok()?;
         let mut slot = self.proc.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         if slot.is_none() {

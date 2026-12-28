@@ -4,6 +4,7 @@ mod find;
 mod icon;
 mod menu;
 mod ops;
+mod props;
 mod thumbs;
 
 fn main() {

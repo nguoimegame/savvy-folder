@@ -5,7 +5,7 @@ use std::ffi::OsString;
 use std::io::{BufRead, Write};
 use std::os::windows::ffi::OsStringExt;
 
-use sfe_shell::{Details, ThumbReply, ThumbRequest};
+use sfe_shell::{Details, PropsAsk, ThumbReply, ThumbRequest};
 use windows::Win32::Foundation::{PROPERTYKEY, SIZE};
 use windows::Win32::Storage::EnhancedStorage::{PKEY_Author, PKEY_Image_Dimensions};
 use windows::Win32::Graphics::Gdi::DeleteObject;
@@ -22,9 +22,15 @@ pub fn run() {
     let mut out = std::io::stdout();
     for line in std::io::stdin().lock().lines() {
         let Ok(line) = line else { return };
-        let mut reply = ThumbReply { png: None, details: None };
+        let mut reply = ThumbReply { png: None, details: None, props: None, error: None };
         if let Ok(request) = serde_json::from_str::<ThumbRequest>(&line) {
-            if request.details {
+            if let Some(change) = &request.props {
+                let path = shell_path(&request);
+                match change {
+                    PropsAsk::Write(wanted) => reply.error = crate::props::set(&path, wanted).err(),
+                    PropsAsk::Read => reply.props = crate::props::get(&path),
+                }
+            } else if request.details {
                 reply.details = details(&request);
             } else {
                 reply.png = draw(&request);

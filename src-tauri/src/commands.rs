@@ -17,7 +17,7 @@ use sfe_core::places::Drive;
 use sfe_core::search::Search;
 use sfe_core::settings::{AiSettings, broken_copy, data_dir, load_settings, update_settings};
 use sfe_core::theme::{Issue, Theme, load_themes};
-use sfe_shell::{LoadedMenu, MenuOutcome, ShellHost, ThumbHost, Details, FindRequest, WinVerb};
+use sfe_shell::{LoadedMenu, MenuOutcome, ShellHost, ThumbHost, Details, FindRequest, Props, WinVerb};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 
@@ -595,6 +595,25 @@ pub fn item_details(
     let path = sessions.shell_paths(session, &[id]).ok()?.pop()?;
     let cloud = std::fs::symlink_metadata(&path).is_ok_and(|m| sfe_core::listing::is_cloud_only(m.file_attributes()));
     (!cloud).then(|| thumbs.details(&path)).flatten()
+}
+
+#[tauri::command(async)]
+pub fn item_props(sessions: State<'_, Sessions>, thumbs: State<'_, Arc<ThumbHost>>, session: u32, id: u32) -> Option<Props> {
+    let path = sessions.shell_paths(session, &[id]).ok()?.pop()?;
+    let cloud = std::fs::symlink_metadata(&path).is_ok_and(|m| sfe_core::listing::is_cloud_only(m.file_attributes()));
+    (!cloud).then(|| thumbs.props(&path)).flatten()
+}
+
+#[tauri::command(async)]
+pub fn set_item_props(sessions: State<'_, Sessions>, thumbs: State<'_, Arc<ThumbHost>>, session: u32, id: u32, props: Props) -> Result<(), SfeError> {
+    let path = sessions.shell_paths(session, &[id])?.remove(0);
+    thumbs.set_props(&path, props)
+}
+
+#[tauri::command(async)]
+pub fn office_text(sessions: State<'_, Sessions>, session: u32, id: u32) -> Result<String, SfeError> {
+    let path = sessions.shell_paths(session, &[id])?.remove(0);
+    sfe_core::office::text(&path)
 }
 
 #[tauri::command(async)]

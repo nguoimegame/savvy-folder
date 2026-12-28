@@ -12,7 +12,7 @@ pub use drag::drag;
 pub use find_host::{FIND, FindRequest, aqs, find};
 pub use recycle::empty_recycle_bin;
 pub use templates::{Template, new_templates};
-pub use thumb_host::{Details, THUMBS, ThumbHost, ThumbReply, ThumbRequest};
+pub use thumb_host::{Details, THUMBS, ThumbHost, ThumbReply, ThumbRequest, Props, PropsAsk};
 
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Write};

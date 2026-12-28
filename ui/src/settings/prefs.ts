@@ -7,6 +7,9 @@ export interface Prefs {
   hideExt: boolean;
   showSystem: boolean;
   checkboxes: boolean;
+  /** Hiện khung chi tiết. */
+  details: boolean;
+  detailsWidth: number;
   columns: Column[];
 }
 
@@ -17,7 +20,11 @@ export function loadPrefs(): Prefs {
   } catch {
     // chuỗi hỏng thì dùng mặc định
   }
-  return { hideExt: read.hideExt === true, showSystem: read.showSystem === true, checkboxes: read.checkboxes === true, columns: readColumns(read.columns) };
+  return {
+    hideExt: read.hideExt === true, showSystem: read.showSystem === true, checkboxes: read.checkboxes === true, columns: readColumns(read.columns),
+    details: read.details !== false,
+    detailsWidth: typeof read.detailsWidth === "number" && read.detailsWidth >= 220 && read.detailsWidth <= 720 ? read.detailsWidth : 300,
+  };
 }
 
 export function savePrefs(prefs: Prefs) {

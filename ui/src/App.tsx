@@ -674,6 +674,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   const fileKey = (e: KeyboardEvent): (() => void) | undefined => {
     if (atHome || settingsOpen || e.repeat || e.defaultPrevented || e.metaKey) return;
     if (e.altKey) {
+      if (e.shiftKey && e.key.toLowerCase() === "p") return () => changePrefs({ ...prefs, details: !prefs.details });
       const session = rows.session;
       if (e.key !== "Enter" || e.ctrlKey || onMap || session === undefined || !selected.size) return;
       return () => void ipc.fileProperties(session, [...selected]).catch(failed);
@@ -921,7 +922,11 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       {!atHome && <CommandBar
           ops={ops}
           types={types}
-          zip={[...zipActions, ...shareActions]}
+          zip={[
+            ...zipActions,
+            ...shareActions,
+            { label: prefs.details ? "Ẩn chi tiết" : "Hiện chi tiết", run: () => changePrefs({ ...prefs, details: !prefs.details }) },
+          ]}
           onRename={startRename}
           menus={
             onMap
@@ -1014,7 +1019,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
         ) : (
           table
         )}
-        {!atHome && <Details ipc={ipc} theme={theme} one={viewed} count={selected.size} space={spaceRow} map={onMap} filtered={!!mapFilter.trim()} />}
+        {!atHome && prefs.details && <Details width={prefs.detailsWidth} onResize={(detailsWidth) => changePrefs({ ...prefs, detailsWidth })} ipc={ipc} theme={theme} one={viewed} count={selected.size} space={spaceRow} map={onMap} filtered={!!mapFilter.trim()} />}
       </main>
       {itemMenu && !onMap && itemMenu.session === rows.session && itemMenuOf(itemMenu)}
       {doomed && doomed.session === rows.session && (
