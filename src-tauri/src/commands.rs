@@ -462,6 +462,16 @@ pub fn item_details(
 }
 
 #[tauri::command(async)]
+pub fn find_prefix(sessions: State<'_, Sessions>, session: u32, prefix: String, from: u32) -> Result<Option<u32>, SfeError> {
+    Ok(sessions.folder(session)?.find_prefix(&prefix, from))
+}
+
+#[tauri::command(async)]
+pub fn size_of(sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>) -> Result<Option<u64>, SfeError> {
+    Ok(sessions.folder(session)?.size_of(&ids))
+}
+
+#[tauri::command(async)]
 pub fn find_ids(sessions: State<'_, Sessions>, session: u32, names: Vec<String>) -> Result<Vec<u32>, SfeError> {
     Ok(sessions.get(session)?.ids_of(&names))
 }

@@ -57,6 +57,7 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, pref
             [
               ["hideExt", "Ẩn đuôi file"],
               ["showSystem", "Hiện file hệ thống (cần bật cả Hiện file ẩn)"],
+              ["checkboxes", "Ô đánh dấu để chọn"],
             ] as const
           ).map(([key, label]) => (
             <label key={key} className="switch">

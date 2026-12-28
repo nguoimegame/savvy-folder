@@ -36,6 +36,8 @@ export interface FileTableProps {
   columnSet?: Column[];
   onColumns?(next: Column[]): void;
   group?: SortKey;
+  /** Hiện ô đánh dấu trên từng mục. */
+  checkboxes?: boolean;
   /** Mở thư mục chứa một dòng. */
   onReveal?(row: Row): void;
   /** `id` của dòng đang đổi tên. */
@@ -64,7 +66,7 @@ export function taken(e: KeyboardEvent) {
 }
 
 export function FileTable({ listing, scroller: given, selected, onSelect, onOpen, onMiddle, onContextMenu, onDragOut, sort, onSort, reveal, showFolder,
-  hideExt, layout = "details", ipc, columnSet = DEFAULT_COLUMNS, onColumns, group, onReveal, editing, onEdit, onBlankMenu }: FileTableProps) {
+  hideExt, layout = "details", ipc, columnSet = DEFAULT_COLUMNS, onColumns, group, checkboxes, onReveal, editing, onEdit, onBlankMenu }: FileTableProps) {
   const own = useRef<HTMLDivElement>(null);
   const scroller = given ?? own;
   const marked = useRef<number>(undefined);
@@ -170,7 +172,110 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
   const doubleClick = (row: Row) => {
     if (clicked.current?.session === listing.session && clicked.current?.id === row.id) onOpen(row);
   };
+  const toggle = (id: number) => {
+    const next = new Set(selected);
+    if (!next.delete(id)) next.add(id);
+    onSelect(next);
+  };
+
+  // Gõ chữ để nhảy tới tên; ngừng gõ 1 giây thì bắt đầu lại.
+  const typed = useRef({ text: "", at: 0 });
+  const jump = (key: string) => {
+    const session = listing.session;
+    if (showFolder || !ipc || session === undefined) return false;
+    const now = Date.now();
+    const text = now - typed.current.at < 1000 ? typed.current.text + key : key;
+    if (text === " ") return false;
+    typed.current = { text, at: now };
+    // Gõ mãi một chữ là đi lần lượt các tên bắt đầu bằng chữ đó.
+    const cycle = [...text].every((c) => c === text[0]);
+    const from = cursor === undefined ? 0 : cursor + (cycle ? 1 : 0);
+    const turn = ++asked.current;
+    void ipc.findPrefix(session, cycle ? text[0] : text, from).then(
+      (at) => {
+        if (at === null || asked.current !== turn) return;
+        point(at);
+        anchor.current = at;
+        selectRange(at, at);
+      },
+      () => {},
+    );
+    return true;
+  };
+
+  /** Khung đang kéo, theo tọa độ trong vùng cuộn. */
+  const [band, setBand] = useState<{ left: number; top: number; width: number; height: number }>();
+  const banded = useRef(false);
+  const bandSelect = (x0: number, y0: number, x1: number, y1: number, keep: Set<number>) => {
+    const turn = ++asked.current;
+    const [top, bottom] = [Math.min(y0, y1), Math.max(y0, y1)];
+    const cellWidth = (width - 8) / across;
+    const column = (x: number) => Math.floor((x - 8) / cellWidth);
+    const [first, last] = [column(Math.min(x0, x1)), column(Math.max(x0, x1))];
+    const wanted: number[] = [];
+    const from = virtual.getVirtualItemForOffset(top);
+    for (let i = from?.index ?? grid.count, start = from?.start ?? 0; i < grid.count && start <= bottom; i++) {
+      const line = grid.at(i);
+      const size = line.header ? HEADER_HEIGHT : height;
+      if (start + size > top)
+        for (let c = 0; c < line.n; c++) if (across === 1 || (c >= first && c <= last)) wanted.push(line.start + c);
+      start += size;
+    }
+    if (!wanted.length) return onSelect(new Set(keep));
+    const low = wanted[0];
+    void listing.idsIn(low, wanted[wanted.length - 1]).then(
+      (ids) => asked.current === turn && onSelect(new Set([...keep, ...wanted.map((at) => ids[at - low]).filter((id) => id !== undefined)])),
+      () => {},
+    );
+  };
+  /** Bấm ở chỗ này rồi kéo là kéo khung chọn, không phải kéo file. */
+  const bandable = (target: HTMLElement) => {
+    const item = target.closest("[role=row]");
+    if (!item) return true;
+    return layout === "details" && item.getAttribute("aria-selected") !== "true" && !target.closest(".name");
+  };
+  const startBand = (e: MouseEvent) => {
+    banded.current = false;
+    const target = e.target as HTMLElement;
+    if (e.button !== 0 || !bandable(target)) return;
+    const box = scroller.current!;
+    // Bấm vào thanh cuộn không phải bấm vào chỗ trống.
+    if (e.clientX - box.getBoundingClientRect().left >= box.clientWidth) return;
+    const point = (at: { clientX: number; clientY: number }) => {
+      const r = box.getBoundingClientRect();
+      return { x: at.clientX - r.left, y: at.clientY - r.top + box.scrollTop };
+    };
+    const from = point(e);
+    const keep = e.ctrlKey || e.metaKey ? selected : new Set<number>();
+    const blank = !target.closest("[role=row]");
+    const drag = (move: globalThis.MouseEvent) => {
+      const r = box.getBoundingClientRect();
+      if (r.height && move.clientY > r.bottom) box.scrollTop += 24;
+      if (r.height && move.clientY < r.top) box.scrollTop -= 24;
+      const to = point(move);
+      if (!banded.current && Math.hypot(to.x - from.x, to.y - from.y) <= 5) return;
+      banded.current = true;
+      setBand({ left: Math.min(from.x, to.x), top: Math.min(from.y, to.y), width: Math.abs(to.x - from.x), height: Math.abs(to.y - from.y) });
+      latestBand.current(from.x, from.y, to.x, to.y, keep);
+    };
+    const stop = () => {
+      window.removeEventListener("mousemove", drag);
+      window.removeEventListener("mouseup", stop);
+      setBand(undefined);
+      // Bấm vào chỗ trống mà không kéo thì bỏ chọn.
+      if (!banded.current && blank && !keep.size) {
+        asked.current++;
+        onSelect(new Set());
+      }
+    };
+    window.addEventListener("mousemove", drag);
+    window.addEventListener("mouseup", stop);
+  };
+  const latestBand = useRef(bandSelect);
+  latestBand.current = bandSelect;
+
   const click = (row: Row, index: number, e: MouseEvent) => {
+    if (banded.current) return void (banded.current = false);
     if (e.detail < 2) clicked.current = { session: listing.session, id: row.id };
     point(index);
     if (e.shiftKey && anchor.current !== undefined) return selectRange(anchor.current, index);
@@ -201,8 +306,17 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
       e.preventDefault();
       const next = Math.min(last, Math.max(0, to[e.key]()));
       point(next);
+      // Giữ Ctrl thì chỉ đưa con trỏ, lựa chọn giữ nguyên.
+      if (e.ctrlKey && !e.shiftKey) return;
       if (!e.shiftKey || anchor.current === undefined) anchor.current = next;
       selectRange(anchor.current, next);
+    } else if (e.ctrlKey && e.key === " " && cursor !== undefined) {
+      e.preventDefault();
+      const id = listing.row(cursor)?.id;
+      anchor.current = cursor;
+      if (id !== undefined) toggle(id);
+    } else if (!e.ctrlKey && e.key.length === 1 && jump(e.key)) {
+      e.preventDefault();
     } else if ((e.ctrlKey && e.key.toLowerCase() === "a")) {
       e.preventDefault();
       selectRange(0, last);
@@ -241,7 +355,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
   const pressed = useRef<{ id: number; x: number; y: number }>(undefined);
   const press = (row: Row, e: MouseEvent) => {
     if (e.button === 1) e.preventDefault(); // không bật cuộn tự động
-    if (e.button === 0) pressed.current = { id: row.id, x: e.clientX, y: e.clientY };
+    if (e.button === 0 && !bandable(e.target as HTMLElement)) pressed.current = { id: row.id, x: e.clientX, y: e.clientY };
   };
   const move = (e: MouseEvent) => {
     const from = pressed.current;
@@ -334,6 +448,15 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
           }}
         >
           <div role="columnheader" aria-sort={sorted("name")}>
+            {checkboxes && (
+              <input
+                type="checkbox"
+                className="pick"
+                aria-label="Chọn tất cả"
+                checked={listing.total > 0 && selected.size >= listing.total}
+                onChange={(e) => (e.target.checked ? selectRange(0, listing.total - 1) : (asked.current++, onSelect(new Set())))}
+              />
+            )}
             {header("name", "Tên")}
           </div>
           {showFolder && <div role="columnheader">Thư mục</div>}
@@ -361,8 +484,9 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
         </div>
       )}
       {columnMenu && <Menu at={columnMenu} label="Cột" entries={columnEntries} onClose={() => setColumnMenu(undefined)} />}
-      <div className="scroller" ref={scroller} onMouseMove={move} onMouseUp={() => (pressed.current = undefined)}>
+      <div className="scroller" ref={scroller} onMouseDown={startBand} onMouseMove={move} onMouseUp={() => (pressed.current = undefined)}>
         <div style={{ height: virtual.getTotalSize(), position: "relative" }}>
+          {band && <div className="band" style={band} aria-hidden="true" />}
           {titles.map(({ header: group_, start }) => (
             <div key={`g${group_.label}`} className="group" role="presentation" style={{ transform: `translateY(${start}px)`, height: HEADER_HEIGHT }}>
               {groupTitle(group_, group)}
@@ -390,6 +514,24 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
                 onContextMenu={(e) => menu(row, item.index, e)}
               >
                 <div role="gridcell" className="name" title={row.name}>
+                  {checkboxes && (
+                    <input
+                      type="checkbox"
+                      className="pick"
+                      tabIndex={-1}
+                      aria-label={`Chọn ${row.name}`}
+                      checked={selected.has(row.id)}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                      onDoubleClick={(e) => e.stopPropagation()}
+                      onChange={() => {
+                        asked.current++;
+                        point(item.index);
+                        anchor.current = item.index;
+                        toggle(row.id);
+                      }}
+                    />
+                  )}
                   {ipc && listing.session !== undefined ? (
                     <Thumb ipc={ipc} session={listing.session} row={row} size={icon} content={drawsContent(layout)} fallback={iconOf(row)} />
                   ) : (

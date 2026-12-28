@@ -6,6 +6,7 @@ import { play, ripple } from "./decor/motion";
 import { Details } from "./details/Details";
 import type { Ipc, MenuOutcome, Row, SfeError, SortKey, SpaceRow, Theme, View } from "./ipc";
 import { FileTable } from "./listing/FileTable";
+import { formatSize } from "./listing/format";
 import { hasColumns, type Layout, LAYOUTS } from "./listing/layouts";
 import { type ListingApi, useListing } from "./listing/useListing";
 import { Home } from "./home/Home";
@@ -102,6 +103,19 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   const [filterRequest, setFilterRequest] = useState(0);
   const [searchRequest, setSearchRequest] = useState(0);
   // Nhớ dòng đang xem để khung xem không chớp khi danh sách được sắp xếp lại.
+  // Tổng dung lượng các mục đang chọn; có thư mục thì không biết.
+  const [chosenSize, setChosenSize] = useState<number | null>(null);
+  useEffect(() => {
+    const session = rows.session;
+    setChosenSize(null);
+    if (searching || session === undefined || !selected.size) return;
+    let stale = false;
+    ipc.sizeOf(session, [...selected]).then(
+      (size) => !stale && setChosenSize(size),
+      () => {},
+    );
+    return () => void (stale = true);
+  }, [ipc, selected, rows.session, rows.version, searching]);
   const picked = useRef<{ session: number; row: Row }>(undefined);
   const only = selected.size === 1 ? [...selected][0] : undefined;
   const seen = only === undefined ? undefined : rows.find(only);
@@ -661,6 +675,19 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   const { error } = rows;
   // Câu tìm sai ngay từ lúc mở thì chưa có kết quả nào, nên cũng coi như trống.
   const blank = !query.trim() || (!!found.queryError && !found.total);
+  const selectAll = (invert: boolean) => {
+    const session = rows.session;
+    if (session === undefined || !rows.total) return;
+    void rows.idsIn(0, rows.total - 1).then(
+      (ids) => current.current === session && setSelected(new Set(invert ? ids.filter((id) => !selected.has(id)) : ids)),
+      () => {},
+    );
+  };
+  const picks: Entry[] = [
+    { label: "Chọn tất cả", keys: "Ctrl A", run: () => selectAll(false) },
+    { label: "Bỏ chọn", keys: "Esc", disabled: !selected.size, run: () => setSelected(new Set()) },
+    { label: "Đảo lựa chọn", run: () => selectAll(true) },
+  ];
   const views: Entry[] = [
     ...(Object.keys(LAYOUTS) as Layout[]).map((name) => ({
       label: LAYOUTS[name].label,
@@ -727,6 +754,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       columnSet={prefs.columns}
       onColumns={(columns) => changePrefs({ ...prefs, columns })}
       group={searching ? undefined : view.group}
+      checkboxes={prefs.checkboxes}
       onReveal={searching ? openContaining : undefined}
     />
   );
@@ -775,7 +803,11 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
         onSettings={() => setSettingsOpen((v) => !v)}
         onMode={show}
       />
-      {!atHome && <CommandBar ops={ops} onRename={startRename} views={onMap ? undefined : views} />}
+      {!atHome && <CommandBar
+          ops={ops}
+          onRename={startRename}
+          menus={onMap ? [] : [{ label: "Chọn", entries: picks }, { label: "Kiểu xem", entries: views }]}
+        />}
       <main>
         <Sidebar ipc={ipc} path={path} showHidden={view.showHidden} pins={pinsChanged} onGo={go} onNewTab={tabFor} onNewWindow={newWindow} onPinned={pinned} onError={setProblem} />
         {atHome ? (
@@ -844,7 +876,13 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       <footer>
         {/* Số kết quả đã có ở dòng trạng thái của tìm kiếm, Bản đồ cũng có dòng trạng thái riêng. */}
         {searching ? "Tìm kiếm" : !onMap && !atHome && `${listing.total.toLocaleString("vi-VN")} mục${listing.done || listing.error ? "" : ", đang đọc..."}`}
-        {!onMap && selected.size > 0 && <span> · đã chọn {selected.size.toLocaleString("vi-VN")}</span>}
+        {!onMap && selected.size > 0 && (
+          <span>
+            {" "}
+            · đã chọn {selected.size.toLocaleString("vi-VN")}
+            {chosenSize !== null && ` · ${formatSize(chosenSize)}`}
+          </span>
+        )}
         <span role="status"> {problem || ops.status?.message}</span>
         {ops.status?.undoable && (
           <button type="button" className="undo" onClick={ops.undo}>

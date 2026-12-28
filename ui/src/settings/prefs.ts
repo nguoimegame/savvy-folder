@@ -6,6 +6,7 @@ const KEY = "sfe.prefs";
 export interface Prefs {
   hideExt: boolean;
   showSystem: boolean;
+  checkboxes: boolean;
   columns: Column[];
 }
 
@@ -16,7 +17,7 @@ export function loadPrefs(): Prefs {
   } catch {
     // chuỗi hỏng thì dùng mặc định
   }
-  return { hideExt: read.hideExt === true, showSystem: read.showSystem === true, columns: readColumns(read.columns) };
+  return { hideExt: read.hideExt === true, showSystem: read.showSystem === true, checkboxes: read.checkboxes === true, columns: readColumns(read.columns) };
 }
 
 export function savePrefs(prefs: Prefs) {

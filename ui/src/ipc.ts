@@ -243,6 +243,10 @@ export interface Ipc {
   /** Ảnh `data:` của một mục; `null` khi Windows không vẽ được. */
   thumbnail(session: number, id: number, size: number, iconOnly: boolean): Promise<string | null>;
   itemDetails(session: number, id: number): Promise<Details | null>;
+  /** Vị trí mục đầu tiên có tên bắt đầu bằng `prefix`, tìm vòng từ `from`. */
+  findPrefix(session: number, prefix: string, from: number): Promise<number | null>;
+  /** Tổng dung lượng; `null` khi trong đó có thư mục. */
+  sizeOf(session: number, ids: number[]): Promise<number | null>;
   /** Thư mục con khớp chữ đang gõ dở. */
   suggest(text: string, showHidden: boolean): Promise<Named[]>;
   subfolders(path: string, showHidden: boolean): Promise<Named[]>;
@@ -318,6 +322,8 @@ export const tauriIpc: Ipc = {
   openPath: (path) => invoke("open_path", { path }),
   thumbnail: (session, id, size, iconOnly) => invoke("thumbnail", { session, id, size, iconOnly }),
   itemDetails: (session, id) => invoke("item_details", { session, id }),
+  findPrefix: (session, prefix, from) => invoke("find_prefix", { session, prefix, from }),
+  sizeOf: (session, ids) => invoke("size_of", { session, ids }),
   suggest: (text, showHidden) => invoke("suggest", { text, showHidden }),
   subfolders: (path, showHidden) => invoke("subfolders", { path, showHidden }),
   linkFolder: (session, id) => invoke("link_folder", { session, id }),

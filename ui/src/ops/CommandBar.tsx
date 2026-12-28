@@ -3,8 +3,8 @@ import { type Entry, Menu, type Point } from "../menu/Menu";
 import type { FileOps } from "./useFileOps";
 
 /** Thanh lệnh có chữ; lệnh không dùng được thì mờ đi. */
-export function CommandBar({ ops, onRename, views }: { ops: FileOps; onRename(): void; views?: Entry[] }) {
-  const [menu, setMenu] = useState<Point>();
+export function CommandBar({ ops, onRename, menus = [] }: { ops: FileOps; onRename(): void; menus?: { label: string; entries: Entry[] }[] }) {
+  const [menu, setMenu] = useState<{ at: Point; label: string }>();
   const command = (label: string, enabled: boolean, run: () => void, keys: string) => (
     <button type="button" disabled={!enabled} title={`${label} (${keys})`} onClick={run}>
       {label}
@@ -33,22 +33,21 @@ export function CommandBar({ ops, onRename, views }: { ops: FileOps; onRename():
       {command("Dán", ops.can.paste, () => ops.paste(), "Ctrl V")}
       {command("Đổi tên", ops.can.rename, onRename, "F2")}
       {command("Xóa", ops.can.edit, () => ops.remove(), "Delete")}
-      {views && (
-        <>
-          <span className="split" aria-hidden="true" />
-          <button
-            type="button"
-            aria-haspopup="menu"
-            onClick={(e) => {
-              const { left, bottom } = e.currentTarget.getBoundingClientRect();
-              setMenu({ x: left, y: bottom + 2 });
-            }}
-          >
-            Kiểu xem
-          </button>
-          {menu && <Menu at={menu} label="Kiểu xem" entries={views} onClose={() => setMenu(undefined)} />}
-        </>
-      )}
+      {menus.length > 0 && <span className="split" aria-hidden="true" />}
+      {menus.map(({ label }) => (
+        <button
+          key={label}
+          type="button"
+          aria-haspopup="menu"
+          onClick={(e) => {
+            const { left, bottom } = e.currentTarget.getBoundingClientRect();
+            setMenu({ at: { x: left, y: bottom + 2 }, label });
+          }}
+        >
+          {label}
+        </button>
+      ))}
+      {menu && <Menu at={menu.at} label={menu.label} entries={menus.find((m) => m.label === menu.label)?.entries ?? []} onClose={() => setMenu(undefined)} />}
     </div>
   );
 }

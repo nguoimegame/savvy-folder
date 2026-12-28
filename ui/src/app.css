@@ -180,6 +180,8 @@ main { flex: 1; min-height: 0; display: flex; gap: var(--gap); }
 .name .sync .ic { width: 13px; height: 13px; }
 
 .thumb { flex: none; object-fit: contain; }
+.band { position: absolute; z-index: 2; pointer-events: none; background: color-mix(in srgb, var(--acc) 18%, transparent); border: 1px solid var(--acc); }
+.pick { flex: none; margin: 0 2px 0 0; accent-color: var(--acc); }
 [data-layout="compact"] .name .ic { width: 20px; height: 20px; padding: 3px; }
 [data-layout="compact"] .row { border-radius: 8px; }
 

@@ -52,6 +52,13 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     openPath: async (_path: string) => {},
     thumbnail: async (_session: number, _id: number, _size: number, _iconOnly: boolean): Promise<string | null> => null,
     itemDetails: async (_session: number, _id: number): Promise<{ dimensions: string; author: string } | null> => null,
+    findPrefix: async (_session: number, prefix: string, from: number): Promise<number | null> => {
+      const n = order.length;
+      for (let step = 0; step < n; step++) if (order[(from + step) % n].name.toLowerCase().startsWith(prefix.toLowerCase())) return (from + step) % n;
+      return null;
+    },
+    sizeOf: async (_session: number, ids: number[]): Promise<number | null> =>
+      ids.some((id) => files[id].kind === "folder") ? null : ids.reduce((sum, id) => sum + (files[id].size ?? 0), 0),
     suggest: async (_text: string, _showHidden: boolean): Promise<Named[]> => [],
     subfolders: async (_path: string, _showHidden: boolean): Promise<Named[]> => [],
     linkFolder: async (_session: number, _id: number): Promise<string | null> => null,
