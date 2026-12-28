@@ -229,3 +229,21 @@ fn groups_keep_their_items_together_and_report_sizes() {
     l.set_view(View::default());
     assert!(groups(&l).is_empty());
 }
+
+#[test]
+fn finds_by_prefix_from_a_position_and_sums_file_sizes() {
+    let d = tempdir().unwrap();
+    fs::create_dir(d.path().join("anh")).unwrap();
+    for (name, len) in [("Báo cáo.txt", 3), ("bang.txt", 5), ("z.txt", 7)] {
+        fs::write(d.path().join(name), vec![0u8; len]).unwrap();
+    }
+    let l = open_wait(d.path(), View::default());
+    assert_eq!(names(&l), ["anh", "bang.txt", "Báo cáo.txt", "z.txt"]);
+    // Không phân biệt hoa thường và dấu; tìm vòng từ vị trí cho trước.
+    assert_eq!(l.find_prefix("BA", 0), Some(1));
+    assert_eq!(l.find_prefix("ba", 2), Some(2));
+    assert_eq!(l.find_prefix("ba", 3), Some(1));
+    assert_eq!(l.find_prefix("x", 0), None);
+    assert_eq!(l.size_of(&l.ids_in(1, 3)), Some(15));
+    assert_eq!(l.size_of(&l.ids_in(0, 3)), None);
+}

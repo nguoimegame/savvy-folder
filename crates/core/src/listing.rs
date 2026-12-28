@@ -459,6 +459,25 @@ impl Listing {
             .collect()
     }
 
+    /// Vị trí của mục đầu tiên có tên bắt đầu bằng `prefix`, tìm vòng từ `from`.
+    pub fn find_prefix(&self, prefix: &str, from: u32) -> Option<u32> {
+        let prefix = fold(prefix);
+        let state = self.lock();
+        let len = state.order.len();
+        (0..len)
+            .map(|step| (from as usize + step) % len)
+            .find(|&at| state.entries[state.order[at] as usize].folded.starts_with(&prefix))
+            .map(|at| at as u32)
+    }
+
+    /// Tổng dung lượng; `None` khi có thư mục vì chưa biết nó nặng bao nhiêu.
+    pub fn size_of(&self, ids: &[u32]) -> Option<u64> {
+        let state = self.lock();
+        ids.iter()
+            .map(|&id| state.entries.get(id as usize).filter(|e| e.kind == Kind::File).map(|e| e.size))
+            .sum()
+    }
+
     pub fn cancel(&self) {
         self.cancelled.store(true, Atomic::Relaxed);
     }

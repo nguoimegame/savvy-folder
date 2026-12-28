@@ -48,12 +48,12 @@ Lập ngày 28/12/2026, bằng cách đọc code nhánh `main` (`9ff3bb2`) và s
 - [ ] **VIEW-12** Trạng thái OneDrive trên từng dòng (đang làm: feat/list-data)
 
 ## 3. Chọn file
-- [ ] **SEL-1** Kéo khung chuột để chọn
-- [ ] **SEL-2** Gõ chữ cái để nhảy tới file
-- [ ] **SEL-3** Đảo lựa chọn
-- [ ] **SEL-4** Ô đánh dấu trên từng dòng
-- [ ] **SEL-5** Ctrl + mũi tên, Ctrl + Space
-- [ ] **SEL-6** Tổng dung lượng các mục đang chọn
+- [ ] **SEL-1** Kéo khung chuột để chọn (đang làm: feat/selection)
+- [ ] **SEL-2** Gõ chữ cái để nhảy tới file (đang làm: feat/selection)
+- [ ] **SEL-3** Đảo lựa chọn (đang làm: feat/selection)
+- [ ] **SEL-4** Ô đánh dấu trên từng dòng (đang làm: feat/selection)
+- [ ] **SEL-5** Ctrl + mũi tên, Ctrl + Space (đang làm: feat/selection)
+- [ ] **SEL-6** Tổng dung lượng các mục đang chọn (đang làm: feat/selection)
 
 ## 4. Thao tác file
 - [ ] **OPS-1** ⭐ Thả file từ app khác vào app
