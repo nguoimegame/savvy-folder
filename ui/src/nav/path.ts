@@ -7,7 +7,11 @@ export interface Crumb {
 // Win32 đọc nhầm những tên này sang chỗ khác nếu đường dẫn thiếu tiền tố `\\?\`.
 const misread = (name: string) => /[. ]$/.test(name) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(name);
 
+/** Trang Home: không phải thư mục, nhưng đi lại trong tab và lịch sử như một đường dẫn. */
+export const HOME = "sfe:home";
+
 export function crumbs(path: string): Crumb[] {
+  if (path === HOME) return [{ label: "Home", path }];
   const text = path.replace(/\//g, "\\");
   const prefix = /^\\\\\?\\(UNC\\)?/i.exec(text)?.[0] ?? "";
   let rest = text.slice(prefix.length);

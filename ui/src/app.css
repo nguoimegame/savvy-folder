@@ -163,6 +163,30 @@ main { flex: 1; min-height: 0; display: flex; gap: var(--gap); }
 .place .ic { width: 18px; height: 18px; }
 .place:hover { background: var(--tint); }
 .place[aria-current="page"] { background: var(--sel); font-weight: 600; }
+/* Cây: mũi tên đứng trước mục, cấp con thụt vào. */
+.node { display: flex; align-items: center; flex: none; min-width: 0; }
+.node > .place { flex: 1; min-width: 0; padding: 0 8px; }
+.node > .place > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.node > .place.drive > span { overflow: visible; }
+.twist { width: 18px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 9px; color: var(--mute); }
+.twist:hover { background: var(--tint); }
+.twist .ic { width: 12px; height: 12px; }
+.twist[aria-expanded="true"] .ic { transform: rotate(90deg); }
+.kids { display: flex; flex-direction: column; flex: none; margin-left: 12px; }
+.kids > p { margin: 2px 0 2px 26px; color: var(--mute); font-size: 12px; }
+.side > .root { padding-left: 26px; }
+
+/* Home */
+.home { flex: 1; min-width: 0; overflow: auto; padding: 8px 16px 16px; background: var(--surface); border-radius: var(--corner); box-shadow: var(--float); scrollbar-color: var(--line) transparent; }
+.home h3 { margin: 16px 0 6px 8px; font-size: 13px; }
+.home p { margin: 0 8px; color: var(--mute); }
+.tiles { display: flex; flex-wrap: wrap; gap: 6px; }
+.tiles button, .files button { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 12px; border-radius: 10px; }
+.tiles button { background: var(--tint); }
+.tiles button:hover, .files button:hover { background: var(--hover); }
+.files { display: flex; flex-direction: column; }
+.files button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.files button small { margin-left: auto; min-width: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mute); }
 .drive { border-radius: 16px; }
 .drive > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; padding: 7px 0; }
 .drive-name { display: flex; justify-content: space-between; gap: 8px; }

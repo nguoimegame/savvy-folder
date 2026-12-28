@@ -1,11 +1,12 @@
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { Icon, type IconName } from "../Icon";
 import type { Folder, Ipc, Places, SfeError } from "../ipc";
 import { formatSize } from "../listing/format";
 import { type Entry, Menu, type Point } from "../menu/Menu";
-import { samePath } from "./path";
+import { HOME, samePath } from "./path";
+import { Tree } from "./Tree";
 
-const ICONS: Record<Folder["kind"], IconName> = { downloads: "folder", documents: "doc", desktop: "app", pictures: "image", home: "home" };
+const ICONS: Record<Folder["kind"], IconName> = { downloads: "folder", documents: "doc", desktop: "app", pictures: "image", music: "audio", videos: "video", onedrive: "folder", home: "folder" };
 
 /** Ổ dùng từ chừng này trở lên thì báo bằng màu. */
 const NEARLY_FULL = 0.9;
@@ -13,6 +14,7 @@ const NEARLY_FULL = 0.9;
 interface Props {
   ipc: Ipc;
   path: string;
+  showHidden: boolean;
   /** Đổi thì đọc lại danh sách ghim. */
   pins: number;
   onGo(path: string): void;
@@ -22,8 +24,8 @@ interface Props {
   onError(message: string): void;
 }
 
-export function Sidebar({ ipc, path, pins, onGo, onNewTab, onNewWindow, onPinned, onError }: Props) {
-  const [places, setPlaces] = useState<Places>({ folders: [], pinned: [], drives: [] });
+export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWindow, onPinned, onError }: Props) {
+  const [places, setPlaces] = useState<Places>({ folders: [], pinned: [], drives: [], wsl: [] });
   const [menu, setMenu] = useState<{ at: Point; path: string; pinned: boolean }>();
 
   useEffect(() => {
@@ -54,30 +56,52 @@ export function Sidebar({ ipc, path, pins, onGo, onNewTab, onNewWindow, onPinned
       : []),
   ];
 
+  /** Một mục ở cột trái cùng cây thư mục dưới nó. */
+  const branch = (at: string, name: string, row: ReactNode) => (
+    <Tree key={at} ipc={ipc} path={at} name={name} showHidden={showHidden} item={place}>
+      {row}
+    </Tree>
+  );
+
   return (
     <nav className="side" aria-label="Vị trí">
-      {places.folders.map((f) => (
-        <button key={f.path} className="place" {...place(f.path)}>
-          <Icon name={ICONS[f.kind] ?? "folder"} />
-          <span>{f.name}</span>
-        </button>
-      ))}
+      <button className="place root" {...place(HOME)}>
+        <Icon name="home" />
+        <span>Home</span>
+      </button>
+      {places.folders.map((f) =>
+        branch(
+          f.path,
+          f.name,
+          <button className="place" {...place(f.path)}>
+            <Icon name={ICONS[f.kind] ?? "folder"} />
+            <span>{f.name}</span>
+          </button>,
+        ),
+      )}
       {places.pinned.length > 0 && <h2>Đã ghim</h2>}
-      {places.pinned.map((p) => (
-        <button key={p.path} className="place" title={p.path} {...place(p.path, true)}>
-          <Icon name="folder" />
-          <span>{p.name}</span>
-        </button>
-      ))}
+      {places.pinned.map((p) =>
+        branch(
+          p.path,
+          p.name,
+          <button className="place" title={p.path} {...place(p.path, true)}>
+            <Icon name="folder" />
+            <span>{p.name}</span>
+          </button>,
+        ),
+      )}
       {places.drives.length > 0 && <h2>Ổ đĩa</h2>}
       {places.drives.map((d) => {
         const used = d.free !== null && d.total ? 1 - d.free / d.total : undefined;
-        return (
-          <button key={d.path} className="place drive" {...place(d.path)}>
+        const name = d.path.replace(/\\$/, "");
+        return branch(
+          d.path,
+          name,
+          <button className="place drive" {...place(d.path)}>
             <Icon name="drive" />
             <span>
               <span className="drive-name">
-                {d.path.replace(/\\$/, "")}
+                {name}
                 {d.free !== null && <small>{formatSize(d.free)} trống</small>}
               </span>
               {used !== undefined && (
@@ -86,9 +110,20 @@ export function Sidebar({ ipc, path, pins, onGo, onNewTab, onNewWindow, onPinned
                 </span>
               )}
             </span>
-          </button>
+          </button>,
         );
       })}
+      {places.wsl.length > 0 && <h2>Linux</h2>}
+      {places.wsl.map((w) =>
+        branch(
+          w.path,
+          w.name,
+          <button className="place" title={w.path} {...place(w.path)}>
+            <Icon name="drive" />
+            <span>{w.name}</span>
+          </button>,
+        ),
+      )}
       {menu && <Menu at={menu.at} label="Lệnh cho mục ở cột trái" entries={entries(menu)} onClose={() => setMenu(undefined)} />}
     </nav>
   );

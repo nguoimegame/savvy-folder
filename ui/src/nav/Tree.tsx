@@ -1,0 +1,51 @@
+import { type ButtonHTMLAttributes, type ReactNode, useEffect, useState } from "react";
+import { Icon } from "../Icon";
+import type { Ipc, Named } from "../ipc";
+
+interface Props {
+  ipc: Ipc;
+  path: string;
+  name: string;
+  showHidden: boolean;
+  /** Thuộc tính chung của một mục ở cột trái: mở, nút giữa, menu. */
+  item(path: string): ButtonHTMLAttributes<HTMLButtonElement>;
+  children: ReactNode;
+}
+
+/** Một mục cùng mũi tên mở ra các thư mục con. Đóng lại rồi mở thì đọc lại. */
+export function Tree({ ipc, path, name, showHidden, item, children }: Props) {
+  const [open, setOpen] = useState(false);
+  const [found, setFound] = useState<Named[]>();
+
+  useEffect(() => {
+    if (!open) return setFound(undefined);
+    let closed = false;
+    const show = (next: Named[]) => !closed && setFound(next);
+    ipc.subfolders(path, showHidden).then(show, () => show([]));
+    return () => void (closed = true);
+  }, [ipc, path, showHidden, open]);
+
+  return (
+    <>
+      <div className="node">
+        <button type="button" className="twist" aria-expanded={open} aria-label={`${open ? "Thu gọn" : "Mở rộng"} ${name}`} onClick={() => setOpen(!open)}>
+          <Icon name="right" />
+        </button>
+        {children}
+      </div>
+      {open && found && (
+        <div className="kids">
+          {found.length === 0 && <p>Không có thư mục con</p>}
+          {found.map((f) => (
+            <Tree key={f.path} ipc={ipc} path={f.path} name={f.name} showHidden={showHidden} item={item}>
+              <button {...item(f.path)} className="place">
+                <Icon name="folder" />
+                <span>{f.name}</span>
+              </button>
+            </Tree>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}

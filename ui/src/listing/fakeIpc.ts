@@ -1,4 +1,4 @@
-import type { AiView, Ipc, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, Named, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
+import type { AiView, Ipc, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
 
 const folder: SpaceRow = { id: 0, name: "x", ext: "", kind: "folder", size: 0, files: 0, modifiedMs: 0, unreadable: false };
 
@@ -46,6 +46,10 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     pin: async (_path: string) => {},
     unpin: async (_path: string) => {},
     resolveAddress: async (text: string) => text,
+    home: async (): Promise<HomeFiles> => ({ favorites: [], recent: [] }),
+    favorite: async (_path: string) => {},
+    unfavorite: async (_path: string) => {},
+    openPath: async (_path: string) => {},
     suggest: async (_text: string, _showHidden: boolean): Promise<Named[]> => [],
     subfolders: async (_path: string, _showHidden: boolean): Promise<Named[]> => [],
     linkFolder: async (_session: number, _id: number): Promise<string | null> => null,
@@ -102,7 +106,7 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     idsIn: async (session: number, start: number, end: number) => (session >= SEARCHES ? found : order).slice(start, end + 1).map((f) => f.id),
     visibleIds: async (session: number, ids: number[]) => ids.filter((id) => (session >= SEARCHES ? found : order).some((f) => f.id === id)),
     namesOf: async (_session: number, ids: number[]) => ids.map((id) => files[id].name),
-    places: async (): Promise<Places> => ({ folders: [], pinned: [], drives: [] }),
+    places: async (): Promise<Places> => ({ folders: [], pinned: [], drives: [], wsl: [] }),
     extensionProblems: async (): Promise<ThemeList["problems"]> => [],
     closeDir: async (_session: number) => {},
     themes: async (): Promise<ThemeList> => ({ selected: "system", themes: [], problems: [] }),
