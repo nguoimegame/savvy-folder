@@ -3,19 +3,17 @@ import { expect, it, vi } from "vitest";
 import { App } from "./App";
 import { fakeIpc } from "./listing/fakeIpc";
 
-it("Máy này: vào điện thoại, chép về Tải xuống; ổ đĩa thì sang Danh sách", async () => {
+it("Mạng: vào thư mục ảo, chép về Tải xuống; ổ đĩa thì sang Danh sách", async () => {
   const ipc = fakeIpc(["a.txt"]);
   const list = vi.fn(async (place: string) =>
-    place === "computer"
+    place === "network"
       ? [{ name: "Điện thoại", parsing: "::{phone}", folder: true }, { name: "Ổ D", parsing: "D:\\", folder: true }]
       : [{ name: "anh.jpg", parsing: "::{phone}\\anh", folder: false }],
   );
   ipc.shellList = list;
   const copy = vi.spyOn(ipc, "shellCopyToDownloads");
   ipc.openDir = vi.fn(ipc.openDir);
-  render(<App ipc={ipc} initialPath={"C:\\x"} />);
-  await screen.findByText("a.txt");
-  fireEvent.click(screen.getByRole("button", { name: "Máy này" }));
+  render(<App ipc={ipc} initialPath="sfe:net" />);
   fireEvent.doubleClick(await screen.findByText("Điện thoại"));
   fireEvent.click(await screen.findByText("anh.jpg"));
   fireEvent.click(screen.getByRole("button", { name: "Chép vào Tải xuống" }));

@@ -1,4 +1,4 @@
-/* Khung (thanh trên, hai cột bên, chân trang, Cài đặt) là kính mờ; vùng nội dung có nền đặc để dễ đọc và cuộn nhanh.
+/* Khung (thanh lệnh, hai cột bên, chân trang, Cài đặt) là kính mờ; thanh trên cùng tab đang mở, và vùng nội dung, có nền đặc.
    Mọi màu suy từ 18 màu của theme. */
 @property --ripple { syntax: "<length>"; inherits: false; initial-value: 0px; }
 
@@ -13,11 +13,14 @@
   --tint: color-mix(in srgb, var(--ink) 8%, transparent);
   --float: 0 10px 28px -14px var(--shadow);
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Nền đặc chung của tab đang mở và thanh trên, để hai phần liền nhau. */
+  --chrome: var(--panel);
 }
 :root[data-appearance="dark"] {
   --glass: color-mix(in srgb, var(--surface) 66%, transparent);
   --edge: color-mix(in srgb, var(--ink) 11%, transparent);
   --field: color-mix(in srgb, var(--ink) 9%, transparent);
+  --chrome: var(--surface);
 }
 
 * { box-sizing: border-box; }
@@ -78,21 +81,38 @@ button:disabled { cursor: default; opacity: 0.4; }
     var(--bg);
 }
 .backdrop { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; fill: none; stroke: var(--acc); opacity: 0.35; }
-.bar, .commands, .side, aside, footer { background: var(--glass); backdrop-filter: blur(24px) saturate(1.6); border: 1px solid var(--edge); }
+.commands, .side, aside, footer { background: var(--glass); backdrop-filter: blur(24px) saturate(1.6); border: 1px solid var(--edge); }
 .bar, .commands, .side, aside, .table, .state, .space, .results { box-shadow: var(--float); }
 
-/* Dải tab */
-.tabs { flex: none; display: flex; align-items: center; gap: 4px; min-width: 0; margin-bottom: calc(var(--gap) * -0.5); }
-.tab { display: flex; align-items: center; flex: 0 1 200px; min-width: 72px; height: 30px; border-radius: 15px; border: 1px solid transparent; }
-.tab.current { background: var(--glass); border-color: var(--edge); box-shadow: var(--float); }
+/* Dải tab kiểu File Explorer: tab đang mở liền với thanh trên. */
+.tabs { position: relative; z-index: 3; flex: none; display: flex; align-items: flex-end; min-width: 0; padding: 2px 0 0 4px; margin-bottom: calc(var(--gap) * -1 - 1px); }
+/* Chỉ phần này cuộn khi nhiều tab. Lề 8px hai bên là chỗ cho chân loe. */
+.tab-list { display: flex; flex: 0 1 auto; min-width: 0; padding: 0 8px; overflow-x: auto; scrollbar-width: none; }
+.tab { position: relative; display: flex; align-items: center; flex: 0 1 auto; width: 240px; min-width: 72px; height: 34px; border-radius: 8px 8px 0 0; }
 .tab:not(.current):hover { background: var(--tint); }
-.tab [role="tab"] { flex: 1; min-width: 0; height: 100%; padding: 0 4px 0 14px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tabs .close, .tabs .add { flex: none; width: 24px; height: 24px; display: grid; place-items: center; margin-right: 3px; border-radius: 50%; }
+.tab.current { background: var(--chrome); }
+/* Hai chân loe ra của tab đang mở. */
+.tab.current::before, .tab.current::after { content: ""; position: absolute; bottom: 0; width: 8px; height: 8px; }
+.tab.current::before { right: 100%; background: radial-gradient(circle at 0 0, transparent 8px, var(--chrome) 8px); }
+.tab.current::after { left: 100%; background: radial-gradient(circle at 100% 0, transparent 8px, var(--chrome) 8px); }
+/* Vạch ngăn giữa các tab không mở. */
+.tab:not(.current):not(:has(+ .current))::after { content: ""; position: absolute; right: 0; top: 9px; bottom: 9px; width: 1px; background: var(--line); }
+.tab [role="tab"] { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; height: 100%; padding: 0 4px 0 12px; }
+.tab [role="tab"] > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabs .close, .tabs .add { flex: none; width: 24px; height: 24px; display: grid; place-items: center; margin-right: 6px; border-radius: 6px; }
+.tabs .close .ic { width: 12px; height: 12px; }
+/* Bên phải nút + luôn chừa chỗ trống để kéo cửa sổ. */
+.tabs .add { align-self: center; margin-right: 48px; font-size: 18px; }
 .tabs .close:hover, .tabs .add:hover { background: var(--tint); }
+.caption { display: flex; flex: none; align-self: flex-start; margin: calc(var(--gap) * -1 - 2px) calc(var(--gap) * -1) 0 auto; }
+.caption button { width: 46px; height: 34px; display: grid; place-items: center; }
+.caption button:hover { background: var(--tint); }
+.caption .quit:hover { background: #c42b1c; color: #fff; }
+.caption .ic { width: 12px; height: 12px; stroke-width: 1.2; }
 
 /* Thanh trên */
 /* z-index: lời báo câu tìm sai thả xuống đè lên vùng dưới. */
-.bar { position: relative; z-index: 2; flex: none; display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-radius: var(--corner); }
+.bar { position: relative; z-index: 2; flex: none; display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 4px 4px var(--corner) var(--corner); background: var(--chrome); border: 1px solid var(--edge); }
 .tool { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 50%; }
 .tool:hover:not(:disabled) { background: var(--tint); }
 .tool[aria-pressed="true"], .tool[aria-pressed="true"]:hover:not(:disabled) { background: var(--sel); }
@@ -158,7 +178,11 @@ main { flex: 1; min-height: 0; display: flex; gap: var(--gap); }
 
 /* Cột trái */
 .side { width: 216px; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 12px 10px; overflow: auto; scrollbar-color: var(--line) transparent; border-radius: var(--corner); }
-.side h2 { margin: 18px 0 4px 14px; color: var(--mute); font-size: 12px; font-weight: 600; }
+.side h2 { flex: none; margin: 14px 0 2px; color: var(--mute); font-size: 12px; font-weight: 600; }
+.side h2 button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 3px; border-radius: 9px; font: inherit; color: inherit; }
+.side h2 button:hover { background: var(--tint); }
+.side h2 .ic { width: 12px; height: 12px; }
+.side h2 button[aria-expanded="true"] .ic { transform: rotate(90deg); }
 .place { display: flex; align-items: center; gap: 12px; min-height: 38px; flex: none; padding: 0 14px; border-radius: 19px; }
 .place .ic { width: 18px; height: 18px; }
 .place:hover { background: var(--tint); }
@@ -175,6 +199,7 @@ main { flex: 1; min-height: 0; display: flex; gap: var(--gap); }
 .kids { display: flex; flex-direction: column; flex: none; margin-left: 12px; }
 .kids > p { margin: 2px 0 2px 26px; color: var(--mute); font-size: 12px; }
 .side > .root { padding-left: 26px; }
+.side > .apart { margin-top: 14px; }
 
 .name .sync { display: inline-flex; flex: none; margin-left: auto; color: var(--mute); }
 .name .sync .ic { width: 13px; height: 13px; }
@@ -362,7 +387,7 @@ footer { flex: none; min-height: 33px; padding: 6px 18px; border-radius: var(--c
 @media (prefers-reduced-transparency: reduce) {
   :root, :root[data-appearance] { --glass: var(--panel); --field: var(--surface); --edge: var(--line); }
   .settings { background: var(--panel); }
-  .bar, .side, aside, footer, .settings { backdrop-filter: none; }
+  .side, aside, footer, .settings { backdrop-filter: none; }
   .backdrop { display: none; }
 }
 @media (forced-colors: active) {

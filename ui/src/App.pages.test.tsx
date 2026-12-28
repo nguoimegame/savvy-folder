@@ -44,12 +44,12 @@ it("Thùng rác: chọn bằng phím, khôi phục từ menu", async () => {
   expect(restore).toHaveBeenCalledExactlyOnceWith(["một", "hai"]);
 });
 
-it("Máy này: mở bằng Enter, menu chép về Tải xuống", async () => {
-  const ipc = await start();
+it("Mạng: mở bằng Enter, menu chép về Tải xuống", async () => {
+  const ipc = fakeIpc(["a.txt"]);
   ipc.shellList = async () => [{ name: "Điện thoại", parsing: "::{phone}", folder: false }] as never;
   const open = vi.spyOn(ipc, "shellOpen");
   const copy = vi.spyOn(ipc, "shellCopyToDownloads");
-  fireEvent.click(screen.getByRole("button", { name: "Máy này" }));
+  render(<App ipc={ipc} initialPath="sfe:net" />);
   await screen.findByText("Điện thoại");
   screen.getByRole("table").focus();
   key("End");

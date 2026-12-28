@@ -1,4 +1,4 @@
-//! Duyệt nơi ngoài hệ thống file (máy này, mạng, điện thoại, FTP) và đặt app làm trình duyệt file
+//! Duyệt nơi ngoài hệ thống file (mạng, FTP) và đặt app làm trình duyệt file
 //! mặc định.
 
 use std::collections::HashSet;
@@ -31,12 +31,11 @@ fn host() -> Result<PathBuf, SfeError> {
     Ok(host_beside(&std::env::current_exe().map_err(|e| SfeError::from_io(&e))?))
 }
 
-/// `place`: `computer`, `network`, hoặc tên Shell đọc được (`\\máy`, `ftp://…`, `::{…}`).
+/// `place`: `network`, hoặc tên Shell đọc được (`\\máy`, `ftp://…`, `::{…}`).
 #[tauri::command]
 pub async fn shell_list(browsed: State<'_, Browsed>, place: String) -> Result<Vec<ShellEntry>, SfeError> {
     let exe = host()?;
     let request = match place.as_str() {
-        "computer" => BrowseRequest::Computer,
         "network" => BrowseRequest::Network,
         _ => BrowseRequest::Folder(place),
     };

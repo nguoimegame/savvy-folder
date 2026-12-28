@@ -2,5 +2,5 @@
   "identifier": "main",
   "description": "Chỉ cửa sổ chính được gọi lệnh của app.",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "core:window:allow-start-dragging", "core:window:allow-internal-toggle-maximize"]
 }

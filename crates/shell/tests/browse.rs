@@ -25,5 +25,4 @@ fn lists_and_copies_through_the_shell() {
     assert!(to.join("sub").is_dir());
     assert_eq!(std::fs::read_to_string(to.join("a.txt")).unwrap(), "x");
     assert!(browse(exe, &BrowseRequest::Folder(text(&d.path().join("không có"))), wait).is_err());
-    assert!(!browse(exe, &BrowseRequest::Computer, wait).unwrap().is_empty());
 }

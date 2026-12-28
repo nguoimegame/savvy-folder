@@ -5,7 +5,6 @@ import { useListPage } from "./useListPage";
 
 interface Props {
   ipc: Ipc;
-  root: "computer" | "network" | "libraries";
   reload: number;
   /** Mục là thư mục thật trên đĩa thì sang Danh sách. */
   onGo(path: string): void;
@@ -13,19 +12,17 @@ interface Props {
   onError(message: string): void;
 }
 
-const onDisk = (parsing: string) => /^([a-z]:\\|\\\\[^\\]+\\[^\\]+)/i.test(parsing) && !/\.library-ms$/i.test(parsing);
-const ROOTS = { computer: "Máy này", network: "Mạng", libraries: "Thư viện" };
+const onDisk = (parsing: string) => /^([a-z]:\\|\\\\[^\\]+\\[^\\]+)/i.test(parsing);
 
-/** Máy này và Mạng: điện thoại, máy ảnh, máy trong mạng, FTP. */
-export function ShellBrowser({ ipc, root, reload, onGo, onNewTab, onError }: Props) {
+/** Mạng: máy trong mạng, FTP. */
+export function ShellBrowser({ ipc, reload, onGo, onNewTab, onError }: Props) {
   /** Đường đi từ gốc, không tính gốc. */
   const [trail, setTrail] = useState<{ name: string; parsing: string }[]>([]);
   const [items, setItems] = useState<ShellEntry[]>();
   const [message, setMessage] = useState("");
   const [address, setAddress] = useState("");
   const fail = useCallback((e: SfeError) => onError(e.message), [onError]);
-  const place = trail.at(-1)?.parsing ?? (root === "libraries" ? "shell:Libraries" : root);
-  useEffect(() => setTrail([]), [root]);
+  const place = trail.at(-1)?.parsing ?? "network";
   useEffect(() => {
     let stale = false;
     setItems(undefined);
@@ -42,7 +39,7 @@ export function ShellBrowser({ ipc, root, reload, onGo, onNewTab, onError }: Pro
   const copy = (parsing: string[]) => void ipc.shellCopyToDownloads(parsing).then((dest) => setMessage(`Đang chép vào ${dest}`), fail);
   const list = useListPage({
     keys: items?.map((i) => i.parsing) ?? [],
-    label: `Mục trong ${ROOTS[root]}`,
+    label: "Mục trong Mạng",
     open: (chosen) => {
       const item = entry(chosen[0]);
       if (item) open(item);
@@ -63,7 +60,7 @@ export function ShellBrowser({ ipc, root, reload, onGo, onNewTab, onError }: Pro
   };
 
   return (
-    <section className="bin" aria-label={ROOTS[root]}>
+    <section className="bin" aria-label="Mạng">
       <div className="bin-actions">
         <button type="button" className="secondary" disabled={!trail.length} onClick={() => setTrail(trail.slice(0, -1))}>
           Lên một cấp
@@ -76,26 +73,22 @@ export function ShellBrowser({ ipc, root, reload, onGo, onNewTab, onError }: Pro
         >
           Chép vào Tải xuống
         </button>
-        {root === "network" && (
-          <>
-            <button type="button" className="secondary" onClick={() => void ipc.mapDrive(true).catch(fail)}>
-              Gắn ổ mạng…
-            </button>
-            <button type="button" className="secondary" onClick={() => void ipc.mapDrive(false).catch(fail)}>
-              Ngắt ổ mạng…
-            </button>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const to = address.trim();
-                if (/^(ftp:\/\/|\\\\)./i.test(to)) setTrail([{ name: to, parsing: to }]);
-                else setMessage("Gõ địa chỉ dạng ftp://máy hoặc \\\\máy");
-              }}
-            >
-              <input aria-label="Địa chỉ FTP hoặc máy" placeholder="ftp://máy hoặc \\máy" value={address} onChange={(e) => setAddress(e.target.value)} />
-            </form>
-          </>
-        )}
+        <button type="button" className="secondary" onClick={() => void ipc.mapDrive(true).catch(fail)}>
+          Gắn ổ mạng…
+        </button>
+        <button type="button" className="secondary" onClick={() => void ipc.mapDrive(false).catch(fail)}>
+          Ngắt ổ mạng…
+        </button>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const to = address.trim();
+            if (/^(ftp:\/\/|\\\\)./i.test(to)) setTrail([{ name: to, parsing: to }]);
+            else setMessage("Gõ địa chỉ dạng ftp://máy hoặc \\\\máy");
+          }}
+        >
+          <input aria-label="Địa chỉ FTP hoặc máy" placeholder="ftp://máy hoặc \\máy" value={address} onChange={(e) => setAddress(e.target.value)} />
+        </form>
         <span role="status">{message || (items ? trail.map((t) => t.name).join(" › ") : "Đang đọc…")}</span>
       </div>
       <table {...list.table}>

@@ -11,19 +11,15 @@ const misread = (name: string) => /[. ]$/.test(name) || /^(con|prn|aux|nul|com[1
 export const HOME = "sfe:home";
 /** Trang Thùng rác, cũng là trang ảo như Home. */
 export const BIN = "sfe:bin";
-/** Máy này (cả điện thoại, máy ảnh) và Mạng: duyệt qua Shell của Windows. */
-export const PC = "sfe:pc";
+/** Mạng: duyệt qua Shell của Windows. */
 export const NET = "sfe:net";
-/** Thư viện của Windows, và mọi ảnh trong thư mục Ảnh. */
-export const LIB = "sfe:libraries";
+/** Mọi ảnh trong thư mục Ảnh. */
 export const GALLERY = "sfe:gallery";
 
 export function crumbs(path: string): Crumb[] {
   if (path === HOME) return [{ label: "Home", path }];
   if (path === BIN) return [{ label: "Thùng rác", path }];
-  if (path === PC) return [{ label: "Máy này", path }];
   if (path === NET) return [{ label: "Mạng", path }];
-  if (path === LIB) return [{ label: "Thư viện", path }];
   if (path === GALLERY) return [{ label: "Gallery", path }];
   const text = path.replace(/\//g, "\\");
   const prefix = /^\\\\\?\\(UNC\\)?/i.exec(text)?.[0] ?? "";

@@ -1,11 +1,50 @@
-import { type MouseEvent, useRef } from "react";
-import { crumbs, HOME } from "../nav/path";
+import { type MouseEvent, useEffect, useRef, useState } from "react";
+import { Icon, type IconName } from "../Icon";
+import { BIN, crumbs, GALLERY, HOME, NET } from "../nav/path";
+import type { Ipc, SfeError } from "../ipc";
 import type { Tab } from "./useTabs";
 
 /** Thả thấp hơn thanh tab chừng này thì tách thành cửa sổ mới. */
 const TEAR = 60;
 
-export function TabStrip({ tabs, active, onPick, onClose, onNew, onMove, onTear }: {
+const PAGES = new Map<string, IconName>([[HOME, "home"], [BIN, "trash"], [NET, "apps"], [GALLERY, "image"]]);
+const KNOWN = new Map<string, IconName>([["documents", "doc"], ["pictures", "image"], ["music", "audio"], ["videos", "video"], ["desktop", "app"]]);
+
+/** Icon của tab như File Explorer: trang riêng, ổ đĩa, thư mục quen thuộc của người dùng (cả khi nằm trong OneDrive), còn lại là thư mục. */
+function iconOf(path: string): IconName {
+  if (/^[a-z]:\\?$/i.test(path)) return "drive";
+  const known = /^[a-z]:\\users\\[^\\]+\\(?:onedrive[^\\]*\\)?([^\\]+)\\?$/i.exec(path)?.[1].toLowerCase();
+  return PAGES.get(path) ?? KNOWN.get(known ?? "") ?? "folder";
+}
+
+/** Ba nút của cửa sổ, vì cửa sổ không có thanh tiêu đề của Windows. */
+function Caption({ ipc, onError }: { ipc: Ipc; onError(e: SfeError): void }) {
+  const [large, setLarge] = useState(false);
+  useEffect(() => {
+    // Phóng to còn có thể do nhấp đúp, Win + mũi tên hay kéo lên mép, nên hỏi lại mỗi khi đổi cỡ.
+    const ask = () => void ipc.isMaximized().then(setLarge, () => {});
+    ask();
+    window.addEventListener("resize", ask);
+    return () => window.removeEventListener("resize", ask);
+  }, [ipc]);
+  const name = large ? "Thu về" : "Phóng to";
+  return (
+    <div className="caption">
+      <button type="button" aria-label="Thu nhỏ" title="Thu nhỏ" onClick={() => void ipc.minimizeWindow().catch(onError)}>
+        <Icon name="minimize" />
+      </button>
+      <button type="button" aria-label={name} title={name} onClick={() => void ipc.toggleMaximize().catch(onError)}>
+        <Icon name={large ? "restore" : "maximize"} />
+      </button>
+      <button type="button" className="quit" aria-label="Đóng cửa sổ" title="Đóng (Alt F4)" onClick={() => void ipc.closeWindow().catch(onError)}>
+        <Icon name="close" />
+      </button>
+    </div>
+  );
+}
+
+export function TabStrip({ ipc, tabs, active, onPick, onClose, onNew, onMove, onTear, onError }: {
+  ipc: Ipc;
   tabs: Tab[];
   active: number;
   onPick(tab: Tab): void;
@@ -13,8 +52,14 @@ export function TabStrip({ tabs, active, onPick, onClose, onNew, onMove, onTear 
   onNew(): void;
   onMove(id: number, to: number): void;
   onTear(tab: Tab): void;
+  onError(e: SfeError): void;
 }) {
   const strip = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  // Nhiều tab thì danh sách cuộn; tab đang mở luôn phải thấy được.
+  useEffect(() => {
+    list.current?.querySelector('[aria-selected="true"]')?.parentElement?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [active, tabs.length]);
   // Kéo bằng sự kiện chuột: Tauri nhận kéo thả của Windows nên HTML5 drag không chạy.
   const hold = (e: MouseEvent, tab: Tab) => {
     if (e.button === 1) return e.preventDefault(); // Nút giữa mặc định bật cuộn tự động của WebView2.
@@ -28,34 +73,39 @@ export function TabStrip({ tabs, active, onPick, onClose, onNew, onMove, onTear 
     window.addEventListener("mouseup", drop);
   };
   return (
-    <div className="tabs" role="tablist" aria-label="Tab" ref={strip}>
-      {tabs.map((tab) => {
-        const path = tab.history.now.path;
-        const label = crumbs(path).at(-1)?.label ?? path;
-        return (
-          <span key={tab.id} className={tab.id === active ? "tab current" : "tab"}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab.id === active}
-              title={path}
-              data-drop={path === HOME ? undefined : path}
-              data-tab={tab.id}
-              onClick={() => onPick(tab)}
-              onMouseDown={(e) => hold(e, tab)}
-              onAuxClick={(e) => e.button === 1 && onClose(tab)}
-            >
-              {label}
-            </button>
-            <button type="button" className="close" aria-label={`Đóng tab ${label}`} title="Đóng tab (Ctrl W)" onClick={() => onClose(tab)}>
-              ×
-            </button>
-          </span>
-        );
-      })}
+    // Cửa sổ không có thanh tiêu đề của Windows: chỗ trống của dải này là nơi kéo cửa sổ.
+    <div className="tabs" ref={strip} data-tauri-drag-region="">
+      <div className="tab-list" role="tablist" aria-label="Tab" ref={list} onWheel={(e) => void (e.currentTarget.scrollLeft += e.deltaY)}>
+        {tabs.map((tab) => {
+          const path = tab.history.now.path;
+          const label = crumbs(path).at(-1)?.label ?? path;
+          return (
+            <span key={tab.id} className={tab.id === active ? "tab current" : "tab"}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab.id === active}
+                title={path}
+                data-drop={path === HOME ? undefined : path}
+                data-tab={tab.id}
+                onClick={() => onPick(tab)}
+                onMouseDown={(e) => hold(e, tab)}
+                onAuxClick={(e) => e.button === 1 && onClose(tab)}
+              >
+                <Icon name={iconOf(path)} />
+                <span>{label}</span>
+              </button>
+              <button type="button" className="close" aria-label={`Đóng tab ${label}`} title="Đóng tab (Ctrl W)" onClick={() => onClose(tab)}>
+                <Icon name="close" />
+              </button>
+            </span>
+          );
+        })}
+      </div>
       <button type="button" className="add" aria-label="Tab mới" title="Tab mới (Ctrl T)" onClick={onNew}>
         +
       </button>
+      <Caption ipc={ipc} onError={onError} />
     </div>
   );
 }

@@ -385,6 +385,22 @@ pub fn close_window(window: WebviewWindow) -> Result<(), SfeError> {
 }
 
 #[tauri::command]
+pub fn minimize_window(window: WebviewWindow) -> Result<(), SfeError> {
+    window.minimize().map_err(|e| SfeError::new(ErrorCode::Io, e.to_string()))
+}
+
+#[tauri::command]
+pub fn toggle_maximize(window: WebviewWindow) -> Result<(), SfeError> {
+    let failed = |e: tauri::Error| SfeError::new(ErrorCode::Io, e.to_string());
+    if window.is_maximized().map_err(failed)? { window.unmaximize() } else { window.maximize() }.map_err(failed)
+}
+
+#[tauri::command]
+pub fn is_maximized(window: WebviewWindow) -> bool {
+    window.is_maximized().unwrap_or(false)
+}
+
+#[tauri::command]
 pub fn toggle_fullscreen(window: WebviewWindow) -> Result<(), SfeError> {
     let failed = |e: tauri::Error| SfeError::new(ErrorCode::Io, e.to_string());
     let full = window.is_fullscreen().map_err(failed)?;
