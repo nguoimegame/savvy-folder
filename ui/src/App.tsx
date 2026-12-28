@@ -6,6 +6,7 @@ import { play, ripple } from "./decor/motion";
 import { Details } from "./details/Details";
 import type { Ipc, MenuOutcome, Row, SfeError, SortKey, SpaceRow, Theme, View } from "./ipc";
 import { FileTable } from "./listing/FileTable";
+import { hasColumns, type Layout, LAYOUTS } from "./listing/layouts";
 import { type ListingApi, useListing } from "./listing/useListing";
 import { Home } from "./home/Home";
 import { crumbs, HOME, parentOf, samePath } from "./nav/path";
@@ -110,6 +111,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
 
   // Chỉ Bản đồ mới quét, nên app luôn mở ở Danh sách và không nhớ kiểu xem.
   const [mode, setMode] = useState<Mode>("list");
+  const [layout, setLayout] = useState<Layout>(tabs.kept.layout);
   // Tìm kiếm phủ lên kiểu xem đang dùng: Bản đồ phải đóng, để hai màn không cùng giữ một cây.
   const onMap = mode === "map" && !searching && !atHome;
   // Mỗi kiểu xem một bộ lọc: cú pháp của Bản đồ không phải lọc theo tên.
@@ -329,13 +331,14 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       const { key, desc, showHidden, filter } = view;
       // Chưa đọc xong thì lựa chọn và chỗ cuộn của tab này còn nằm ở lần khôi phục đang chờ.
       const pending = !searching && !onMap && restore.current?.path === path ? restore.current : undefined;
-      const keep: Kept = { key, desc, showHidden, filter, mode, mapFilter, names: pending?.names ?? names, top: pending?.top ?? scroller.current?.scrollTop ?? 0 };
+      const keep: Kept = { key, desc, showHidden, filter, mode, mapFilter, layout, names: pending?.names ?? names, top: pending?.top ?? scroller.current?.scrollTop ?? 0 };
       leave();
       tabs.activate(target.id, keep);
       if (drop !== undefined) tabs.remove(drop);
       const to = target.kept;
       setView({ key: to.key, desc: to.desc, filter: to.filter, showHidden: to.showHidden });
       setMode(to.mode);
+      setLayout(to.layout);
       setMapFilter(to.mapFilter);
       // Không thứ gì của tab cũ được nhận lệnh trong tab mới.
       setSelected(new Set());
@@ -357,7 +360,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   };
   const newTab = (at: string) => {
     const { key, desc, showHidden } = view;
-    switchTo(tabs.add(at, { key, desc, showHidden }));
+    switchTo(tabs.add(at, { key, desc, showHidden, layout }));
   };
   const closeTab = (tab: Tab) => {
     if (tabs.tabs.length < 2) return void ipc.closeWindow().catch(failed);
@@ -374,7 +377,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   /** Thêm tab mà không chuyển sang. */
   const tabFor = (at: string) => {
     const { key, desc, showHidden } = view;
-    tabs.add(at, { key, desc, showHidden });
+    tabs.add(at, { key, desc, showHidden, layout });
   };
   const newWindow = (at: string) => {
     setProblem("");
@@ -396,10 +399,10 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       active: tabs.tabs.findIndex((t) => t.id === tabs.active),
       tabs: tabs.tabs.map((t) => {
         const { key, desc, showHidden } = t.id === tabs.active ? view : t.kept;
-        return { path: t.history.now.path, key, desc, showHidden };
+        return { path: t.history.now.path, key, desc, showHidden, layout: t.id === tabs.active ? layout : t.kept.layout };
       }),
     });
-  }, [keepTabs, tabs.tabs, tabs.active, view.key, view.desc, view.showHidden]);
+  }, [keepTabs, tabs.tabs, tabs.active, view.key, view.desc, view.showHidden, layout]);
 
   const open = (row: Row) => {
     const session = rows.session;
@@ -591,6 +594,9 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       e.preventDefault();
       if (!settingsOpen && !inMenu) action();
     };
+    const digit = ctrl && e.shiftKey ? /^Digit([1-9])$/.exec(e.code)?.[1] : undefined;
+    const picked = digit && (Object.keys(LAYOUTS) as Layout[]).find((name) => LAYOUTS[name].digit === digit);
+    if (picked && !atHome) return run(() => setLayout(picked));
     const onFile = fileKey(e);
     if (onFile) run(onFile);
     else if (ctrl && key === "t") run(() => newTab(path));
@@ -636,6 +642,28 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   const { error } = rows;
   // Câu tìm sai ngay từ lúc mở thì chưa có kết quả nào, nên cũng coi như trống.
   const blank = !query.trim() || (!!found.queryError && !found.total);
+  const views: Entry[] = [
+    ...(Object.keys(LAYOUTS) as Layout[]).map((name) => ({
+      label: LAYOUTS[name].label,
+      checked: name === layout,
+      keys: `Ctrl Shift ${LAYOUTS[name].digit}`,
+      run: () => setLayout(name),
+    })),
+    // Kiểu không có hàng tiêu đề thì sắp xếp từ đây.
+    ...(hasColumns(layout)
+      ? []
+      : ([
+          "-",
+          ...(
+            [
+              ["name", "Tên"],
+              ["modified", "Ngày sửa"],
+              ["type", "Loại"],
+              ["size", "Dung lượng"],
+            ] as const
+          ).map(([key, label]) => ({ label: `Sắp theo ${label}`, checked: view.key === key, run: () => sortBy(key) })),
+        ] as Entry[])),
+  ];
   const table = (
     <FileTable
       key={searching ? "search" : "list"}
@@ -664,6 +692,8 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       onBlankMenu={searching ? undefined : setBlankMenu}
       showFolder={searching}
       hideExt={prefs.hideExt}
+      layout={layout}
+      ipc={ipc}
       onReveal={searching ? openContaining : undefined}
     />
   );
@@ -712,7 +742,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
         onSettings={() => setSettingsOpen((v) => !v)}
         onMode={show}
       />
-      {!atHome && <CommandBar ops={ops} onRename={startRename} />}
+      {!atHome && <CommandBar ops={ops} onRename={startRename} views={onMap ? undefined : views} />}
       <main>
         <Sidebar ipc={ipc} path={path} showHidden={view.showHidden} pins={pinsChanged} onGo={go} onNewTab={tabFor} onNewWindow={newWindow} onPinned={pinned} onError={setProblem} />
         {atHome ? (

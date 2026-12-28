@@ -1,10 +1,12 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
 import { Icon } from "../Icon";
-import type { Row, SortKey } from "../ipc";
+import type { Ipc, Row, SortKey } from "../ipc";
 import { formatDate, formatSize } from "./format";
 import { iconOf, typeName } from "./kinds";
 import { RenameBox } from "../ops/RenameBox";
+import { drawsContent, hasColumns, type Layout, LAYOUTS } from "./layouts";
+import { Thumb } from "./thumbs";
 import type { ListingApi } from "./useListing";
 
 export interface FileTableProps {
@@ -25,6 +27,9 @@ export interface FileTableProps {
   /** Kết quả tìm kiếm: thêm cột Thư mục. */
   showFolder?: boolean;
   hideExt?: boolean;
+  layout?: Layout;
+  /** Có thì vẽ icon thật và ảnh thu nhỏ. */
+  ipc?: Ipc;
   /** Mở thư mục chứa một dòng. */
   onReveal?(row: Row): void;
   /** `id` của dòng đang đổi tên. */
@@ -48,17 +53,37 @@ export function taken(e: KeyboardEvent) {
 }
 
 export function FileTable({ listing, scroller: given, selected, onSelect, onOpen, onMiddle, onContextMenu, onDragOut, sort, onSort, reveal, showFolder,
-  hideExt, onReveal, editing, onEdit, onBlankMenu }: FileTableProps) {
+  hideExt, layout = "details", ipc, onReveal, editing, onEdit, onBlankMenu }: FileTableProps) {
   const own = useRef<HTMLDivElement>(null);
   const scroller = given ?? own;
   const marked = useRef<number>(undefined);
+  const { height, cell, icon } = LAYOUTS[layout];
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const box = scroller.current;
+    if (!box) return;
+    const measure = () => setWidth(box.clientWidth);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, []);
+  const across = cell ? Math.max(1, Math.floor(width / cell)) : 1;
   const virtual = useVirtualizer({
-    count: listing.total,
+    count: Math.ceil(listing.total / across),
     getScrollElement: () => scroller.current,
-    estimateSize: () => ROW_HEIGHT,
-    overscan: 12,
+    estimateSize: () => height,
+    overscan: cell ? 3 : 12,
   });
-  const items = virtual.getVirtualItems();
+  // Đổi kiểu xem thì mọi vị trí đã đo đều sai.
+  useEffect(() => virtual.measure(), [height, across]);
+  const items = virtual.getVirtualItems().flatMap((line) =>
+    Array.from({ length: Math.max(0, Math.min(across, listing.total - line.index * across)) }, (_, column) => ({
+      index: line.index * across + column,
+      column,
+      start: line.start,
+    })),
+  );
 
   useEffect(() => {
     if (!items.length) return;
@@ -106,13 +131,13 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
 
   useEffect(() => {
     // Con trỏ tự đi theo mục thì không kéo màn hình khỏi chỗ người dùng đang xem.
-    if (cursor !== undefined && !followed.current) virtual.scrollToIndex(cursor);
+    if (cursor !== undefined && !followed.current) virtual.scrollToIndex(Math.floor(cursor / across));
     followed.current = false;
   }, [cursor]);
 
   // Ô đổi tên phải nằm trong màn hình.
   useEffect(() => {
-    if (editing !== undefined && cursor !== undefined) virtual.scrollToIndex(cursor);
+    if (editing !== undefined && cursor !== undefined) virtual.scrollToIndex(Math.floor(cursor / across));
   }, [editing]);
 
   /** Chọn các vị trí giữa `from` và `to`. Câu trả lời về muộn hơn thao tác mới thì bỏ. */
@@ -146,12 +171,13 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
   const keys = (e: KeyboardEvent) => {
     if (taken(e) || !listing.total) return;
     const last = listing.total - 1;
-    const page = Math.max(1, Math.floor((scroller.current?.clientHeight ?? 0) / ROW_HEIGHT) - 1);
-    const first = () => Math.ceil((scroller.current?.scrollTop ?? 0) / ROW_HEIGHT);
+    const page = across * Math.max(1, Math.floor((scroller.current?.clientHeight ?? 0) / height) - 1);
+    const first = () => across * Math.ceil((scroller.current?.scrollTop ?? 0) / height);
     const step = (by: number) => (cursor === undefined ? first() : cursor + by);
     const to: Record<string, () => number> = {
-      ArrowDown: () => step(1),
-      ArrowUp: () => step(-1),
+      ArrowDown: () => step(across),
+      ArrowUp: () => step(-across),
+      ...(across > 1 ? { ArrowRight: () => step(1), ArrowLeft: () => step(-1) } : {}),
       PageDown: () => step(page),
       PageUp: () => step(-page),
       Home: () => 0,
@@ -226,7 +252,8 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
   const shown = (row: Row) =>
     hideExt && row.kind === "file" && row.ext && row.name.length > row.ext.length + 1 ? row.name.slice(0, -row.ext.length - 1) : row.name;
 
-  const cols = showFolder ? "cols found" : "cols";
+  const columns = hasColumns(layout);
+  const cols = !columns ? "cell" : showFolder ? "cols found" : "cols";
   return (
     <div
       className="table"
@@ -234,6 +261,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
       aria-label={showFolder ? "Kết quả tìm kiếm" : "File trong thư mục"}
       aria-multiselectable="true"
       aria-rowcount={listing.total + 1}
+      data-layout={layout}
       tabIndex={0}
       aria-activedescendant={cursor === undefined ? undefined : `row-${cursor}`}
       // Phím Menu và Shift+F10 bắn sự kiện vào bảng đang có con trỏ, không vào dòng.
@@ -250,22 +278,26 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
         onContextMenu([...selected], { x: box.left + 40, y: seen ? row.bottom : box.top });
       }}
     >
-      <div className={`${cols} head`} role="row">
-        {header("name", "Tên")}
-        {showFolder && <div role="columnheader">Thư mục</div>}
-        {header("modified", "Sửa lần cuối", "c-date")}
-        {header("type", "Loại", "c-type")}
-        {header("size", "Dung lượng", "num")}
-      </div>
+      {columns && (
+        <div className={`${cols} head`} role="row">
+          {header("name", "Tên")}
+          {showFolder && <div role="columnheader">Thư mục</div>}
+          {header("modified", "Sửa lần cuối", "c-date")}
+          {header("type", "Loại", "c-type")}
+          {header("size", "Dung lượng", "num")}
+        </div>
+      )}
       <div className="scroller" ref={scroller} onMouseMove={move} onMouseUp={() => (pressed.current = undefined)}>
         <div style={{ height: virtual.getTotalSize(), position: "relative" }}>
           {items.map((item) => {
             const row = listing.row(item.index);
-            const style = { transform: `translateY(${item.start}px)`, height: ROW_HEIGHT };
-            if (!row) return <div key={item.key} className={`${cols} row placeholder`} style={style} aria-hidden="true" />;
+            const style = cell
+              ? { transform: `translate(${(item.column * 100)}%, ${item.start}px)`, height, width: `calc((100% - 8px) / ${across})` }
+              : { transform: `translateY(${item.start}px)`, height };
+            if (!row) return <div key={item.index} className={`${cols} row placeholder`} style={style} aria-hidden="true" />;
             return (
               <div
-                key={item.key}
+                key={item.index}
                 id={`row-${item.index}`}
                 role="row"
                 aria-rowindex={item.index + 2}
@@ -279,7 +311,11 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
                 onContextMenu={(e) => menu(row, item.index, e)}
               >
                 <div role="gridcell" className="name" title={row.name}>
-                  <Icon name={iconOf(row)} />
+                  {ipc && listing.session !== undefined ? (
+                    <Thumb ipc={ipc} session={listing.session} row={row} size={icon} content={drawsContent(layout)} fallback={iconOf(row)} />
+                  ) : (
+                    <Icon name={iconOf(row)} />
+                  )}
                   {editing === row.id ? (
                     <RenameBox name={row.name} folder={row.kind === "folder"} onDone={(name) => onEdit?.(row, name)} />
                   ) : (
@@ -291,7 +327,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
                     </span>
                   )}
                 </div>
-                {showFolder && (
+                {columns && showFolder && (
                   <div role="gridcell" className="mute">
                     <button
                       type="button"
@@ -309,9 +345,18 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
                     </button>
                   </div>
                 )}
-                <div role="gridcell" className="mute c-date">{formatDate(row.modifiedMs)}</div>
-                <div role="gridcell" className="mute c-type">{typeName(row)}</div>
-                <div role="gridcell" className="num">{formatSize(row.size)}</div>
+                {columns ? (
+                  <>
+                    <div role="gridcell" className="mute c-date">{formatDate(row.modifiedMs)}</div>
+                    <div role="gridcell" className="mute c-type">{typeName(row)}</div>
+                    <div role="gridcell" className="num">{formatSize(row.size)}</div>
+                  </>
+                ) : layout === "tiles" || layout === "content" ? (
+                  <div role="gridcell" className="mute note">
+                    {layout === "content" ? `${typeName(row)} · ${formatDate(row.modifiedMs)}` : typeName(row)}
+                    {row.size !== null && ` · ${formatSize(row.size)}`}
+                  </div>
+                ) : null}
               </div>
             );
           })}

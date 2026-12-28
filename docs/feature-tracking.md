@@ -35,10 +35,10 @@ Lập ngày 28/12/2026, bằng cách đọc code nhánh `main` (`9ff3bb2`) và s
 
 ## 2. Hiển thị danh sách
 - [ ] **VIEW-1** ⭐ Tự cập nhật Danh sách khi app khác đổi file (hiện phải bấm F5) (đang làm: feat/list-data)
-- [ ] **VIEW-2** ⭐ Thumbnail ảnh, video, PDF
-- [ ] **VIEW-3** Icon thật của file và chương trình
-- [ ] **VIEW-4** Kiểu xem Icons nhiều cỡ
-- [ ] **VIEW-5** Kiểu xem List, Tiles, Content, Compact
+- [ ] **VIEW-2** ⭐ Thumbnail ảnh, video, PDF (đang làm: feat/thumbs-views)
+- [ ] **VIEW-3** Icon thật của file và chương trình (đang làm: feat/thumbs-views)
+- [ ] **VIEW-4** Kiểu xem Icons nhiều cỡ (đang làm: feat/thumbs-views)
+- [ ] **VIEW-5** Kiểu xem List, Tiles, Content, Compact (đang làm: feat/thumbs-views)
 - [ ] **VIEW-6** Nhóm theo ngày, loại...
 - [ ] **VIEW-7** Sắp xếp theo Loại (hiện chỉ có Tên, Ngày sửa, Dung lượng) (đang làm: feat/list-data)
 - [ ] **VIEW-8** Chọn, kéo rộng, đổi thứ tự cột
