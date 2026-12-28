@@ -19,19 +19,19 @@ Lập ngày 28/12/2026, bằng cách đọc code nhánh `main` (`9ff3bb2`) và s
 | 4 | Chọn file nhanh, xóa vĩnh viễn, đổi tên hàng loạt | SEL-1, SEL-2, OPS-4, OPS-6 |
 
 ## 1. Cửa sổ và điều hướng
-- [ ] **NAV-1** ⭐ Tab (Ctrl T, Ctrl W) (đang làm: feat/tabs, https://github.com/nguoimegame/smart-file-explorer/pull/4)
-- [ ] **NAV-2** Mở thư mục trong tab mới hoặc cửa sổ mới (đang làm: feat/tabs, https://github.com/nguoimegame/smart-file-explorer/pull/4)
-- [ ] **NAV-3** ⭐ Ghim thư mục vào cột trái (Quick access) (đang làm: feat/tabs, https://github.com/nguoimegame/smart-file-explorer/pull/4)
-- [ ] **NAV-4** Trang Home: file gần đây, yêu thích (đang làm: feat/home-tree)
-- [ ] **NAV-5** Cây thư mục mở rộng được ở cột trái (đang làm: feat/home-tree)
-- [ ] **NAV-6** Thêm vào cột trái: Nhạc, Video, Thùng rác, This PC, Network, OneDrive, Linux (WSL) (đang làm: feat/home-tree; mới thêm Nhạc, Video, OneDrive, WSL, còn Thùng rác, This PC, Network)
-- [ ] **NAV-7** Nhớ thư mục và tab của lần trước (hiện luôn mở ở Tải xuống) (đang làm: feat/tabs, https://github.com/nguoimegame/smart-file-explorer/pull/4)
-- [ ] **NAV-8** Thanh địa chỉ: gợi ý khi gõ và lịch sử (đang làm: feat/address-bar)
-- [ ] **NAV-9** Thanh địa chỉ: menu thư mục con ở dấu `›` (đang làm: feat/address-bar)
-- [ ] **NAV-10** Thanh địa chỉ: hiểu `%APPDATA%`, `shell:` (đang làm: feat/address-bar)
-- [ ] **NAV-11** Nút Back/Forward trên chuột (đang làm: feat/address-bar)
-- [ ] **NAV-12** Danh sách lịch sử của nút Back (đang làm: feat/address-bar)
-- [ ] **NAV-13** Mở lối tắt (`.lnk`) tới thư mục ngay trong app (đang làm: feat/address-bar)
+- [x] **NAV-1** ⭐ Tab (Ctrl T, Ctrl W) (https://github.com/nguoimegame/smart-file-explorer/pull/4)
+- [x] **NAV-2** Mở thư mục trong tab mới hoặc cửa sổ mới (https://github.com/nguoimegame/smart-file-explorer/pull/4)
+- [x] **NAV-3** ⭐ Ghim thư mục vào cột trái (Quick access) (https://github.com/nguoimegame/smart-file-explorer/pull/4)
+- [x] **NAV-4** Trang Home: file gần đây, yêu thích (https://github.com/nguoimegame/smart-file-explorer/pull/6)
+- [x] **NAV-5** Cây thư mục mở rộng được ở cột trái (https://github.com/nguoimegame/smart-file-explorer/pull/6)
+- [ ] **NAV-6** Thêm vào cột trái: Nhạc, Video, Thùng rác, This PC, Network, OneDrive, Linux (WSL) (một phần đã vào main: Nhạc, Video, OneDrive, WSL, https://github.com/nguoimegame/smart-file-explorer/pull/6; còn Thùng rác, This PC, Network)
+- [x] **NAV-7** Nhớ thư mục và tab của lần trước (hiện luôn mở ở Tải xuống) (https://github.com/nguoimegame/smart-file-explorer/pull/4)
+- [x] **NAV-8** Thanh địa chỉ: gợi ý khi gõ và lịch sử (https://github.com/nguoimegame/smart-file-explorer/pull/5)
+- [x] **NAV-9** Thanh địa chỉ: menu thư mục con ở dấu `›` (https://github.com/nguoimegame/smart-file-explorer/pull/5)
+- [x] **NAV-10** Thanh địa chỉ: hiểu `%APPDATA%`, `shell:` (https://github.com/nguoimegame/smart-file-explorer/pull/5)
+- [x] **NAV-11** Nút Back/Forward trên chuột (https://github.com/nguoimegame/smart-file-explorer/pull/5)
+- [x] **NAV-12** Danh sách lịch sử của nút Back (https://github.com/nguoimegame/smart-file-explorer/pull/5)
+- [x] **NAV-13** Mở lối tắt (`.lnk`) tới thư mục ngay trong app (https://github.com/nguoimegame/smart-file-explorer/pull/5)
 
 ## 2. Hiển thị danh sách
 - [ ] **VIEW-1** ⭐ Tự cập nhật Danh sách khi app khác đổi file (hiện phải bấm F5)
