@@ -1,19 +1,9 @@
-import { useEffect, useState } from "react";
-import type { Ipc, QueueState } from "../ipc";
+import type { Ipc } from "../ipc";
+import { usePolled } from "../lib/hooks";
 
 /** Tiến độ hàng đợi ở thanh trạng thái. Chỉ hỏi khi có đợt đang chép. */
 export function QueueStatus({ ipc }: { ipc: Ipc }) {
-  const [state, setState] = useState<QueueState | null>(null);
-  useEffect(() => {
-    let stale = false;
-    const ask = () => ipc.queueState().then((next) => !stale && setState(next), () => {});
-    void ask();
-    const timer = setInterval(ask, 400);
-    return () => {
-      stale = true;
-      clearInterval(timer);
-    };
-  }, [ipc]);
+  const state = usePolled(() => ipc.queueState(), 400, true);
   if (!state) return null;
   const percent = state.total ? Math.floor((state.done / state.total) * 100) : 0;
   return (

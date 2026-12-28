@@ -1,17 +1,9 @@
-import { useEffect, useState } from "react";
 import type { Ipc } from "../ipc";
+import { usePolled } from "../lib/hooks";
 
 /** Tiến độ nén, giải nén và nút Hủy. Lệnh xong nhanh thì không kịp hiện. */
 export function ZipProgress({ ipc }: { ipc: Ipc }) {
-  const [now, setNow] = useState<{ done: number; total: number } | null>(null);
-  useEffect(() => {
-    let stale = false;
-    const timer = setInterval(() => void ipc.zipProgress().then((p) => !stale && setNow(p), () => {}), 300);
-    return () => {
-      stale = true;
-      clearInterval(timer);
-    };
-  }, [ipc]);
+  const now = usePolled(() => ipc.zipProgress(), 300, false);
   if (!now) return null;
   const percent = now.total ? Math.min(100, Math.round((now.done / now.total) * 100)) : undefined;
   return (

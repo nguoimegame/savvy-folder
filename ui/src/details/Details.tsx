@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Art } from "../decor/Art";
 import { Icon } from "../Icon";
 import type { Ipc, Row, SpaceRow, Theme } from "../ipc";
-import { formatDate, formatSize } from "../listing/format";
+import { formatCount, formatDate, formatSize } from "../listing/format";
 import { iconOf, typeName } from "../listing/kinds";
 import { ViewerHost } from "../viewer/ViewerHost";
 import { EditProps } from "./EditProps";
@@ -79,7 +79,7 @@ export function Details({ width, onResize, ipc, theme, one, count, space, map, f
         <About key={space.id} row={space}>
           {space.kind === "folder" && (
             <>
-              <p className="mute">{space.files.toLocaleString("vi-VN")} file</p>
+              <p className="mute">{formatCount(space.files)} file</p>
               {filtered && <p className="mute">Tổng, không lọc</p>}
             </>
           )}

@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import type { Named } from "../ipc";
 import { typed } from "./typed";
 
-export interface AddressInputProps {
+interface AddressInputProps {
   path: string;
   suggest(text: string): Promise<Named[]>;
   /** `isTyped`: chữ người dùng tự gõ, còn lại là đường dẫn thật của một gợi ý. */

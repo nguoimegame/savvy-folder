@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type MouseEvent, useRef, useState } from "react";
+import { flipped } from "../lib/sets";
 import { type Entry, Menu, type Point } from "../menu/Menu";
 
 /** Chọn bằng chuột và phím, mở và menu chuột phải cho các trang liệt kê ngoài bảng chính. */
@@ -34,11 +35,7 @@ export function useListPage({ keys, label, open, entries }: {
     if (e.shiftKey) return range(key);
     if (!e.ctrlKey) return only(key);
     anchor.current = key;
-    setChosen((old) => {
-      const next = new Set(old);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    });
+    setChosen((old) => flipped(old, key));
   };
 
   const onKeyDown = (e: KeyboardEvent) => {

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useReducer, useRef } from "react";
 import type { Ipc, SfeError, SpaceEvent, Tile, TileMap, TileRequest } from "../ipc";
 import { keyOf } from "./tiles";
 
-export interface Want {
+interface Want {
   width: number;
   height: number;
   depth: number;
@@ -10,7 +10,7 @@ export interface Want {
 }
 
 /** Bản đồ đang vẽ, cùng câu hỏi đã sinh ra nó. */
-export interface Painted extends TileMap {
+interface Painted extends TileMap {
   asked: TileRequest;
   /** Khóa của các ô vừa đổi vì file thay đổi. */
   lit: ReadonlySet<string>;
@@ -67,7 +67,7 @@ function altered(before: Tile[], after: Tile[]): ReadonlySet<string> {
   );
 }
 
-export interface SpaceApi {
+interface SpaceApi {
   /** Lần mở hiện tại. */
   at: Opening;
   /** `at` lấy lúc trước có còn là lần mở hiện tại không. */

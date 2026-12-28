@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { Art } from "../decor/Art";
 import type { Ipc, MenuOutcome, SfeError, SpaceRow, Theme, Tile } from "../ipc";
+import { useWindowEvent } from "../lib/hooks";
 import { taken } from "../listing/FileTable";
-import { formatSize } from "../listing/format";
+import { formatCount, formatSize } from "../listing/format";
 import { ItemMenu } from "../menu/ItemMenu";
 import type { MenuCommand } from "../menu/commands";
 import type { Point } from "../menu/Menu";
@@ -35,17 +36,16 @@ const [MIN_DEPTH, MAX_DEPTH] = [1, 8];
 const FLASH_MS = 600;
 const DARK: ReadonlySet<string> = new Set();
 
-const count = (n: number) => n.toLocaleString("vi-VN");
 const clock = new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit" });
 const describe = (t: Tile) => `${t.name}, ${formatSize(t.size)}${t.unreadable ? ", không đọc được" : ""}`;
 
 function status(at: Opening): string {
-  const missing = at.unreadable ? `, ${count(at.unreadable)} thư mục không đọc được` : "";
-  if (at.phase === "scanning") return `Đang quét… ${formatSize(at.bytes)}, ${count(at.files)} file`;
+  const missing = at.unreadable ? `, ${formatCount(at.unreadable)} thư mục không đọc được` : "";
+  if (at.phase === "scanning") return `Đang quét… ${formatSize(at.bytes)}, ${formatCount(at.files)} file`;
   if (at.phase === "stopped") return `Đã dừng ở ${formatSize(at.bytes)}${missing}`;
   // Cây có thể rộng hơn thư mục đang xem, nên lấy số của chính thư mục ấy.
   const [size, files] = at.map ? [at.map.focus.size, at.map.focus.files] : [at.bytes, at.files];
-  return `${formatSize(size)}, ${count(files)} file${missing}`;
+  return `${formatSize(size)}, ${formatCount(files)} file${missing}`;
 }
 
 /** Vì sao bản đồ có thể không còn đúng. */
@@ -216,13 +216,7 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, 
     else if (e.key === "Escape" && picked !== undefined) pick(undefined);
     else if (e.key === "Enter" && !e.repeat) open(tile);
   };
-  const latest = useRef(keys);
-  latest.current = keys;
-  useEffect(() => {
-    const listen = (e: KeyboardEvent) => latest.current(e);
-    window.addEventListener("keydown", listen);
-    return () => window.removeEventListener("keydown", listen);
-  }, []);
+  useWindowEvent("keydown", keys);
 
   const empty = emptiness(at);
   const old = age(at);

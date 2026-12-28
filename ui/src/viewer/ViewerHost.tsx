@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { Ipc, Manifest, Row, SfeError, Theme } from "../ipc";
+import { CloudGate } from "../details/CloudGate";
+import { useLatest } from "../lib/hooks";
 import { formatSize } from "../listing/format";
-import { type FromViewer, MAX_READ, TIMEOUT_MS } from "./protocol";
+import { type FromViewer, MAX_READ, TIMEOUT_MS, type ToViewer } from "./protocol";
 
 interface Props {
   ipc: Ipc;
@@ -17,7 +19,6 @@ export function ViewerHost(props: Props) {
 
 function Viewer({ ipc, session, row, theme }: Props) {
   const [manifest, setManifest] = useState<Manifest | null>();
-  const [download, setDownload] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [failure, setFailure] = useState("");
 
@@ -25,34 +26,29 @@ function Viewer({ ipc, session, row, theme }: Props) {
 
   if (manifest === undefined) return null;
   if (manifest === null) return <p className="mute">Chưa có trình xem cho file {row.ext ? `.${row.ext}` : "không có đuôi"}</p>;
-  // Đọc file chỉ có trên đám mây sẽ tải nó về, nên phải được người dùng đồng ý.
-  if (row.cloudOnly && !download)
-    return (
-      <button type="button" className="primary" onClick={() => setDownload(true)}>
-        Tải về để xem
-      </button>
-    );
-  if (failure)
-    return (
-      <div className="viewer-failed">
-        <p>{failure}</p>
-        <button
-          type="button"
-          className="primary"
-          onClick={() => {
-            setFailure("");
-            setAttempt((n) => n + 1);
-          }}
-        >
-          Thử lại
-        </button>
-      </div>
-    );
   return (
-    <div className="viewer">
-      {row.size !== null && row.size > manifest.maxBytes && <p className="mute">Đang hiện {formatSize(manifest.maxBytes)} đầu</p>}
-      <Frame key={attempt} ipc={ipc} session={session} row={row} theme={theme} manifest={manifest} onFail={setFailure} />
-    </div>
+    <CloudGate row={row}>
+      {failure ? (
+        <div className="viewer-failed">
+          <p>{failure}</p>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              setFailure("");
+              setAttempt((n) => n + 1);
+            }}
+          >
+            Thử lại
+          </button>
+        </div>
+      ) : (
+        <div className="viewer">
+          {row.size !== null && row.size > manifest.maxBytes && <p className="mute">Đang hiện {formatSize(manifest.maxBytes)} đầu</p>}
+          <Frame key={attempt} ipc={ipc} session={session} row={row} theme={theme} manifest={manifest} onFail={setFailure} />
+        </div>
+      )}
+    </CloudGate>
   );
 }
 
@@ -64,10 +60,9 @@ function Frame({ ipc, session, row, theme, manifest, onFail }: Props & { manifes
   const [openId] = useState(() => ++opens);
   const [ready, setReady] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
-  const send = (message: object, transfer: Transferable[] = []) =>
+  const send = (message: ToViewer, transfer: Transferable[] = []) =>
     frame.current?.contentWindow?.postMessage({ sfe: 1, openId, ...message }, "*", transfer);
-  const latest = useRef(theme);
-  latest.current = theme;
+  const latest = useLatest(theme);
 
   useEffect(() => {
     // Hạn chỉ tính thời gian của trình xem: lúc app đang đọc file (có thể đang tải từ

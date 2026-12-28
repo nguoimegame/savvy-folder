@@ -1,12 +1,12 @@
 import type { Theme } from "../ipc";
 
-/** Tin nhắn giữa app và trình xem. Mọi tin đều có `sfe: 1` và `openId` của lần mở. */
-export type ToViewer = { sfe: 1; openId: number } & (
+/** Tin nhắn giữa app và trình xem. Mọi tin đều có `sfe: 1` và `openId` của lần mở; chiều đi thì
+    `send` của `ViewerHost` tự thêm hai trường đó. */
+export type ToViewer =
   | { type: "open"; file: { name: string; ext: string; size: number }; maxBytes: number; theme: Theme }
   | { type: "theme"; theme: Theme }
   | { type: "data"; req: number; bytes: ArrayBuffer }
-  | { type: "denied"; req: number; message: string }
-);
+  | { type: "denied"; req: number; message: string };
 
 export type FromViewer = { sfe: 1; openId: number } & (
   | { type: "ready" }

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { FoundFile, Ipc, SfeError, Summary } from "../ipc";
+import { joinPath } from "../nav/path";
 
 const READABLE = "txt md csv log json html xml rtf docx xlsx pptx".split(" ");
 
@@ -42,7 +43,7 @@ export function Insight({ ipc, session, id, ext }: { ipc: Ipc; session: number; 
           <ul aria-label="File liên quan">
             {related.map((file) => (
               <li key={file.name}>
-                <button type="button" title={file.folder} onClick={() => void ipc.openPath(`${file.folder.replace(/\\$/, "")}\\${file.name}`).catch((e: SfeError) => setError(e.message))}>
+                <button type="button" title={file.folder} onClick={() => void ipc.openPath(joinPath(file.folder, file.name)).catch((e: SfeError) => setError(e.message))}>
                   {file.name}
                 </button>
               </li>

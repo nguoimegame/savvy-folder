@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import type { Group, Ipc, Page, Row, SfeError } from "../ipc";
+import { useLatest } from "../lib/hooks";
 
 const BLOCK = 200;
 /** Số trang giữ lại, đủ cuộn qua lại mà RAM không tăng theo cỡ thư mục. */
@@ -26,7 +27,7 @@ export interface ListingApi {
 }
 
 /** Tin từ phiên đang mở. */
-export type News<X> = { error: SfeError } | { version: number; total: number; done: boolean; extra?: X };
+type News<X> = { error: SfeError } | { version: number; total: number; done: boolean; extra?: X };
 
 /** Nơi lấy các dòng: một thư mục, hoặc kết quả tìm kiếm. */
 export interface PageSource<V, X, O> {
@@ -90,8 +91,7 @@ export function usePages<V, X, O>(ipc: Ipc, key: string | undefined, view: V, so
   const store = useRef<Store<X, O>>(null!);
   store.current ??= fresh();
   const again = useRef(false);
-  const viewRef = useRef(view);
-  viewRef.current = view;
+  const viewRef = useLatest(view);
 
   const reload = useCallback(() => {
     again.current = true;

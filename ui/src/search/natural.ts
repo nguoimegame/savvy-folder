@@ -1,5 +1,5 @@
 /** Một mảnh cú pháp tìm đã hiểu từ câu tự nhiên, kèm cách hiểu bằng tiếng Việt. */
-export interface Part {
+interface Part {
   term: string;
   label: string;
 }

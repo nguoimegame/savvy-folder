@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Ipc, Theme, ThemeList } from "../ipc";
+import { useWindowEvent } from "../lib/hooks";
 import { applyTheme } from "./applyTheme";
 
 /** Cửa sổ thu nhỏ vẽ bằng màu của theme. */
@@ -24,13 +25,10 @@ export function ThemePicker({ ipc, onTheme }: { ipc: Ipc; onTheme?(theme: Theme)
   const [list, setList] = useState<ThemeList>({ selected: "system", themes: [], problems: [] });
   const [windowsDark, setWindowsDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches);
 
-  useEffect(() => {
-    // Đọc lại khi quay về cửa sổ, nên sửa file theme xong là thấy ngay.
-    const load = () => void ipc.themes().then(setList);
-    load();
-    window.addEventListener("focus", load);
-    return () => window.removeEventListener("focus", load);
-  }, [ipc]);
+  // Đọc lại khi quay về cửa sổ, nên sửa file theme xong là thấy ngay.
+  const load = () => void ipc.themes().then(setList);
+  useEffect(load, [ipc]);
+  useWindowEvent("focus", load);
 
   useEffect(() => {
     const query = window.matchMedia("(prefers-color-scheme: dark)");

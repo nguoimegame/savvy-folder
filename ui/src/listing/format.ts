@@ -12,5 +12,8 @@ export function formatSize(bytes: number | null): string {
   return `${value < 10 ? value.toFixed(1).replace(".", ",") : Math.round(value)} ${units[unit]}`;
 }
 
+/** `1.234.567` */
+export const formatCount = (n: number): string => n.toLocaleString("vi-VN");
+
 const date = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 export const formatDate = (ms: number): string => date.format(ms);

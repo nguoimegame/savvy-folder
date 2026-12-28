@@ -1,6 +1,6 @@
+import { formatCount as n } from "../listing/format";
 import type { SearchApi } from "./useSearch";
 
-const n = (value: number) => value.toLocaleString("vi-VN");
 const clock = (ms: number) => new Date(ms).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
 
 /** Đọc tới đâu, được bao nhiêu kết quả, và kết quả có thể thiếu hay cũ không. */
