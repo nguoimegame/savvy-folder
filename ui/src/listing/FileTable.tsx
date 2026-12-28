@@ -1,12 +1,15 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type RefObject } from "react";
 import { Icon } from "../Icon";
-import type { Ipc, Row, SortKey } from "../ipc";
+import type { Group, Ipc, Row, SortKey } from "../ipc";
 import { formatDate, formatSize } from "./format";
 import { iconOf, typeName } from "./kinds";
 import { RenameBox } from "../ops/RenameBox";
 import { drawsContent, hasColumns, type Layout, LAYOUTS } from "./layouts";
-import { Thumb } from "./thumbs";
+import { Detail, Thumb } from "./thumbs";
+import { type Column, COLUMNS, type ColumnId, DEFAULT_COLUMNS, MIN_WIDTH, moveColumn } from "./columns";
+import { lines as toLines } from "./lines";
+import { type Entry, Menu, type Point } from "../menu/Menu";
 import type { ListingApi } from "./useListing";
 
 export interface FileTableProps {
@@ -30,6 +33,9 @@ export interface FileTableProps {
   layout?: Layout;
   /** Có thì vẽ icon thật và ảnh thu nhỏ. */
   ipc?: Ipc;
+  columnSet?: Column[];
+  onColumns?(next: Column[]): void;
+  group?: SortKey;
   /** Mở thư mục chứa một dòng. */
   onReveal?(row: Row): void;
   /** `id` của dòng đang đổi tên. */
@@ -41,6 +47,11 @@ export interface FileTableProps {
 }
 
 export const ROW_HEIGHT = 37;
+const HEADER_HEIGHT = 34;
+
+/** Chữ của tiêu đề nhóm; nhóm theo loại chỉ có đuôi file. */
+const groupTitle = ({ label, count }: Group, by?: SortKey) =>
+  `${by !== "type" ? label : label ? typeName({ kind: "file", ext: label } as Row) : "Thư mục và file không đuôi"} (${count})`;
 const SYNC = { cloud: ["cloud", "Chỉ trên mây"], local: ["check", "Đã có trên máy"], pinned: ["pin", "Luôn giữ trên máy"] } as const;
 
 /** Phím đang dành cho ô nhập, hộp thoại, khung chi tiết hoặc nút thì danh sách không nhận. */
@@ -53,7 +64,7 @@ export function taken(e: KeyboardEvent) {
 }
 
 export function FileTable({ listing, scroller: given, selected, onSelect, onOpen, onMiddle, onContextMenu, onDragOut, sort, onSort, reveal, showFolder,
-  hideExt, layout = "details", ipc, onReveal, editing, onEdit, onBlankMenu }: FileTableProps) {
+  hideExt, layout = "details", ipc, columnSet = DEFAULT_COLUMNS, onColumns, group, onReveal, editing, onEdit, onBlankMenu }: FileTableProps) {
   const own = useRef<HTMLDivElement>(null);
   const scroller = given ?? own;
   const marked = useRef<number>(undefined);
@@ -69,21 +80,24 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     return () => watch.disconnect();
   }, []);
   const across = cell ? Math.max(1, Math.floor(width / cell)) : 1;
+  const grid = toLines(listing.total, across, group ? listing.groups : undefined);
   const virtual = useVirtualizer({
-    count: Math.ceil(listing.total / across),
+    count: grid.count,
     getScrollElement: () => scroller.current,
-    estimateSize: () => height,
+    estimateSize: (i) => (grid.at(i).header ? HEADER_HEIGHT : height),
     overscan: cell ? 3 : 12,
   });
   // Đổi kiểu xem thì mọi vị trí đã đo đều sai.
-  useEffect(() => virtual.measure(), [height, across]);
-  const items = virtual.getVirtualItems().flatMap((line) =>
-    Array.from({ length: Math.max(0, Math.min(across, listing.total - line.index * across)) }, (_, column) => ({
-      index: line.index * across + column,
-      column,
-      start: line.start,
-    })),
-  );
+  useEffect(() => virtual.measure(), [height, across, grid.count, listing.version, listing.groups]);
+  const shownLines = virtual.getVirtualItems().filter((line) => line.index < grid.count);
+  const items = shownLines.flatMap((line) => {
+    const { start, n } = grid.at(line.index);
+    return Array.from({ length: n }, (_, column) => ({ index: start + column, column, start: line.start }));
+  });
+  const titles = shownLines.flatMap((line) => {
+    const { header } = grid.at(line.index);
+    return header ? [{ header, start: line.start }] : [];
+  });
 
   useEffect(() => {
     if (!items.length) return;
@@ -131,13 +145,13 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
 
   useEffect(() => {
     // Con trỏ tự đi theo mục thì không kéo màn hình khỏi chỗ người dùng đang xem.
-    if (cursor !== undefined && !followed.current) virtual.scrollToIndex(Math.floor(cursor / across));
+    if (cursor !== undefined && !followed.current) virtual.scrollToIndex(grid.lineOf(cursor));
     followed.current = false;
   }, [cursor]);
 
   // Ô đổi tên phải nằm trong màn hình.
   useEffect(() => {
-    if (editing !== undefined && cursor !== undefined) virtual.scrollToIndex(Math.floor(cursor / across));
+    if (editing !== undefined && cursor !== undefined) virtual.scrollToIndex(grid.lineOf(cursor));
   }, [editing]);
 
   /** Chọn các vị trí giữa `from` và `to`. Câu trả lời về muộn hơn thao tác mới thì bỏ. */
@@ -175,8 +189,8 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     const first = () => across * Math.ceil((scroller.current?.scrollTop ?? 0) / height);
     const step = (by: number) => (cursor === undefined ? first() : cursor + by);
     const to: Record<string, () => number> = {
-      ArrowDown: () => step(across),
-      ArrowUp: () => step(-across),
+      ArrowDown: () => (cursor === undefined ? first() : grid.move(cursor, 1)),
+      ArrowUp: () => (cursor === undefined ? first() : grid.move(cursor, -1)),
       ...(across > 1 ? { ArrowRight: () => step(1), ArrowLeft: () => step(-1) } : {}),
       PageDown: () => step(page),
       PageUp: () => step(-page),
@@ -241,18 +255,47 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     onDragOut([from.id]);
   };
 
-  const header = (key: SortKey, label: string, className?: string) => (
-    <div role="columnheader" className={className} aria-sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : "none"}>
-      <button type="button" onClick={() => onSort(key)}>
-        {label} {sort.key === key ? (sort.desc ? "↓" : "↑") : ""}
-      </button>
-    </div>
+  // Kết quả tìm kiếm chỉ có đúng ba cột mặc định.
+  const chosen = showFolder ? DEFAULT_COLUMNS : columnSet;
+  const editable = !showFolder && !!onColumns;
+  const [columnMenu, setColumnMenu] = useState<Point>();
+  const dragged = useRef<ColumnId>(undefined);
+  const columnEntries: Entry[] = (Object.keys(COLUMNS) as ColumnId[]).map((id) => {
+    const on = chosen.some((c) => c.id === id);
+    return {
+      label: COLUMNS[id].label,
+      checked: on,
+      run: () => onColumns?.(on ? chosen.filter((c) => c.id !== id) : [...chosen, { id, width: COLUMNS[id].width }]),
+    };
+  });
+  /** Cột Tên co giãn, nên kéo cạnh trái của một cột sang trái là nới nó ra. */
+  const resize = (id: ColumnId, e: MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const from = e.clientX;
+    const width = chosen.find((c) => c.id === id)!.width;
+    const drag = (move: globalThis.MouseEvent) =>
+      onColumns?.(chosen.map((c) => (c.id === id ? { id, width: Math.max(MIN_WIDTH, width + from - move.clientX) } : c)));
+    const stop = () => {
+      window.removeEventListener("mousemove", drag);
+      window.removeEventListener("mouseup", stop);
+    };
+    window.addEventListener("mousemove", drag);
+    window.addEventListener("mouseup", stop);
+  };
+  const header = (key: SortKey, label: string) => (
+    <button type="button" onClick={() => onSort(key)}>
+      {label} {sort.key === key ? (sort.desc ? "↓" : "↑") : ""}
+    </button>
   );
+  const sorted = (key?: SortKey) => (sort.key === key ? (sort.desc ? "descending" : "ascending") : "none");
 
   const shown = (row: Row) =>
     hideExt && row.kind === "file" && row.ext && row.name.length > row.ext.length + 1 ? row.name.slice(0, -row.ext.length - 1) : row.name;
 
   const columns = hasColumns(layout);
+  const chosenWidths = (showFolder ? DEFAULT_COLUMNS : columnSet).map((c) => `minmax(0, ${c.width}px)`).join(" ");
+  const template = `${showFolder ? "minmax(0, 3fr) minmax(0, 2fr)" : "minmax(180px, 1fr)"} ${chosenWidths}`;
   const cols = !columns ? "cell" : showFolder ? "cols found" : "cols";
   return (
     <div
@@ -262,6 +305,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
       aria-multiselectable="true"
       aria-rowcount={listing.total + 1}
       data-layout={layout}
+      style={columns ? ({ "--cols": template } as CSSProperties) : undefined}
       tabIndex={0}
       aria-activedescendant={cursor === undefined ? undefined : `row-${cursor}`}
       // Phím Menu và Shift+F10 bắn sự kiện vào bảng đang có con trỏ, không vào dòng.
@@ -279,17 +323,51 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
       }}
     >
       {columns && (
-        <div className={`${cols} head`} role="row">
-          {header("name", "Tên")}
+        <div
+          className={`${cols} head`}
+          role="row"
+          onContextMenu={(e) => {
+            if (!editable) return;
+            e.preventDefault();
+            e.stopPropagation();
+            setColumnMenu({ x: e.clientX, y: e.clientY });
+          }}
+        >
+          <div role="columnheader" aria-sort={sorted("name")}>
+            {header("name", "Tên")}
+          </div>
           {showFolder && <div role="columnheader">Thư mục</div>}
-          {header("modified", "Sửa lần cuối", "c-date")}
-          {/* Chỉ mục tìm kiếm không xếp được theo loại. */}
-          {showFolder ? <div role="columnheader" className="c-type">Loại</div> : header("type", "Loại", "c-type")}
-          {header("size", "Dung lượng", "num")}
+          {chosen.map(({ id }) => {
+            const { label } = COLUMNS[id];
+            // Chỉ mục tìm kiếm không xếp được theo loại.
+            const key = showFolder && id === "type" ? undefined : COLUMNS[id].sort;
+            return (
+              <div
+                key={id}
+                role="columnheader"
+                className={`c-${id}${id === "size" ? " num" : " c-extra"}`}
+                aria-sort={key ? sorted(key) : undefined}
+                onMouseDown={(e) => editable && e.button === 0 && (dragged.current = id)}
+                onMouseUp={() => {
+                  if (dragged.current) onColumns?.(moveColumn(chosen, dragged.current, id));
+                  dragged.current = undefined;
+                }}
+              >
+                {editable && <span className="grip" aria-hidden="true" onMouseDown={(e) => resize(id, e)} />}
+                {key ? header(key, label) : label}
+              </div>
+            );
+          })}
         </div>
       )}
+      {columnMenu && <Menu at={columnMenu} label="Cột" entries={columnEntries} onClose={() => setColumnMenu(undefined)} />}
       <div className="scroller" ref={scroller} onMouseMove={move} onMouseUp={() => (pressed.current = undefined)}>
         <div style={{ height: virtual.getTotalSize(), position: "relative" }}>
+          {titles.map(({ header: group_, start }) => (
+            <div key={`g${group_.label}`} className="group" role="presentation" style={{ transform: `translateY(${start}px)`, height: HEADER_HEIGHT }}>
+              {groupTitle(group_, group)}
+            </div>
+          ))}
           {items.map((item) => {
             const row = listing.row(item.index);
             const style = cell
@@ -328,29 +406,41 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
                     </span>
                   )}
                 </div>
-                {columns && showFolder && (
-                  <div role="gridcell" className="mute">
-                    <button
-                      type="button"
-                      className="folder"
-                      // Từ bàn phím thì dùng Ctrl Enter.
-                      tabIndex={-1}
-                      title={`Mở thư mục chứa (Ctrl Enter)${row.folder ? `: ${row.folder}` : ""}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onReveal?.(row);
-                      }}
-                      onDoubleClick={(e) => e.stopPropagation()}
-                    >
-                      {row.folder || "."}
-                    </button>
-                  </div>
-                )}
                 {columns ? (
                   <>
-                    <div role="gridcell" className="mute c-date">{formatDate(row.modifiedMs)}</div>
-                    <div role="gridcell" className="mute c-type">{typeName(row)}</div>
-                    <div role="gridcell" className="num">{formatSize(row.size)}</div>
+                    {showFolder && (
+                      <div role="gridcell" className="mute">
+                        <button
+                          type="button"
+                          className="folder"
+                          // Từ bàn phím thì dùng Ctrl Enter.
+                          tabIndex={-1}
+                          title={`Mở thư mục chứa (Ctrl Enter)${row.folder ? `: ${row.folder}` : ""}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onReveal?.(row);
+                          }}
+                          onDoubleClick={(e) => e.stopPropagation()}
+                        >
+                          {row.folder || "."}
+                        </button>
+                      </div>
+                    )}
+                    {chosen.map(({ id }) => (
+                      <div key={id} role="gridcell" className={`c-${id}${id === "size" ? " num" : " mute c-extra"}`}>
+                        {id === "modified" ? (
+                          formatDate(row.modifiedMs)
+                        ) : id === "created" ? (
+                          row.createdMs ? formatDate(row.createdMs) : ""
+                        ) : id === "type" ? (
+                          typeName(row)
+                        ) : id === "size" ? (
+                          formatSize(row.size)
+                        ) : ipc && listing.session !== undefined ? (
+                          <Detail ipc={ipc} session={listing.session} row={row} field={id} />
+                        ) : null}
+                      </div>
+                    ))}
                   </>
                 ) : layout === "tiles" || layout === "content" ? (
                   <div role="gridcell" className="mute note">

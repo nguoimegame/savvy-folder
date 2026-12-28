@@ -51,6 +51,7 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     unfavorite: async (_path: string) => {},
     openPath: async (_path: string) => {},
     thumbnail: async (_session: number, _id: number, _size: number, _iconOnly: boolean): Promise<string | null> => null,
+    itemDetails: async (_session: number, _id: number): Promise<{ dimensions: string; author: string } | null> => null,
     suggest: async (_text: string, _showHidden: boolean): Promise<Named[]> => [],
     subfolders: async (_path: string, _showHidden: boolean): Promise<Named[]> => [],
     linkFolder: async (_session: number, _id: number): Promise<string | null> => null,

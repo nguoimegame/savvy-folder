@@ -1,9 +1,12 @@
 /** Lựa chọn hiển thị chỉ giao diện dùng, nhớ qua lần mở sau. */
+import { type Column, readColumns } from "../listing/columns";
+
 const KEY = "sfe.prefs";
 
 export interface Prefs {
   hideExt: boolean;
   showSystem: boolean;
+  columns: Column[];
 }
 
 export function loadPrefs(): Prefs {
@@ -13,7 +16,7 @@ export function loadPrefs(): Prefs {
   } catch {
     // chuỗi hỏng thì dùng mặc định
   }
-  return { hideExt: read.hideExt === true, showSystem: read.showSystem === true };
+  return { hideExt: read.hideExt === true, showSystem: read.showSystem === true, columns: readColumns(read.columns) };
 }
 
 export function savePrefs(prefs: Prefs) {

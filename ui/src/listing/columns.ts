@@ -1,0 +1,42 @@
+import type { SortKey } from "../ipc";
+
+/** Cột ngoài cột Tên. `sort` là cột sắp xếp được. */
+export const COLUMNS = {
+  modified: { label: "Sửa lần cuối", width: 136, sort: "modified" },
+  created: { label: "Ngày tạo", width: 136, sort: "created" },
+  type: { label: "Loại", width: 140, sort: "type" },
+  size: { label: "Dung lượng", width: 104, sort: "size" },
+  dimensions: { label: "Kích thước ảnh", width: 132, sort: undefined },
+  author: { label: "Tác giả", width: 140, sort: undefined },
+} satisfies Record<string, { label: string; width: number; sort: SortKey | undefined }>;
+
+export type ColumnId = keyof typeof COLUMNS;
+export interface Column {
+  id: ColumnId;
+  width: number;
+}
+
+export const DEFAULT_COLUMNS: Column[] = (["modified", "type", "size"] as const).map((id) => ({ id, width: COLUMNS[id].width }));
+export const MIN_WIDTH = 60;
+
+/** Đọc lại danh sách cột đã lưu; hỏng thì dùng mặc định. */
+export function readColumns(saved: unknown): Column[] {
+  if (!Array.isArray(saved)) return DEFAULT_COLUMNS;
+  const seen = new Set<string>();
+  return saved.flatMap((c) => {
+    if (!c || !(c.id in COLUMNS) || seen.has(c.id)) return [];
+    seen.add(c.id);
+    const id = c.id as ColumnId;
+    return [{ id, width: typeof c.width === "number" ? Math.max(MIN_WIDTH, c.width) : COLUMNS[id].width }];
+  });
+}
+
+/** Đưa cột `id` tới chỗ của cột `target`. */
+export function moveColumn(columns: Column[], id: ColumnId, target: ColumnId): Column[] {
+  const moved = columns.find((c) => c.id === id);
+  const at = columns.findIndex((c) => c.id === target);
+  if (!moved || at < 0 || id === target) return columns;
+  const rest = columns.filter((c) => c !== moved);
+  rest.splice(at, 0, moved);
+  return rest;
+}

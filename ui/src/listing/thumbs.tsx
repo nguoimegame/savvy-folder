@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Icon, type IconName } from "../Icon";
-import type { Ipc, Row } from "../ipc";
+import type { Details, Ipc, Row } from "../ipc";
 
 const KEPT = 600;
 /** Loại file mà ảnh thu nhỏ cho biết nội dung. */
@@ -20,7 +20,9 @@ async function pump() {
   running = false;
 }
 
-export const clearThumbs = () => cache.clear();
+const details = new Map<string, Details | null>();
+
+export const clearThumbs = () => (cache.clear(), details.clear());
 
 interface Props {
   ipc: Ipc;
@@ -63,4 +65,25 @@ export function Thumb({ ipc, session, row, size, content, fallback }: Props) {
 
   const image = key === undefined ? undefined : cache.get(key);
   return image ? <img className="thumb" src={image} alt="" draggable={false} width={size} height={size} /> : <Icon name={fallback} />;
+}
+
+/** Một thuộc tính phải mở file mới đọc được; chỉ xin cho các dòng đang hiện. */
+export function Detail({ ipc, session, row, field }: { ipc: Ipc; session: number; row: Row; field: keyof Details }) {
+  const key = `${session}:${row.id}:${row.modifiedMs}`;
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    if (row.kind !== "file" || details.has(key)) return;
+    let gone = false;
+    waiting.push(async () => {
+      if (gone) return;
+      if (!details.has(key)) {
+        details.set(key, await ipc.itemDetails(session, row.id).catch(() => null));
+        if (details.size > KEPT) details.delete(details.keys().next().value!);
+      }
+      if (!gone) redraw((n) => n + 1);
+    });
+    void pump();
+    return () => void (gone = true);
+  }, [key]);
+  return <>{details.get(key)?.[field]}</>;
 }
