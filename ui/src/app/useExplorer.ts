@@ -33,7 +33,7 @@ interface Left {
   top: number;
 }
 
-export interface ExplorerOptions {
+interface ExplorerOptions {
   ipc: Ipc;
   initialPath: string;
   saved?: Saved;

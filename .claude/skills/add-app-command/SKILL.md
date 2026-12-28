@@ -16,7 +16,7 @@ Rust giữ dữ liệu, React chỉ vẽ. Giao diện gửi `session` + `ids`; R
 | 3 | `src-tauri/src/main.rs` | Thêm vào `generate_handler!`; module mới thì thêm `mod`, state mới thì thêm `.manage(...)` |
 | 4 | `ui/src/ipc.ts` | Thêm vào **cả hai**: `interface Ipc` và đối tượng gọi `invoke("ten_lenh", { ... })` |
 | 5 | `ui/src/listing/fakeIpc.ts` | Bản giả của method mới; thiếu thì `tsc` và test giao diện hỏng |
-| 6 | `ui/src/App.tsx` hoặc component theo khu vực | Giao diện |
+| 6 | `ui/src/app/` hoặc component theo khu vực | Việc vào hook hợp với nó (`useActions` cho mục đang chọn); lệnh vào `commands.ts`; phím vào `useShortcuts.ts`; hộp thoại thêm một dòng ở `useDialogs.ts` và vẽ ở `Dialogs.tsx`. `App.tsx` chỉ là bố cục |
 | 7 | `ui/src/App.<khu-vuc>.test.tsx` | Test qua `<App ipc={fakeIpc([...])} />` |
 
 Thêm tùy loại:
