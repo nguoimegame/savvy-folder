@@ -61,6 +61,17 @@ export interface Trashed {
   size: number;
   folder: boolean;
 }
+export interface FoundFile {
+  name: string;
+  folder: string;
+  size: number;
+  modifiedMs: number;
+  isFolder: boolean;
+}
+export interface WindowsFound {
+  files: FoundFile[];
+  complete: boolean;
+}
 export interface Details {
   dimensions: string;
   author: string;
@@ -282,6 +293,8 @@ export interface Ipc {
   /** Các mục của thư mục đang mở đã được Cắt. */
   cutIds(session: number): Promise<number[]>;
   binList(): Promise<Trashed[]>;
+  /** Tìm bằng bộ tìm kiếm của Windows; `path` là `null` thì tìm cả máy. */
+  findWindows(query: string, path: string | null): Promise<WindowsFound>;
   binRestore(ids: string[]): Promise<OpSummary>;
   binEmpty(): Promise<void>;
   zipCompress(session: number, ids: number[]): Promise<OpSummary>;
@@ -387,6 +400,7 @@ export const tauriIpc: Ipc = {
   spaceRename: (session, id, name) => invoke("space_rename", { session, id, name }),
   cutIds: (session) => invoke("cut_ids", { session }),
   binList: () => invoke("bin_list"),
+  findWindows: (query, path) => invoke("find_windows", { query, path }),
   binRestore: (ids) => invoke("bin_restore", { ids }),
   binEmpty: () => invoke("bin_empty"),
   zipCompress: (session, ids) => invoke("zip_compress", { session, ids }),

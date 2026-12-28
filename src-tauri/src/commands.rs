@@ -1,3 +1,5 @@
+use std::os::windows::ffi::OsStrExt;
+use std::time::Duration;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -15,7 +17,7 @@ use sfe_core::places::Drive;
 use sfe_core::search::Search;
 use sfe_core::settings::{AiSettings, broken_copy, data_dir, load_settings, update_settings};
 use sfe_core::theme::{Issue, Theme, load_themes};
-use sfe_shell::{LoadedMenu, MenuOutcome, ShellHost, ThumbHost, Details, WinVerb};
+use sfe_shell::{LoadedMenu, MenuOutcome, ShellHost, ThumbHost, Details, FindRequest, WinVerb};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 
@@ -362,6 +364,51 @@ pub async fn show_context_menu(
             ids.iter().for_each(|&id| search.space().refresh(id));
         }
         Ok(outcome)
+    })
+    .await
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FoundFile {
+    name: String,
+    /// Thư mục chứa.
+    folder: String,
+    size: u64,
+    modified_ms: i64,
+    is_folder: bool,
+}
+
+#[derive(Serialize)]
+pub struct Found {
+    files: Vec<FoundFile>,
+    /// `false`: hết giờ, còn có thể thiếu.
+    complete: bool,
+}
+
+/// Tìm bằng bộ tìm kiếm của Windows: trong nội dung file, theo thuộc tính, hoặc trên cả máy.
+#[tauri::command]
+pub async fn find_windows(sessions: State<'_, Sessions>, query: String, path: Option<String>) -> Result<Found, SfeError> {
+    let scope = path.map(|p| sessions.resolve(&p).as_os_str().encode_wide().collect());
+    let request = FindRequest { query: sfe_shell::aqs(&query), scope, limit: 500 };
+    let exe = std::env::current_exe().map_err(|e| SfeError::from_io(&e))?.with_file_name("sfe-shell-host.exe");
+    blocking(move || {
+        let (paths, complete) = sfe_shell::find(&exe, &request, Duration::from_secs(45))?;
+        let files = paths
+            .iter()
+            .filter_map(|path| {
+                let meta = std::fs::metadata(sfe_core::path::exact(path)).ok()?;
+                let modified = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok());
+                Some(FoundFile {
+                    name: path.file_name()?.to_string_lossy().into_owned(),
+                    folder: path.parent()?.to_string_lossy().into_owned(),
+                    size: meta.len(),
+                    modified_ms: modified.map_or(0, |d| d.as_millis() as i64),
+                    is_folder: meta.is_dir(),
+                })
+            })
+            .collect();
+        Ok(Found { files, complete })
     })
     .await
 }
