@@ -9,10 +9,13 @@ use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize,
     IPersistFile, STGM_READ,
 };
+use windows::Win32::System::Registry::{
+    HKEY, HKEY_CURRENT_USER, KEY_READ, RRF_RT_REG_SZ, RegCloseKey, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW,
+};
 use windows::Win32::UI::Shell::{
     GPFIDL_DEFAULT, IShellLinkW, SHGetPathFromIDListEx, SHParseDisplayName, ShellLink,
 };
-use windows::core::{Interface, PCWSTR};
+use windows::core::{Interface, PCWSTR, PWSTR, w};
 
 /// Thư mục mà một tên `shell:...` chỉ tới. Chỗ ảo (Thùng rác, This PC) không có đường dẫn.
 pub fn shell_folder(name: &str) -> Result<PathBuf, SfeError> {
@@ -32,13 +35,65 @@ pub fn shell_folder(name: &str) -> Result<PathBuf, SfeError> {
 
 /// Đích ghi trong một lối tắt. Không tìm lại đích đã mất, nên không bao giờ hiện hộp thoại.
 pub fn link_target(link: &Path) -> Option<PathBuf> {
-    apartment(|| unsafe {
+    apartment(|| read_link(link))
+}
+
+/// Đích của lần lượt các lối tắt mà `keep` nhận, tới khi đủ `limit`, không lặp lại.
+pub fn link_targets(links: &[PathBuf], limit: usize, keep: impl Fn(&Path) -> bool + Send) -> Vec<PathBuf> {
+    apartment(move || {
+        let mut seen = std::collections::HashSet::new();
+        links
+            .iter()
+            .filter_map(|link| read_link(link))
+            .filter(|target| seen.insert(target.to_string_lossy().to_lowercase()) && keep(target))
+            .take(limit)
+            .collect()
+    })
+}
+
+fn read_link(link: &Path) -> Option<PathBuf> {
+    unsafe {
         let shortcut: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
         shortcut.cast::<IPersistFile>().ok()?.Load(PCWSTR(wide(link).as_ptr()), STGM_READ).ok()?;
         let mut path = vec![0u16; 32_768];
         shortcut.GetPath(&mut path, std::ptr::null_mut(), 0).ok()?;
         Some(from_wide(&path)).filter(|p| !p.as_os_str().is_empty())
-    })
+    }
+}
+
+/// Tên các bản Linux đã cài trong WSL. Chỉ đọc registry, không khởi động bản nào.
+pub fn wsl_distros() -> Vec<String> {
+    let lxss = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Lxss");
+    let mut names = Vec::new();
+    unsafe {
+        let mut key = HKEY::default();
+        if RegOpenKeyExW(HKEY_CURRENT_USER, lxss, None, KEY_READ, &mut key).is_err() {
+            return names;
+        }
+        for index in 0.. {
+            let mut sub = [0u16; 256];
+            let mut len = sub.len() as u32;
+            if RegEnumKeyExW(key, index, Some(PWSTR(sub.as_mut_ptr())), &mut len, None, None, None, None).is_err() {
+                break;
+            }
+            let mut value = [0u16; 256];
+            let mut size = size_of_val(&value) as u32;
+            let read = RegGetValueW(
+                key,
+                PCWSTR(sub.as_ptr()),
+                w!("DistributionName"),
+                RRF_RT_REG_SZ,
+                None,
+                Some(value.as_mut_ptr().cast()),
+                Some(&mut size),
+            );
+            if read.is_ok() {
+                names.push(from_wide(&value).to_string_lossy().into_owned());
+            }
+        }
+        let _ = RegCloseKey(key);
+    }
+    names
 }
 
 fn wide(path: &Path) -> Vec<u16> {
@@ -87,6 +142,28 @@ mod tests {
         let found = link_target(&link).unwrap();
         assert!(found.is_dir());
         assert_eq!(found.file_name(), target.file_name());
+    }
+
+    #[test]
+    fn many_shortcuts_give_distinct_kept_targets() {
+        let dir = tempfile::tempdir().unwrap();
+        let [a, b] = ["a.txt", "b.txt"].map(|name| {
+            let path = dir.path().join(name);
+            std::fs::write(&path, "").unwrap();
+            path
+        });
+        let links: Vec<PathBuf> = [&a, &a, &b]
+            .iter()
+            .enumerate()
+            .map(|(i, target)| {
+                let link = dir.path().join(format!("{i}.lnk"));
+                make(&link, target);
+                link
+            })
+            .collect();
+        assert_eq!(link_targets(&links, 10, |_| true).len(), 2);
+        assert_eq!(link_targets(&links, 1, |_| true).len(), 1);
+        assert_eq!(link_targets(&links, 10, |p| p.ends_with("b.txt")).len(), 1);
     }
 
     #[test]

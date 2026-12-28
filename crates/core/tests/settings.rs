@@ -24,7 +24,7 @@ fn broken_settings_are_kept_and_defaults_used() {
 fn settings_round_trip() {
     let d = tempdir().unwrap();
     let dir = d.path().join("chưa có");
-    let saved = Settings { theme: "dark".into(), ai: AiSettings { enabled: true, roots: vec!["C:\\Ảnh".into()] }, pins: vec!["D:\\Ghim".into()] };
+    let saved = Settings { theme: "dark".into(), ai: AiSettings { enabled: true, roots: vec!["C:\\Ảnh".into()] }, pins: vec!["D:\\Ghim".into()], favorites: vec!["D:\\a.txt".into()] };
     save_settings(&dir, &saved).unwrap();
     save_settings(&dir, &saved).unwrap();
     assert_eq!(load_settings(&dir), saved);
@@ -44,4 +44,5 @@ fn settings_written_before_pins_still_load() {
     let settings = sfe_core::settings::load_settings(dir.path());
     assert_eq!(settings.theme, "dark");
     assert!(settings.pins.is_empty());
+    assert!(settings.favorites.is_empty());
 }

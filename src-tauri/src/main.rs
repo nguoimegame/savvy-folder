@@ -4,6 +4,7 @@ mod commands;
 mod drag_out;
 mod ext_protocol;
 mod fileops;
+mod home;
 mod nav;
 mod search;
 mod space;
@@ -30,6 +31,10 @@ fn main() {
         nav::suggest,
         nav::subfolders,
         nav::link_folder,
+        home::home,
+        home::favorite,
+        home::unfavorite,
+        home::open_path,
         commands::open_dir,
         commands::rows,
         commands::set_view,

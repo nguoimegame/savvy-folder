@@ -240,13 +240,17 @@ pub struct Initial {
 }
 
 /// Đường dẫn ổ đĩa mà không còn là thư mục. Đường dẫn mạng không hỏi: máy kia tắt thì đứng rất lâu.
+/// Đường dẫn trên một ổ đĩa, không phải ổ mạng viết kiểu `\\\\máy\\thư mục`.
+pub(crate) fn on_a_drive(path: &Path) -> bool {
+    matches!(path.components().next(), Some(Component::Prefix(p)) if matches!(p.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_)))
+}
+
 fn gone(paths: Vec<String>, resolve: impl Fn(&str) -> PathBuf) -> Vec<String> {
     paths
         .into_iter()
         .filter(|shown| {
             let path = resolve(shown);
-            let local = matches!(path.components().next(), Some(Component::Prefix(p)) if matches!(p.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_)));
-            local && !exact(&path).is_dir()
+            on_a_drive(&path) && !exact(&path).is_dir()
         })
         .collect()
 }
@@ -268,15 +272,15 @@ pub fn new_window(sessions: State<'_, Sessions>, path: String) -> Result<(), Sfe
         .map_err(failed)
 }
 
-fn same_place(a: &Path, b: &Path) -> bool {
+pub(crate) fn same_place(a: &Path, b: &Path) -> bool {
     let key = |p: &Path| p.to_string_lossy().trim_end_matches('\\').to_lowercase();
     key(a) == key(b)
 }
 
-fn add_pin(pins: &mut Vec<PathBuf>, path: PathBuf) -> Result<(), SfeError> {
+pub(crate) fn add_pin(pins: &mut Vec<PathBuf>, path: PathBuf) -> Result<(), SfeError> {
     // Tên không phải Unicode thì không ghi được vào settings.json.
     if path.to_str().is_none() || !path.is_absolute() {
-        return Err(SfeError::new(ErrorCode::Unsupported, "Không ghim được thư mục này."));
+        return Err(SfeError::new(ErrorCode::Unsupported, "Không lưu được đường dẫn này."));
     }
     if !pins.iter().any(|p| same_place(p, &path)) {
         pins.push(path);
@@ -467,6 +471,16 @@ pub struct Places {
     pub folders: Vec<Folder>,
     pub pinned: Vec<Pinned>,
     pub drives: Vec<Drive>,
+    pub wsl: Vec<Pinned>,
+}
+
+/// Các bản Linux cho cột trái; hai bản riêng của Docker không để người dùng xem.
+fn wsl(distros: Vec<String>) -> Vec<Pinned> {
+    distros
+        .into_iter()
+        .filter(|name| !name.starts_with("docker-desktop"))
+        .map(|name| Pinned { path: format!(r"\\wsl.localhost\{name}"), name })
+        .collect()
 }
 
 #[tauri::command(async)]
@@ -477,6 +491,9 @@ pub fn places(app: AppHandle) -> Places {
         ("documents", "Tài liệu", resolver.document_dir()),
         ("desktop", "Màn hình nền", resolver.desktop_dir()),
         ("pictures", "Ảnh", resolver.picture_dir()),
+        ("music", "Nhạc", resolver.audio_dir()),
+        ("videos", "Video", resolver.video_dir()),
+        ("onedrive", "OneDrive", std::env::var_os("OneDrive").map(PathBuf::from).ok_or(tauri::Error::UnknownPath)),
         ("home", "Thư mục người dùng", resolver.home_dir()),
     ];
     let folders = known
@@ -494,7 +511,7 @@ pub fn places(app: AppHandle) -> Places {
             Pinned { name, path: path.to_string_lossy().into_owned() }
         })
         .collect();
-    Places { folders, pinned, drives: sfe_core::places::drives() }
+    Places { folders, pinned, drives: sfe_core::places::drives(), wsl: wsl(sfe_shell::paths::wsl_distros()) }
 }
 
 #[tauri::command]
@@ -729,6 +746,13 @@ mod tests {
         }
         let all: Vec<u32> = rows.iter().map(|r| r.id).collect();
         assert!(sessions.shell_paths(1, &all).is_err());
+    }
+
+    #[test]
+    fn docker_distributions_are_not_listed() {
+        let listed = wsl(vec!["docker-desktop".into(), "Ubuntu".into(), "docker-desktop-data".into()]);
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].path, r"\\wsl.localhost\Ubuntu");
     }
 
     #[test]
