@@ -44,7 +44,7 @@ fn read_once(dir: &Path) -> (std::sync::Arc<Listing>, Duration, Duration) {
         let event = rx.recv_timeout(Duration::from_secs(120)).expect("no event");
         first.get_or_insert_with(|| start.elapsed());
         match event {
-            ListEvent::Progress { .. } => {}
+            ListEvent::Progress { .. } | ListEvent::Changed { .. } => {}
             ListEvent::Done { total, .. } => {
                 assert_eq!(total as usize, COUNT);
                 return (listing, first.unwrap(), start.elapsed());

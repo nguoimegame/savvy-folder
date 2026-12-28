@@ -20,6 +20,7 @@ import { useFileOps } from "./ops/useFileOps";
 import { SearchHints } from "./search/SearchHints";
 import { SearchStatus } from "./search/SearchStatus";
 import { useSearch } from "./search/useSearch";
+import { loadPrefs, type Prefs, savePrefs } from "./settings/prefs";
 import { SettingsPanel } from "./settings/SettingsPanel";
 import { SpaceMap } from "./space/SpaceMap";
 import { TabStrip } from "./tabs/TabStrip";
@@ -58,11 +59,13 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     return { key, desc, filter, showHidden };
   });
   const [selected, setSelected] = useState(new Set<number>());
+  const [prefs, setPrefs] = useState(loadPrefs);
+  const changePrefs = (next: Prefs) => (setPrefs(next), savePrefs(next));
   const [reveal, setReveal] = useState<{ at: number; version: number }>();
   const scroller = useRef<HTMLDivElement>(null);
   // Danh sách vẫn mở trong lúc tìm, để đóng tìm kiếm là thấy ngay.
   const atHome = path === HOME;
-  const listing = useListing(ipc, atHome ? undefined : path, view);
+  const listing = useListing(ipc, atHome ? undefined : path, { ...view, showSystem: prefs.showSystem });
   const found = useSearch(ipc, searching ? path : undefined, { query, key: view.key, desc: view.desc, showHidden: view.showHidden });
   const rows: ListingApi = searching ? found : listing;
 
@@ -660,6 +663,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       }}
       onBlankMenu={searching ? undefined : setBlankMenu}
       showFolder={searching}
+      hideExt={prefs.hideExt}
       onReveal={searching ? openContaining : undefined}
     />
   );
@@ -773,7 +777,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       </main>
       {itemMenu && !onMap && itemMenu.session === rows.session && itemMenuOf(itemMenu)}
       {blankMenu && !onMap && !searching && <BlankMenu at={blankMenu} ops={ops} onClose={closeBlankMenu} />}
-      <SettingsPanel ipc={ipc} open={settingsOpen} currentFolder={path} onClose={() => setSettingsOpen(false)} onTheme={setTheme} />
+      <SettingsPanel ipc={ipc} prefs={prefs} onPrefs={changePrefs} open={settingsOpen} currentFolder={path} onClose={() => setSettingsOpen(false)} onTheme={setTheme} />
       <footer>
         {/* Số kết quả đã có ở dòng trạng thái của tìm kiếm, Bản đồ cũng có dòng trạng thái riêng. */}
         {searching ? "Tìm kiếm" : !onMap && !atHome && `${listing.total.toLocaleString("vi-VN")} mục${listing.done || listing.error ? "" : ", đang đọc..."}`}

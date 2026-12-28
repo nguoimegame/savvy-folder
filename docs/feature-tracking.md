@@ -34,18 +34,18 @@ Lập ngày 28/12/2026, bằng cách đọc code nhánh `main` (`9ff3bb2`) và s
 - [x] **NAV-13** Mở lối tắt (`.lnk`) tới thư mục ngay trong app (https://github.com/nguoimegame/smart-file-explorer/pull/5)
 
 ## 2. Hiển thị danh sách
-- [ ] **VIEW-1** ⭐ Tự cập nhật Danh sách khi app khác đổi file (hiện phải bấm F5)
+- [ ] **VIEW-1** ⭐ Tự cập nhật Danh sách khi app khác đổi file (hiện phải bấm F5) (đang làm: feat/list-data)
 - [ ] **VIEW-2** ⭐ Thumbnail ảnh, video, PDF
 - [ ] **VIEW-3** Icon thật của file và chương trình
 - [ ] **VIEW-4** Kiểu xem Icons nhiều cỡ
 - [ ] **VIEW-5** Kiểu xem List, Tiles, Content, Compact
 - [ ] **VIEW-6** Nhóm theo ngày, loại...
-- [ ] **VIEW-7** Sắp xếp theo Loại (hiện chỉ có Tên, Ngày sửa, Dung lượng)
+- [ ] **VIEW-7** Sắp xếp theo Loại (hiện chỉ có Tên, Ngày sửa, Dung lượng) (đang làm: feat/list-data)
 - [ ] **VIEW-8** Chọn, kéo rộng, đổi thứ tự cột
 - [ ] **VIEW-9** Thêm cột: ngày tạo, tác giả, kích thước ảnh...
 - [ ] **VIEW-10** Nhớ kiểu xem cho từng thư mục
-- [ ] **VIEW-11** Tùy chọn ẩn đuôi file và hiện file hệ thống
-- [ ] **VIEW-12** Trạng thái OneDrive trên từng dòng
+- [ ] **VIEW-11** Tùy chọn ẩn đuôi file và hiện file hệ thống (đang làm: feat/list-data)
+- [ ] **VIEW-12** Trạng thái OneDrive trên từng dòng (đang làm: feat/list-data)
 
 ## 3. Chọn file
 - [ ] **SEL-1** Kéo khung chuột để chọn

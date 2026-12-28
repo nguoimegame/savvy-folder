@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { AiView, Ipc, SfeError, Theme, ThemeList } from "../ipc";
 import { ThemePicker } from "../theme/ThemePicker";
+import type { Prefs } from "./prefs";
 
 interface Props {
   ipc: Ipc;
@@ -9,10 +10,12 @@ interface Props {
   currentFolder: string;
   onClose(): void;
   onTheme?(theme: Theme): void;
+  prefs?: Prefs;
+  onPrefs?(prefs: Prefs): void;
 }
 
 /** Luôn nằm trong trang (chỉ ẩn đi), vì bộ chọn giao diện bên trong áp theme ngay khi mở app. */
-export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme }: Props) {
+export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, prefs, onPrefs }: Props) {
   const [ai, setAi] = useState<AiView>();
   const [typed, setTyped] = useState("");
   const [viewers, setViewers] = useState<ThemeList["problems"]>([]);
@@ -46,6 +49,23 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme }: Pr
 
       <h3>Giao diện</h3>
       <ThemePicker ipc={ipc} onTheme={onTheme} />
+
+      {prefs && (
+        <>
+          <h3>Hiển thị</h3>
+          {(
+            [
+              ["hideExt", "Ẩn đuôi file"],
+              ["showSystem", "Hiện file hệ thống (cần bật cả Hiện file ẩn)"],
+            ] as const
+          ).map(([key, label]) => (
+            <label key={key} className="switch">
+              <input type="checkbox" checked={prefs[key]} onChange={(e) => onPrefs?.({ ...prefs, [key]: e.target.checked })} />
+              <span>{label}</span>
+            </label>
+          ))}
+        </>
+      )}
 
       {viewers.length > 0 && (
         <div className="themes">

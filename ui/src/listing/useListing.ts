@@ -12,11 +12,13 @@ export function useListing(ipc: Ipc, path: string | undefined, view: View): List
       async open(path, _again, view, onNews) {
         performance.mark("sfe:open");
         const session = await ipc.openDir(path, view, (e) =>
-          onNews(e.type === "failed" ? { error: e.error } : { version: e.version, total: e.total, done: e.type === "done" }),
+          onNews(e.type === "failed" ? { error: e.error } : { version: e.version, total: e.total, done: e.type !== "progress" }),
         );
         return { session, opened: undefined };
       },
       setView: (session, view) => ipc.setView(session, view),
+      // Thư mục tự đọc lại: giữ các dòng cũ tới khi có trang mới, để bảng không chớp.
+      keepRows: true,
     }),
     [ipc],
   );
