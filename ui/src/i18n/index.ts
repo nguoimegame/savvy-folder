@@ -21,15 +21,19 @@ export function setLang(next: Lang) {
 /** `{0}`, `{1}` trong câu được thay bằng `values`. */
 export function translate(to: Lang, text: string, ...values: (string | number)[]): string {
   const found = to === "en" && Object.hasOwn(en, text) ? en[text] : text;
-  return found.replace(/\{(\d+)\}/g, (all, i) => String(values[+i] ?? all));
+  const filled = found.replace(/\{(\d+)\}/g, (all, i) => String(values[+i] ?? all));
+  return to === "en" ? singular(filled) : filled;
 }
+
+/** "1 items" thành "1 item". */
+const singular = (text: string) => text.replace(/(?<![\d.,])1 (item|file|folder)s\b/g, "1 $1");
 
 export const t = (text: string, ...values: (string | number)[]) => translate(lang, text, ...values);
 
 /** Câu do phần Rust viết (lỗi, câu báo): có phần thay đổi thì khớp theo mẫu; nhiều câu nối bằng "·". */
 export function translateMessage(to: Lang, message: string): string {
   if (to !== "en") return message;
-  return message
+  return singular(message
     .split(" · ")
     .map((part) => {
       if (Object.hasOwn(en, part)) return en[part];
@@ -39,7 +43,7 @@ export function translateMessage(to: Lang, message: string): string {
       }
       return part;
     })
-    .join(" · ");
+    .join(" · "));
 }
 
 export const tm = (message: string) => translateMessage(lang, message);

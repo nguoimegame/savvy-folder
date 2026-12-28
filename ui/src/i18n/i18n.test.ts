@@ -67,4 +67,7 @@ it("điền chỗ trống và dịch câu của phần Rust", () => {
   expect(translate("vi", "Đã chép {0} mục", 3)).toBe("Đã chép 3 mục");
   expect(translateMessage("vi", "Đã xóa 2 mục")).toBe("Đã xóa 2 mục");
   expect(translateMessage("en", "Đã xóa 2 mục")).toBe("Deleted 2 items");
+  expect(translateMessage("en", "Đã xóa 1 mục")).toBe("Deleted 1 item");
+  expect(translate("en", "{0} mục", 1)).toBe("1 item");
+  expect(translate("en", "{0} mục", 21)).toBe("21 items");
 });

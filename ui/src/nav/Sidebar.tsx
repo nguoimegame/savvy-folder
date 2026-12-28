@@ -1,5 +1,5 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
-import { msg, t } from "../i18n";
+import { lang, msg, t } from "../i18n";
 import { Icon, type IconName } from "../Icon";
 import type { Folder, Ipc, Places, SfeError, ShellEntry } from "../ipc";
 import { useWindowEvent } from "../lib/hooks";
@@ -131,7 +131,8 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
         <h2>
           <button type="button" aria-expanded={open} onClick={() => toggle(title)}>
             <Icon name="right" />
-            {t(title)}
+            {/* Tiếng Anh: tên nhóm ở số nhiều, khác với loại "Folder" trong danh sách. */}
+            {lang === "en" && title === msg("Thư mục") ? "Folders" : t(title)}
           </button>
         </h2>
         {open && rows}
