@@ -20,7 +20,7 @@ export function load(): Saved | undefined {
       .filter((t: SavedTab) => typeof t?.path === "string" && t.path)
       .map((t: SavedTab) => ({
         path: t.path,
-        key: t.key === "size" || t.key === "modified" ? t.key : "name",
+        key: t.key === "size" || t.key === "modified" || t.key === "type" ? t.key : "name",
         desc: t.desc === true,
         showHidden: t.showHidden === true,
       }));

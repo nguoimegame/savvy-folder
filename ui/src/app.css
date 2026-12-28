@@ -176,6 +176,9 @@ main { flex: 1; min-height: 0; display: flex; gap: var(--gap); }
 .kids > p { margin: 2px 0 2px 26px; color: var(--mute); font-size: 12px; }
 .side > .root { padding-left: 26px; }
 
+.name .sync { display: inline-flex; flex: none; margin-left: auto; color: var(--mute); }
+.name .sync .ic { width: 13px; height: 13px; }
+
 /* Home */
 .home { flex: 1; min-width: 0; overflow: auto; padding: 8px 16px 16px; background: var(--surface); border-radius: var(--corner); box-shadow: var(--float); scrollbar-color: var(--line) transparent; }
 .home h3 { margin: 16px 0 6px 8px; font-size: 13px; }

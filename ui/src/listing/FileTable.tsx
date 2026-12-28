@@ -24,6 +24,7 @@ export interface FileTableProps {
   reveal?: { at: number; version: number };
   /** Kết quả tìm kiếm: thêm cột Thư mục. */
   showFolder?: boolean;
+  hideExt?: boolean;
   /** Mở thư mục chứa một dòng. */
   onReveal?(row: Row): void;
   /** `id` của dòng đang đổi tên. */
@@ -35,6 +36,7 @@ export interface FileTableProps {
 }
 
 export const ROW_HEIGHT = 37;
+const SYNC = { cloud: ["cloud", "Chỉ trên mây"], local: ["check", "Đã có trên máy"], pinned: ["pin", "Luôn giữ trên máy"] } as const;
 
 /** Phím đang dành cho ô nhập, hộp thoại, khung chi tiết hoặc nút thì danh sách không nhận. */
 export function taken(e: KeyboardEvent) {
@@ -45,7 +47,8 @@ export function taken(e: KeyboardEvent) {
   return (e.key === "Enter" || e.key === " ") && !!target.closest?.("button, summary, a");
 }
 
-export function FileTable({ listing, scroller: given, selected, onSelect, onOpen, onMiddle, onContextMenu, onDragOut, sort, onSort, reveal, showFolder, onReveal, editing, onEdit, onBlankMenu }: FileTableProps) {
+export function FileTable({ listing, scroller: given, selected, onSelect, onOpen, onMiddle, onContextMenu, onDragOut, sort, onSort, reveal, showFolder,
+  hideExt, onReveal, editing, onEdit, onBlankMenu }: FileTableProps) {
   const own = useRef<HTMLDivElement>(null);
   const scroller = given ?? own;
   const marked = useRef<number>(undefined);
@@ -220,6 +223,9 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     </div>
   );
 
+  const shown = (row: Row) =>
+    hideExt && row.kind === "file" && row.ext && row.name.length > row.ext.length + 1 ? row.name.slice(0, -row.ext.length - 1) : row.name;
+
   const cols = showFolder ? "cols found" : "cols";
   return (
     <div
@@ -248,7 +254,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
         {header("name", "Tên")}
         {showFolder && <div role="columnheader">Thư mục</div>}
         {header("modified", "Sửa lần cuối", "c-date")}
-        <div role="columnheader" className="c-type">Loại</div>
+        {header("type", "Loại", "c-type")}
         {header("size", "Dung lượng", "num")}
       </div>
       <div className="scroller" ref={scroller} onMouseMove={move} onMouseUp={() => (pressed.current = undefined)}>
@@ -277,7 +283,12 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
                   {editing === row.id ? (
                     <RenameBox name={row.name} folder={row.kind === "folder"} onDone={(name) => onEdit?.(row, name)} />
                   ) : (
-                    <span>{row.name}</span>
+                    <span>{shown(row)}</span>
+                  )}
+                  {row.sync && (
+                    <span className="sync" role="img" aria-label={SYNC[row.sync][1]} title={SYNC[row.sync][1]}>
+                      <Icon name={SYNC[row.sync][0]} />
+                    </span>
                   )}
                 </div>
                 {showFolder && (

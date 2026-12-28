@@ -1,11 +1,13 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 
-export type SortKey = "name" | "modified" | "size";
+export type SortKey = "name" | "modified" | "size" | "type";
 export interface View {
   key: SortKey;
   desc: boolean;
   filter: string;
   showHidden: boolean;
+  /** File hệ thống được bảo vệ; chỉ có tác dụng khi `showHidden`. */
+  showSystem?: boolean;
 }
 export interface Row {
   id: number;
@@ -15,6 +17,8 @@ export interface Row {
   size: number | null;
   modifiedMs: number;
   cloudOnly: boolean;
+  /** Chỉ có với mục trong OneDrive. */
+  sync?: "cloud" | "local" | "pinned" | null;
   /** Thư mục chứa, tính từ thư mục đang tìm. Chỉ có trong kết quả tìm kiếm. */
   folder?: string | null;
 }
@@ -87,7 +91,7 @@ export interface HomeFiles {
   recent: HomeFile[];
 }
 export type ListEvent =
-  | { type: "progress" | "done"; version: number; total: number }
+  | { type: "progress" | "done" | "changed"; version: number; total: number }
   | { type: "failed"; error: SfeError };
 /** Một ô trên bản đồ. Ô `rest`, `free` mang `id` của thư mục chứa, nên không được mở hay đưa cho menu. */
 export interface Tile {
