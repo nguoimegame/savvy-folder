@@ -40,6 +40,7 @@ fn main() {
         commands::set_view,
         commands::row_path,
         commands::show_context_menu,
+        commands::find_windows,
         commands::share_items,
         commands::open_with,
         commands::send_targets,

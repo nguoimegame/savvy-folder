@@ -379,3 +379,6 @@ footer { flex: none; min-height: 33px; padding: 6px 18px; border-radius: var(--c
 .bin th, .bin td { padding: 6px 8px; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .bin tbody tr { user-select: none; }
 .bin tbody tr[aria-selected="true"] { background: color-mix(in srgb, currentColor 12%, transparent); }
+.past { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
+.deep-bar { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 18px; }
+.deep-bar button { padding: 4px 14px; }

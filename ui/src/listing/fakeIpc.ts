@@ -71,6 +71,10 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     binList: async (): Promise<{ id: string; name: string; from: string; deletedMs: number; size: number; folder: boolean }[]> => [],
     binRestore: (_ids: string[]) => summary(),
     binEmpty: async () => {},
+    findWindows: async (_query: string, _path: string | null) => ({
+      files: [] as { name: string; folder: string; size: number; modifiedMs: number; isFolder: boolean }[],
+      complete: true,
+    }),
     cutIds: async (_session: number): Promise<number[]> => [],
     fileDestroy: (_session: number, _ids: number[]) => summary(),
     fileDrop: (_paths: string[], _target: { session?: number; id?: number; path?: string }) => summary(),

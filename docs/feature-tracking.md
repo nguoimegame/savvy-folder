@@ -80,10 +80,10 @@ Nén, giải nén, chia sẻ, Open with, Send to có thể đã hiện trong "�
 - [ ] **WIN-6** Lệnh của Windows và app khác khi bấm phải vào vùng trống (đang làm: feat/windows-integration-2)
 
 ## 6. Tìm kiếm
-- [ ] **FIND-1** Tìm trong nội dung file
-- [ ] **FIND-2** Tìm trên cả máy trong một lần
-- [ ] **FIND-3** Lọc theo thuộc tính: tác giả, ngày chụp, thẻ
-- [ ] **FIND-4** Lưu câu tìm, lịch sử tìm
+- [ ] **FIND-1** Tìm trong nội dung file (đang làm: feat/search-filters)
+- [ ] **FIND-2** Tìm trên cả máy trong một lần (đang làm: feat/search-filters)
+- [ ] **FIND-3** Lọc theo thuộc tính: tác giả, ngày chụp, thẻ (đang làm: feat/search-filters)
+- [ ] **FIND-4** Lưu câu tìm, lịch sử tìm (đang làm: feat/search-filters)
 
 ## 7. Xem trước và chi tiết
 - [ ] **PREV-1** Xem PDF

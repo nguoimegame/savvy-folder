@@ -4,10 +4,12 @@
 pub mod paths;
 mod drag;
 mod templates;
+mod find_host;
 mod recycle;
 mod thumb_host;
 
 pub use drag::drag;
+pub use find_host::{FIND, FindRequest, aqs, find};
 pub use recycle::empty_recycle_bin;
 pub use templates::{Template, new_templates};
 pub use thumb_host::{Details, THUMBS, ThumbHost, ThumbReply, ThumbRequest};

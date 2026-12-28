@@ -22,6 +22,8 @@ import { CommandBar } from "./ops/CommandBar";
 import { ConfirmDialog, PromptDialog } from "./ops/ConfirmDialog";
 import { useDrop } from "./ops/useDrop";
 import { useFileOps } from "./ops/useFileOps";
+import { DeepSearch, type Deep } from "./search/DeepSearch";
+import { loadSearches, remembered, toggled } from "./search/saved";
 import { SearchHints } from "./search/SearchHints";
 import { SearchStatus } from "./search/SearchStatus";
 import { useSearch } from "./search/useSearch";
@@ -60,6 +62,17 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   const { path } = history;
   const searching = !!history.search;
   const query = history.search?.query ?? "";
+  const [searches, setSearches] = useState(loadSearches);
+  const [deep, setDeep] = useState<Deep>();
+  // Gõ câu khác hay rời tìm kiếm thì bỏ kết quả của Windows.
+  useEffect(() => setDeep(undefined), [query, searching]);
+  useEffect(() => {
+    const text = query.trim();
+    if (!text) return;
+    // Chỉ nhớ câu đã đứng yên một lúc, không nhớ từng chữ đang gõ.
+    const wait = setTimeout(() => setSearches((all) => remembered(all, text)), 1500);
+    return () => clearTimeout(wait);
+  }, [query]);
   const [view, setView] = useState<View>(() => {
     const { key, desc, filter, showHidden, group } = tabs.kept;
     const saved = folderView(path);
@@ -956,9 +969,26 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           </div>
         ) : searching ? (
           <div className="results">
+            {!blank && !deep && (
+              <div className="deep-bar">
+                <button type="button" className="secondary" onClick={() => setDeep({ query, path })}>
+                  Tìm trong nội dung file
+                </button>
+                <button type="button" className="secondary" onClick={() => setDeep({ query, path: null })}>
+                  Tìm trên cả máy
+                </button>
+                <button type="button" className="secondary" aria-pressed={searches.saved.includes(query.trim())} onClick={() => setSearches((all) => toggled(all, query.trim()))}>
+                  {searches.saved.includes(query.trim()) ? "Bỏ lưu câu tìm" : "Lưu câu tìm"}
+                </button>
+              </div>
+            )}
+            {deep ? (
+              <DeepSearch ipc={ipc} deep={deep} onReveal={revealIn} onClose={() => setDeep(undefined)} />
+            ) : (
+              <>
             <SearchStatus found={found} blank={blank} onShowHidden={() => setView((v) => ({ ...v, showHidden: true }))} />
             {blank ? (
-              <SearchHints />
+              <SearchHints searches={searches} onPick={(picked) => history.update({ query: picked })} />
             ) : found.total ? (
               table
             ) : (
@@ -966,6 +996,8 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
                 {found.done && <Art name="nomatch" />}
                 <p>{found.done ? `Không có mục nào khớp “${query}”` : "Đang đọc, chưa thấy mục nào khớp"}</p>
               </div>
+            )}
+              </>
             )}
           </div>
         ) : empty ? (
