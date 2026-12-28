@@ -80,6 +80,7 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     shellList: async (_place: string): Promise<{ name: string; parsing: string; folder: boolean }[]> => [],
     shellOpen: async (_parsing: string) => {},
     shellCopyToDownloads: async (_items: string[]) => "C:\\Users\\x\\Downloads",
+    shellPaste: async (_place: string) => "Đã gửi 1 file lên máy chủ",
     mapDrive: async (_connect: boolean) => {},
     // Đã là mặc định, để lời nhắc không xen vào các test khác.
     isDefaultExplorer: async () => true,

@@ -38,3 +38,18 @@ it("Mạng: gắn ổ mạng và gõ địa chỉ FTP", async () => {
   fireEvent.submit(box.closest("form")!);
   expect(list).toHaveBeenLastCalledWith("ftp://may");
 });
+
+it("Mạng: dán file đã sao chép vào máy chủ FTP đang mở", async () => {
+  const ipc = fakeIpc(["a.txt"]);
+  const paste = vi.spyOn(ipc, "shellPaste");
+  render(<App ipc={ipc} initialPath="sfe:net" />);
+  const button = await screen.findByRole("button", { name: "Dán vào đây" });
+  expect(button).toHaveProperty("disabled", true);
+  const box = screen.getByRole("textbox", { name: "Địa chỉ FTP hoặc máy" });
+  fireEvent.change(box, { target: { value: "ftp://may" } });
+  fireEvent.submit(box.closest("form")!);
+  await vi.waitFor(() => expect(button).toHaveProperty("disabled", false));
+  fireEvent.click(button);
+  expect(paste).toHaveBeenCalledWith("ftp://may");
+  await screen.findByText("Đã gửi 1 file lên máy chủ");
+});
