@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use sfe_core::listing::{ListEvent, Listing, SortKey, View};
+use sfe_core::listing::{ListEvent, Listing, Properties, SortKey, View};
 use sfe_core::space::{Space, SpaceEvent, TileRequest};
 
 const COUNT: usize = 100_000;
@@ -71,6 +71,42 @@ fn hundred_thousand_files() {
     assert!(first_progress < Duration::from_millis(50));
     assert!(done < Duration::from_millis(1500));
     assert!(set_view_time < Duration::from_millis(100));
+}
+
+#[test]
+#[ignore = "tạo 100.000 file; chạy với --release"]
+fn sort_hundred_thousand_files_by_author() {
+    let (listing, ..) = read_once(&fixtures());
+    let missing = listing.missing_properties().into_iter().enumerate();
+    listing.add_properties(missing.map(|(i, (name, at, _))| {
+        (name, at, Properties { dimensions: format!("{} x {}", 1 + i % 4000, 1 + i % 3000), author: format!("Tác giả {}", i % 50) })
+    }));
+    for key in [SortKey::Author, SortKey::Dimensions] {
+        let start = Instant::now();
+        listing.set_view(View { key, ..View::default() });
+        let time = start.elapsed();
+        println!("{key:?}={time:?}");
+        assert!(time < Duration::from_millis(200), "{key:?}: {time:?}");
+    }
+}
+
+#[test]
+#[ignore = "đo thời gian; chạy với --release"]
+fn list_a_zip_of_twenty_thousand_files() {
+    let d = tempfile::tempdir().unwrap();
+    let path = d.path().join("g.zip");
+    let mut zip = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+    for i in 0..20_000 {
+        zip.start_file(format!("trong/Tài liệu báo cáo {i}.docx"), zip::write::SimpleFileOptions::default()).unwrap();
+    }
+    zip.finish().unwrap();
+    sfe_core::archive::list(&path, "trong").unwrap(); // làm ấm cache của Windows
+    let start = Instant::now();
+    let items = sfe_core::archive::list(&path, "trong").unwrap();
+    let time = start.elapsed();
+    println!("zip={time:?}");
+    assert_eq!(items.len(), 20_000);
+    assert!(time < Duration::from_millis(60), "{time:?}");
 }
 
 /// Trả về cây đã quét xong và thời gian quét.

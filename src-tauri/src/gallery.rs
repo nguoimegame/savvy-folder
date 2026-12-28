@@ -7,8 +7,11 @@ use std::sync::Arc;
 use serde::Serialize;
 use sfe_core::attributes::{is_hidden, is_link};
 use sfe_core::clock::modified_ms;
+use sfe_core::error::SfeError;
 use sfe_shell::ThumbHost;
 use tauri::{AppHandle, Manager, State};
+
+use crate::support::blocking;
 
 /// Nhiều hơn thì chỉ giữ những ảnh mới nhất.
 const LIMIT: usize = 2000;
@@ -64,13 +67,14 @@ pub fn gallery(app: AppHandle) -> Vec<Photo> {
     pictures(&app).map_or_else(Vec::new, |root| photos(&root, LIMIT))
 }
 
-#[tauri::command(async)]
-pub fn photo_thumb(app: AppHandle, thumbs: State<'_, Arc<ThumbHost>>, path: PathBuf) -> Option<String> {
-    let root = pictures(&app)?;
-    if !inside(&root, &path) {
-        return None;
+/// Trang này xin cả loạt ảnh một lúc, nên chờ ở luồng riêng.
+#[tauri::command]
+pub async fn photo_thumb(app: AppHandle, thumbs: State<'_, Arc<ThumbHost>>, path: PathBuf) -> Result<Option<String>, SfeError> {
+    if !pictures(&app).is_some_and(|root| inside(&root, &path)) {
+        return Ok(None);
     }
-    thumbs.image(&path, 256, false)
+    let thumbs = thumbs.inner().clone();
+    blocking(move || Ok(thumbs.image(&path, 256, false))).await
 }
 
 #[cfg(test)]

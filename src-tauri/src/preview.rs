@@ -11,48 +11,61 @@ use sfe_shell::{Details, Props, ThumbHost};
 use tauri::State;
 
 use crate::sessions::Sessions;
+use crate::support::blocking;
 
 #[tauri::command]
 pub fn viewer_for(store: State<'_, Arc<ExtensionStore>>, ext: String) -> Option<Manifest> {
     store.viewer_for(&ext).cloned()
 }
 
+/// Hỏi tiến trình vẽ về một mục; `None` khi không có mục đó. Đông thì phải xếp hàng, nên chờ ở luồng
+/// riêng: chờ ở luồng phục vụ giao diện thì mọi lệnh khác đứng theo.
+async fn look<T: Send + 'static>(
+    sessions: &Sessions,
+    thumbs: &Arc<ThumbHost>,
+    session: u32,
+    id: u32,
+    work: impl FnOnce(&ThumbHost, &Path) -> Option<T> + Send + 'static,
+) -> Result<Option<T>, SfeError> {
+    let Ok(path) = sessions.shell_path(session, id) else { return Ok(None) };
+    let thumbs = thumbs.clone();
+    blocking(move || Ok(work(&thumbs, &path))).await
+}
+
 /// Ảnh thu nhỏ hoặc icon thật của một mục; `None` thì giao diện dùng icon của app.
-#[tauri::command(async)]
-pub fn thumbnail(
+#[tauri::command]
+pub async fn thumbnail(
     sessions: State<'_, Sessions>,
     thumbs: State<'_, Arc<ThumbHost>>,
     session: u32,
     id: u32,
     size: u32,
     icon_only: bool,
-) -> Option<String> {
-    let path = sessions.shell_path(session, id).ok()?;
-    thumbs.image(&path, size.clamp(16, 256) as i32, icon_only)
+) -> Result<Option<String>, SfeError> {
+    look(&sessions, &thumbs, session, id, move |thumbs, path| thumbs.image(path, size.clamp(16, 256) as i32, icon_only)).await
 }
 
 /// Kích thước ảnh và tác giả.
-#[tauri::command(async)]
-pub fn item_details(
+#[tauri::command]
+pub async fn item_details(
     sessions: State<'_, Sessions>,
     thumbs: State<'_, Arc<ThumbHost>>,
     session: u32,
     id: u32,
-) -> Option<Details> {
-    let path = sessions.shell_path(session, id).ok()?;
-    thumbs.details(&path)
+) -> Result<Option<Details>, SfeError> {
+    look(&sessions, &thumbs, session, id, ThumbHost::details).await
 }
 
-#[tauri::command(async)]
-pub fn item_props(sessions: State<'_, Sessions>, thumbs: State<'_, Arc<ThumbHost>>, session: u32, id: u32) -> Option<Props> {
-    let path = sessions.shell_path(session, id).ok()?;
-    thumbs.props(&path)
+#[tauri::command]
+pub async fn item_props(sessions: State<'_, Sessions>, thumbs: State<'_, Arc<ThumbHost>>, session: u32, id: u32) -> Result<Option<Props>, SfeError> {
+    look(&sessions, &thumbs, session, id, ThumbHost::props).await
 }
 
-#[tauri::command(async)]
-pub fn set_item_props(sessions: State<'_, Sessions>, thumbs: State<'_, Arc<ThumbHost>>, session: u32, id: u32, props: Props) -> Result<(), SfeError> {
+#[tauri::command]
+pub async fn set_item_props(sessions: State<'_, Sessions>, thumbs: State<'_, Arc<ThumbHost>>, session: u32, id: u32, props: Props) -> Result<(), SfeError> {
     let path = sessions.shell_path(session, id)?;
-    thumbs.set_props(&path, props)
+    let thumbs = thumbs.inner().clone();
+    blocking(move || thumbs.set_props(&path, props)).await
 }
 
 #[tauri::command(async)]

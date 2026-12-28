@@ -125,6 +125,7 @@ So lại trên `main` (`0425b46`) bằng cách đọc code. Chưa đối chiếu
 ### Hiển thị
 - [x] **VIEW-13** Ctrl + lăn chuột để đổi cỡ, kiểu xem ([#25](https://github.com/nguoimegame/smart-file-explorer/pull/25))
 - [x] **VIEW-14** Sắp theo mọi cột (hiện chỉ Tên, Ngày sửa, Ngày tạo, Loại, Dung lượng) ([#29](https://github.com/nguoimegame/smart-file-explorer/pull/29))
+- [ ] **VIEW-20** App không đứng khi mở ổ mạng tắt, khi vẽ nhiều ảnh thu nhỏ; mở ZIP lớn và sắp theo kích thước ảnh, tác giả nhanh hơn ([#41](https://github.com/nguoimegame/smart-file-explorer/pull/41))
 
 ## Đợt rà thứ ba (28/12/2026): so với file explorer khác
 

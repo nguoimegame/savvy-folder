@@ -3,19 +3,20 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Stdio};
-use std::sync::Mutex;
 use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use sfe_core::attributes::is_cloud_only_at;
 use sfe_core::error::{ErrorCode, SfeError};
-use sfe_core::sync::lock;
 
+use crate::pool::Pool;
 use crate::{one_shot, wide};
 
 /// Trình vẽ lâu hơn chừng này thì coi là treo.
 const PATIENCE: Duration = Duration::from_secs(10);
+/// Số tiến trình vẽ cùng lúc, trên máy đủ nhân. Hơn nữa thì nhanh thêm không đáng với RAM.
+const AT_ONCE: usize = 4;
 pub const THUMBS: &str = "--thumbs";
 
 #[derive(Serialize, Deserialize)]
@@ -78,12 +79,19 @@ impl Drop for Proc {
 /// làm: Windows sẽ tải nó về.
 pub struct ThumbHost {
     exe: PathBuf,
-    proc: Mutex<Option<Proc>>,
+    procs: Pool<Proc>,
+    at_once: usize,
 }
 
 impl ThumbHost {
     pub fn new(exe: PathBuf) -> Self {
-        Self { exe, proc: Mutex::new(None) }
+        let at_once = std::thread::available_parallelism().map_or(1, |n| n.get() / 2).clamp(1, AT_ONCE);
+        Self { exe, procs: Pool::new(at_once), at_once }
+    }
+
+    /// Số việc làm được cùng lúc; xin nhiều hơn thì phải chờ.
+    pub fn at_once(&self) -> usize {
+        self.at_once
     }
 
     /// `None` khi không vẽ được. File chỉ có trên mây thì chỉ có icon.
@@ -123,22 +131,14 @@ impl ThumbHost {
     /// Tiến trình vẽ lỗi hay treo thì bỏ, lần sau mở cái mới.
     fn ask(&self, path: &Path, ask: ThumbAsk) -> Option<ThumbReply> {
         let line = serde_json::to_string(&ThumbRequest { path: wide::encode(path), ask }).ok()?;
-        let mut slot = lock(&self.proc);
-        if slot.is_none() {
-            *slot = self.spawn();
-        }
-        let proc = slot.as_mut()?;
-        let answer = writeln!(proc.stdin, "{line}")
-            .and_then(|()| proc.stdin.flush())
-            .ok()
-            .and_then(|()| proc.replies.recv_timeout(PATIENCE).ok());
-        match answer {
-            Some(answer) => serde_json::from_str::<ThumbReply>(&answer).ok(),
-            None => {
-                *slot = None;
-                None
-            }
-        }
+        let answer = self.procs.with(
+            || self.spawn(),
+            |proc| {
+                writeln!(proc.stdin, "{line}").and_then(|()| proc.stdin.flush()).ok()?;
+                proc.replies.recv_timeout(PATIENCE).ok()
+            },
+        )?;
+        serde_json::from_str(&answer).ok()
     }
 
     fn spawn(&self) -> Option<Proc> {

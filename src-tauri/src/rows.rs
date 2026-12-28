@@ -1,9 +1,11 @@
 //! Các dòng của bảng file: mở thư mục, đọc từng trang, đổi cách xem, kéo đi.
 
+use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use sfe_core::error::SfeError;
-use sfe_core::listing::{ListEvent, Page, Properties, View};
+use sfe_core::listing::{ListEvent, Listing, Page, Properties, View};
 use sfe_shell::ThumbHost;
 use tauri::ipc::Channel;
 use tauri::{State, WebviewWindow};
@@ -31,17 +33,40 @@ pub fn rows(sessions: State<'_, Sessions>, session: u32, start: u32, len: u32) -
     Ok(sessions.get(session)?.page(start, len))
 }
 
-#[tauri::command(async)]
-pub fn set_view(sessions: State<'_, Sessions>, thumbs: State<'_, Arc<ThumbHost>>, session: u32, view: View) -> Result<u64, SfeError> {
+#[tauri::command]
+pub async fn set_view(sessions: State<'_, Sessions>, thumbs: State<'_, Arc<ThumbHost>>, session: u32, view: View) -> Result<u64, SfeError> {
     let listing = sessions.folder(session)?;
-    if view.key.is_property() {
-        // Mỗi file một lần hỏi host, nên thư mục nhiều file thì lâu.
-        listing.add_properties(listing.missing_properties().into_iter().map(|(name, at, path)| {
-            let read = thumbs.details(&path).unwrap_or_default();
-            (name, at, Properties { dimensions: read.dimensions, author: read.author })
-        }));
-    }
-    Ok(listing.set_view(view))
+    let thumbs = thumbs.inner().clone();
+    blocking(move || {
+        if view.key.is_property() {
+            // Chừa một tiến trình để ảnh thu nhỏ vẫn vẽ được trong lúc đọc.
+            read_properties(&listing, (thumbs.at_once() - 1).max(1), |path| {
+                let read = thumbs.details(path).unwrap_or_default();
+                Properties { dimensions: read.dimensions, author: read.author }
+            });
+        }
+        Ok(listing.set_view(view))
+    })
+    .await
+}
+
+/// Đọc những thuộc tính danh sách còn thiếu, `at_once` file một lúc. Mỗi file phải mở ra mới biết,
+/// nên thư mục nhiều file thì lâu; phiên đóng giữa chừng thì thôi.
+fn read_properties(listing: &Listing, at_once: usize, read: impl Fn(&Path) -> Properties + Sync) {
+    let missing = listing.missing_properties();
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for _ in 0..at_once.min(missing.len()) {
+            scope.spawn(|| {
+                let mine = std::iter::from_fn(|| missing.get(next.fetch_add(1, Ordering::Relaxed)))
+                    .take_while(|_| !listing.is_cancelled())
+                    .map(|(name, at, path)| (name.clone(), *at, read(path)));
+                // Gom trước: `add_properties` giữ khóa của danh sách.
+                let mine: Vec<_> = mine.collect();
+                listing.add_properties(mine);
+            });
+        }
+    });
 }
 
 #[tauri::command]
@@ -99,4 +124,60 @@ pub fn start_drag(
     ids: Vec<u32>,
 ) -> Result<&'static str, SfeError> {
     drag_out::start(window, sessions.real_paths(session, &ids)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::Ordering::SeqCst;
+    use std::sync::mpsc::channel;
+    use std::time::Duration;
+
+    use sfe_core::listing::SortKey;
+
+    use super::*;
+
+    fn folder(files: usize) -> (tempfile::TempDir, Arc<Listing>) {
+        let d = tempfile::tempdir().unwrap();
+        for i in 0..files {
+            std::fs::write(d.path().join(format!("{i:02}.jpg")), "x").unwrap();
+        }
+        let (tx, rx) = channel();
+        let listing = Listing::open(d.path(), View::default(), move |e| {
+            let _ = tx.send(e);
+        });
+        while !matches!(rx.recv().unwrap(), ListEvent::Done { .. }) {}
+        (d, listing)
+    }
+
+    #[test]
+    fn properties_are_read_a_few_at_a_time_and_land_on_their_file() {
+        let (_d, listing) = folder(20);
+        let (busy, peak) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        read_properties(&listing, 3, |path| {
+            peak.fetch_max(busy.fetch_add(1, SeqCst) + 1, SeqCst);
+            std::thread::sleep(Duration::from_millis(20));
+            busy.fetch_sub(1, SeqCst);
+            // Tên càng lớn thì ảnh càng nhỏ, nên sắp theo kích thước là đảo ngược tên.
+            let i: u32 = path.file_stem().unwrap().to_str().unwrap().parse().unwrap();
+            Properties { dimensions: format!("{} x 1", 100 - i), author: String::new() }
+        });
+        assert_eq!(peak.into_inner(), 3);
+        assert!(listing.missing_properties().is_empty());
+        listing.set_view(View { key: SortKey::Dimensions, ..View::default() });
+        let names: Vec<String> = listing.page(0, 50).rows.into_iter().map(|r| r.name).collect();
+        let expected: Vec<String> = (0..20).rev().map(|i| format!("{i:02}.jpg")).collect();
+        assert_eq!(names, expected);
+    }
+
+    #[test]
+    fn a_closed_folder_stops_reading() {
+        let (_d, listing) = folder(20);
+        let read = AtomicUsize::new(0);
+        read_properties(&listing, 2, |_| {
+            read.fetch_add(1, SeqCst);
+            listing.cancel();
+            Properties::default()
+        });
+        assert!(read.into_inner() <= 2);
+    }
 }
