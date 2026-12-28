@@ -18,6 +18,9 @@ pub struct Settings {
     pub model: ModelSettings,
     /// Nhãn màu theo đường dẫn viết thường.
     pub labels: std::collections::BTreeMap<String, String>,
+    /// Mã file của từng mục có nhãn, để nhãn theo file khi nó bị đổi tên ngoài app.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub label_ids: std::collections::BTreeMap<String, String>,
     /// Lệnh người dùng tự đặt.
     pub commands: Vec<UserCommand>,
 }
@@ -59,7 +62,7 @@ pub struct UserCommand {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { theme: "system".into(), ai: AiSettings::default(), pins: Vec::new(), favorites: Vec::new(), model: ModelSettings::default(), labels: Default::default(), commands: Vec::new() }
+        Self { theme: "system".into(), ai: AiSettings::default(), pins: Vec::new(), favorites: Vec::new(), model: ModelSettings::default(), labels: Default::default(), label_ids: Default::default(), commands: Vec::new() }
     }
 }
 

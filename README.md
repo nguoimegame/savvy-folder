@@ -186,7 +186,7 @@ cargo test --workspace --locked
 - Không duyệt được điện thoại và máy ảnh cắm qua USB (MTP).
 - Cắt file trong ZIP: mục chỉ rời khỏi ZIP khi dán trong app (không hoàn tác được); dán ở app khác thì ZIP giữ nguyên. RAR có mật khẩu cần máy đã cài 7-Zip hoặc WinRAR; mật khẩu RAR có dấu có thể không nhận.
 - Chép lên FTP: sao chép file, mở máy chủ ở trang Mạng rồi bấm "Dán vào đây". Chưa có thanh tiến độ và nút Hủy; thư mục rỗng không được tạo.
-- Nhãn màu lưu theo đường dẫn, nên đổi tên file ngoài app thì nhãn không theo.
+- Nhãn màu theo file khi đổi tên hay chuyển trong cùng ổ NTFS; chuyển sang ổ khác thì mất nhãn.
 
 ## Giấy phép
 

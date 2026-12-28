@@ -7,7 +7,8 @@ import type { Explorer } from "./useExplorer";
 export function useLabels(ipc: Ipc, { rows, selected, path, failed }: Explorer) {
   const [labels, setLabels] = useState<Record<string, string>>({});
   const read = () => void ipc.labels().then(setLabels, () => {});
-  useEffect(read, [ipc]);
+  // Đọc lại khi đổi thư mục: nhãn của file vừa đổi tên đi theo nó.
+  useEffect(read, [ipc, path, rows.session]);
   return {
     of: (row: { folder?: string | null; name: string }): string | undefined =>
       labels[labelKey([path.replace(/\\+$/, ""), row.folder, row.name].filter(Boolean).join("\\"))],
