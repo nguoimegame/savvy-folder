@@ -20,6 +20,7 @@ windows-core = "0.62"
 version = "0.62"
 features = [
     "Win32_Foundation",
+    "Win32_NetworkManagement_WNet",
     "Win32_Graphics_Gdi",
     "Win32_Storage_EnhancedStorage",
     "Win32_Storage_FileSystem",

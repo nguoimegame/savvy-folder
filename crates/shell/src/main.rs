@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 
+mod browse;
 mod find;
 mod icon;
 mod menu;
@@ -15,6 +16,8 @@ fn main() {
         thumbs::run();
     } else if mode.as_ref().is_some_and(|a| a == sfe_shell::FIND) {
         find::run();
+    } else if mode.as_ref().is_some_and(|a| a == sfe_shell::BROWSE) {
+        browse::run();
     } else {
         menu::run(mode.is_none_or(|a| a != sfe_shell::DIRECT));
     }

@@ -24,7 +24,7 @@ Lập ngày 28/12/2026, bằng cách đọc code nhánh `main` (`9ff3bb2`) và s
 - [x] **NAV-3** ⭐ Ghim thư mục vào cột trái (Quick access) (https://github.com/nguoimegame/smart-file-explorer/pull/4)
 - [x] **NAV-4** Trang Home: file gần đây, yêu thích (https://github.com/nguoimegame/smart-file-explorer/pull/6)
 - [x] **NAV-5** Cây thư mục mở rộng được ở cột trái (https://github.com/nguoimegame/smart-file-explorer/pull/6)
-- [ ] **NAV-6** Thêm vào cột trái: Nhạc, Video, Thùng rác, This PC, Network, OneDrive, Linux (WSL) (một phần đã vào main: Nhạc, Video, OneDrive, WSL, https://github.com/nguoimegame/smart-file-explorer/pull/6; còn Thùng rác, This PC, Network)
+- [ ] **NAV-6** Thêm vào cột trái: Nhạc, Video, Thùng rác, This PC, Network, OneDrive, Linux (WSL) (một phần đã vào main: Nhạc, Video, OneDrive, WSL, https://github.com/nguoimegame/smart-file-explorer/pull/6; còn Thùng rác, This PC, Network) (phần còn lại đang làm: feat/system)
 - [x] **NAV-7** Nhớ thư mục và tab của lần trước (hiện luôn mở ở Tải xuống) (https://github.com/nguoimegame/smart-file-explorer/pull/4)
 - [x] **NAV-8** Thanh địa chỉ: gợi ý khi gõ và lịch sử (https://github.com/nguoimegame/smart-file-explorer/pull/5)
 - [x] **NAV-9** Thanh địa chỉ: menu thư mục con ở dấu `›` (https://github.com/nguoimegame/smart-file-explorer/pull/5)
@@ -93,12 +93,12 @@ Nén, giải nén, chia sẻ, Open with, Send to có thể đã hiện trong "�
 - [ ] **PREV-5** Bật/tắt và kéo rộng khung chi tiết (đang làm: feat/preview)
 
 ## 8. Mạng và tích hợp hệ thống
-- [ ] **SYS-1** Duyệt máy trong mạng, gắn ổ mạng
-- [ ] **SYS-2** FTP
-- [ ] **SYS-3** Điện thoại, máy ảnh (MTP)
-- [ ] **SYS-4** Hiện dung lượng ổ mạng
-- [ ] **SYS-5** Đặt làm trình duyệt file mặc định, Win E
-- [ ] **SYS-6** Bộ cài đặt (`bundle.active` đang là `false`)
+- [ ] **SYS-1** Duyệt máy trong mạng, gắn ổ mạng (đang làm: feat/system)
+- [ ] **SYS-2** FTP (đang làm: feat/system)
+- [ ] **SYS-3** Điện thoại, máy ảnh (MTP) (đang làm: feat/system)
+- [ ] **SYS-4** Hiện dung lượng ổ mạng (đang làm: feat/system)
+- [ ] **SYS-5** Đặt làm trình duyệt file mặc định, Win E (đang làm: feat/system)
+- [ ] **SYS-6** Bộ cài đặt (`bundle.active` đang là `false`) (đang làm: feat/system)
 
 ## Không làm
 - Thay hộp thoại Open/Save, desktop, taskbar của Windows: đã loại trong [bản thiết kế gốc](superpowers/specs/2026-12-25-smart-file-explorer-design.md), mục 2.
