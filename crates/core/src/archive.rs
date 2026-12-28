@@ -101,10 +101,19 @@ pub fn list(archive: &Path, inner: &str) -> Result<Vec<Item>, SfeError> {
     Ok(found.into_values().collect())
 }
 
+/// Luồng phụ Windows dùng để nhớ file đến từ đâu; mở file có dấu này thì được cảnh báo.
+fn zone_stream(path: &Path) -> PathBuf {
+    let mut stream = exact(path).into_os_string();
+    stream.push(":Zone.Identifier");
+    stream.into()
+}
+
 /// Giải nén vào `dest` (đã có sẵn). `only` rỗng là tất cả; không thì là các mục của thư mục `inner`.
 /// Không ghi đè: mục trùng tên được đặt tên mới. Trả về các mục mới nằm ngay trong `dest`.
 pub fn extract(archive: &Path, inner: &str, only: &[String], dest: &Path) -> Result<Vec<PathBuf>, SfeError> {
     let mut zip = open(archive)?;
+    // File ZIP tải từ mạng về thì những gì lấy ra từ nó cũng vậy.
+    let zone = std::fs::read(zone_stream(archive)).ok();
     let under: Vec<&str> = inner.split('/').filter(|p| !p.is_empty()).collect();
     // Tên ở gốc đích -> tên thật sẽ ghi.
     let mut roots: BTreeMap<String, PathBuf> = BTreeMap::new();
@@ -142,6 +151,11 @@ pub fn extract(archive: &Path, inner: &str, only: &[String], dest: &Path) -> Res
         let time = modified_ms(entry.last_modified());
         let mut out = File::create_new(exact(&target)).map_err(io)?;
         std::io::copy(&mut entry, &mut out).map_err(io)?;
+        if let Some(zone) = &zone {
+            // Đĩa FAT, exFAT không có luồng phụ: file vẫn giải nén được, chỉ không mang dấu.
+            let _ = std::fs::write(zone_stream(&target), zone);
+        }
+        // Đặt giờ sau cùng: ghi luồng phụ cũng làm đổi giờ sửa.
         if time > 0 {
             // Đĩa không cho đặt giờ thì file vẫn dùng được.
             let _ = out.set_modified(UNIX_EPOCH + Duration::from_millis(time as u64));

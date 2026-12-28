@@ -54,6 +54,38 @@ fn modified_times_survive_compressing_and_extracting() {
 }
 
 #[test]
+fn a_downloaded_zip_marks_what_it_extracts() {
+    let when = UNIX_EPOCH + Duration::from_secs(1_600_000_000);
+    let d = tempfile::tempdir().unwrap();
+    let folder = d.path().join("goi");
+    fs::create_dir(&folder).unwrap();
+    fs::write(folder.join("a.exe"), "a").unwrap();
+    fs::File::options().write(true).open(folder.join("a.exe")).unwrap().set_modified(when).unwrap();
+    let zip = d.path().join("g.zip");
+    compress(&[folder], &zip).unwrap();
+    let mark = |p: &std::path::Path| {
+        let mut stream = p.as_os_str().to_owned();
+        stream.push(":Zone.Identifier");
+        std::path::PathBuf::from(stream)
+    };
+
+    let plain = d.path().join("thuong");
+    fs::create_dir(&plain).unwrap();
+    let made = extract(&zip, "", &[], &plain).unwrap();
+    assert!(fs::read(mark(&made[0].join("a.exe"))).is_err());
+
+    // Dấu mà trình duyệt gắn vào file tải về.
+    let downloaded = "[ZoneTransfer]\r\nZoneId=3\r\n";
+    fs::write(mark(&zip), downloaded).unwrap();
+    let marked = d.path().join("tai");
+    fs::create_dir(&marked).unwrap();
+    let file = extract(&zip, "", &[], &marked).unwrap()[0].join("a.exe");
+    assert_eq!(fs::read_to_string(mark(&file)).unwrap(), downloaded);
+    // Ghi dấu không được làm mất giờ sửa gốc.
+    assert_eq!(fs::metadata(&file).unwrap().modified().unwrap(), when);
+}
+
+#[test]
 fn names_that_climb_out_are_ignored() {
     let d = tempfile::tempdir().unwrap();
     let path = d.path().join("xau.zip");
