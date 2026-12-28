@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SavvyFolder: trình duyệt file cho Windows 11</title>
+<meta name="description" content="Mở thư mục lớn nhanh, tìm file không cần gõ dấu, hoàn tác được khi lỡ tay. Mã nguồn mở, viết bằng Rust và React.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0b4a3b">
+<link rel="canonical" href="https://nguoimegame.github.io/savvy-folder/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="vi_VN">
+<meta property="og:title" content="SavvyFolder: trình duyệt file cho Windows 11">
+<meta property="og:description" content="Mở thư mục lớn nhanh, tìm file không cần gõ dấu, hoàn tác được khi lỡ tay.">
+<meta property="og:url" content="https://nguoimegame.github.io/savvy-folder/">
+<meta property="og:image" content="https://nguoimegame.github.io/savvy-folder/images/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="images/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="main.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#noi-dung">Tới nội dung</a>
+
+<div class="hero">
+  <svg class="lines" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path pathLength="1"/></svg>
+  <header class="wrap top">
+    <a class="logo" href="#" aria-label="SavvyFolder, về đầu trang"><img src="images/icon.svg" alt="" width="30" height="30">SavvyFolder</a>
+    <nav aria-label="Trong trang">
+      <a href="#tim">Tìm kiếm</a>
+      <a href="#ban-do">Bản đồ</a>
+      <a href="#so-sanh">So sánh</a>
+      <a href="#cai-dat">Cài đặt</a>
+    </nav>
+    <a class="gh" href="https://github.com/nguoimegame/savvy-folder">GitHub</a>
+  </header>
+
+  <div class="wrap intro">
+    <h1>Thư mục 100.000&nbsp;file, mở trong chớp mắt</h1>
+    <div>
+      <p>SavvyFolder là trình duyệt file cho Windows 11, dùng thay cửa sổ File Explorer hằng ngày. Tìm file không cần gõ dấu, và hoàn tác được khi lỡ tay.</p>
+      <p class="actions">
+        <a class="btn" href="#cai-dat">Cài SavvyFolder</a>
+        <a class="btn ghost" href="https://github.com/nguoimegame/savvy-folder">Xem mã nguồn</a>
+      </p>
+      <p class="note">Bản 0.1.0, đang phát triển. Miễn phí, giấy phép GPL-3.0.</p>
+    </div>
+  </div>
+</div>
+
+<main id="noi-dung">
+  <figure class="wrap compare">
+    <div class="split">
+      <img src="images/list-2000.webp" srcset="images/list-1000.webp 1000w, images/list-2000.webp 2000w" sizes="(max-width: 1240px) 94vw, 1180px" width="2000" height="1250" alt="Cửa sổ SavvyFolder ở theme sáng: cây thư mục bên trái, danh sách file ở giữa, nội dung file đang chọn bên phải." fetchpriority="high">
+      <img class="over" src="images/dark-2000.webp" srcset="images/dark-1000.webp 1000w, images/dark-2000.webp 2000w" sizes="(max-width: 1240px) 94vw, 1180px" width="2000" height="1250" alt="Cùng cửa sổ đó ở theme tối.">
+      <input type="range" min="0" max="100" value="62" aria-label="Kéo để so theme sáng và theme tối">
+      <span class="handle" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M6 4 2 8l4 4M10 4l4 4-4 4"/></svg></span>
+    </div>
+    <figcaption>Kéo vạch để đổi giữa sáng và tối. App tự theo Windows, hoặc dùng <a href="https://github.com/nguoimegame/savvy-folder/blob/main/docs/extending/theme.md">theme bạn viết bằng một file JSON</a>.</figcaption>
+  </figure>
+
+  <section class="wrap find" id="tim">
+    <div class="find-text">
+      <h2>Gõ “ke hoach” là ra “Kế hoạch”</h2>
+      <p>SavvyFolder tìm trong mọi thư mục con và bỏ qua dấu tiếng Việt. Thêm đuôi file, dung lượng hay ngày sửa ngay trong ô tìm.</p>
+      <p>Trong app còn tìm được bằng câu thường như “ảnh tuần trước”, tìm trong nội dung file và chữ trong ảnh.</p>
+      <ul class="tries" hidden>
+        <li><button type="button" data-q="ke hoach"><code>ke hoach</code> tên có cả hai chữ</button></li>
+        <li><button type="button" data-q="ext:jpg;png"><code>ext:jpg;png</code> theo đuôi file</button></li>
+        <li><button type="button" data-q="size:&gt;30mb"><code>size:&gt;30mb</code> lớn hơn 30 MB</button></li>
+        <li><button type="button" data-q="dm:7days"><code>dm:7days</code> sửa trong 7 ngày</button></li>
+        <li><button type="button" data-q="&quot;ke hoach&quot; !marketing"><code>"ke hoach" !marketing</code> trừ một chữ</button></li>
+        <li><button type="button" data-q="*.mp4 | *.zip"><code>*.mp4 | *.zip</code> một trong hai mẫu</button></li>
+      </ul>
+    </div>
+    <div class="demo">
+      <label class="box"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 11.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM10.3 10.3 14 14"/></svg>
+        <input id="q" type="search" value="ke hoach" placeholder="Tìm trong Dự án mẫu" aria-label="Tìm trong Dự án mẫu" autocomplete="off" spellcheck="false" autocapitalize="off">
+      </label>
+      <p class="count" role="status">5 kết quả trong 22 file</p>
+      <ul class="files">
+        <li><span class="name">Kế hoạch quý 1.md</span><span class="dir">Dự án mẫu</span><span class="size">115 B</span></li>
+        <li><span class="name">Kế hoạch thi công.xlsx</span><span class="dir">Bản vẽ</span><span class="size">2 MB</span></li>
+        <li><span class="name">Kế hoạch 2025.docx</span><span class="dir">Tài liệu cũ</span><span class="size">3 MB</span></li>
+        <li><span class="name">Kế hoạch marketing.pptx</span><span class="dir">Tài liệu cũ</span><span class="size">14 MB</span></li>
+        <li><span class="name">Ke hoach nhan su.xlsx</span><span class="dir">Tài liệu cũ</span><span class="size">1 MB</span></li>
+      </ul>
+      <p class="fine">Bản mô phỏng chạy ngay trong trang, với file mẫu.</p>
+    </div>
+  </section>
+
+  <section class="map" id="ban-do">
+    <div class="wrap">
+      <div class="map-text">
+        <h2>Ổ đĩa đầy vì đâu, nhìn là thấy</h2>
+        <p>Bản đồ dung lượng vẽ mỗi file thành một ô, file càng nặng ô càng lớn. Thấy ô nào thừa thì xóa hoặc chuyển đi ngay tại đó.</p>
+        <p>Cần dọn kỹ hơn thì có tìm file trùng, dọn file tạm và so sánh hai thư mục. App chỉ đụng tới file khi bạn chọn và xác nhận.</p>
+      </div>
+      <img src="images/map-2000.webp" srcset="images/map-1000.webp 1000w, images/map-2000.webp 2000w" sizes="(max-width: 900px) 94vw, 820px" width="2000" height="1250" loading="lazy" alt="Bản đồ dung lượng của một thư mục 282 MB: ô lớn nhất là một video 58 MB và một file ZIP 46 MB.">
+    </div>
+  </section>
+
+  <section class="wrap bench" id="so-sanh">
+    <h2>So với File Explorer, kể cả chỗ thua</h2>
+    <p class="lead">Cùng thư mục, cùng cỡ cửa sổ, đo bảy lần rồi lấy trung vị. SavvyFolder hơn rõ ở thư mục lớn, tìm kiếm và ZIP. Với thư mục nhỏ hai bên gần như nhau, còn RAM thì File Explorer nhẹ hơn.</p>
+    <table>
+      <thead><tr><th scope="col">Việc</th><th scope="col"><i class="key us"></i>SavvyFolder</th><th scope="col"><i class="key them"></i>File Explorer</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Tìm 1 file trong 100.000 file, chưa lập chỉ mục</th><td data-v="98" class="win">98 ms</td><td data-v="2704">2.704 ms</td></tr>
+        <tr><th scope="row">Mở ZIP 20.000 mục, lần đầu</th><td data-v="266" class="win">266 ms</td><td data-v="1703">1.703 ms</td></tr>
+        <tr><th scope="row">Đảo thứ tự tên, 100.000 file</th><td data-v="119" class="win">119 ms</td><td data-v="466">466 ms</td></tr>
+        <tr><th scope="row">Mở thư mục 100.000 file</th><td data-v="242" class="win">242 ms</td><td data-v="923">923 ms</td></tr>
+        <tr><th scope="row">Mở cửa sổ mới, thư mục 5.000 file</th><td data-v="609" class="win">609 ms</td><td data-v="673">673 ms</td></tr>
+        <tr><th scope="row">Mở thư mục 5.000 file</th><td data-v="227">227 ms</td><td data-v="187" class="win">187 ms</td></tr>
+        <tr><th scope="row">Mở lại ZIP đó</th><td data-v="264">264 ms</td><td data-v="184" class="win">184 ms</td></tr>
+        <tr><th scope="row">RAM khi mở 100.000 file (đo một lần)</th><td data-v="194">194 MB</td><td data-v="162" class="win">162 MB</td></tr>
+      </tbody>
+    </table>
+    <p class="fine">Máy i7-13700, RAM 32 GB, SSD NVMe, Windows 11 Pro, ngày 29/12/2026. Thanh dài hơn là chậm hơn hoặc tốn hơn; mỗi hàng có thang riêng. Trong thư mục Windows đã lập chỉ mục, File Explorer có thể tìm nhanh hơn nhiều; trường hợp đó chưa đo. <a href="https://github.com/nguoimegame/savvy-folder#so-với-file-explorer">Cách đo và script để tự đo lại</a></p>
+  </section>
+
+  <section class="safe">
+    <div class="wrap">
+      <h2>File của bạn ở yên trên máy bạn</h2>
+      <dl>
+        <div><dt>Không tự gửi gì ra ngoài</dt><dd>Phần giao diện bị cắt mạng. Tính năng AI tắt sẵn; bật lên thì app gọi model chạy trên chính máy bạn. Chỉ khi bạn tự cho một AI đám mây đọc file qua MCP thì những gì nó đọc mới rời khỏi máy.</dd></div>
+        <div><dt>Lỡ tay thì hoàn tác</dt><dd>Xóa thường đưa file vào Thùng rác, và <kbd>Ctrl Z</kbd> lấy lại được. Riêng <kbd>Shift Delete</kbd> và “Giải phóng dung lượng” là xóa hẳn.</dd></div>
+        <div><dt>Tiện ích lỗi không kéo app theo</dt><dd>Lệnh chuột phải của app khác chạy ở tiến trình riêng. Một tiện ích bị treo thì cửa sổ vẫn dùng được.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="wrap more">
+    <h2>Những việc hằng ngày cũng gọn hơn</h2>
+    <dl>
+      <div><dt>Điều hướng</dt><dd>Tab, hai khung cạnh nhau, cột lồng nhau, ghim thư mục, thanh địa chỉ có gợi ý.</dd></div>
+      <div><dt>Thao tác file</dt><dd>Đổi tên hàng loạt có xem trước, hàng đợi sao chép tạm dừng được, giá tạm để gom file từ nhiều nơi.</dd></div>
+      <div><dt>File nén</dt><dd>Duyệt trong ZIP như thư mục, thả file vào ZIP, giải nén RAR, 7z và TAR.</dd></div>
+      <div><dt>Xem trước</dt><dd>Nhấn <kbd>Space</kbd> để xem nhanh ảnh, video, PDF, mã nguồn và phần chữ của Word, Excel, PowerPoint.</dd></div>
+      <div><dt>Bàn phím</dt><dd><kbd>Ctrl Shift P</kbd> mở bảng lệnh. Phần lớn phím tắt đổi được theo ý bạn.</dd></div>
+      <div><dt>Hệ thống</dt><dd>Ổ mạng, FTP, WSL, trạng thái OneDrive, trạng thái Git. Đặt làm mặc định cho thư mục và <kbd>Win E</kbd>.</dd></div>
+    </dl>
+    <p><a href="https://github.com/nguoimegame/savvy-folder#tính-năng">Danh sách tính năng đầy đủ</a> và <a href="https://github.com/nguoimegame/savvy-folder#giới-hạn-đã-biết">những gì chưa làm được</a></p>
+  </section>
+
+  <section class="install" id="cai-dat">
+    <div class="wrap">
+      <div>
+        <h2>Tự build trong bốn lệnh</h2>
+        <p>Chưa có bản tải sẵn. Máy cần Windows 11, <a href="https://rustup.rs">Rust</a> kèm Visual Studio Build Tools (C++), và <a href="https://nodejs.org">Node.js 24</a>.</p>
+        <p>Lệnh cuối tạo <code>target\package\SavvyFolder.zip</code>. Giải nén rồi chạy <code>install.ps1</code> trong đó. Không cần quyền quản trị, và có <code>uninstall.ps1</code> để gỡ.</p>
+      </div>
+      <div class="term">
+        <div class="term-bar"><span>PowerShell, tại thư mục gốc của repo</span><button type="button" class="copy" hidden>Chép lệnh</button></div>
+        <pre tabindex="0" aria-label="Lệnh build"><code>npm --prefix ui ci
+npm --prefix ui run build
+cargo build --release --workspace
+powershell -ExecutionPolicy Bypass -File scripts/package.ps1</code></pre>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p>© 2026 nguoimegame. Phát hành theo <a href="https://github.com/nguoimegame/savvy-folder/blob/main/LICENSE">GNU GPL phiên bản 3</a>, không có bảo hành.</p>
+  <p><a href="https://github.com/nguoimegame/savvy-folder">Mã nguồn</a> <a href="https://github.com/nguoimegame/savvy-folder/issues">Báo lỗi</a></p>
+</footer>
+</body>
+</html>
