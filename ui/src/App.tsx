@@ -47,6 +47,9 @@ interface Restore {
   edit?: boolean;
 }
 
+/** Mở nhiều hơn thế này một lúc thường là bấm nhầm. */
+const OPEN_AT_ONCE = 15;
+
 /** Phiên đóng trong lúc hỏi thì câu trả lời không còn cần nữa. */
 const ignore = () => {};
 
@@ -668,6 +671,18 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     setProblem("");
     ipc.startDrag(rows.session, ids).catch(failed);
   };
+  /** Enter trên nhiều mục: file mở bằng chương trình của nó, thư mục mở ở tab mới. */
+  const openSelected = () => {
+    const session = rows.session;
+    if (session === undefined) return;
+    if (selected.size > OPEN_AT_ONCE) return setProblem(`Chọn tối đa ${OPEN_AT_ONCE} mục để mở cùng lúc.`);
+    setProblem("");
+    for (const id of selected) {
+      const row = rows.find(id);
+      if (row && (row.kind === "folder" || row.ext.toLowerCase() === "zip")) ipc.rowPath(session, id).then(tabFor, failed);
+      else ipc.openItem(session, id).catch(failed);
+    }
+  };
   const sortBy = (key: SortKey) => choose({ key, desc: view.key === key ? !view.desc : key !== "name" });
 
   // Xóa vĩnh viễn hỏi trước; giữ đúng các mục lúc hỏi.
@@ -862,6 +877,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       selected={selected}
       onSelect={setSelected}
       onOpen={open}
+      onOpenMany={openSelected}
       onMiddle={(row) => withFolder(row, tabFor)}
       onContextMenu={contextMenu}
       onDragOut={dragOut}
@@ -964,7 +980,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       <main>
         <Sidebar ipc={ipc} path={path} showHidden={view.showHidden} pins={pinsChanged} onGo={go} onNewTab={tabFor} onNewWindow={newWindow} onPinned={pinned} onError={setProblem} />
         {path === PC || path === NET ? (
-          <ShellBrowser ipc={ipc} root={path === PC ? "computer" : "network"} reload={homeReload} onGo={go} onError={setProblem} />
+          <ShellBrowser ipc={ipc} root={path === PC ? "computer" : "network"} reload={homeReload} onGo={go} onNewTab={tabFor} onError={setProblem} />
         ) : path === BIN ? (
           <RecycleBin ipc={ipc} reload={homeReload} onError={setProblem} />
         ) : atHome ? (
@@ -1013,7 +1029,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
               </div>
             )}
             {deep ? (
-              <DeepSearch ipc={ipc} deep={deep} onReveal={revealIn} onClose={() => setDeep(undefined)} />
+              <DeepSearch ipc={ipc} deep={deep} onGo={go} onReveal={revealIn} onClose={() => setDeep(undefined)} onError={setProblem} />
             ) : (
               <>
             <SearchStatus found={found} blank={blank} onShowHidden={() => setView((v) => ({ ...v, showHidden: true }))} />

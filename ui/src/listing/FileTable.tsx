@@ -19,6 +19,8 @@ export interface FileTableProps {
   selected: Set<number>;
   onSelect(next: Set<number>): void;
   onOpen(row: Row): void;
+  /** Enter khi đang chọn nhiều mục. */
+  onOpenMany?(): void;
   /** Bấm nút giữa vào một dòng. */
   onMiddle?(row: Row): void;
   onContextMenu(ids: number[], at: { x: number; y: number }): void;
@@ -67,7 +69,7 @@ export function taken(e: KeyboardEvent) {
   return (e.key === "Enter" || e.key === " ") && !!target.closest?.("button, summary, a");
 }
 
-export function FileTable({ listing, scroller: given, selected, onSelect, onOpen, onMiddle, onContextMenu, onDragOut, sort, onSort, reveal, showFolder,
+export function FileTable({ listing, scroller: given, selected, onSelect, onOpen, onMiddle, onContextMenu, onDragOut, sort, onSort, reveal, showFolder, onOpenMany,
   hideExt, layout = "details", ipc, columnSet = DEFAULT_COLUMNS, onColumns, group, checkboxes, onReveal, editing, onEdit, cut, onBlankMenu }: FileTableProps) {
   const own = useRef<HTMLDivElement>(null);
   const scroller = given ?? own;
@@ -325,6 +327,8 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     } else if (e.key === "Escape") {
       asked.current++;
       onSelect(new Set());
+    } else if (e.key === "Enter" && selected.size > 1) {
+      if (!e.repeat) onOpenMany?.();
     } else if (e.key === "Enter" && selected.size === 1) {
       const [id] = selected;
       const at = cursor === undefined ? undefined : listing.row(cursor);
