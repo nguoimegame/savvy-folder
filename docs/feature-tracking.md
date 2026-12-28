@@ -156,12 +156,12 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 - [ ] **PREV-8** Mã băm MD5, SHA-256 (Files; XYplorer có kiểm tra mã băm) (PR #34)
 
 ### Đợt 4: cho người dùng nâng cao
-- [ ] **SYS-7** Tự đổi phím tắt (Files, File Pilot, XYplorer, Opus)
-- [ ] **SYS-8** Lệnh và script tự đặt (OneCommander, XYplorer, Opus)
-- [ ] **OPS-20** Hàng đợi sao chép (XYplorer, Opus); tiến độ ở thanh trạng thái, có Tạm dừng (thiết kế gốc)
-- [ ] **VIEW-18** Trạng thái Git: file đã đổi, nhánh đang mở (Files)
-- [ ] **OPS-21** Đổi định dạng và cỡ ảnh hàng loạt (OneCommander, Opus)
-- [ ] **VIEW-19** Kiểu xem cột lồng nhau như Finder (OneCommander)
+- [ ] **SYS-7** Tự đổi phím tắt (Files, File Pilot, XYplorer, Opus) (PR #35)
+- [ ] **SYS-8** Lệnh và script tự đặt (OneCommander, XYplorer, Opus) (PR #35)
+- [ ] **OPS-20** Hàng đợi sao chép (XYplorer, Opus); tiến độ ở thanh trạng thái, có Tạm dừng (thiết kế gốc) (PR #35)
+- [ ] **VIEW-18** Trạng thái Git: file đã đổi, nhánh đang mở (Files) (PR #35)
+- [ ] **OPS-21** Đổi định dạng và cỡ ảnh hàng loạt (OneCommander, Opus) (PR #35)
+- [ ] **VIEW-19** Kiểu xem cột lồng nhau như Finder (OneCommander) (PR #35)
 
 ### Chưa nên làm *(đề xuất)*
 - [ ] **SYS-9** SFTP và ổ đám mây riêng: tốn công, OneDrive đã có
