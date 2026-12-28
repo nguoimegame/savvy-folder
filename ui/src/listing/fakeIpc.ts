@@ -1,4 +1,4 @@
-import type { AiView, CleanupItem, GitStatus, QueueState, UserCommand, Comparison, DuplicateFound, Ipc, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
+import type { AiView, CleanupItem, GitStatus, QueueState, UserCommand, Comparison, DuplicateFound, FreeSpace, Freed, Ipc, Junk, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
 
 const folder: SpaceRow = { id: 0, name: "x", ext: "", kind: "folder", size: 0, files: 0, modifiedMs: 0, unreadable: false };
 
@@ -66,6 +66,9 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     showFolderMenu: async (_session: number): Promise<"invoked" | "cancelled"> => "cancelled",
     driveCommand: async (_path: string, _verb: "Eject" | "Format") => {},
     driveRename: async (_path: string, _label: string) => {},
+    freeSpaceScan: async (_path: string): Promise<FreeSpace> => ({ junk: [], bin: 0, system: false }),
+    freeSpaceClean: async (_path: string, _kinds: Junk[], _bin: boolean): Promise<Freed> => ({ bytes: 0, left: 0, binError: null }),
+    freeSpaceSystem: async (_path: string) => {},
     zipCompress: (_session: number, _ids: number[]) => summary(),
     zipExtract: (_session: number, _ids: number[]) => summary(),
     zipPassword: async (_password: string) => {},

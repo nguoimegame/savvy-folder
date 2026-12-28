@@ -9,6 +9,7 @@ pub mod clock;
 pub mod compare;
 pub mod copyqueue;
 pub mod digest;
+pub mod diskclean;
 pub mod duplicates;
 pub mod error;
 pub mod extension;

@@ -4,6 +4,7 @@ mod drag_out;
 mod ext_protocol;
 mod fileops;
 mod found;
+mod free_space;
 mod gallery;
 mod home;
 mod manage;
@@ -49,6 +50,9 @@ fn main() {
         places::move_pin,
         places::unpin,
         places::drive_rename,
+        free_space::free_space_scan,
+        free_space::free_space_clean,
+        free_space::free_space_system,
         nav::resolve_address,
         nav::suggest,
         nav::subfolders,

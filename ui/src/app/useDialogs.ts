@@ -13,6 +13,7 @@ interface Asked {
   renameMany: { session: number; items: RenameItem[] };
   images: { session: number; ids: number[] };
   duplicates: { path: string };
+  freeSpace: { path: string };
   compare: { left: string; right: string };
   palette: true;
 }

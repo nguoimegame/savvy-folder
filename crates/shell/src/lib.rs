@@ -31,7 +31,7 @@ pub use menu_host::{
 };
 pub use ocr_host::{OCR, OcrText, ocr};
 pub use op_host::{OPS, OpRequest, run_op};
-pub use recycle::empty_recycle_bin;
+pub use recycle::{empty_recycle_bin, open_disk_cleanup, recycle_bin_size};
 pub use templates::{Template, new_templates};
 pub use thumb_host::{Details, Props, THUMBS, ThumbAsk, ThumbHost, ThumbReply, ThumbRequest};
 

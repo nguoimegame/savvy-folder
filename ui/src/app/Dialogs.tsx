@@ -3,15 +3,21 @@ import { CleanupDialog } from "../ops/CleanupDialog";
 import { CompareDialog } from "../ops/CompareDialog";
 import { ConfirmDialog, PromptDialog } from "../ops/ConfirmDialog";
 import { DuplicatesDialog } from "../ops/DuplicatesDialog";
+import { FreeSpaceDialog } from "../ops/FreeSpaceDialog";
 import { ImagesDialog } from "../ops/ImagesDialog";
 import { RenameDialog } from "../ops/RenameDialog";
+import { formatCount, formatSize } from "../listing/format";
 import { paletteCommands } from "./commands";
+import type { Freed } from "../ipc";
 import type { AppApi } from "./useApp";
+
+const freedText = ({ bytes, left, binError }: Freed) =>
+  [`Đã giải phóng ${formatSize(bytes)}.`, left && `${formatCount(left)} file đang được dùng nên còn lại.`, binError].filter(Boolean).join(" ");
 
 /** Mọi hộp thoại đang hỏi. Trả lời hay bỏ thì đóng trước, rồi mới làm việc. */
 export function Dialogs({ app }: { app: AppApi }) {
-  const { ipc, dialogs, actions: { ops, report }, explorer: { setProblem, failed } } = app;
-  const { destroy, renameTile, password, cleanup, renameMany, images, duplicates, compare, palette } = dialogs.shown;
+  const { ipc, dialogs, actions: { ops, report, pinned }, explorer: { setProblem, failed } } = app;
+  const { destroy, renameTile, password, cleanup, renameMany, images, duplicates, freeSpace, compare, palette } = dialogs.shown;
   return (
     <>
       {destroy && (
@@ -81,6 +87,23 @@ export function Dialogs({ app }: { app: AppApi }) {
           onApply={(chosen) => {
             dialogs.close("duplicates");
             report(ipc.deleteDuplicates(chosen).then((summary) => summary.message));
+          }}
+        />
+      )}
+      {freeSpace && (
+        <FreeSpaceDialog
+          ipc={ipc}
+          path={freeSpace.path}
+          onClose={() => dialogs.close("freeSpace")}
+          onSystem={() => {
+            dialogs.close("freeSpace");
+            void ipc.freeSpaceSystem(freeSpace.path).catch(failed);
+          }}
+          onApply={(kinds, bin) => {
+            dialogs.close("freeSpace");
+            // Đọc lại cột trái để thấy chỗ trống mới.
+            report(ipc.freeSpaceClean(freeSpace.path, kinds, bin).then(freedText).finally(pinned));
+            setProblem("Đang giải phóng dung lượng…");
           }}
         />
       )}

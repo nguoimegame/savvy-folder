@@ -27,10 +27,11 @@ interface Props {
   onNewTab(path: string): void;
   onNewWindow(path: string): void;
   onPinned(): void;
+  onFreeSpace(drive: string): void;
   onError(message: string): void;
 }
 
-export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWindow, onPinned, onError }: Props) {
+export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWindow, onPinned, onFreeSpace, onError }: Props) {
   const [places, setPlaces] = useState<Places>({ folders: [], pinned: [], drives: [], wsl: [] });
   const [menu, setMenu] = useState<{ at: Point; path: string; pinned: boolean }>();
   const [renaming, setRenaming] = useState<string>();
@@ -88,6 +89,7 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
     return [
       "-",
       ...(drive.removable ? [{ label: "Đẩy ổ ra", run: () => void ipc.driveCommand(at, "Eject").then(() => setChanges((n) => n + 1), fail) }] : []),
+      { label: "Giải phóng dung lượng…", run: () => onFreeSpace(at) },
       { label: "Đổi tên ổ…", icon: "rename", run: () => setRenaming(at) },
       // Ổ hệ thống thì Windows không cho format.
       ...(at.toUpperCase() === "C:\\" ? [] : [{ label: "Format…", run: () => void ipc.driveCommand(at, "Format").catch(fail) }]),

@@ -79,6 +79,21 @@ export interface ModelSettings {
   embed: string;
   chat: string;
 }
+/** Loại rác trên ổ đĩa, không tính Thùng rác. */
+export type Junk = "temp" | "thumbnails" | "shaders" | "internet" | "reports";
+export interface FreeSpace {
+  junk: { kind: Junk; bytes: number }[];
+  /** Dung lượng Thùng rác của riêng ổ này. */
+  bin: number;
+  /** Ổ cài Windows. */
+  system: boolean;
+}
+export interface Freed {
+  bytes: number;
+  /** Số file đang được dùng nên còn lại. */
+  left: number;
+  binError: string | null;
+}
 export interface CleanupItem {
   name: string;
   /** Thư mục con sẽ chuyển vào; null là đưa vào Thùng rác. */
@@ -458,6 +473,11 @@ export interface Ipc {
   showFolderMenu(session: number): Promise<MenuOutcome>;
   driveCommand(path: string, verb: "Eject" | "Format"): Promise<void>;
   driveRename(path: string, label: string): Promise<void>;
+  freeSpaceScan(path: string): Promise<FreeSpace>;
+  /** Xóa hẳn các loại đã chọn của ổ `path`. */
+  freeSpaceClean(path: string, kinds: Junk[], bin: boolean): Promise<Freed>;
+  /** Mở Disk Cleanup của Windows bằng quyền quản trị. */
+  freeSpaceSystem(path: string): Promise<void>;
   openItem(session: number, id: number): Promise<void>;
   findIds(session: number, names: string[]): Promise<number[]>;
   /** `id` ở các vị trí `start..=end` theo thứ tự đang hiện. */
@@ -618,6 +638,9 @@ export const tauriIpc: Ipc = {
   showFolderMenu: (session) => invoke("show_folder_menu", { session }),
   driveCommand: (path, verb) => invoke("drive_command", { path, verb }),
   driveRename: (path, label) => invoke("drive_rename", { path, label }),
+  freeSpaceScan: (path) => invoke("free_space_scan", { path }),
+  freeSpaceClean: (path, kinds, bin) => invoke("free_space_clean", { path, kinds, bin }),
+  freeSpaceSystem: (path) => invoke("free_space_system", { path }),
   openItem: (session, id) => invoke("open_item", { session, id }),
   findIds: (session, names) => invoke("find_ids", { session, names }),
   idsIn: (session, start, end) => invoke("ids_in", { session, start, end }),
