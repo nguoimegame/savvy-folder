@@ -169,10 +169,10 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 - [ ] **SYS-10** Hệ thống plugin lớn hơn: đã có extension xem file và MCP
 
 ## Trước khi mở mã nguồn
-- [ ] **SYS-11** Đổi tên app thành SavvyFolder (https://github.com/nguoimegame/savvy-folder/pull/46)
+- [x] **SYS-11** Đổi tên app thành SavvyFolder (https://github.com/nguoimegame/savvy-folder/pull/46)
 
 ## Yêu cầu thêm
-- [ ] **WIN-13** Giải phóng dung lượng ổ đĩa như Disk Cleanup của Windows (https://github.com/nguoimegame/savvy-folder/pull/48)
+- [x] **WIN-13** Giải phóng dung lượng ổ đĩa như Disk Cleanup của Windows (https://github.com/nguoimegame/savvy-folder/pull/48)
 
 ## Không làm
 - Thay hộp thoại Open/Save, desktop, taskbar của Windows: đã loại trong [bản thiết kế gốc](superpowers/specs/2026-12-25-smart-file-explorer-design.md), mục 2.
