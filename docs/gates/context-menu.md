@@ -14,3 +14,12 @@ Trước đây menu chỉ hiện khi Windows gom xong lệnh: riêng phần đó
 Đã thử trong app thật: WinRAR, TortoiseGit, VS Code... hiện kèm icon; tạo lối tắt từ "Ứng dụng khác" rồi danh sách tự đọc lại; Thuộc tính một file; Shift F10, mũi tên, Esc; menu ở góc cửa sổ; Bản đồ; theme tối; Menu Windows đầy đủ.
 
 Chưa thử: Thuộc tính của nhiều mục cùng lúc, lệnh của WinRAR hay TortoiseGit chạy tới cùng, trình đọc màn hình.
+
+## Đo lại (28/12/2026)
+
+Bấm phải một file PDF từng mất 60-67 ms (4 lần đo đều không đạt): bấm phải cũng chọn file, nên khung xem PDF nạp đúng lúc menu đang vẽ. Đã hoãn nạp PDF 100 ms (`ui/src/details/Media.tsx`).
+
+| Đo | Ngưỡng | Trước | Sau (4 lần) |
+|---|---|---|---|
+| Ngay sau khi mở app | 50 ms | 27-30 ms | 25-30 ms |
+| Các lần sau, trung vị / xấu nhất | 50 ms | 32 / 67 ms | 32 / 33 ms |
