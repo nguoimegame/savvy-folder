@@ -32,7 +32,9 @@ import { SearchStatus } from "./search/SearchStatus";
 import { useSearch } from "./search/useSearch";
 import { DEFAULT_VIEW, type FolderView, folderView, rememberView } from "./settings/folderViews";
 import { loadPrefs, type Prefs, savePrefs } from "./settings/prefs";
+import { DefaultPrompt } from "./settings/DefaultPrompt";
 import { SettingsPanel } from "./settings/SettingsPanel";
+import { useDefaultExplorer } from "./settings/useDefaultExplorer";
 import { SpaceMap } from "./space/SpaceMap";
 import { TabStrip } from "./tabs/TabStrip";
 import { type Saved, save } from "./tabs/saved";
@@ -135,6 +137,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   const closeBlankMenu = useCallback(() => setBlankMenu(undefined), []);
   const [theme, setTheme] = useState<Theme>();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const explorer = useDefaultExplorer(ipc);
   const [editRequest, setEditRequest] = useState(0);
   const [filterRequest, setFilterRequest] = useState(0);
   const [searchRequest, setSearchRequest] = useState(0);
@@ -1008,6 +1011,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
         onSettings={() => setSettingsOpen((v) => !v)}
         onMode={show}
       />
+      <DefaultPrompt explorer={explorer} />
       {!atHome && <CommandBar
           ops={ops}
           types={types}
@@ -1168,7 +1172,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           const session = rows.session;
           if (session !== undefined) shellCommand(session, [], ipc.showFolderMenu(session));
         }} />}
-      <SettingsPanel ipc={ipc} prefs={prefs} onPrefs={changePrefs} open={settingsOpen} currentFolder={path} onClose={() => setSettingsOpen(false)} onTheme={setTheme} />
+      <SettingsPanel ipc={ipc} explorer={explorer} prefs={prefs} onPrefs={changePrefs} open={settingsOpen} currentFolder={path} onClose={() => setSettingsOpen(false)} onTheme={setTheme} />
       <footer>
         {/* Số kết quả đã có ở dòng trạng thái của tìm kiếm, Bản đồ cũng có dòng trạng thái riêng. */}
         {searching ? "Tìm kiếm" : !onMap && !atHome && `${listing.total.toLocaleString("vi-VN")} mục${listing.done || listing.error ? "" : ", đang đọc..."}`}

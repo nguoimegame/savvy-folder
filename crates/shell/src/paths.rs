@@ -107,6 +107,25 @@ pub fn wsl_distros() -> Vec<String> {
     names
 }
 
+/// Giá trị chuỗi mặc định của khóa `HKCU\key`; không có hay không phải chuỗi thì `None`.
+pub fn user_default_value(key: &str) -> Option<OsString> {
+    let key = wide(Path::new(key));
+    let mut value = vec![0u16; 32_768];
+    let mut size = size_of_val(value.as_slice()) as u32;
+    let read = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            PCWSTR(key.as_ptr()),
+            PCWSTR::null(),
+            RRF_RT_REG_SZ,
+            None,
+            Some(value.as_mut_ptr().cast()),
+            Some(&mut size),
+        )
+    };
+    read.is_ok().then(|| from_wide(&value).into_os_string())
+}
+
 fn wide(path: &Path) -> Vec<u16> {
     path.as_os_str().encode_wide().chain([0]).collect()
 }

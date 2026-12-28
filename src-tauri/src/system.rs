@@ -76,11 +76,34 @@ pub fn map_drive(connect: bool) -> Result<(), SfeError> {
 const WIN_E: &str = r"CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}";
 const CLASSES: &str = r"HKCU\Software\Classes";
 
+/// Giá trị mặc định của `key` có đúng là `value` không. Không dùng `reg query /ve /f`: có `/ve`
+/// thì nó bỏ qua `/f` và luôn báo là khớp.
+fn holds(key: &str, value: &str) -> bool {
+    let key = key.strip_prefix(r"HKCU\").unwrap_or(key);
+    sfe_shell::paths::user_default_value(key).is_some_and(|found| found.to_string_lossy().eq_ignore_ascii_case(value))
+}
+
 fn reg(args: &[&str]) -> Result<bool, SfeError> {
     use std::os::windows::process::CommandExt;
     // Không hiện cửa sổ lệnh.
     let out = Command::new("reg.exe").args(args).creation_flags(0x0800_0000).output().map_err(|e| SfeError::from_io(&e))?;
     Ok(out.status.success())
+}
+
+/// App ở đúng đường dẫn `exe` đang giữ cả thư mục, ổ đĩa và Win E hay không. App khác giành lại
+/// một trong ba, hay app đã chuyển chỗ, thì không còn là mặc định.
+fn is_default(base: &str, exe: &Path) -> bool {
+    let exe = exe.display();
+    let open = format!("\"{exe}\" --open \"%1\"");
+    [
+        (format!(r"{base}\Directory\shell"), "sfe".to_string()),
+        (format!(r"{base}\Directory\shell\sfe\command"), open.clone()),
+        (format!(r"{base}\Drive\shell"), "sfe".to_string()),
+        (format!(r"{base}\Drive\shell\sfe\command"), open),
+        (format!(r"{base}\{WIN_E}\shell\opennewwindow\command"), format!("\"{exe}\"")),
+    ]
+    .iter()
+    .all(|(key, value)| holds(key, value))
 }
 
 /// Ghi hay gỡ việc mở thư mục, ổ đĩa và Win E bằng app này, chỉ cho người dùng hiện tại.
@@ -109,7 +132,7 @@ fn write_default(base: &str, exe: &Path, on: bool) -> Result<(), SfeError> {
         } else {
             reg(&["delete", &format!(r"{shell}\{verb}"), "/f"])?;
             // Chỉ gỡ giá trị mặc định khi chính app đã đặt nó.
-            if verb == "sfe" && reg(&["query", &shell, "/ve", "/f", "sfe", "/e", "/d"])? {
+            if verb == "sfe" && holds(&shell, "sfe") {
                 reg(&["delete", &shell, "/ve", "/f"])?;
             }
         }
@@ -119,7 +142,8 @@ fn write_default(base: &str, exe: &Path, on: bool) -> Result<(), SfeError> {
 
 #[tauri::command(async)]
 pub fn is_default_explorer() -> Result<bool, SfeError> {
-    reg(&["query", &format!(r"{CLASSES}\Directory\shell\sfe\command")])
+    let exe = std::env::current_exe().map_err(|e| SfeError::from_io(&e))?;
+    Ok(is_default(CLASSES, &exe))
 }
 
 #[tauri::command(async)]
@@ -138,10 +162,30 @@ mod tests {
         let root = format!(r"HKCU\Software\sfe-test-{}", std::process::id());
         let command = format!(r"{root}\Directory\shell\sfe\command");
         write_default(&root, Path::new(r"C:\a b\app.exe"), true).unwrap();
-        assert!(reg(&["query", &command, "/ve", "/f", "--open", "/d"]).unwrap());
+        assert!(holds(&command, r#""C:\a b\app.exe" --open "%1""#));
         assert!(reg(&["query", &format!(r"{root}\{WIN_E}\shell\opennewwindow\command"), "/v", "DelegateExecute"]).unwrap());
         write_default(&root, Path::new(r"C:\a b\app.exe"), false).unwrap();
         assert!(!reg(&["query", &command]).unwrap());
+        reg(&["delete", &root, "/f"]).unwrap();
+    }
+
+    #[test]
+    fn default_means_every_key_points_to_this_app() {
+        let root = format!(r"HKCU\Software\sfe-test-is-{}", std::process::id());
+        let app = Path::new(r"C:\Thư mục (1)\app.exe");
+        assert!(!is_default(&root, app));
+        write_default(&root, app, true).unwrap();
+        assert!(is_default(&root, app));
+        // App đã chuyển chỗ.
+        assert!(!is_default(&root, Path::new(r"D:\app.exe")));
+        // App khác giành lại ổ đĩa.
+        reg(&["add", &format!(r"{root}\Drive\shell"), "/ve", "/d", "other", "/f"]).unwrap();
+        assert!(!is_default(&root, app));
+        write_default(&root, app, false).unwrap();
+        assert!(!is_default(&root, app));
+        // Gỡ app này không được xóa lựa chọn của app khác.
+        assert!(holds(&format!(r"{root}\Drive\shell"), "other"));
+        assert!(!holds(&format!(r"{root}\Directory\shell"), "sfe"));
         reg(&["delete", &root, "/f"]).unwrap();
     }
 

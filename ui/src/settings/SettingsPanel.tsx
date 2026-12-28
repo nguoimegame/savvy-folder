@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { AiView, Ipc, SfeError, Theme, ThemeList } from "../ipc";
 import { ThemePicker } from "../theme/ThemePicker";
 import type { Prefs } from "./prefs";
+import type { DefaultExplorer } from "./useDefaultExplorer";
 
 interface Props {
   ipc: Ipc;
@@ -10,12 +11,13 @@ interface Props {
   currentFolder: string;
   onClose(): void;
   onTheme?(theme: Theme): void;
+  explorer?: DefaultExplorer;
   prefs?: Prefs;
   onPrefs?(prefs: Prefs): void;
 }
 
 /** Luôn nằm trong trang (chỉ ẩn đi), vì bộ chọn giao diện bên trong áp theme ngay khi mở app. */
-export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, prefs, onPrefs }: Props) {
+export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, explorer, prefs, onPrefs }: Props) {
   const [ai, setAi] = useState<AiView>();
   const [typed, setTyped] = useState("");
   const [viewers, setViewers] = useState<ThemeList["problems"]>([]);
@@ -50,8 +52,16 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, pref
       <h3>Giao diện</h3>
       <ThemePicker ipc={ipc} onTheme={onTheme} />
 
-      <h3>Hệ thống</h3>
-      <DefaultExplorer ipc={ipc} />
+      {explorer && (
+        <>
+          <h3>Hệ thống</h3>
+          <p>{explorer.on ? "Thư mục, ổ đĩa và Win E đang mở bằng app này." : "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này."}</p>
+          <button type="button" className="secondary" disabled={explorer.busy} onClick={() => void explorer.change(!explorer.on)}>
+            {explorer.on ? "Trả lại cho File Explorer" : "Đặt app này làm mặc định"}
+          </button>
+          {explorer.error && <p role="alert">{explorer.error}</p>}
+        </>
+      )}
 
       {prefs && (
         <>
@@ -138,28 +148,5 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, pref
         </>
       )}
     </div>
-  );
-}
-
-/** Đổi cài đặt Windows của người dùng hiện tại, nên chỉ làm khi họ bấm. */
-function DefaultExplorer({ ipc }: { ipc: Ipc }) {
-  const [on, setOn] = useState(false);
-  const [error, setError] = useState("");
-  useEffect(() => void ipc.isDefaultExplorer().then(setOn, () => {}), [ipc]);
-  const change = () => {
-    setError("");
-    void ipc.setDefaultExplorer(!on).then(
-      () => setOn(!on),
-      (failed: { message: string }) => setError(failed.message),
-    );
-  };
-  return (
-    <>
-      <p>{on ? "Thư mục, ổ đĩa và Win E đang mở bằng app này." : "Thư mục, ổ đĩa và Win E đang mở bằng File Explorer."}</p>
-      <button type="button" className="secondary" onClick={change}>
-        {on ? "Trả lại cho File Explorer" : "Đặt app này làm mặc định"}
-      </button>
-      {error && <p role="alert">{error}</p>}
-    </>
   );
 }

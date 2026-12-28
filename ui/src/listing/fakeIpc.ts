@@ -78,7 +78,8 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     shellOpen: async (_parsing: string) => {},
     shellCopyToDownloads: async (_items: string[]) => "C:\\Users\\x\\Downloads",
     mapDrive: async (_connect: boolean) => {},
-    isDefaultExplorer: async () => false,
+    // Đã là mặc định, để lời nhắc không xen vào các test khác.
+    isDefaultExplorer: async () => true,
     setDefaultExplorer: async (_on: boolean) => {},
     itemProps: async (_session: number, _id: number): Promise<{ title: string; tags: string; stars: number; comment: string } | null> => null,
     setItemProps: async (_session: number, _id: number, _props: { title: string; tags: string; stars: number; comment: string }) => {},

@@ -400,3 +400,9 @@ footer { flex: none; min-height: 33px; padding: 6px 18px; border-radius: var(--c
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin-bottom: 12px; }
 .gallery button { aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; border: 0; border-radius: 8px; background: color-mix(in srgb, currentColor 6%, transparent); padding: 0; }
 .gallery img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Lời nhắc đặt làm mặc định */
+.default-prompt { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 18px; border-radius: var(--corner); background: var(--glass); backdrop-filter: blur(24px) saturate(1.6); border: 1px solid var(--edge); }
+.default-prompt p { flex: 1 1 360px; min-width: 0; margin: 0; }
+.default-prompt .warn { flex-basis: 100%; }
+.default-prompt button { padding: 4px 14px; }
