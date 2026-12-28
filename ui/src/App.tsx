@@ -10,7 +10,8 @@ import { formatSize } from "./listing/format";
 import { hasColumns, type Layout, LAYOUTS } from "./listing/layouts";
 import { type ListingApi, useListing } from "./listing/useListing";
 import { Home } from "./home/Home";
-import { crumbs, HOME, parentOf, samePath } from "./nav/path";
+import { BIN, crumbs, HOME, parentOf, samePath } from "./nav/path";
+import { RecycleBin } from "./nav/RecycleBin";
 import { remember as rememberTyped } from "./nav/typed";
 import { Sidebar } from "./nav/Sidebar";
 import { type Mode, TopBar } from "./nav/TopBar";
@@ -70,7 +71,8 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   const [reveal, setReveal] = useState<{ at: number; version: number }>();
   const scroller = useRef<HTMLDivElement>(null);
   // Danh sách vẫn mở trong lúc tìm, để đóng tìm kiếm là thấy ngay.
-  const atHome = path === HOME;
+  // Home và Thùng rác là trang ảo: không có danh sách, thanh lệnh hay cột chi tiết.
+  const atHome = path === HOME || path === BIN;
   const listing = useListing(ipc, atHome ? undefined : path, { ...view, showSystem: prefs.showSystem });
   const found = useSearch(ipc, searching ? path : undefined, { query, key: view.key, desc: view.desc, showHidden: view.showHidden });
   const rows: ListingApi = searching ? found : listing;
@@ -920,7 +922,9 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
         />}
       <main>
         <Sidebar ipc={ipc} path={path} showHidden={view.showHidden} pins={pinsChanged} onGo={go} onNewTab={tabFor} onNewWindow={newWindow} onPinned={pinned} onError={setProblem} />
-        {atHome ? (
+        {path === BIN ? (
+          <RecycleBin ipc={ipc} reload={homeReload} onError={setProblem} />
+        ) : atHome ? (
           <Home ipc={ipc} reload={homeReload} pins={pinsChanged} onGo={go} onNewTab={tabFor} onReveal={revealIn} onError={setProblem} />
         ) : onMap ? (
           // Cả hai đều nghe phím trên `window`, nên không bao giờ gắn cùng lúc.

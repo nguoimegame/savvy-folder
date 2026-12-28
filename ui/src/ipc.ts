@@ -53,6 +53,14 @@ export interface NewType {
   ext: string;
   label: string;
 }
+export interface Trashed {
+  id: string;
+  name: string;
+  from: string;
+  deletedMs: number;
+  size: number;
+  folder: boolean;
+}
 export interface Details {
   dimensions: string;
   author: string;
@@ -273,6 +281,9 @@ export interface Ipc {
   spaceRename(session: number, id: number, name: string): Promise<OpSummary>;
   /** Các mục của thư mục đang mở đã được Cắt. */
   cutIds(session: number): Promise<number[]>;
+  binList(): Promise<Trashed[]>;
+  binRestore(ids: string[]): Promise<OpSummary>;
+  binEmpty(): Promise<void>;
   zipCompress(session: number, ids: number[]): Promise<OpSummary>;
   /** Các file ZIP đang chọn, hoặc (đang ở trong ZIP) các mục đang chọn; `ids` rỗng là tất cả. */
   zipExtract(session: number, ids: number[]): Promise<OpSummary>;
@@ -375,6 +386,9 @@ export const tauriIpc: Ipc = {
   filePasteAt: (path) => invoke("file_paste_at", { path }),
   spaceRename: (session, id, name) => invoke("space_rename", { session, id, name }),
   cutIds: (session) => invoke("cut_ids", { session }),
+  binList: () => invoke("bin_list"),
+  binRestore: (ids) => invoke("bin_restore", { ids }),
+  binEmpty: () => invoke("bin_empty"),
   zipCompress: (session, ids) => invoke("zip_compress", { session, ids }),
   zipExtract: (session, ids) => invoke("zip_extract", { session, ids }),
   fileDestroy: (session, ids) => invoke("file_destroy", { session, ids }),

@@ -9,9 +9,12 @@ const misread = (name: string) => /[. ]$/.test(name) || /^(con|prn|aux|nul|com[1
 
 /** Trang Home: không phải thư mục, nhưng đi lại trong tab và lịch sử như một đường dẫn. */
 export const HOME = "sfe:home";
+/** Trang Thùng rác, cũng là trang ảo như Home. */
+export const BIN = "sfe:bin";
 
 export function crumbs(path: string): Crumb[] {
   if (path === HOME) return [{ label: "Home", path }];
+  if (path === BIN) return [{ label: "Thùng rác", path }];
   const text = path.replace(/\//g, "\\");
   const prefix = /^\\\\\?\\(UNC\\)?/i.exec(text)?.[0] ?? "";
   let rest = text.slice(prefix.length);

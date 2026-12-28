@@ -6,9 +6,10 @@ use std::sync::{Arc, Mutex};
 use serde::Serialize;
 use sfe_core::archive::{compress, extract};
 use sfe_core::clipboard;
+use sfe_core::recycle::{self, Trashed};
 use sfe_core::error::{ErrorCode, SfeError};
-use sfe_core::fileop::{Done, FileOp, Journal, Report, Undo, free_name, plan_paste, plan_rename_many, plan_undo, stamp};
-use sfe_core::path::{long, plain};
+use sfe_core::fileop::{Done, FileOp, Journal, Report, Undo, free_name, plan_paste, MoveItem, plan_rename_many, plan_undo, stamp};
+use sfe_core::path::{exact, long, plain};
 use sfe_shell::{OpRequest, new_templates, run_op};
 use tauri::{State, WebviewWindow};
 
@@ -705,6 +706,64 @@ pub async fn zip_extract(files: State<'_, Files>, sessions: State<'_, Sessions>,
         Ok(summary)
     })
     .await
+}
+
+#[tauri::command(async)]
+pub fn bin_list() -> Vec<Trashed> {
+    recycle::list()
+}
+
+/// Đưa các mục về chỗ cũ; chỗ cũ đã có tên đó thì đặt tên khác.
+fn restore_ops(items: &[Trashed], ids: &[String]) -> Result<Vec<MoveItem>, SfeError> {
+    let mut taken = Vec::new();
+    items
+        .iter()
+        .filter(|item| ids.contains(&item.id))
+        .map(|item| {
+            let to_dir = PathBuf::from(&item.from);
+            std::fs::create_dir_all(exact(&to_dir)).map_err(|e| SfeError::from_io(&e))?;
+            let name = Path::new(&item.name);
+            let (base, ext) = match name.extension().filter(|_| !item.folder) {
+                Some(ext) => (name.file_stem().unwrap_or_default(), format!(".{}", ext.to_string_lossy())),
+                None => (name.as_os_str(), String::new()),
+            };
+            let base = base.to_string_lossy();
+            // Hai mục cùng tên về cùng chỗ trong một lần cũng không được đè nhau.
+            let mut free = free_name(&to_dir, &base, &ext);
+            let mut n = 1;
+            while taken.contains(&to_dir.join(&free).to_string_lossy().to_lowercase()) {
+                n += 1;
+                free = free_name(&to_dir, &format!("{base} - {n}"), &ext);
+            }
+            taken.push(to_dir.join(&free).to_string_lossy().to_lowercase());
+            Ok(MoveItem { from: PathBuf::from(&item.id), to_dir, name: Some(free) })
+        })
+        .collect()
+}
+
+#[tauri::command]
+pub async fn bin_restore(window: WebviewWindow, files: State<'_, Files>, ids: Vec<String>) -> Result<OpSummary, SfeError> {
+    let run = runner(files.exe.clone(), &window);
+    blocking(move || {
+        let items = restore_ops(&recycle::list(), &ids)?;
+        if items.is_empty() {
+            return Ok(OpSummary::only("Không còn gì để khôi phục"));
+        }
+        let count = items.len();
+        let report = run(&OpRequest { ops: vec![FileOp::Move { items }], owner: 0, recycle_only: true, silent: false })?;
+        let restored = report.done.iter().filter(|d| matches!(d, Done::Moved { .. })).count();
+        Ok(match report.error {
+            Some(error) => OpSummary::only(&format!("Khôi phục gặp lỗi: {}", error.message)),
+            None => OpSummary::only(&format!("Đã khôi phục {restored}/{count} mục")),
+        })
+    })
+    .await
+}
+
+/// Dọn sạch Thùng rác. Giao diện đã hỏi người dùng.
+#[tauri::command]
+pub async fn bin_empty() -> Result<(), SfeError> {
+    blocking(sfe_shell::empty_recycle_bin).await
 }
 
 #[link(name = "user32")]
