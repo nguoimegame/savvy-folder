@@ -156,7 +156,7 @@ fn tar_is_extracted_by_windows_and_keeps_the_download_mark() {
     fs::write(format!("{}:Zone.Identifier", tar.display()), "[ZoneTransfer]").unwrap();
     let out = d.path().join("ra");
     fs::create_dir(&out).unwrap();
-    extract_other(&tar, &out, &Job::default()).unwrap();
+    extract_other(&tar, &out, None, &Job::default()).unwrap();
     assert_eq!(fs::read_to_string(out.join("a.txt")).unwrap(), "a");
     assert_eq!(fs::read_to_string(format!("{}:Zone.Identifier", out.join("a.txt").display())).unwrap(), "[ZoneTransfer]");
 }
@@ -205,4 +205,46 @@ fn removes_entries_and_keeps_the_rest() {
     remove(&zip, "", &["dir".into()]).unwrap();
     assert_eq!(names(""), ["bỏ.txt"]);
     assert!(!d.path().join("g.zip.sfe-tmp").exists());
+}
+
+/// Giải nén vào một thư mục mới, trả về mã lỗi nếu hỏng.
+fn unpack(archive: &std::path::Path, password: Option<&str>) -> Result<String, ErrorCode> {
+    let out = tempfile::tempdir().unwrap();
+    extract_other(archive, out.path(), password, &Job::default()).map_err(|e| e.code)?;
+    Ok(fs::read_to_string(out.path().join("a.txt")).unwrap())
+}
+
+#[test]
+fn seven_zip_with_a_password() {
+    use sevenz_rust2::encoder_options::{AesEncoderOptions, Lzma2Options};
+    use sevenz_rust2::{ArchiveEntry, ArchiveWriter, Password};
+    let d = tempfile::tempdir().unwrap();
+    let path = d.path().join("g.7z");
+    let mut writer = ArchiveWriter::create(&path).unwrap();
+    writer.set_content_methods(vec![AesEncoderOptions::new(Password::from("bí mật")).into(), Lzma2Options::from_level(1).into()]);
+    writer.push_archive_entry(ArchiveEntry::new_file("a.txt"), Some("chào".as_bytes())).unwrap();
+    writer.finish().unwrap();
+
+    assert_eq!(unpack(&path, None), Err(ErrorCode::Password));
+    assert_eq!(unpack(&path, Some("sai")), Err(ErrorCode::Password));
+    assert_eq!(unpack(&path, Some("bí mật")).as_deref(), Ok("chào"));
+}
+
+#[test]
+fn rar_with_a_password() {
+    // Chỉ chạy được trên máy có WinRAR: app không tự tạo được file RAR.
+    let rar = std::path::Path::new(r"C:\Program Files\WinRAR\Rar.exe");
+    if !rar.is_file() {
+        return;
+    }
+    let d = tempfile::tempdir().unwrap();
+    fs::write(d.path().join("a.txt"), "hello").unwrap();
+    for (name, switch) in [("data.rar", "-pbi-mat"), ("names.rar", "-hpbi-mat")] {
+        let made = std::process::Command::new(rar).current_dir(d.path()).args(["a", "-idq", switch, name, "a.txt"]).status().unwrap();
+        assert!(made.success());
+        let path = d.path().join(name);
+        assert_eq!(unpack(&path, None), Err(ErrorCode::Password), "{name}");
+        assert_eq!(unpack(&path, Some("sai")), Err(ErrorCode::Password), "{name}");
+        assert_eq!(unpack(&path, Some("bi-mat")).as_deref(), Ok("hello"), "{name}");
+    }
 }

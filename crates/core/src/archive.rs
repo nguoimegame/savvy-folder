@@ -52,7 +52,7 @@ impl Job {
         }
     }
     /// Chép từng khúc để đếm được và dừng được giữa chừng.
-    fn copy(&self, from: &mut impl Read, to: &mut impl Write) -> Result<(), SfeError> {
+    fn copy(&self, from: &mut (impl Read + ?Sized), to: &mut impl Write) -> Result<(), SfeError> {
         let mut block = vec![0; 64 * 1024];
         loop {
             self.check()?;
@@ -403,36 +403,156 @@ pub fn is_other_archive(path: &Path) -> bool {
     path.extension().is_some_and(|e| KINDS.iter().any(|k| e.eq_ignore_ascii_case(k)))
 }
 
-/// Giải nén cả file bằng `tar.exe` (libarchive) vào `dest`. Nó tự từ chối đường dẫn thoát ra ngoài.
-pub fn extract_other(archive: &Path, dest: &Path, job: &Job) -> Result<(), SfeError> {
-    let windows = std::env::var_os("SystemRoot").ok_or_else(|| broken("không tìm thấy Windows"))?;
-    // Không hỏi mật khẩu: không có chỗ trả lời.
-    let mut tar = background(Path::new(&windows).join(r"System32\tar.exe"))
-        .arg("-xf")
-        .arg(archive)
-        .arg("-C")
-        .arg(dest)
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .map_err(io)?;
-    let status = loop {
-        if let Err(e) = job.check() {
-            let _ = tar.kill();
-            let _ = tar.wait();
+/// Giải nén cả file nén không phải ZIP vào `dest` (thư mục mới, đang trống). Trước hết nhờ `tar.exe`
+/// (libarchive); file có mật khẩu thì 7z đọc bằng thư viện của app, RAR nhờ 7-Zip hay WinRAR.
+pub fn extract_other(archive: &Path, dest: &Path, password: Option<&str>, job: &Job) -> Result<(), SfeError> {
+    let kind = archive.extension().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+    if let Err(e) = tar(archive, dest, job) {
+        if e.code == ErrorCode::Cancelled || !matches!(kind.as_str(), "7z" | "rar") {
             return Err(e);
         }
-        match tar.try_wait().map_err(io)? {
-            Some(status) => break status,
-            None => std::thread::sleep(Duration::from_millis(100)),
+        empty(dest)?;
+        match kind.as_str() {
+            "7z" => seven(archive, dest, password, job)?,
+            _ => rar(archive, dest, password, job)?,
         }
-    };
-    if !status.success() {
-        return Err(broken("Windows không giải nén được file này (có thể có mật khẩu)"));
     }
     if let Ok(zone) = std::fs::read(zone_stream(archive)) {
         mark(dest, &zone);
     }
     Ok(())
+}
+
+/// Xóa những gì lần giải nén hỏng vừa để lại.
+fn empty(dest: &Path) -> Result<(), SfeError> {
+    for entry in std::fs::read_dir(exact(dest)).map_err(io)?.filter_map(Result::ok) {
+        let path = exact(&dest.join(entry.file_name()));
+        match entry.file_type().map_err(io)?.is_dir() {
+            true => std::fs::remove_dir_all(path),
+            false => std::fs::remove_file(path),
+        }
+        .map_err(io)?;
+    }
+    Ok(())
+}
+
+fn tar(archive: &Path, dest: &Path, job: &Job) -> Result<(), SfeError> {
+    let windows = std::env::var_os("SystemRoot").ok_or_else(|| broken("không tìm thấy Windows"))?;
+    let mut command = background(Path::new(&windows).join(r"System32\tar.exe"));
+    command.arg("-xf").arg(archive).arg("-C").arg(dest);
+    match run(command, None, job)? {
+        Some(0) => Ok(()),
+        _ => Err(broken("Windows không giải nén được file này")),
+    }
+}
+
+/// Chạy chương trình giải nén, gửi `input` vào stdin, dừng được giữa chừng. Trả về mã thoát.
+fn run(mut command: std::process::Command, input: Option<&str>, job: &Job) -> Result<Option<i32>, SfeError> {
+    use std::process::Stdio;
+    command.stdout(Stdio::null()).stderr(Stdio::null());
+    if input.is_some() {
+        command.stdin(Stdio::piped());
+    }
+    let mut child = command.spawn().map_err(io)?;
+    if let (Some(input), Some(mut stdin)) = (input, child.stdin.take()) {
+        // Chương trình thoát trước khi đọc thì mã thoát của nó nói lý do.
+        let _ = stdin.write_all(format!("{input}\r\n").as_bytes());
+    }
+    loop {
+        if let Err(e) = job.check() {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(e);
+        }
+        match child.try_wait().map_err(io)? {
+            Some(status) => return Ok(status.code()),
+            None => std::thread::sleep(Duration::from_millis(100)),
+        }
+    }
+}
+
+fn locked(wrong: bool) -> SfeError {
+    SfeError::new(ErrorCode::Password, if wrong { "Sai mật khẩu." } else { "File nén này có mật khẩu." })
+}
+
+fn seven(archive: &Path, dest: &Path, password: Option<&str>, job: &Job) -> Result<(), SfeError> {
+    use sevenz_rust2::{ArchiveReader, Error, Password};
+    let failed = |e: Error| match e {
+        Error::PasswordRequired => locked(false),
+        Error::MaybeBadPassword(_) => locked(true),
+        Error::ChecksumVerificationFailed if password.is_some() => locked(true),
+        other => broken(format!("{other}")),
+    };
+    let key = password.map_or_else(Password::empty, Password::from);
+    let file = File::open(exact(archive)).map_err(io)?;
+    let mut reader = ArchiveReader::new(file, key).map_err(failed)?;
+    let mut stopped = None;
+    reader
+        .for_each_entries(|entry, content| {
+            let Some(parts) = parts(&entry.name) else { return std::io::copy(content, &mut std::io::sink()).map(|_| true).map_err(Error::from) };
+            let target = parts.iter().fold(dest.to_path_buf(), |path, part| path.join(part));
+            let written = (|| {
+                if entry.is_directory {
+                    return std::fs::create_dir_all(exact(&target)).map_err(io);
+                }
+                if let Some(parent) = target.parent() {
+                    std::fs::create_dir_all(exact(parent)).map_err(io)?;
+                }
+                job.copy(content, &mut File::create_new(exact(&target)).map_err(io)?)
+            })();
+            match written {
+                Ok(()) => Ok(true),
+                Err(e) => {
+                    stopped = Some(e);
+                    Ok(false)
+                }
+            }
+        })
+        .map_err(failed)?;
+    // Lỗi đọc khi có mật khẩu thường là do mật khẩu sai, không phải do đĩa.
+    match stopped {
+        Some(e) if e.code == ErrorCode::Cancelled => Err(e),
+        Some(_) if password.is_some() => Err(locked(true)),
+        Some(e) => Err(e),
+        None => Ok(()),
+    }
+}
+
+/// `UnRAR.exe` của WinRAR, hoặc `7z.exe` của 7-Zip.
+fn rar_tool() -> Option<PathBuf> {
+    ["ProgramFiles", "ProgramFiles(x86)"]
+        .iter()
+        .filter_map(std::env::var_os)
+        .flat_map(|root| [r"WinRAR\UnRAR.exe", r"7-Zip\7z.exe"].map(|tool| Path::new(&root).join(tool)))
+        .find(|tool| tool.is_file())
+}
+
+fn rar(archive: &Path, dest: &Path, password: Option<&str>, job: &Job) -> Result<(), SfeError> {
+    let tool = rar_tool().ok_or_else(|| {
+        SfeError::new(ErrorCode::Unsupported, "Không đọc được file RAR này. Nếu file có mật khẩu, cần cài 7-Zip hoặc WinRAR.")
+    })?;
+    let unrar = tool.file_name().is_some_and(|n| n.eq_ignore_ascii_case("UnRAR.exe"));
+    let mut command = background(tool);
+    // Mật khẩu đi qua stdin, không lên dòng lệnh.
+    if unrar {
+        let mut to = dest.as_os_str().to_owned();
+        to.push("\\");
+        command.args(["x", "-idq", "-y"]);
+        if password.is_none() {
+            command.arg("-p-");
+        }
+        command.arg("--").arg(archive).arg(to);
+    } else {
+        let mut to = std::ffi::OsString::from("-o");
+        to.push(dest);
+        command.args(["x", "-y"]).arg(to).arg("--").arg(archive);
+    }
+    match run(command, Some(password.unwrap_or("")), job)? {
+        Some(0) => Ok(()),
+        // 11 và 255 là mã của UnRAR khi mật khẩu sai; 7-Zip trả 2.
+        Some(2 | 3 | 11 | 255) => Err(locked(password.is_some())),
+        _ => Err(broken("không giải nén được file RAR")),
+    }
 }
 
 /// Gắn dấu "tải từ Internet" cho mọi file trong `dir`.

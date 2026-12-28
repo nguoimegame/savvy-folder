@@ -14,6 +14,8 @@ schemars = "1.2"
 encoding_rs = "0.8"
 unicode-normalization = "0.1"
 zip = { version = "9.10.1", default-features = false, features = ["deflate", "aes-crypto"] }
+sevenz-rust2 = { version = "0.30.0", default-features = false, features = ["aes256"] }
 
 [dev-dependencies]
+sevenz-rust2 = { version = "0.30.0", default-features = false, features = ["aes256", "compress"] }
 tempfile = "3"
