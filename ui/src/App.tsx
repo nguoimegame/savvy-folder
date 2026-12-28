@@ -754,6 +754,21 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           ...(selected.size ? [{ label: "Nén", run: () => ops.compress([...selected]) }] : []),
           ...(one?.kind === "file" && one.ext.toLowerCase() === "zip" ? [{ label: "Giải nén", run: () => ops.extract([one.id]) }] : []),
         ];
+  const [targets, setTargets] = useState<string[]>([]);
+  useEffect(() => void ipc.sendTargets().then(setTargets, () => {}), [ipc]);
+  const sends: Entry[] = targets.map((target) => ({
+    label: target.replace(/\.[^.]+$/, ""),
+    run: () => {
+      if (rows.session !== undefined) void ipc.sendTo(rows.session, [...selected], target).catch(failed);
+    },
+  }));
+  const shareActions =
+    searching || onMap || inZip || rows.session === undefined || !selected.size
+      ? []
+      : [
+          { label: "Chia sẻ", run: () => void ipc.shareItems(rows.session!, [...selected]).catch(failed) },
+          ...(one?.kind === "file" ? [{ label: "Mở bằng", run: () => void ipc.openWith(rows.session!, one.id).catch(failed) }] : []),
+        ];
   const selectAll = (invert: boolean) => {
     const session = rows.session;
     if (session === undefined || !rows.total) return;
@@ -891,9 +906,17 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       {!atHome && <CommandBar
           ops={ops}
           types={types}
-          zip={zipActions}
+          zip={[...zipActions, ...shareActions]}
           onRename={startRename}
-          menus={onMap ? [] : [{ label: "Chọn", entries: picks }, { label: "Kiểu xem", entries: views }]}
+          menus={
+            onMap
+              ? []
+              : [
+                  ...(shareActions.length && sends.length ? [{ label: "Gửi đến", entries: sends }] : []),
+                  { label: "Chọn", entries: picks },
+                  { label: "Kiểu xem", entries: views },
+                ]
+          }
         />}
       <main>
         <Sidebar ipc={ipc} path={path} showHidden={view.showHidden} pins={pinsChanged} onGo={go} onNewTab={tabFor} onNewWindow={newWindow} onPinned={pinned} onError={setProblem} />
@@ -975,7 +998,10 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           onClose={() => setRenaming(undefined)}
         />
       )}
-      {blankMenu && !onMap && !searching && <BlankMenu at={blankMenu} ops={ops} types={types} onClose={closeBlankMenu} />}
+      {blankMenu && !onMap && !searching && <BlankMenu at={blankMenu} ops={ops} types={types} onClose={closeBlankMenu} onWindows={() => {
+          const session = rows.session;
+          if (session !== undefined) shellCommand(session, [], ipc.showFolderMenu(session));
+        }} />}
       <SettingsPanel ipc={ipc} prefs={prefs} onPrefs={changePrefs} open={settingsOpen} currentFolder={path} onClose={() => setSettingsOpen(false)} onTheme={setTheme} />
       <footer>
         {/* Số kết quả đã có ở dòng trạng thái của tìm kiếm, Bản đồ cũng có dòng trạng thái riêng. */}

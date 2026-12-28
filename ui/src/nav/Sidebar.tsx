@@ -3,6 +3,7 @@ import { Icon, type IconName } from "../Icon";
 import type { Folder, Ipc, Places, SfeError } from "../ipc";
 import { formatSize } from "../listing/format";
 import { type Entry, Menu, type Point } from "../menu/Menu";
+import { PromptDialog } from "../ops/ConfirmDialog";
 import { HOME, samePath } from "./path";
 import { Tree } from "./Tree";
 
@@ -27,6 +28,8 @@ interface Props {
 export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWindow, onPinned, onError }: Props) {
   const [places, setPlaces] = useState<Places>({ folders: [], pinned: [], drives: [], wsl: [] });
   const [menu, setMenu] = useState<{ at: Point; path: string; pinned: boolean }>();
+  const [renaming, setRenaming] = useState<string>();
+  const [changes, setChanges] = useState(0);
 
   useEffect(() => {
     // Đọc lại khi quay về cửa sổ: USB vừa cắm, dung lượng vừa đổi, cửa sổ khác vừa ghim.
@@ -34,7 +37,7 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
     load();
     window.addEventListener("focus", load);
     return () => window.removeEventListener("focus", load);
-  }, [ipc, pins]);
+  }, [ipc, pins, changes]);
 
   /** Phần chung của mọi mục: mở, mở bằng nút giữa, menu. */
   const place = (at: string, pinned = false) => ({
@@ -49,9 +52,23 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
       setMenu({ at: { x: e.clientX, y: e.clientY }, path: at, pinned });
     },
   });
+  const fail = (e: SfeError) => onError(e.message);
+  /** Lệnh riêng của ổ đĩa. */
+  const driveEntries = (at: string): Entry[] => {
+    const drive = places.drives.find((d) => d.path === at);
+    if (!drive) return [];
+    return [
+      "-",
+      ...(drive.removable ? [{ label: "Đẩy ổ ra", run: () => void ipc.driveCommand(at, "Eject").then(() => setChanges((n) => n + 1), fail) }] : []),
+      { label: "Đổi tên ổ…", icon: "rename", run: () => setRenaming(at) },
+      // Ổ hệ thống thì Windows không cho format.
+      ...(at.toUpperCase() === "C:\\" ? [] : [{ label: "Format…", run: () => void ipc.driveCommand(at, "Format").catch(fail) }]),
+    ];
+  };
   const entries = ({ path: at, pinned }: { path: string; pinned: boolean }): Entry[] => [
     { label: "Mở trong tab mới", icon: "open", run: () => onNewTab(at) },
     { label: "Mở trong cửa sổ mới", icon: "apps", run: () => onNewWindow(at) },
+    ...driveEntries(at),
     ...(pinned
       ? (["-", { label: "Bỏ ghim", icon: "trash", run: () => void ipc.unpin(at).then(onPinned, (e: SfeError) => onError(e.message)) }] as Entry[])
       : []),
@@ -126,6 +143,17 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
         ),
       )}
       {menu && <Menu at={menu.at} label="Lệnh cho mục ở cột trái" entries={entries(menu)} onClose={() => setMenu(undefined)} />}
+      {renaming && (
+        <PromptDialog
+          title={`Đổi tên ổ ${renaming.replace(/\\$/, "")}`}
+          value=""
+          onDone={(label) => {
+            setRenaming(undefined);
+            void ipc.driveRename(renaming, label).then(() => setChanges((n) => n + 1), fail);
+          }}
+          onClose={() => setRenaming(undefined)}
+        />
+      )}
     </nav>
   );
 }

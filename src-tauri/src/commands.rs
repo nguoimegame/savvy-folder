@@ -15,7 +15,7 @@ use sfe_core::places::Drive;
 use sfe_core::search::Search;
 use sfe_core::settings::{AiSettings, broken_copy, data_dir, load_settings, update_settings};
 use sfe_core::theme::{Issue, Theme, load_themes};
-use sfe_shell::{LoadedMenu, MenuOutcome, ShellHost, ThumbHost, Details};
+use sfe_shell::{LoadedMenu, MenuOutcome, ShellHost, ThumbHost, Details, WinVerb};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 
@@ -364,6 +364,74 @@ pub async fn show_context_menu(
         Ok(outcome)
     })
     .await
+}
+
+#[tauri::command]
+pub async fn share_items(sessions: State<'_, Sessions>, shell: State<'_, Arc<ShellHost>>, session: u32, ids: Vec<u32>) -> Result<(), SfeError> {
+    let paths = sessions.menu_paths(session, &ids)?;
+    let shell = shell.inner().clone();
+    blocking(move || shell.verb(WinVerb::Share, &paths)).await
+}
+
+#[tauri::command]
+pub async fn open_with(sessions: State<'_, Sessions>, shell: State<'_, Arc<ShellHost>>, session: u32, id: u32) -> Result<(), SfeError> {
+    let path = sessions.shell_paths(session, &[id])?.remove(0);
+    let shell = shell.inner().clone();
+    blocking(move || shell.open_with(&path)).await
+}
+
+fn send_to_dir() -> Option<PathBuf> {
+    Some(PathBuf::from(std::env::var_os("APPDATA")?).join(r"Microsoft\Windows\SendTo"))
+}
+
+/// Tên các đích trong thư mục SendTo của người dùng.
+#[tauri::command(async)]
+pub fn send_targets() -> Vec<String> {
+    let Some(entries) = send_to_dir().and_then(|d| std::fs::read_dir(d).ok()) else { return Vec::new() };
+    let mut names: Vec<String> = entries
+        .filter_map(|e| e.ok()?.file_name().into_string().ok())
+        .filter(|n| !n.eq_ignore_ascii_case("desktop.ini"))
+        .collect();
+    names.sort();
+    names
+}
+
+#[tauri::command]
+pub async fn send_to(sessions: State<'_, Sessions>, shell: State<'_, Arc<ShellHost>>, session: u32, ids: Vec<u32>, target: String) -> Result<(), SfeError> {
+    let paths = sessions.menu_paths(session, &ids)?;
+    // Chỉ nhận đúng tên đã liệt kê, không nhận đường dẫn tùy ý.
+    let dir = send_to_dir().filter(|_| send_targets().contains(&target));
+    let target = dir.ok_or_else(|| SfeError::new(ErrorCode::NotFound, "Đích này không còn nữa."))?.join(target);
+    let shell = shell.inner().clone();
+    blocking(move || shell.send_to(&target, &paths)).await
+}
+
+#[tauri::command]
+pub async fn show_folder_menu(sessions: State<'_, Sessions>, shell: State<'_, Arc<ShellHost>>, session: u32) -> Result<MenuOutcome, SfeError> {
+    let dir = sessions.folder(session)?.dir().to_path_buf();
+    let shell = shell.inner().clone();
+    blocking(move || shell.background_menu(&dir)).await
+}
+
+/// Đẩy ổ tháo lắp hay mở hộp thoại Format của Windows.
+#[tauri::command]
+pub async fn drive_command(shell: State<'_, Arc<ShellHost>>, path: String, verb: WinVerb) -> Result<(), SfeError> {
+    let root = drive_root(&path)?;
+    let shell = shell.inner().clone();
+    blocking(move || shell.verb(verb, &[root])).await
+}
+
+#[tauri::command(async)]
+pub fn drive_rename(path: String, label: String) -> Result<(), SfeError> {
+    sfe_core::places::set_label(&drive_root(&path)?, &label)
+}
+
+/// Chỉ nhận gốc ổ đĩa (`C:\`).
+fn drive_root(path: &str) -> Result<PathBuf, SfeError> {
+    match path.as_bytes() {
+        [letter, b':', b'\\'] if letter.is_ascii_alphabetic() => Ok(PathBuf::from(path)),
+        _ => Err(SfeError::new(ErrorCode::Invalid, "Đây không phải ổ đĩa.")),
+    }
 }
 
 /// Các lệnh của app khác cho menu mà app tự vẽ.

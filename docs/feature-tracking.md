@@ -73,11 +73,11 @@ Lập ngày 28/12/2026, bằng cách đọc code nhánh `main` (`9ff3bb2`) và s
 Nén, giải nén, chia sẻ, Open with, Send to có thể đã hiện trong "Ứng dụng khác" hoặc "Menu Windows đầy đủ".
 
 - [ ] **WIN-1** Nút riêng cho Nén và Giải nén (đang làm: feat/windows-integration)
-- [ ] **WIN-2** Nút riêng cho Chia sẻ, Open with, Send to
+- [ ] **WIN-2** Nút riêng cho Chia sẻ, Open with, Send to (đang làm: feat/windows-integration-2)
 - [ ] **WIN-3** Duyệt bên trong file ZIP như thư mục (đang làm: feat/windows-integration)
 - [ ] **WIN-4** Dọn và khôi phục Thùng rác (ngoài nút Hoàn tác)
-- [ ] **WIN-5** Menu chuột phải cho cột trái: đẩy USB, format, đổi tên ổ
-- [ ] **WIN-6** Lệnh của Windows và app khác khi bấm phải vào vùng trống
+- [ ] **WIN-5** Menu chuột phải cho cột trái: đẩy USB, format, đổi tên ổ (đang làm: feat/windows-integration-2)
+- [ ] **WIN-6** Lệnh của Windows và app khác khi bấm phải vào vùng trống (đang làm: feat/windows-integration-2)
 
 ## 6. Tìm kiếm
 - [ ] **FIND-1** Tìm trong nội dung file
