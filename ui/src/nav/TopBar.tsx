@@ -4,7 +4,7 @@ import type { Named } from "../ipc";
 import { type Entry, Menu, type Point } from "../menu/Menu";
 import { SearchBox, type SearchBoxProps } from "../search/SearchBox";
 import { AddressInput } from "./AddressInput";
-import { crumbs, parentOf, samePath } from "./path";
+import { crumbs, HOME, parentOf, samePath } from "./path";
 import type { Place } from "./useHistory";
 
 /** Số chỗ trong menu lịch sử của nút Quay lại, Tiến tới. */
@@ -132,22 +132,24 @@ export function TopBar(p: TopBarProps) {
               >
                 {part.label}
               </button>
-              <button
-                type="button"
-                className="chevron"
-                aria-label={`Thư mục con của ${part.label}`}
-                aria-haspopup="menu"
-                onClick={(e) => folders(part, parts[i + 1]?.path, e.currentTarget)}
-              >
-                ›
-              </button>
+              {part.path !== HOME && (
+                <button
+                  type="button"
+                  className="chevron"
+                  aria-label={`Thư mục con của ${part.label}`}
+                  aria-haspopup="menu"
+                  onClick={(e) => folders(part, parts[i + 1]?.path, e.currentTarget)}
+                >
+                  ›
+                </button>
+              )}
             </span>
           ))}
           <button type="button" className="rest" aria-label="Gõ đường dẫn" title="Gõ đường dẫn (Ctrl L)" onClick={edit} />
         </nav>
       ) : (
         <AddressInput
-          path={p.path}
+          path={p.path === HOME ? "Home" : p.path}
           suggest={p.suggest}
           onGo={(text, typed) => {
             setEditing(false);
@@ -158,42 +160,47 @@ export function TopBar(p: TopBarProps) {
         />
       )}
       {menu && <Menu {...menu} onClose={closeMenu} />}
-      <div className="modes" role="group" aria-label="Kiểu xem">
-        {MODES.map(([mode, icon, label]) => (
-          <button key={mode} type="button" aria-label={label} title={label} aria-pressed={p.mode === mode} onClick={() => p.onMode(mode)}>
-            <Icon name={icon} />
-            <span>{label}</span>
-          </button>
-        ))}
-      </div>
-      {p.search ? (
-        <SearchBox folder={parts.at(-1)?.label ?? p.path} {...p.search} />
-      ) : (
+      {/* Home không phải thư mục: không có gì để lọc, tìm hay xem kiểu khác. */}
+      {p.path !== HOME && (
         <>
-          <label className="filter">
-            <Icon name="search" />
-            <input
-              ref={filterBox}
-              type="search"
-              aria-label={p.mode === "map" ? "Lọc bản đồ" : "Lọc theo tên"}
-              placeholder={p.mode === "map" ? "*.jpg;>1mb;<3months" : "Lọc theo tên (Ctrl F)"}
-              value={p.filter}
-              spellCheck={false}
-              onChange={(e) => p.onFilter(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key !== "Escape") return;
-                p.onFilter("");
-                e.currentTarget.blur();
-              }}
-            />
-          </label>
-          <button type="button" className="secondary" title="Tìm cả trong các thư mục con (Ctrl K)" onClick={p.onSearch}>
-            Tìm
-          </button>
+          <div className="modes" role="group" aria-label="Kiểu xem">
+            {MODES.map(([mode, icon, label]) => (
+              <button key={mode} type="button" aria-label={label} title={label} aria-pressed={p.mode === mode} onClick={() => p.onMode(mode)}>
+                <Icon name={icon} />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+          {p.search ? (
+            <SearchBox folder={parts.at(-1)?.label ?? p.path} {...p.search} />
+          ) : (
+            <>
+              <label className="filter">
+                <Icon name="search" />
+                <input
+                  ref={filterBox}
+                  type="search"
+                  aria-label={p.mode === "map" ? "Lọc bản đồ" : "Lọc theo tên"}
+                  placeholder={p.mode === "map" ? "*.jpg;>1mb;<3months" : "Lọc theo tên (Ctrl F)"}
+                  value={p.filter}
+                  spellCheck={false}
+                  onChange={(e) => p.onFilter(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Escape") return;
+                    p.onFilter("");
+                    e.currentTarget.blur();
+                  }}
+                />
+              </label>
+              <button type="button" className="secondary" title="Tìm cả trong các thư mục con (Ctrl K)" onClick={p.onSearch}>
+                Tìm
+              </button>
+            </>
+          )}
+          {/* File ẩn vẫn chiếm chỗ nên Bản đồ luôn tính. */}
+          <Tool icon="eye" label="Hiện file ẩn" aria-pressed={p.showHidden} disabled={p.mode === "map"} onClick={p.onToggleHidden} />
         </>
       )}
-      {/* File ẩn vẫn chiếm chỗ nên Bản đồ luôn tính. */}
-      <Tool icon="eye" label="Hiện file ẩn" aria-pressed={p.showHidden} disabled={p.mode === "map"} onClick={p.onToggleHidden} />
       <Tool icon="reload" label="Đọc lại (F5)" onClick={p.onReload} />
       <Tool icon="settings" label="Cài đặt" onClick={p.onSettings} />
     </div>

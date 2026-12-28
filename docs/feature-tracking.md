@@ -22,9 +22,9 @@ Lập ngày 28/12/2026, bằng cách đọc code nhánh `main` (`9ff3bb2`) và s
 - [ ] **NAV-1** ⭐ Tab (Ctrl T, Ctrl W) (đang làm: feat/tabs, https://github.com/nguoimegame/smart-file-explorer/pull/4)
 - [ ] **NAV-2** Mở thư mục trong tab mới hoặc cửa sổ mới (đang làm: feat/tabs, https://github.com/nguoimegame/smart-file-explorer/pull/4)
 - [ ] **NAV-3** ⭐ Ghim thư mục vào cột trái (Quick access) (đang làm: feat/tabs, https://github.com/nguoimegame/smart-file-explorer/pull/4)
-- [ ] **NAV-4** Trang Home: file gần đây, yêu thích
-- [ ] **NAV-5** Cây thư mục mở rộng được ở cột trái
-- [ ] **NAV-6** Thêm vào cột trái: Nhạc, Video, Thùng rác, This PC, Network, OneDrive, Linux (WSL)
+- [ ] **NAV-4** Trang Home: file gần đây, yêu thích (đang làm: feat/home-tree)
+- [ ] **NAV-5** Cây thư mục mở rộng được ở cột trái (đang làm: feat/home-tree)
+- [ ] **NAV-6** Thêm vào cột trái: Nhạc, Video, Thùng rác, This PC, Network, OneDrive, Linux (WSL) (đang làm: feat/home-tree; mới thêm Nhạc, Video, OneDrive, WSL, còn Thùng rác, This PC, Network)
 - [ ] **NAV-7** Nhớ thư mục và tab của lần trước (hiện luôn mở ở Tải xuống) (đang làm: feat/tabs, https://github.com/nguoimegame/smart-file-explorer/pull/4)
 - [ ] **NAV-8** Thanh địa chỉ: gợi ý khi gõ và lịch sử (đang làm: feat/address-bar)
 - [ ] **NAV-9** Thanh địa chỉ: menu thư mục con ở dấu `›` (đang làm: feat/address-bar)

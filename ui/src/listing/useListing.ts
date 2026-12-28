@@ -5,7 +5,8 @@ import { type ListingApi, type PageSource, usePages } from "./usePages";
 export { type ListingApi, MAX_BLOCKS, RETRY_MS } from "./usePages";
 
 /** Các mục nằm ngay trong một thư mục. */
-export function useListing(ipc: Ipc, path: string, view: View): ListingApi {
+/** `path` là `undefined` thì không mở gì. */
+export function useListing(ipc: Ipc, path: string | undefined, view: View): ListingApi {
   const source = useMemo<PageSource<View, undefined, undefined>>(
     () => ({
       async open(path, _again, view, onNews) {

@@ -62,7 +62,7 @@ export interface Drive {
   total: number | null;
 }
 export interface Folder {
-  kind: "downloads" | "documents" | "desktop" | "pictures" | "home";
+  kind: "downloads" | "documents" | "desktop" | "pictures" | "music" | "videos" | "onedrive" | "home";
   name: string;
   path: string;
 }
@@ -74,6 +74,17 @@ export interface Places {
   folders: Folder[];
   pinned: { name: string; path: string }[];
   drives: Drive[];
+  wsl: { name: string; path: string }[];
+}
+export interface HomeFile {
+  name: string;
+  path: string;
+  /** Thư mục chứa. */
+  folder: string;
+}
+export interface HomeFiles {
+  favorites: HomeFile[];
+  recent: HomeFile[];
 }
 export type ListEvent =
   | { type: "progress" | "done"; version: number; total: number }
@@ -209,6 +220,10 @@ export interface Ipc {
   unpin(path: string): Promise<void>;
   /** Đổi `%BIẾN%`, `shell:` trong chữ gõ ở thanh địa chỉ ra đường dẫn. */
   resolveAddress(text: string): Promise<string>;
+  home(): Promise<HomeFiles>;
+  favorite(path: string): Promise<void>;
+  unfavorite(path: string): Promise<void>;
+  openPath(path: string): Promise<void>;
   /** Thư mục con khớp chữ đang gõ dở. */
   suggest(text: string, showHidden: boolean): Promise<Named[]>;
   subfolders(path: string, showHidden: boolean): Promise<Named[]>;
@@ -278,6 +293,10 @@ export const tauriIpc: Ipc = {
   pin: (path) => invoke("pin", { path }),
   unpin: (path) => invoke("unpin", { path }),
   resolveAddress: (text) => invoke("resolve_address", { text }),
+  home: () => invoke("home"),
+  favorite: (path) => invoke("favorite", { path }),
+  unfavorite: (path) => invoke("unfavorite", { path }),
+  openPath: (path) => invoke("open_path", { path }),
   suggest: (text, showHidden) => invoke("suggest", { text, showHidden }),
   subfolders: (path, showHidden) => invoke("subfolders", { path, showHidden }),
   linkFolder: (session, id) => invoke("link_folder", { session, id }),

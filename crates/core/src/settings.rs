@@ -12,6 +12,8 @@ pub struct Settings {
     pub ai: AiSettings,
     /// Thư mục ghim vào cột trái, theo thứ tự ghim.
     pub pins: Vec<PathBuf>,
+    /// File đánh dấu Yêu thích, theo thứ tự thêm.
+    pub favorites: Vec<PathBuf>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -23,7 +25,7 @@ pub struct AiSettings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { theme: "system".into(), ai: AiSettings::default(), pins: Vec::new() }
+        Self { theme: "system".into(), ai: AiSettings::default(), pins: Vec::new(), favorites: Vec::new() }
     }
 }
 

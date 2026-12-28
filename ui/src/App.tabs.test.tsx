@@ -93,7 +93,7 @@ function folders() {
   ipc.newWindow = vi.fn(async () => {});
   ipc.places = async () => ({
     folders: [{ kind: "downloads", name: "Tải xuống", path: "C:\\dl" }],
-    pinned: [{ name: "Ghim sẵn", path: "D:\\ghim" }],
+    pinned: [{ name: "Ghim sẵn", path: "D:\\ghim" }], wsl: [],
     drives: [],
   });
   ipc.pin = vi.fn(async () => {});

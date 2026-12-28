@@ -84,7 +84,7 @@ it("lọc ẩn mục đang chọn thì bỏ chọn nó", async () => {
 
 it("cột trái liệt kê thư mục hay dùng và ổ đĩa", async () => {
   const { ipc, last } = start();
-  ipc.places = async () => ({ folders: [{ kind: "downloads", name: "Tải xuống", path: "C:\\dl" }], pinned: [], drives: [{ path: "D:\\", free: 5 * 1024 ** 3, total: 10 * 1024 ** 3 }] });
+  ipc.places = async () => ({ folders: [{ kind: "downloads", name: "Tải xuống", path: "C:\\dl" }], pinned: [], wsl: [], drives: [{ path: "D:\\", free: 5 * 1024 ** 3, total: 10 * 1024 ** 3 }] });
   window.dispatchEvent(new Event("focus"));
   fireEvent.click(await screen.findByRole("button", { name: "Tải xuống" }));
   expect(last()).toBe("C:\\dl");
