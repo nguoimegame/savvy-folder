@@ -19,3 +19,4 @@ pub mod archive;
 pub mod recycle;
 pub mod office;
 pub(crate) mod win;
+pub use win::drive_mask;

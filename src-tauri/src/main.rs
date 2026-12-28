@@ -25,6 +25,8 @@ fn main() {
     let commands: Box<dyn Fn(Invoke<Wry>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
         commands::initial_path,
         commands::close_window,
+        commands::toggle_fullscreen,
+        system::drive_mask,
         commands::missing_dirs,
         commands::new_window,
         commands::pin,

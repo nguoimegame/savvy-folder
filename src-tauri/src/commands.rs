@@ -357,6 +357,13 @@ pub fn close_window(window: WebviewWindow) -> Result<(), SfeError> {
     window.close().map_err(|e| SfeError::new(ErrorCode::Io, e.to_string()))
 }
 
+#[tauri::command]
+pub fn toggle_fullscreen(window: WebviewWindow) -> Result<(), SfeError> {
+    let failed = |e: tauri::Error| SfeError::new(ErrorCode::Io, e.to_string());
+    let full = window.is_fullscreen().map_err(failed)?;
+    window.set_fullscreen(!full).map_err(failed)
+}
+
 /// Đồng bộ để các lần mở chạy đúng thứ tự; việc đọc nằm ở luồng nền.
 #[tauri::command]
 pub fn open_dir(sessions: State<'_, Sessions>, path: String, view: View, on_event: Channel<ListEvent>) -> u32 {

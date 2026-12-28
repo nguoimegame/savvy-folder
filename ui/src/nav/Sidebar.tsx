@@ -39,6 +39,21 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
     return () => window.removeEventListener("focus", load);
   }, [ipc, pins, changes]);
 
+  // Cắm hay rút ổ lúc app đang mở: chỉ hỏi chữ ổ (rẻ), đổi mới đọc lại cả cột.
+  useEffect(() => {
+    let known: number | undefined;
+    const timer = setInterval(() => {
+      void ipc.driveMask().then(
+        (mask) => {
+          if (known !== undefined && mask !== known) setChanges((n) => n + 1);
+          known = mask;
+        },
+        () => {},
+      );
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [ipc]);
+
   /** Phần chung của mọi mục: mở, mở bằng nút giữa, menu. */
   const place = (at: string, pinned = false) => ({
     type: "button" as const,
