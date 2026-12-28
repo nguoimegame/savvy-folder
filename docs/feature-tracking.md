@@ -178,7 +178,7 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 - [x] **WIN-14** Giải nén RAR, 7z có mật khẩu (https://github.com/nguoimegame/savvy-folder/pull/53)
 - [x] **VIEW-21** Nhãn màu theo file khi đổi tên ngoài app (https://github.com/nguoimegame/savvy-folder/pull/54)
 - [x] **SYS-13** Giao diện tiếng Anh (https://github.com/nguoimegame/savvy-folder/pull/58)
-- [ ] **SYS-14** Thêm theme có sẵn: 3 sáng, 3 tối (https://github.com/nguoimegame/savvy-folder/pull/60)
+- [ ] **SYS-14** Thêm theme có sẵn: 3 sáng, 3 tối; mỗi theme có hình vector riêng (https://github.com/nguoimegame/savvy-folder/pull/60)
 
 ## Không làm
 - Thay hộp thoại Open/Save, desktop, taskbar của Windows: đã loại trong [bản thiết kế gốc](superpowers/specs/2026-12-25-smart-file-explorer-design.md), mục 2.

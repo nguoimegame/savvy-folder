@@ -27,6 +27,25 @@ Ngày 29/12/2026. Người dùng yêu cầu: "Thêm một số theme cho savvy f
 - Mọi theme qua bộ kiểm tra tương phản 4,5 của app. Chữ phụ trên dòng đang chọn (`mute`/`sel`) và cảnh báo (`vid`/`panel`) cũng giữ trên 4,5 dù bộ kiểm tra không bắt buộc.
 - Tên có bản tiếng Anh. Danh sách mã giữ chỗ trong schema lấy từ chính các theme nhúng.
 
+## Hình riêng của từng theme
+
+Người dùng yêu cầu thêm: "Mỗi theme sẽ có 1 hình vector khác nhau".
+
+| Theme | Hình |
+|---|---|
+| Sáng | Đường cong |
+| Tối | Gợn nước |
+| Giấy | Máy bay giấy |
+| Biển | Sóng và thuyền buồm |
+| Hoa đào | Cành đào |
+| Đêm xanh | Trăng và chòm sao |
+| Than | Mạng tinh thể |
+| Tím khói | Làn khói |
+
+- Hình SVG vẽ bằng mã trong `ui/src/decor/Backdrop.tsx`, tô bằng màu `acc`. Trước đây mọi theme chung một hình đường cong phủ cả cửa sổ, nhưng kính mờ che gần hết; hình mới nằm gọn ở dải tab, chỗ nhìn thấy được.
+- Thẻ chọn theme trong Cài đặt cũng hiện hình đó.
+- Theme tự viết dùng đường cong. Không thêm hình vào file theme: định dạng cố ý chỉ nhận màu, để theme lạ không chèn được gì vào giao diện.
+
 ## Không làm
 
 - Đổi cặp sáng/tối mà "Theo Windows" dùng: vẫn là Sáng và Tối, vì cần thêm cài đặt mới, chưa ai yêu cầu.

@@ -1,6 +1,6 @@
 # Viết theme cho SavvyFolder
 
-Theme là một file JSON gồm 18 màu. Không có CSS, không có ảnh, không có font.
+Theme là một file JSON gồm 18 màu. Không có CSS, không có ảnh, không có font. Hình nét ở dải tab chỉ riêng cho theme có sẵn; theme bạn viết dùng hình đường cong, tô bằng màu `acc`.
 
 App có sẵn 8 theme trong thư mục `themes/` của repo; chép một file ra rồi đổi `id`, `name` và màu là cách bắt đầu nhanh nhất.
 

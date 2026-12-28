@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { msg, t, tm } from "../i18n";
+import { ThemeArt } from "../decor/Backdrop";
 import type { Ipc, Theme, ThemeList } from "../ipc";
 import { useWindowEvent } from "../lib/hooks";
 import { applyTheme } from "./applyTheme";
@@ -29,6 +30,7 @@ function Preview({ theme }: { theme?: Theme }) {
         <i style={{ background: folder }} />
         <i style={{ background: mute }} />
         <i style={{ background: line }} />
+        {theme && <ThemeArt id={theme.id} className="theme-art" color={acc} />}
       </b>
     </span>
   );

@@ -47,7 +47,7 @@ export function App(props: AppProps) {
       // Menu mặc định của WebView2 có "Tải lại", không dùng được ở đây.
       onContextMenu={(e) => !(e.target as HTMLElement).closest("input, textarea") && e.preventDefault()}
     >
-      <Backdrop />
+      <Backdrop id={theme?.id} />
       <Bars app={app} />
       <Panes app={app} />
       <Menus app={app} />
