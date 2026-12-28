@@ -184,7 +184,7 @@ cargo test --workspace --locked
 
 - Chưa thay hộp thoại Open/Save, desktop và taskbar của Windows. Việc này nằm ngoài mục tiêu.
 - Không duyệt được điện thoại và máy ảnh cắm qua USB (MTP).
-- Không cắt được file từ trong ZIP; không mở được RAR và 7z có mật khẩu.
+- Cắt file trong ZIP: mục chỉ rời khỏi ZIP khi dán trong app (không hoàn tác được); dán ở app khác thì ZIP giữ nguyên. Không mở được RAR và 7z có mật khẩu.
 - Chép lên FTP từ trong app chưa làm được.
 - Nhãn màu lưu theo đường dẫn, nên đổi tên file ngoài app thì nhãn không theo.
 
