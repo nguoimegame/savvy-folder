@@ -125,6 +125,7 @@ export function TopBar(p: TopBarProps) {
               <button
                 type="button"
                 className="name"
+                data-drop={part.path === HOME ? undefined : part.path}
                 aria-current={i === parts.length - 1 ? "page" : undefined}
                 onClick={() => p.onGo(part.path)}
                 onMouseDown={(e) => e.button === 1 && e.preventDefault()}

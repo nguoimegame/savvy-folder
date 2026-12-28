@@ -38,7 +38,7 @@ export function Tree({ ipc, path, name, showHidden, item, children }: Props) {
           {found.length === 0 && <p>Không có thư mục con</p>}
           {found.map((f) => (
             <Tree key={f.path} ipc={ipc} path={f.path} name={f.name} showHidden={showHidden} item={item}>
-              <button {...item(f.path)} className="place">
+              <button {...item(f.path)} data-drop={f.path} className="place">
                 <Icon name="folder" />
                 <span>{f.name}</span>
               </button>

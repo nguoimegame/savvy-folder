@@ -18,6 +18,8 @@ import { ItemMenu } from "./menu/ItemMenu";
 import type { Entry, Point } from "./menu/Menu";
 import { BlankMenu } from "./ops/BlankMenu";
 import { CommandBar } from "./ops/CommandBar";
+import { ConfirmDialog } from "./ops/ConfirmDialog";
+import { useDrop } from "./ops/useDrop";
 import { useFileOps } from "./ops/useFileOps";
 import { SearchHints } from "./search/SearchHints";
 import { SearchStatus } from "./search/SearchStatus";
@@ -510,6 +512,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       else again();
     },
   });
+  useDrop(ipc, onMap || atHome || searching ? undefined : rows.session, ops.drop);
   const startRename = () => {
     if (ops.can.rename) setEditing([...selected][0]);
   };
@@ -593,6 +596,16 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   };
   const sortBy = (key: SortKey) => choose({ key, desc: view.key === key ? !view.desc : key !== "name" });
 
+  // Xóa vĩnh viễn hỏi trước; giữ đúng các mục lúc hỏi.
+  const [doomed, setDoomed] = useState<{ session: number; ids: number[]; what: string }>();
+  const askDestroy = () => {
+    const session = rows.session;
+    if (session === undefined || !selected.size) return;
+    const ids = [...selected];
+    const what = ids.length === 1 ? `“${rows.find(ids[0])?.name ?? "mục đang chọn"}”` : `${ids.length.toLocaleString("vi-VN")} mục`;
+    setDoomed({ session, ids, what });
+  };
+
   /** Lệnh ứng với phím, nếu phím đó đang dành cho file. */
   const fileKey = (e: KeyboardEvent): (() => void) | undefined => {
     if (atHome || settingsOpen || e.repeat || e.defaultPrevented || e.altKey || e.metaKey) return;
@@ -605,10 +618,10 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       if (key === "x") return () => ops.copy(true);
       if (key === "v") return () => ops.paste();
       if (key === "z") return ops.undo;
+      if (key === "y") return ops.redo;
       return;
     }
-    // Shift Delete không làm gì: app không có lệnh xóa vĩnh viễn.
-    if (e.shiftKey) return;
+    if (e.shiftKey) return key === "delete" && !onMap ? askDestroy : undefined;
     if (key === "delete") return () => ops.remove();
     if (key === "f2") return startRename;
   };
@@ -871,6 +884,15 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
         {!atHome && <Details ipc={ipc} theme={theme} one={viewed} count={selected.size} space={spaceRow} map={onMap} filtered={!!mapFilter.trim()} />}
       </main>
       {itemMenu && !onMap && itemMenu.session === rows.session && itemMenuOf(itemMenu)}
+      {doomed && doomed.session === rows.session && (
+        <ConfirmDialog
+          title="Xóa vĩnh viễn"
+          text={`Xóa vĩnh viễn ${doomed.what}? Việc này không qua Thùng rác và không hoàn tác được.`}
+          action="Xóa vĩnh viễn"
+          onConfirm={() => (ops.destroy(doomed.session, doomed.ids), setDoomed(undefined))}
+          onClose={() => setDoomed(undefined)}
+        />
+      )}
       {blankMenu && !onMap && !searching && <BlankMenu at={blankMenu} ops={ops} onClose={closeBlankMenu} />}
       <SettingsPanel ipc={ipc} prefs={prefs} onPrefs={changePrefs} open={settingsOpen} currentFolder={path} onClose={() => setSettingsOpen(false)} onTheme={setTheme} />
       <footer>

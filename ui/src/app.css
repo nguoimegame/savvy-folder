@@ -180,6 +180,13 @@ main { flex: 1; min-height: 0; display: flex; gap: var(--gap); }
 .name .sync .ic { width: 13px; height: 13px; }
 
 .thumb { flex: none; object-fit: contain; }
+.drop-over { outline: 2px solid var(--acc); outline-offset: -2px; }
+.confirm { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: color-mix(in srgb, #000 40%, transparent); }
+.confirm > [role="dialog"] { width: min(420px, calc(100vw - 32px)); padding: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--corner); box-shadow: 0 16px 40px -8px var(--shadow); }
+.confirm p { margin: 8px 0 16px; overflow-wrap: anywhere; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.confirm-actions button { padding: 6px 16px; border-radius: 8px; }
+.confirm-actions .danger { background: #c42b1c; color: #fff; }
 .band { position: absolute; z-index: 2; pointer-events: none; background: color-mix(in srgb, var(--acc) 18%, transparent); border: 1px solid var(--acc); }
 .pick { flex: none; margin: 0 2px 0 0; accent-color: var(--acc); }
 [data-layout="compact"] .name .ic { width: 20px; height: 20px; padding: 3px; }

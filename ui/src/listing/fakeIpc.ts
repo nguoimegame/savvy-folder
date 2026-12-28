@@ -52,6 +52,10 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     openPath: async (_path: string) => {},
     thumbnail: async (_session: number, _id: number, _size: number, _iconOnly: boolean): Promise<string | null> => null,
     itemDetails: async (_session: number, _id: number): Promise<{ dimensions: string; author: string } | null> => null,
+    fileRedo: (_session: number) => summary(),
+    fileDestroy: (_session: number, _ids: number[]) => summary(),
+    fileDrop: (_paths: string[], _target: { session?: number; id?: number; path?: string }) => summary(),
+    onDrop: async (_handler: (drop: import("../ipc").Dropping) => void) => () => {},
     findPrefix: async (_session: number, prefix: string, from: number): Promise<number | null> => {
       const n = order.length;
       for (let step = 0; step < n; step++) if (order[(from + step) % n].name.toLowerCase().startsWith(prefix.toLowerCase())) return (from + step) % n;

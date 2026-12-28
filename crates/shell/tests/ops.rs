@@ -248,3 +248,14 @@ fn undo_skips_only_what_has_no_recycle_bin() {
     assert!(far.exists(), "không được xóa vĩnh viễn");
     assert!(!near.exists(), "mục còn lại vẫn phải được xử lý");
 }
+
+#[test]
+fn destroy_removes_without_the_recycle_bin() {
+    let d = tempfile::tempdir().unwrap();
+    let a = d.path().join("bo.txt");
+    std::fs::write(&a, "x").unwrap();
+    let report = run(FileOp::Destroy { paths: vec![a.clone()] });
+    assert!(report.error.is_none(), "{:?}", report.error);
+    assert!(!a.exists());
+    assert!(matches!(report.done.as_slice(), [Done::Deleted { bin: None, .. }]), "{:?}", report.done);
+}

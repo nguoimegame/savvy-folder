@@ -419,6 +419,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
       aria-multiselectable="true"
       aria-rowcount={listing.total + 1}
       data-layout={layout}
+      data-drop-here={showFolder ? undefined : ""}
       style={columns ? ({ "--cols": template } as CSSProperties) : undefined}
       tabIndex={0}
       aria-activedescendant={cursor === undefined ? undefined : `row-${cursor}`}
@@ -505,6 +506,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
                 role="row"
                 aria-rowindex={item.index + 2}
                 aria-selected={selected.has(row.id)}
+                data-drop-row={row.kind === "folder" ? row.id : undefined}
                 className={`${cols} row${cursor === item.index ? " cursor" : ""}`}
                 style={style}
                 onMouseDown={(e) => press(row, e)}

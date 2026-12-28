@@ -98,7 +98,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use sfe_core::error::ErrorCode;
-    use sfe_core::listing::{ListEvent, Listing, View};
+    use sfe_core::listing::{ListEvent, View};
     use sfe_core::path::MIXED_FOLDERS;
     use sfe_core::search::Phase;
     use sfe_core::space::{Space, SpaceEvent};

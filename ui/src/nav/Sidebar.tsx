@@ -40,6 +40,7 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
   const place = (at: string, pinned = false) => ({
     type: "button" as const,
     "aria-current": samePath(at, path) ? ("page" as const) : undefined,
+    "data-drop": at === HOME ? undefined : at,
     onClick: () => onGo(at),
     onMouseDown: (e: MouseEvent) => e.button === 1 && e.preventDefault(),
     onAuxClick: (e: MouseEvent) => e.button === 1 && onNewTab(at),

@@ -2,8 +2,10 @@
 //! Hai bên nói chuyện bằng từng dòng JSON qua stdin/stdout.
 
 pub mod paths;
+mod drag;
 mod thumb_host;
 
+pub use drag::drag;
 pub use thumb_host::{Details, THUMBS, ThumbHost, ThumbReply, ThumbRequest};
 
 use std::ffi::OsString;
