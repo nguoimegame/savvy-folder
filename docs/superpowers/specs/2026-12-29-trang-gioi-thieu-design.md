@@ -25,10 +25,10 @@ Ngày 29/12/2026. Mục tiêu: người dùng Windows 11 mở trang là hiểu S
 - Bản tiếng Anh: giao diện app đang chỉ có tiếng Việt.
 - Tên miền riêng: chưa mua.
 
-## Bật trang
+## Đăng trang
 
-1. Repo phải public (hoặc tài khoản có gói trả phí hỗ trợ Pages cho repo private).
-2. Settings > Pages > Source: chọn **GitHub Actions**.
-3. Actions > pages > Run workflow. Sau đó mỗi lần `site/` đổi trên `main` thì tự đăng lại, nếu repo public.
+Pages đã bật ngày 29/12/2026, Source là GitHub Actions. Mỗi lần `site/` đổi trên `main` thì workflow `pages` tự đăng lại; chạy tay được ở tab Actions.
+
+Repo private vẫn đăng được, nhưng trang thì ai cũng xem được. Khi repo còn private, các link GitHub trên trang báo 404 với người ngoài.
 
 Địa chỉ: `https://nguoimegame.github.io/savvy-folder/`.
