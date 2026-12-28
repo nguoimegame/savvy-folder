@@ -4,7 +4,7 @@ import type { Folder, Ipc, Places, SfeError } from "../ipc";
 import { formatSize } from "../listing/format";
 import { type Entry, Menu, type Point } from "../menu/Menu";
 import { PromptDialog } from "../ops/ConfirmDialog";
-import { HOME, samePath } from "./path";
+import { BIN, HOME, samePath } from "./path";
 import { Tree } from "./Tree";
 
 const ICONS: Record<Folder["kind"], IconName> = { downloads: "folder", documents: "doc", desktop: "app", pictures: "image", music: "audio", videos: "video", onedrive: "folder", home: "folder" };
@@ -43,7 +43,7 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
   const place = (at: string, pinned = false) => ({
     type: "button" as const,
     "aria-current": samePath(at, path) ? ("page" as const) : undefined,
-    "data-drop": at === HOME ? undefined : at,
+    "data-drop": at === HOME || at === BIN ? undefined : at,
     onClick: () => onGo(at),
     onMouseDown: (e: MouseEvent) => e.button === 1 && e.preventDefault(),
     onAuxClick: (e: MouseEvent) => e.button === 1 && onNewTab(at),
@@ -86,6 +86,10 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
       <button className="place root" {...place(HOME)}>
         <Icon name="home" />
         <span>Home</span>
+      </button>
+      <button className="place root" {...place(BIN)}>
+        <Icon name="trash" />
+        <span>Thùng rác</span>
       </button>
       {places.folders.map((f) =>
         branch(

@@ -372,3 +372,10 @@ footer { flex: none; min-height: 33px; padding: 6px 18px; border-radius: var(--c
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }
+
+.bin { flex: 1; min-width: 0; overflow: auto; padding: 8px 16px 16px; background: var(--surface); border-radius: var(--corner); box-shadow: var(--float); scrollbar-color: var(--line) transparent; }
+.bin-actions { display: flex; align-items: center; gap: 8px; margin: 8px 0 12px; }
+.bin table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.bin th, .bin td { padding: 6px 8px; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bin tbody tr { user-select: none; }
+.bin tbody tr[aria-selected="true"] { background: color-mix(in srgb, currentColor 12%, transparent); }

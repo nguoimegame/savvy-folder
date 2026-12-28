@@ -16,4 +16,5 @@ pub mod theme;
 mod watch;
 pub mod groups;
 pub mod archive;
+pub mod recycle;
 pub(crate) mod win;
