@@ -1,7 +1,9 @@
 import { ModelPage } from "./ModelPage";
+import { ShortcutsPage } from "./ShortcutsPage";
+import { CommandsPage } from "./CommandsPage";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "../Icon";
-import type { AiView, Ipc, SfeError, Theme, ThemeList } from "../ipc";
+import type { AiView, Ipc, SfeError, Theme, ThemeList, UserCommand } from "../ipc";
 import { ThemePicker } from "../theme/ThemePicker";
 import { MenuSettings } from "./MenuSettings";
 import { Group, Line, Switch } from "./parts";
@@ -15,6 +17,8 @@ interface Props {
   currentFolder: string;
   onClose(): void;
   onTheme?(theme: Theme): void;
+  userCommands?: UserCommand[];
+  onUserCommands?(commands: UserCommand[]): void;
   explorer?: DefaultExplorer;
   prefs?: Prefs;
   onPrefs?(prefs: Prefs): void;
@@ -30,7 +34,7 @@ interface Page {
 }
 
 /** Luôn nằm trong trang (chỉ ẩn đi), vì bộ chọn giao diện bên trong áp theme ngay khi mở app. */
-export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, explorer, prefs, onPrefs }: Props) {
+export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, explorer, prefs, onPrefs, userCommands = [], onUserCommands }: Props) {
   const [ai, setAi] = useState<AiView>();
   const [typed, setTyped] = useState("");
   const [viewers, setViewers] = useState<ThemeList["problems"]>([]);
@@ -99,6 +103,8 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, expl
       },
     );
   }
+  if (prefs) pages.push({ id: "keys", title: "Phím tắt", icon: "list", body: <ShortcutsPage keys={prefs.keys ?? {}} onChange={(keys) => onPrefs?.({ ...prefs, keys })} /> });
+  pages.push({ id: "commands", title: "Lệnh tự đặt", icon: "app", body: <CommandsPage ipc={ipc} commands={userCommands} onChange={(next) => onUserCommands?.(next)} /> });
   pages.push({ id: "model", title: "Model trên máy", icon: "app", body: <ModelPage ipc={ipc} /> });
   pages.push(
     {

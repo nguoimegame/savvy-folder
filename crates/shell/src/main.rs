@@ -3,6 +3,7 @@
 mod browse;
 mod find;
 mod icon;
+mod images;
 mod menu;
 mod ocr;
 mod ops;
@@ -15,6 +16,8 @@ fn main() {
         ops::run();
     } else if mode.as_ref().is_some_and(|a| a == sfe_shell::THUMBS) {
         thumbs::run();
+    } else if mode.as_ref().is_some_and(|a| a == sfe_shell::IMAGES) {
+        images::run();
     } else if mode.as_ref().is_some_and(|a| a == sfe_shell::OCR) {
         ocr::run();
     } else if mode.as_ref().is_some_and(|a| a == sfe_shell::FIND) {

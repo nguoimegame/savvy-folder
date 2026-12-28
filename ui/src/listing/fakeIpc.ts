@@ -1,4 +1,4 @@
-import type { AiView, CleanupItem, Comparison, DuplicateFound, Ipc, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
+import type { AiView, CleanupItem, GitStatus, QueueState, UserCommand, Comparison, DuplicateFound, Ipc, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
 
 const folder: SpaceRow = { id: 0, name: "x", ext: "", kind: "folder", size: 0, files: 0, modifiedMs: 0, unreadable: false };
 
@@ -110,6 +110,14 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     fileRenameList: async (_session: number, _ids: number[], _names: string[]) => ({ message: "", names: [] as string[], undoable: true }),
     cleanupSuggest: async (_session: number): Promise<CleanupItem[]> => [],
     cleanupApply: async (_session: number, _names: string[]) => ({ message: "", names: [], undoable: false }),
+    userCommands: async (): Promise<UserCommand[]> => [],
+    setUserCommands: async (_commands: UserCommand[]) => {},
+    runUserCommand: async (_session: number, _ids: number[], _name: string) => {},
+    queueState: async (): Promise<QueueState | null> => null,
+    queueControl: async (_paused: boolean | null, _cancel: boolean) => {},
+    queuePaste: async (_session: number) => "",
+    gitStatus: async (_path: string): Promise<GitStatus | null> => null,
+    convertImages: async (_session: number, _ids: number[], _format: string, _maxSide: number) => "",
     labels: async (): Promise<Record<string, string>> => ({}),
     setLabels: async (_session: number, _ids: number[], _color: string | null) => {},
     labelled: async (_path: string, _color: string | null) => ({ files: [], complete: true }),

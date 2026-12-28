@@ -95,6 +95,23 @@ export interface Comparison {
   diffs: { rel: string; status: DiffStatus; isFolder: boolean; leftSize: number | null; rightSize: number | null }[];
   complete: boolean;
 }
+export interface UserCommand {
+  name: string;
+  program: string;
+  args: string;
+}
+export interface QueueState {
+  done: number;
+  total: number;
+  paused: boolean;
+  waiting: number;
+}
+export type GitState = "modified" | "added" | "untracked" | "deleted" | "renamed" | "conflicted";
+export interface GitStatus {
+  branch: string;
+  /** Theo tên viết thường của mục con. */
+  entries: Record<string, GitState>;
+}
 export interface Summary {
   lines: string[];
   byModel: boolean;
@@ -357,6 +374,14 @@ export interface Ipc {
   /** Tìm bằng bộ tìm kiếm của Windows; `path` là `null` thì tìm cả máy. */
   findWindows(query: string, path: string | null): Promise<WindowsFound>;
   findInImages(query: string, path: string): Promise<WindowsFound>;
+  userCommands(): Promise<UserCommand[]>;
+  setUserCommands(commands: UserCommand[]): Promise<void>;
+  runUserCommand(session: number, ids: number[], name: string): Promise<void>;
+  queueState(): Promise<QueueState | null>;
+  queueControl(paused: boolean | null, cancel: boolean): Promise<void>;
+  queuePaste(session: number): Promise<string>;
+  gitStatus(path: string): Promise<GitStatus | null>;
+  convertImages(session: number, ids: number[], format: string, maxSide: number): Promise<string>;
   labels(): Promise<Record<string, string>>;
   setLabels(session: number, ids: number[], color: string | null): Promise<void>;
   labelled(path: string, color: string | null): Promise<WindowsFound>;
@@ -515,6 +540,14 @@ export const tauriIpc: Ipc = {
   findWindows: (query, path) => invoke("find_windows", { query, path }),
   cleanupSuggest: (session) => invoke("cleanup_suggest", { session }),
   cleanupApply: (session, names) => invoke("cleanup_apply", { session, names }),
+  userCommands: () => invoke("user_commands"),
+  setUserCommands: (commands) => invoke("set_user_commands", { commands }),
+  runUserCommand: (session, ids, name) => invoke("run_user_command", { session, ids, name }),
+  queueState: () => invoke("queue_state"),
+  queueControl: (paused, cancel) => invoke("queue_control", { paused, cancel }),
+  queuePaste: (session) => invoke("queue_paste", { session }),
+  gitStatus: (path) => invoke("git_status", { path }),
+  convertImages: (session, ids, format, maxSide) => invoke("convert_images", { session, ids, format, maxSide }),
   labels: () => invoke("labels"),
   setLabels: (session, ids, color) => invoke("set_labels", { session, ids, color }),
   labelled: (path, color) => invoke("labelled", { path, color }),

@@ -4,7 +4,7 @@ import { Art } from "./decor/Art";
 import { Backdrop } from "./decor/Backdrop";
 import { play, ripple } from "./decor/motion";
 import { Details } from "./details/Details";
-import type { DropTarget, Ipc, MenuOutcome, Row, SfeError, SortKey, SpaceRow, Theme, View, NewType } from "./ipc";
+import type { DropTarget, Ipc, MenuOutcome, Row, SfeError, SortKey, SpaceRow, Theme, View, NewType, GitStatus, UserCommand } from "./ipc";
 import { FileTable } from "./listing/FileTable";
 import { formatSize } from "./listing/format";
 import { hasColumns, type Layout, LAYOUTS } from "./listing/layouts";
@@ -27,6 +27,10 @@ import { DuplicatesDialog } from "./ops/DuplicatesDialog";
 import { LABELS, labelKey } from "./ops/labels";
 import { loadShelf, saveShelf, Shelf } from "./ops/Shelf";
 import { RenameDialog } from "./ops/RenameDialog";
+import { IMAGES, ImagesDialog } from "./ops/ImagesDialog";
+import { QueueStatus } from "./ops/QueueStatus";
+import { ACTIONS, translate } from "./nav/hotkeys";
+import { Column } from "./listing/Column";
 import type { RenameItem } from "./ops/renamePlan";
 import { type SideHandle, SidePane } from "./listing/SidePane";
 import { BlankMenu } from "./ops/BlankMenu";
@@ -813,6 +817,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     if (e.ctrlKey) {
       if (e.shiftKey) {
         if (key === "c") return onMap ? undefined : copyPaths;
+        if (key === "v") return queuePaste;
         return key === "n" ? () => ops.create(true) : undefined;
       }
       if (key === "c") return () => ops.copy(false);
@@ -872,10 +877,72 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     }, failed);
   };
 
+  const [userCommands, setUserCommands] = useState<UserCommand[]>([]);
+  useEffect(() => void ipc.userCommands().then(setUserCommands, () => {}), [ipc]);
+  const runUserCommand = (name: string) => {
+    if (listing.session === undefined) return;
+    setProblem("");
+    const ids = !searching && !onMap ? [...selected] : [];
+    ipc.runUserCommand(listing.session, ids, name).catch(failed);
+  };
+
+  /** Số đợt "Dán vào hàng đợi" chưa xong. */
+  const [queued, setQueued] = useState(0);
+  const queuePaste = () => {
+    if (atHome || searching || listing.session === undefined) return;
+    setProblem("");
+    setQueued((n) => n + 1);
+    ipc.queuePaste(listing.session).then(setProblem, failed).finally(() => setQueued((n) => n - 1));
+  };
+
+  const [git, setGit] = useState<{ path: string; status: GitStatus }>();
+  useEffect(() => {
+    if (!prefs.git || atHome) return setGit(undefined);
+    let stale = false;
+    // Thư mục đổi liên tục thì đợi yên rồi mới chạy git.
+    const wait = setTimeout(() => {
+      ipc.gitStatus(path).then(
+        (status) => !stale && setGit(status ? { path, status } : undefined),
+        () => !stale && setGit(undefined),
+      );
+    }, 400);
+    return () => {
+      stale = true;
+      clearTimeout(wait);
+    };
+  }, [ipc, path, prefs.git, listing.version]);
+  const gitShown = git && git.path === path && !searching ? git.status : undefined;
+  const gitOf = (row: { name: string }) => gitShown?.entries[row.name.toLowerCase()];
+
+  const [converting, setConverting] = useState<{ session: number; ids: number[] }>();
+  const askConvert = () => {
+    const session = rows.session;
+    if (session === undefined) return;
+    const ids = [...selected].filter((id) => IMAGES.includes(rows.find(id)?.ext.toLowerCase() ?? ""));
+    if (ids.length) setConverting({ session, ids });
+    else setProblem("Chọn ảnh cần đổi trước.");
+  };
+
+  const columns = !!prefs.miller && !atHome && !onMap && !searching && !dualShown;
+  const columnView: View = { key: "name", desc: false, filter: "", showHidden: view.showHidden, showSystem: prefs.showSystem };
+  const above = columns ? parentOf(path) : undefined;
+  const nameOf = (full: string) => full.replace(/\\+$/, "").split("\\").pop();
+  const openFromColumn = (session: number, id: number) => void ipc.openItem(session, id).catch(failed);
+
   /** Hộp thoại đang hỏi: mọi thứ phía sau đứng yên. */
-  const asking = (!!doomed && doomed.session === rows.session) || (!!renaming && onMap) || !!locked || palette || finding || !!comparing || (cleaning !== undefined && cleaning === rows.session) || (!!renameMany && renameMany.session === rows.session);
+  const asking = (!!doomed && doomed.session === rows.session) || (!!renaming && onMap) || !!locked || palette || !!converting || finding || !!comparing || (cleaning !== undefined && cleaning === rows.session) || (!!renameMany && renameMany.session === rows.session);
   // Phím tắt chung. Chặn cả phím của WebView2: F5 tải lại trang, Ctrl F mở ô tìm của trình duyệt.
-  const shortcut = (e: KeyboardEvent) => {
+  const shortcut = (raw: KeyboardEvent) => {
+    let e = raw;
+    if (!settingsOpen && !asking) {
+      const to = translate(raw, prefs.keys ?? {});
+      if (!to) return raw.preventDefault();
+      if (to !== raw) {
+        const { code, metaKey, repeat, isComposing, defaultPrevented, target } = raw;
+        const held = { code, metaKey, repeat, isComposing, defaultPrevented, target };
+        e = { ...held, ...to, preventDefault: () => raw.preventDefault(), stopPropagation: () => raw.stopPropagation() } as KeyboardEvent;
+      }
+    }
     const key = e.key.toLowerCase();
     const target = e.target as HTMLElement;
     const typing = !!target.closest?.("input, textarea, select, [role=dialog]");
@@ -1055,6 +1122,8 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     { label: "Xem phẳng cả thư mục con", disabled: atHome, run: flatView },
     { label: "Mục có nhãn trong thư mục này", disabled: atHome, run: showLabelled },
     { label: "So sánh hai khung…", disabled: !dualShown, run: compare },
+    { label: "Trạng thái Git", checked: !!prefs.git, run: () => changePrefs({ ...prefs, git: !prefs.git }) },
+    { label: "Cột lồng nhau", checked: !!prefs.miller, run: () => changePrefs({ ...prefs, miller: !prefs.miller }) },
   ];
   const commands = (): Command[] => {
     const files: Command[] = atHome
@@ -1074,6 +1143,9 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           { label: "Thêm vào giá tạm", disabled: onMap || !selected.size, run: shelve },
           ...LABELS.map(([color, name]) => ({ label: `Nhãn: ${name}`, disabled: onMap || !selected.size, run: () => setLabel(color) })),
           { label: "Bỏ nhãn", disabled: onMap || !selected.size, run: () => setLabel(null) },
+          { label: "Dán vào hàng đợi", keys: "Ctrl Shift V", disabled: searching, run: queuePaste },
+          { label: "Đổi định dạng và cỡ ảnh…", disabled: onMap || !selected.size, run: askConvert },
+          ...userCommands.map((c) => ({ label: `Chạy: ${c.name}`, run: () => runUserCommand(c.name) })),
           { label: dual ? "Đóng khung thứ hai" : "Hai khung cạnh nhau", keys: "Ctrl Shift D", run: toggleDual },
           { label: "Mở Terminal tại đây", disabled: !canTerminal, run: terminal },
           { label: "Tìm trong thư mục con", keys: "Ctrl K", run: search },
@@ -1087,7 +1159,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           { label: view.showHidden ? "Ẩn file ẩn" : "Hiện file ẩn", run: () => setView((v) => ({ ...v, showHidden: !v.showHidden })) },
           { label: prefs.details ? "Ẩn khung chi tiết" : "Hiện khung chi tiết", keys: "Alt Shift P", run: () => changePrefs({ ...prefs, details: !prefs.details }) },
         ];
-    return [
+    const all: Command[] = [
       { label: "Tab mới", keys: "Ctrl T", run: () => newTab(path) },
       { label: "Đóng tab", keys: "Ctrl W", run: () => closeTab(tabs.tabs.find((t) => t.id === tabs.active)!) },
       { label: "Mở lại tab vừa đóng", keys: "Ctrl Shift T", disabled: !shut.current.length, run: reopenTab },
@@ -1105,6 +1177,12 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       { label: "Cài đặt", run: () => setSettingsOpen(true) },
       { label: "Toàn màn hình", keys: "F11", run: () => void ipc.toggleFullscreen().catch(failed) },
     ];
+    // Phím đã đổi thì bảng lệnh ghi phím mới.
+    return all.map((command) => {
+      const action = ACTIONS.find(([, , standard]) => standard.replaceAll("+", " ") === command.keys);
+      const mine = action && prefs.keys?.[action[0]];
+      return mine ? { ...command, keys: mine.replaceAll("+", " ") } : command;
+    });
   };
   const table = (
     <FileTable
@@ -1112,6 +1190,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       onPeek={() => setPeeking(true)}
       folderSizes={prefs.folderSizes}
       labelOf={labelOf}
+      gitOf={gitOf}
       key={searching ? "search" : "list"}
       listing={rows}
       scroller={scroller}
@@ -1236,10 +1315,11 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           }
         />}
       <main
-        className={dualShown ? "dual" : undefined}
+        className={dualShown ? "dual" : columns ? "miller" : undefined}
         onPointerDownCapture={(e) => focusPane(!!(e.target as HTMLElement).closest(".side-pane"))}
       >
         <Sidebar ipc={ipc} path={path} showHidden={view.showHidden} pins={pinsChanged} onGo={go} onNewTab={tabFor} onNewWindow={newWindow} onPinned={pinned} onError={setProblem} />
+        {above && <Column ipc={ipc} path={above} pane={2} view={columnView} current={nameOf(path)} label="Cột thư mục cha" onGo={go} onOpen={openFromColumn} />}
         {path === NET ? (
           <ShellBrowser ipc={ipc} reload={homeReload} onGo={go} onNewTab={tabFor} onError={setProblem} />
         ) : path === GALLERY ? (
@@ -1346,6 +1426,9 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
               onPassword={(retry) => setLocked({ retry })}
             />
         )}
+        {columns && one?.kind === "folder" && (
+          <Column ipc={ipc} path={`${path.replace(/\\$/, "")}\\${one.name}`} pane={3} view={columnView} label="Cột bên trong mục đang chọn" onGo={go} onOpen={openFromColumn} />
+        )}
         {!atHome && !dualShown && prefs.details && <Details width={prefs.detailsWidth} onResize={(detailsWidth) => changePrefs({ ...prefs, detailsWidth })} ipc={ipc} theme={theme} one={viewed} count={selected.size} space={spaceRow} map={onMap} filtered={!!mapFilter.trim()} label={viewed && labelOf(viewed.row)} onLabel={viewed && !onMap ? setLabel : undefined} />}
       </main>
       {itemMenu && !onMap && itemMenu.session === rows.session && itemMenuOf(itemMenu)}
@@ -1409,6 +1492,17 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           }}
         />
       )}
+      {converting && (
+        <ImagesDialog
+          count={converting.ids.length}
+          onClose={() => setConverting(undefined)}
+          onApply={(format, maxSide) => {
+            setConverting(undefined);
+            setProblem("Đang đổi ảnh…");
+            ipc.convertImages(converting.session, converting.ids, format, maxSide).then(setProblem, failed);
+          }}
+        />
+      )}
       {finding && (
         <DuplicatesDialog
           ipc={ipc}
@@ -1448,7 +1542,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           const session = rows.session;
           if (session !== undefined) shellCommand(session, [], ipc.showFolderMenu(session));
         }} />}
-      <SettingsPanel ipc={ipc} explorer={explorer} prefs={prefs} onPrefs={changePrefs} open={settingsOpen} currentFolder={path} onClose={() => setSettingsOpen(false)} onTheme={setTheme} />
+      <SettingsPanel ipc={ipc} explorer={explorer} prefs={prefs} onPrefs={changePrefs} open={settingsOpen} userCommands={userCommands} onUserCommands={setUserCommands} currentFolder={path} onClose={() => setSettingsOpen(false)} onTheme={setTheme} />
       {shelf.length > 0 && (
         <Shelf
           paths={shelf}
@@ -1469,6 +1563,8 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           </span>
         )}
         <span role="status"> {problem || (dualShown && sideStatus) || ops.status?.message}</span>
+        {gitShown && <span className="mute"> · Git: {gitShown.branch}</span>}
+        {queued > 0 && <QueueStatus ipc={ipc} />}
         {ops.busy && <ZipProgress ipc={ipc} />}
         {ops.status?.undoable && (
           <button type="button" className="undo" onClick={ops.undo}>

@@ -17,6 +17,8 @@ pub struct Settings {
     pub model: ModelSettings,
     /// Nhãn màu theo đường dẫn viết thường.
     pub labels: std::collections::BTreeMap<String, String>,
+    /// Lệnh người dùng tự đặt.
+    pub commands: Vec<UserCommand>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -45,9 +47,18 @@ impl Default for ModelSettings {
     }
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UserCommand {
+    pub name: String,
+    pub program: String,
+    /// Tham số, có `{path}`, `{paths}`, `{dir}`.
+    pub args: String,
+}
+
 impl Default for Settings {
     fn default() -> Self {
-        Self { theme: "system".into(), ai: AiSettings::default(), pins: Vec::new(), favorites: Vec::new(), model: ModelSettings::default(), labels: Default::default() }
+        Self { theme: "system".into(), ai: AiSettings::default(), pins: Vec::new(), favorites: Vec::new(), model: ModelSettings::default(), labels: Default::default(), commands: Vec::new() }
     }
 }
 

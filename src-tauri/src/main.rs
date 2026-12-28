@@ -11,6 +11,7 @@ mod fileops;
 mod home;
 mod nav;
 mod manage;
+mod power;
 mod search;
 mod smart;
 mod space;
@@ -119,6 +120,14 @@ fn main() {
         manage::file_hashes,
         manage::find_duplicates,
         manage::compare_folders,
+        power::user_commands,
+        power::set_user_commands,
+        power::run_user_command,
+        power::queue_state,
+        power::queue_control,
+        power::queue_paste,
+        power::git_status,
+        power::convert_images,
         fileops::zip_compress,
         fileops::zip_extract,
         commands::find_prefix,
@@ -184,6 +193,7 @@ fn main() {
         .manage(Arc::new(ThumbHost::new(host_beside(&exe))))
         .manage(fileops::Files::new(host_beside(&exe)))
         .manage(manage::Duplicates::default())
+        .manage(power::Queue::default())
         .setup(|app| {
             let shell = app.state::<Arc<ShellHost>>().inner().clone();
             std::thread::spawn(move || shell.start());
