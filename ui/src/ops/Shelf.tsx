@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { readStored, texts, writeStored } from "../lib/store";
 import { nameOf } from "../nav/path";
 
@@ -16,26 +17,26 @@ export function Shelf({ paths, canDrop, onDrop, onRemove, onClear }: {
   onClear(): void;
 }) {
   return (
-    <section className="shelf" aria-label="Giá tạm">
-      <strong>Giá tạm ({paths.length})</strong>
+    <section className="shelf" aria-label={t("Giá tạm")}>
+      <strong>{t("Giá tạm ({0})", paths.length)}</strong>
       <ul>
         {paths.map((path) => (
           <li key={path} title={path}>
             {nameOf(path) || path}
-            <button type="button" aria-label={`Bỏ ${path} khỏi giá`} onClick={() => onRemove(path)}>
+            <button type="button" aria-label={t("Bỏ {0} khỏi giá", path)} onClick={() => onRemove(path)}>
               ✕
             </button>
           </li>
         ))}
       </ul>
       <button type="button" className="secondary" disabled={!canDrop} onClick={() => onDrop("copy")}>
-        Chép vào đây
+        {t("Chép vào đây")}
       </button>
       <button type="button" className="secondary" disabled={!canDrop} onClick={() => onDrop("move")}>
-        Chuyển vào đây
+        {t("Chuyển vào đây")}
       </button>
       <button type="button" className="secondary" onClick={onClear}>
-        Bỏ hết
+        {t("Bỏ hết")}
       </button>
     </section>
   );

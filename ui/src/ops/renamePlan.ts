@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+
 /** Một mục đang đổi tên, theo thứ tự trên bảng. */
 export interface RenameItem {
   id: number;
@@ -36,7 +38,7 @@ export function planNames(items: RenameItem[], rule: RenameRule): { names: strin
     try {
       find = new RegExp(rule.regex ? rule.find : rule.find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu");
     } catch {
-      return { names: items.map((i) => i.name), error: "Biểu thức regex viết sai." };
+      return { names: items.map((i) => i.name), error: t("Biểu thức regex viết sai.") };
     }
   }
   const names = items.map((item, at) => {
@@ -53,11 +55,11 @@ export function planNames(items: RenameItem[], rule: RenameRule): { names: strin
   });
   const bad = names.find((n) => /[\\/:*?"<>|]|[. ]$/.test(n));
   const error = names.some((n) => !n)
-    ? "Có tên bị trống."
+    ? t("Có tên bị trống.")
     : bad !== undefined
-      ? `Tên “${bad}” không dùng được.`
+      ? t("Tên “{0}” không dùng được.", bad)
       : new Set(names.map((n) => n.toLowerCase())).size < names.length
-        ? "Có tên bị trùng nhau."
+        ? t("Có tên bị trùng nhau.")
         : "";
   return { names, error };
 }

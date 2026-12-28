@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { t } from "../i18n";
 import { Icon } from "../Icon";
 import type { HomeFile, HomeFiles, Ipc, Places, SfeError } from "../ipc";
 import { type Entry, Menu, type Point } from "../menu/Menu";
@@ -43,9 +44,9 @@ export function Home({ ipc, reload, pins, onGo, onNewTab, onReveal, onError }: P
     const liked = files?.favorites.some((f) => samePath(f.path, file.path));
     const change = () => (liked ? ipc.unfavorite(file.path) : ipc.favorite(file.path)).then(() => setChanged((n) => n + 1), failed);
     return [
-      { label: "Mở", icon: "open", keys: "Enter", run: () => open(file) },
-      { label: "Mở thư mục chứa", icon: "folder", run: () => onReveal(file.folder, file.name) },
-      { label: liked ? "Bỏ khỏi Yêu thích" : "Thêm vào Yêu thích", icon: "home", run: () => void change() },
+      { label: t("Mở"), icon: "open", keys: "Enter", run: () => open(file) },
+      { label: t("Mở thư mục chứa"), icon: "folder", run: () => onReveal(file.folder, file.name) },
+      { label: t(liked ? "Bỏ khỏi Yêu thích" : "Thêm vào Yêu thích"), icon: "home", run: () => void change() },
     ];
   };
   const list = (items: HomeFile[], empty: string) =>
@@ -76,10 +77,13 @@ export function Home({ ipc, reload, pins, onGo, onNewTab, onReveal, onError }: P
 
   return (
     <div className="home">
-      <h3>Thường dùng</h3>
+      <h3>{t("Thường dùng")}</h3>
       <div className="tiles">
         {places &&
-          [...places.folders, ...places.pinned].map((f) => (
+          [
+            ...places.folders.map((f) => ({ ...f, label: t(f.name) })),
+            ...places.pinned.map((f) => ({ ...f, label: f.name })),
+          ].map((f) => (
             <button
               key={f.path}
               type="button"
@@ -89,15 +93,15 @@ export function Home({ ipc, reload, pins, onGo, onNewTab, onReveal, onError }: P
               onAuxClick={(e) => e.button === 1 && onNewTab(f.path)}
             >
               <Icon name="folder" />
-              {f.name}
+              {f.label}
             </button>
           ))}
       </div>
-      <h3>Yêu thích</h3>
-      {files && list(files.favorites, "Chưa có. Bấm phải vào một file rồi chọn “Thêm vào Yêu thích”.")}
-      <h3>Gần đây</h3>
-      {files && list(files.recent, "Chưa có file nào mở gần đây.")}
-      {menu && <Menu at={menu.at} label={`Lệnh cho ${menu.file.name}`} entries={entries(menu.file)} onClose={() => setMenu(undefined)} />}
+      <h3>{t("Yêu thích")}</h3>
+      {files && list(files.favorites, t("Chưa có. Bấm phải vào một file rồi chọn “Thêm vào Yêu thích”."))}
+      <h3>{t("Gần đây")}</h3>
+      {files && list(files.recent, t("Chưa có file nào mở gần đây."))}
+      {menu && <Menu at={menu.at} label={t("Lệnh cho {0}", menu.file.name)} entries={entries(menu.file)} onClose={() => setMenu(undefined)} />}
     </div>
   );
 }

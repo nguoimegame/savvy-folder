@@ -1,6 +1,7 @@
 import { FolderSize } from "./folderSizes";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type RefObject } from "react";
+import { msg, t } from "../i18n";
 import { Icon } from "../Icon";
 import type { Group, Ipc, Row, SortKey } from "../ipc";
 import { useLatest, useWindowEvent } from "../lib/hooks";
@@ -68,13 +69,13 @@ const HEADER_HEIGHT = 34;
 
 /** Chữ của tiêu đề nhóm; nhóm theo loại chỉ có đuôi file. */
 const groupTitle = ({ label, count }: Group, by?: SortKey) =>
-  `${by !== "type" ? label : label ? typeName({ kind: "file", ext: label } as Row) : "Thư mục và file không đuôi"} (${count})`;
-const SYNC = { cloud: ["cloud", "Chỉ trên mây"], local: ["check", "Đã có trên máy"], pinned: ["pin", "Luôn giữ trên máy"] } as const;
+  `${by === "name" ? label : by !== "type" ? t(label) : label ? typeName({ kind: "file", ext: label } as Row) : t("Thư mục và file không đuôi")} (${count})`;
+const SYNC = { cloud: ["cloud", msg("Chỉ trên mây")], local: ["check", msg("Đã có trên máy")], pinned: ["pin", msg("Luôn giữ trên máy")] } as const;
 
 /** Phím đang dành cho ô nhập, hộp thoại, khung chi tiết hoặc nút thì danh sách không nhận. */
 export function taken(e: KeyboardEvent) {
   const target = e.target as HTMLElement;
-  if (e.defaultPrevented || e.altKey || e.metaKey || target.closest?.("input, textarea, select, iframe, aside[aria-label='Chi tiết']")) return true;
+  if (e.defaultPrevented || e.altKey || e.metaKey || target.closest?.(`input, textarea, select, iframe, aside[aria-label='${t("Chi tiết")}']`)) return true;
   // Hộp thoại đang mở thì con trỏ có thể vẫn nằm ngoài nó.
   if (document.querySelector("[role=dialog]:not([hidden])")) return true;
   return (e.key === "Enter" || e.key === " ") && !!target.closest?.("button, summary, a");
@@ -424,7 +425,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     <div
       className="table"
       role="grid"
-      aria-label={showFolder ? "Kết quả tìm kiếm" : "File trong thư mục"}
+      aria-label={t(showFolder ? "Kết quả tìm kiếm" : "File trong thư mục")}
       aria-multiselectable="true"
       aria-rowcount={listing.total + 1}
       data-layout={layout}
@@ -462,14 +463,14 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
               <input
                 type="checkbox"
                 className="pick"
-                aria-label="Chọn tất cả"
+                aria-label={t("Chọn tất cả")}
                 checked={listing.total > 0 && selected.size >= listing.total}
                 onChange={(e) => (e.target.checked ? selectRange(0, listing.total - 1) : (asked.current++, onSelect(new Set())))}
               />
             )}
-            {header("name", "Tên")}
+            {header("name", t("Tên"))}
           </div>
-          {showFolder && <div role="columnheader">Thư mục</div>}
+          {showFolder && <div role="columnheader">{t("Thư mục")}</div>}
           {chosen.map(({ id }) => {
             const { label } = COLUMNS[id];
             // Chỉ mục tìm kiếm không xếp được theo loại.
@@ -493,7 +494,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
           })}
         </div>
       )}
-      {columnMenu && <Menu at={columnMenu} label="Cột" entries={columnEntries} onClose={() => setColumnMenu(undefined)} />}
+      {columnMenu && <Menu at={columnMenu} label={t("Cột")} entries={columnEntries} onClose={() => setColumnMenu(undefined)} />}
       <div className="scroller" ref={scroller} onMouseDown={startBand} onMouseMove={move} onMouseUp={() => (pressed.current = undefined)}>
         <div style={{ height: virtual.getTotalSize(), position: "relative" }}>
           {band && <div className="band" style={band} aria-hidden="true" />}
@@ -530,7 +531,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
                       type="checkbox"
                       className="pick"
                       tabIndex={-1}
-                      aria-label={`Chọn ${row.name}`}
+                      aria-label={t("Chọn {0}", row.name)}
                       checked={selected.has(row.id)}
                       onMouseDown={(e) => e.stopPropagation()}
                       onClick={(e) => e.stopPropagation()}
@@ -562,9 +563,9 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
                       {gitOf(row)![0].toUpperCase()}
                     </i>
                   )}
-                  {labelOf?.(row) && <i className="label-dot" data-label={labelOf(row)} role="img" aria-label="Có nhãn" />}
+                  {labelOf?.(row) && <i className="label-dot" data-label={labelOf(row)} role="img" aria-label={t("Có nhãn")} />}
                   {row.sync && (
-                    <span className="sync" role="img" aria-label={SYNC[row.sync][1]} title={SYNC[row.sync][1]}>
+                    <span className="sync" role="img" aria-label={t(SYNC[row.sync][1])} title={t(SYNC[row.sync][1])}>
                       <Icon name={SYNC[row.sync][0]} />
                     </span>
                   )}
@@ -578,7 +579,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
                           className="folder"
                           // Từ bàn phím thì dùng Ctrl Enter.
                           tabIndex={-1}
-                          title={`Mở thư mục chứa (Ctrl Enter)${row.folder ? `: ${row.folder}` : ""}`}
+                          title={row.folder ? t("Mở thư mục chứa (Ctrl Enter): {0}", row.folder) : t("Mở thư mục chứa (Ctrl Enter)")}
                           onClick={(e) => {
                             e.stopPropagation();
                             onReveal?.(row);

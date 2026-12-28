@@ -1,38 +1,42 @@
+import { msg, t } from "../i18n";
 import type { IconName } from "../Icon";
 import type { Row } from "../ipc";
 
 const GROUPS: [IconName, string, string][] = [
   // [icon, tên loại đứng trước đuôi, các đuôi]
-  ["image", "Ảnh", "png jpg jpeg gif webp bmp svg ico heic tif tiff"],
-  ["video", "Video", "mp4 mkv avi mov wmv webm"],
-  ["audio", "Âm thanh", "mp3 wav flac m4a aac ogg"],
-  ["archive", "File nén", "zip rar 7z tar gz"],
-  ["doc", "Tài liệu", "doc docx odt rtf ppt pptx pdf txt md"],
-  ["sheet", "Bảng tính", "xls xlsx ods csv"],
-  ["app", "Chương trình", "exe msi bat cmd ps1 lnk"],
-  ["code", "Mã nguồn", "js ts tsx jsx json html css rs py java c cpp h cs go toml yaml yml xml sh"],
+  ["image", msg("Ảnh {0}"), "png jpg jpeg gif webp bmp svg ico heic tif tiff"],
+  ["video", msg("Video {0}"), "mp4 mkv avi mov wmv webm"],
+  ["audio", msg("Âm thanh {0}"), "mp3 wav flac m4a aac ogg"],
+  ["archive", msg("File nén {0}"), "zip rar 7z tar gz"],
+  ["doc", msg("Tài liệu {0}"), "doc docx odt rtf ppt pptx pdf txt md"],
+  ["sheet", msg("Bảng tính {0}"), "xls xlsx ods csv"],
+  ["app", msg("Chương trình {0}"), "exe msi bat cmd ps1 lnk"],
+  ["code", msg("Mã nguồn {0}"), "js ts tsx jsx json html css rs py java c cpp h cs go toml yaml yml xml sh"],
 ];
 const NAMED: Record<string, string> = {
-  doc: "Tài liệu Word",
-  docx: "Tài liệu Word",
-  xls: "Bảng tính Excel",
-  xlsx: "Bảng tính Excel",
-  ppt: "Trình chiếu PowerPoint",
-  pptx: "Trình chiếu PowerPoint",
-  pdf: "Tài liệu PDF",
-  txt: "Văn bản",
-  md: "Markdown",
-  exe: "Ứng dụng",
-  msi: "Bộ cài đặt",
-  lnk: "Lối tắt",
+  doc: msg("Tài liệu Word"),
+  docx: msg("Tài liệu Word"),
+  xls: msg("Bảng tính Excel"),
+  xlsx: msg("Bảng tính Excel"),
+  ppt: msg("Trình chiếu PowerPoint"),
+  pptx: msg("Trình chiếu PowerPoint"),
+  pdf: msg("Tài liệu PDF"),
+  txt: msg("Văn bản"),
+  md: msg("Markdown"),
+  exe: msg("Ứng dụng"),
+  msi: msg("Bộ cài đặt"),
+  lnk: msg("Lối tắt"),
 };
 const byExt = new Map(GROUPS.flatMap(([icon, label, list]) => list.split(" ").map((ext) => [ext, { icon, label }] as const)));
 
 export const iconOf = (row: Pick<Row, "kind" | "ext">): IconName => (row.kind === "folder" ? "folder" : (byExt.get(row.ext)?.icon ?? "file"));
 
 export function typeName(row: Pick<Row, "kind" | "ext">): string {
-  if (row.kind === "folder") return "Thư mục";
-  if (!row.ext) return "File";
+  if (row.kind === "folder") return t("Thư mục");
+  if (!row.ext) return t("File");
   const upper = row.ext.toUpperCase();
-  return NAMED[row.ext] ?? `${byExt.get(row.ext)?.label ?? "File"} ${upper}`;
+  const named = NAMED[row.ext];
+  if (named) return t(named);
+  const pattern = byExt.get(row.ext)?.label;
+  return pattern ? t(pattern, upper) : t("File {0}", upper);
 }

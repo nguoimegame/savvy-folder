@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { msg, t } from "../i18n";
 import { Icon, type IconName } from "../Icon";
 import type { Named } from "../ipc";
 import { type Entry, Menu, type Point } from "../menu/Menu";
@@ -14,8 +15,8 @@ const LISTED = 15;
 export type Mode = "list" | "map";
 
 const MODES: [Mode, IconName, string][] = [
-  ["list", "list", "Danh sách"],
-  ["map", "map", "Bản đồ"],
+  ["list", "list", msg("Danh sách")],
+  ["map", "map", msg("Bản đồ")],
 ];
 
 interface TopBarProps {
@@ -83,18 +84,18 @@ export function TopBar(p: TopBarProps) {
   };
   const folders = (parent: { label: string; path: string }, child: string | undefined, button: HTMLElement) => {
     const at = below(button);
-    const label = `Thư mục con của ${parent.label}`;
+    const label = t("Thư mục con của {0}", parent.label);
     const turn = ++asked.current;
-    setMenu({ at, label, entries: "Đang đọc..." });
+    setMenu({ at, label, entries: t("Đang đọc...") });
     const show = (entries: Entry[] | string) => turn === asked.current && setMenu({ at, label, entries });
     p.subfolders(parent.path).then(
       (found) =>
         show(
           found.length
             ? found.map((f) => ({ label: f.name, checked: !!child && samePath(f.path, child), run: () => p.onGo(f.path) }))
-            : "Không có thư mục con",
+            : t("Không có thư mục con"),
         ),
-      () => show("Không đọc được"),
+      () => show(t("Không đọc được")),
     );
   };
   const history = (e: React.MouseEvent<HTMLElement>, places: Place[], way: 1 | -1) => {
@@ -102,12 +103,12 @@ export function TopBar(p: TopBarProps) {
     if (!places.length) return;
     const name = (place: Place) => {
       const at = crumbs(place.path).at(-1)?.label ?? place.path;
-      return place.search?.query ? `${at} · tìm “${place.search.query}”` : at;
+      return place.search?.query ? t("{0} · tìm “{1}”", at, place.search.query) : at;
     };
     asked.current++;
     setMenu({
       at: below(e.currentTarget),
-      label: way < 0 ? "Quay lại" : "Tiến tới",
+      label: t(way < 0 ? "Quay lại" : "Tiến tới"),
       entries: places.slice(0, LISTED).map((place, i) => ({ label: name(place), run: () => p.onJump(way * (i + 1)) })),
     });
   };
@@ -115,11 +116,11 @@ export function TopBar(p: TopBarProps) {
   const parts = crumbs(p.path);
   return (
     <div className="bar">
-      <Tool icon="back" label="Quay lại" disabled={!p.backList.length} onClick={p.onBack} onContextMenu={(e) => history(e, p.backList, -1)} />
-      <Tool icon="forward" label="Tiến tới" disabled={!p.forwardList.length} onClick={p.onForward} onContextMenu={(e) => history(e, p.forwardList, 1)} />
-      <Tool icon="up" label="Lên thư mục cha" disabled={!parentOf(p.path)} onClick={p.onUp} />
+      <Tool icon="back" label={t("Quay lại")} disabled={!p.backList.length} onClick={p.onBack} onContextMenu={(e) => history(e, p.backList, -1)} />
+      <Tool icon="forward" label={t("Tiến tới")} disabled={!p.forwardList.length} onClick={p.onForward} onContextMenu={(e) => history(e, p.forwardList, 1)} />
+      <Tool icon="up" label={t("Lên thư mục cha")} disabled={!parentOf(p.path)} onClick={p.onUp} />
       {!editing ? (
-        <nav className="address" aria-label="Đường dẫn hiện tại">
+        <nav className="address" aria-label={t("Đường dẫn hiện tại")}>
           {parts.map((part, i) => (
             <span key={part.path} className="crumb">
               <button
@@ -137,7 +138,7 @@ export function TopBar(p: TopBarProps) {
                 <button
                   type="button"
                   className="chevron"
-                  aria-label={`Thư mục con của ${part.label}`}
+                  aria-label={t("Thư mục con của {0}", part.label)}
                   aria-haspopup="menu"
                   onClick={(e) => folders(part, parts[i + 1]?.path, e.currentTarget)}
                 >
@@ -146,7 +147,7 @@ export function TopBar(p: TopBarProps) {
               )}
             </span>
           ))}
-          <button type="button" className="rest" aria-label="Gõ đường dẫn" title="Gõ đường dẫn (Ctrl L)" onClick={edit} />
+          <button type="button" className="rest" aria-label={t("Gõ đường dẫn")} title={t("Gõ đường dẫn (Ctrl L)")} onClick={edit} />
         </nav>
       ) : (
         <AddressInput
@@ -164,11 +165,11 @@ export function TopBar(p: TopBarProps) {
       {/* Home không phải thư mục: không có gì để lọc, tìm hay xem kiểu khác. */}
       {p.path !== HOME && (
         <>
-          <div className="modes" role="group" aria-label="Kiểu xem">
+          <div className="modes" role="group" aria-label={t("Kiểu xem")}>
             {MODES.map(([mode, icon, label]) => (
-              <button key={mode} type="button" aria-label={label} title={label} aria-pressed={p.mode === mode} onClick={() => p.onMode(mode)}>
+              <button key={mode} type="button" aria-label={t(label)} title={t(label)} aria-pressed={p.mode === mode} onClick={() => p.onMode(mode)}>
                 <Icon name={icon} />
-                <span>{label}</span>
+                <span>{t(label)}</span>
               </button>
             ))}
           </div>
@@ -181,8 +182,8 @@ export function TopBar(p: TopBarProps) {
                 <input
                   ref={filterBox}
                   type="search"
-                  aria-label={p.mode === "map" ? "Lọc bản đồ" : "Lọc theo tên"}
-                  placeholder={p.mode === "map" ? "*.jpg;>1mb;<3months" : "Lọc theo tên (Ctrl F)"}
+                  aria-label={t(p.mode === "map" ? "Lọc bản đồ" : "Lọc theo tên")}
+                  placeholder={p.mode === "map" ? "*.jpg;>1mb;<3months" : t("Lọc theo tên (Ctrl F)")}
                   value={p.filter}
                   spellCheck={false}
                   onChange={(e) => p.onFilter(e.target.value)}
@@ -193,17 +194,17 @@ export function TopBar(p: TopBarProps) {
                   }}
                 />
               </label>
-              <button type="button" className="secondary" title="Tìm cả trong các thư mục con (Ctrl K)" onClick={p.onSearch}>
-                Tìm
+              <button type="button" className="secondary" title={t("Tìm cả trong các thư mục con (Ctrl K)")} onClick={p.onSearch}>
+                {t("Tìm")}
               </button>
             </>
           )}
           {/* File ẩn vẫn chiếm chỗ nên Bản đồ luôn tính. */}
-          <Tool icon="eye" label="Hiện file ẩn" aria-pressed={p.showHidden} disabled={p.mode === "map"} onClick={p.onToggleHidden} />
+          <Tool icon="eye" label={t("Hiện file ẩn")} aria-pressed={p.showHidden} disabled={p.mode === "map"} onClick={p.onToggleHidden} />
         </>
       )}
-      <Tool icon="reload" label="Đọc lại (F5)" onClick={p.onReload} />
-      <Tool icon="settings" label="Cài đặt" onClick={p.onSettings} />
+      <Tool icon="reload" label={t("Đọc lại (F5)")} onClick={p.onReload} />
+      <Tool icon="settings" label={t("Cài đặt")} onClick={p.onSettings} />
     </div>
   );
 }

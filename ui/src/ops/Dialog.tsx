@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
+import { t, tm } from "../i18n";
 
 /** Khung chung của các hộp thoại lớn: tiêu đề, nội dung, hàng nút. Có `onSubmit` thì là một form. */
-export function Dialog({ label, title = label, close = "Hủy", actions, onClose, onSubmit, children }: {
+export function Dialog({ label, title = label, close = t("Hủy"), actions, onClose, onSubmit, children }: {
   /** Tên cho trình đọc màn hình. */
   label: string;
   title?: string;
@@ -50,6 +51,6 @@ export function Dialog({ label, title = label, close = "Hủy", actions, onClose
 
 /** Dòng báo đang chờ, hoặc lỗi, của một lần `useLoaded`. */
 export function Pending({ of, text }: { of: { value?: unknown; error: string }; text: string }) {
-  if (of.error) return <p role="alert">{of.error}</p>;
+  if (of.error) return <p role="alert">{tm(of.error)}</p>;
   return of.value === undefined ? <p className="mute">{text}</p> : null;
 }

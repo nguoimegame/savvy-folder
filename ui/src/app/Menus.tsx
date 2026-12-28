@@ -1,3 +1,4 @@
+import { msg, t } from "../i18n";
 import { ItemMenu } from "../menu/ItemMenu";
 import { type Entry, Menu } from "../menu/Menu";
 import type { DropEffect } from "../ipc";
@@ -6,9 +7,9 @@ import { itemEntries } from "./commands";
 import type { AppApi } from "./useApp";
 
 const DROPS: [DropEffect, string][] = [
-  ["copy", "Chép vào đây"],
-  ["move", "Di chuyển vào đây"],
-  ["link", "Tạo lối tắt ở đây"],
+  ["copy", msg("Chép vào đây")],
+  ["move", msg("Di chuyển vào đây")],
+  ["link", msg("Tạo lối tắt ở đây")],
 ];
 
 /** Các menu bật lên: của mục đang chọn, của chỗ trống, và sau khi thả bằng chuột phải. */
@@ -43,11 +44,11 @@ export function Menus({ app }: { app: AppApi }) {
       {dropped && (
         <Menu
           at={dropped.at}
-          label="Thả vào đây"
+          label={t("Thả vào đây")}
           entries={[
-            ...DROPS.map(([effect, label]): Entry => ({ label, run: () => ops.drop(dropped.paths, dropped.target, effect) })),
+            ...DROPS.map(([effect, label]): Entry => ({ label: t(label), run: () => ops.drop(dropped.paths, dropped.target, effect) })),
             "-",
-            { label: "Hủy", run: () => {} },
+            { label: t("Hủy"), run: () => {} },
           ]}
           onClose={() => setDropped(undefined)}
         />

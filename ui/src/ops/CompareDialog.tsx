@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { msg, t } from "../i18n";
 import type { DiffStatus, Ipc } from "../ipc";
 import { useLoaded } from "../lib/hooks";
 import { flipped } from "../lib/sets";
@@ -6,11 +7,11 @@ import { formatSize } from "../listing/format";
 import { Dialog, Pending } from "./Dialog";
 
 const STATUS: Record<DiffStatus, string> = {
-  onlyLeft: "Chỉ có bên trái",
-  onlyRight: "Chỉ có bên phải",
-  newerLeft: "Bên trái mới hơn",
-  newerRight: "Bên phải mới hơn",
-  different: "Khác nhau",
+  onlyLeft: msg("Chỉ có bên trái"),
+  onlyRight: msg("Chỉ có bên phải"),
+  newerLeft: msg("Bên trái mới hơn"),
+  newerRight: msg("Bên phải mới hơn"),
+  different: msg("Khác nhau"),
 };
 const fromLeft: DiffStatus[] = ["onlyLeft", "newerLeft", "different"];
 const fromRight: DiffStatus[] = ["onlyRight", "newerRight", "different"];
@@ -30,33 +31,33 @@ export function CompareDialog({ ipc, left, right, onSync, onClose }: {
   const [toRight, toLeft] = [chosen(fromLeft), chosen(fromRight)];
   return (
     <Dialog
-      label="So sánh hai thư mục"
-      close="Đóng"
+      label={t("So sánh hai thư mục")}
+      close={t("Đóng")}
       onClose={onClose}
       actions={
         <>
           <button type="button" className="secondary" disabled={!found?.diffs.length} onClick={() => setPicked(new Set(found!.diffs.map((d) => d.rel)))}>
-            Chọn tất cả
+            {t("Chọn tất cả")}
           </button>
           <button type="button" className="primary" disabled={!toLeft.length} onClick={() => onSync(right, left, toLeft)}>
-            ◀ Chép sang trái {toLeft.length || ""}
+            {toLeft.length ? t("◀ Chép sang trái {0}", toLeft.length) : t("◀ Chép sang trái")}
           </button>
           <button type="button" className="primary" disabled={!toRight.length} onClick={() => onSync(left, right, toRight)}>
-            Chép sang phải {toRight.length || ""} ▶
+            {toRight.length ? t("Chép sang phải {0} ▶", toRight.length) : t("Chép sang phải ▶")}
           </button>
         </>
       }
     >
       <p className="mute">
-        Trái: {left}
+        {t("Trái: {0}", left)}
         <br />
-        Phải: {right}
+        {t("Phải: {0}", right)}
       </p>
-      <Pending of={comparison} text="Đang so…" />
-      {found && !found.diffs.length && <p>Hai thư mục giống nhau.</p>}
-      {found && !found.complete && <p className="mute">Thư mục quá lớn, mới so được một phần.</p>}
+      <Pending of={comparison} text={t("Đang so…")} />
+      {found && !found.diffs.length && <p>{t("Hai thư mục giống nhau.")}</p>}
+      {found && !found.complete && <p className="mute">{t("Thư mục quá lớn, mới so được một phần.")}</p>}
       {!!found?.diffs.length && (
-        <table aria-label="Khác biệt">
+        <table aria-label={t("Khác biệt")}>
           <tbody>
             {found.diffs.map((d) => (
               <tr key={d.rel}>
@@ -66,7 +67,7 @@ export function CompareDialog({ ipc, left, right, onSync, onClose }: {
                     {d.rel}
                   </label>
                 </td>
-                <td>{STATUS[d.status]}</td>
+                <td>{t(STATUS[d.status])}</td>
                 <td>{d.leftSize === null ? "" : formatSize(d.leftSize)}</td>
                 <td>{d.rightSize === null ? "" : formatSize(d.rightSize)}</td>
               </tr>

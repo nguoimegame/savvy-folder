@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "../i18n";
 import { formatCount } from "../listing/format";
 import { Dialog } from "./Dialog";
 
@@ -10,19 +11,19 @@ export function ImagesDialog({ count, onApply, onClose }: { count: number; onApp
   const [side, setSide] = useState(0);
   return (
     <Dialog
-      label="Đổi định dạng và cỡ ảnh"
-      title={`Đổi ${formatCount(count)} ảnh`}
+      label={t("Đổi định dạng và cỡ ảnh")}
+      title={t("Đổi {0} ảnh", formatCount(count))}
       onClose={onClose}
       onSubmit={() => onApply(format, side)}
       actions={
         <button type="submit" className="primary">
-          Tạo ảnh
+          {t("Tạo ảnh")}
         </button>
       }
     >
       <div className="fields">
         <label>
-          Định dạng
+          {t("Định dạng")}
           <select autoFocus value={format} onChange={(e) => setFormat(e.target.value)}>
             <option value="jpg">JPG</option>
             <option value="png">PNG</option>
@@ -30,9 +31,9 @@ export function ImagesDialog({ count, onApply, onClose }: { count: number; onApp
           </select>
         </label>
         <label>
-          Cạnh dài tối đa
+          {t("Cạnh dài tối đa")}
           <select value={side} onChange={(e) => setSide(Number(e.target.value))}>
-            <option value={0}>Giữ cỡ</option>
+            <option value={0}>{t("Giữ cỡ")}</option>
             {[3840, 2560, 1920, 1280, 800].map((n) => (
               <option key={n} value={n}>
                 {n} px
@@ -41,7 +42,7 @@ export function ImagesDialog({ count, onApply, onClose }: { count: number; onApp
           </select>
         </label>
       </div>
-      <p className="mute">Ảnh mới nằm cạnh ảnh gốc, không ghi đè.</p>
+      <p className="mute">{t("Ảnh mới nằm cạnh ảnh gốc, không ghi đè.")}</p>
     </Dialog>
   );
 }

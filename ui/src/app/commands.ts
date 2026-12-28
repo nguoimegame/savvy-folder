@@ -1,5 +1,6 @@
 /** Các lệnh hiện ra trong menu, thanh lệnh và bảng lệnh. Chỉ nói lệnh nào, lúc nào bấm được, và gọi
     việc nào của `app`; việc thật nằm ở các hook. */
+import { msg, t } from "../i18n";
 import type { SortKey } from "../ipc";
 import { hasColumns, type Layout, LAYOUTS } from "../listing/layouts";
 import type { Command, Entry } from "../menu/Menu";
@@ -16,18 +17,18 @@ const ARCHIVES = ["zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "zst"];
 const isArchive = (ext: string) => ARCHIVES.includes(ext.toLowerCase());
 
 const SORTS: [SortKey, string][] = [
-  ["name", "Tên"],
-  ["modified", "Ngày sửa"],
-  ["created", "Ngày tạo"],
-  ["type", "Loại"],
-  ["size", "Dung lượng"],
+  ["name", msg("Sắp theo Tên")],
+  ["modified", msg("Sắp theo Ngày sửa")],
+  ["created", msg("Sắp theo Ngày tạo")],
+  ["type", msg("Sắp theo Loại")],
+  ["size", msg("Sắp theo Dung lượng")],
 ];
 const GROUPS: [SortKey | undefined, string][] = [
-  [undefined, "Không nhóm"],
-  ["name", "Nhóm theo Tên"],
-  ["modified", "Nhóm theo Ngày sửa"],
-  ["type", "Nhóm theo Loại"],
-  ["size", "Nhóm theo Dung lượng"],
+  [undefined, msg("Không nhóm")],
+  ["name", msg("Nhóm theo Tên")],
+  ["modified", msg("Nhóm theo Ngày sửa")],
+  ["type", msg("Nhóm theo Loại")],
+  ["size", msg("Nhóm theo Dung lượng")],
 ];
 
 /** Bấm lại cột đang sắp thì đảo chiều; cột mới thì lớn, mới đứng trước, trừ tên. */
@@ -36,10 +37,10 @@ export const sortBy = ({ explorer: { choose, view } }: AppApi, key: SortKey) => 
 /** Nén và giải nén. */
 function archiveEntries({ explorer: { searching, onMap, selected }, actions: { ops, inZip }, selection: { one } }: AppApi): Command[] {
   if (searching || onMap) return [];
-  if (inZip) return [{ label: "Giải nén", run: () => ops.extract([...selected]) }];
+  if (inZip) return [{ label: t("Giải nén"), run: () => ops.extract([...selected]) }];
   return [
-    ...(selected.size ? [{ label: "Nén", run: () => ops.compress([...selected]) }] : []),
-    ...(one?.kind === "file" && isArchive(one.ext) ? [{ label: "Giải nén", run: () => ops.extract([one.id]) }] : []),
+    ...(selected.size ? [{ label: t("Nén"), run: () => ops.compress([...selected]) }] : []),
+    ...(one?.kind === "file" && isArchive(one.ext) ? [{ label: t("Giải nén"), run: () => ops.extract([one.id]) }] : []),
   ];
 }
 
@@ -47,8 +48,8 @@ function shareEntries({ ipc, explorer: { searching, onMap, rows, selected, faile
   const { session } = rows;
   if (searching || onMap || inZip || session === undefined || !selected.size) return [];
   return [
-    { label: "Chia sẻ", run: () => void ipc.shareItems(session, [...selected]).catch(failed) },
-    ...(one?.kind === "file" ? [{ label: "Mở bằng", run: () => void ipc.openWith(session, one.id).catch(failed) }] : []),
+    { label: t("Chia sẻ"), run: () => void ipc.shareItems(session, [...selected]).catch(failed) },
+    ...(one?.kind === "file" ? [{ label: t("Mở bằng"), run: () => void ipc.openWith(session, one.id).catch(failed) }] : []),
   ];
 }
 
@@ -61,9 +62,9 @@ const sendEntries = ({ ipc, explorer: { rows, selected, failed }, actions: { sen
   }));
 
 const pickEntries = ({ explorer: { selected, setSelected }, selection: { selectAll } }: AppApi): Entry[] => [
-  { label: "Chọn tất cả", keys: "Ctrl A", run: () => selectAll(false) },
-  { label: "Bỏ chọn", keys: "Esc", disabled: !selected.size, run: () => setSelected(new Set()) },
-  { label: "Đảo lựa chọn", run: () => selectAll(true) },
+  { label: t("Chọn tất cả"), keys: "Ctrl A", run: () => selectAll(false) },
+  { label: t("Bỏ chọn"), keys: "Esc", disabled: !selected.size, run: () => setSelected(new Set()) },
+  { label: t("Đảo lựa chọn"), run: () => selectAll(true) },
 ];
 
 function viewEntries(app: AppApi): Entry[] {
@@ -84,19 +85,19 @@ function viewEntries(app: AppApi): Entry[] {
       ? []
       : ([
           "-",
-          ...SORTS.map(([key, label]) => ({ label: `Sắp theo ${label}`, checked: view.key === key, run: () => sortBy(app, key) })),
+          ...SORTS.map(([key, label]) => ({ label: t(label), checked: view.key === key, run: () => sortBy(app, key) })),
         ] as Entry[])),
     "-",
-    ...GROUPS.map(([group, label]) => ({ label, checked: view.group === group, run: () => choose({ group }) })),
+    ...GROUPS.map(([group, label]) => ({ label: t(label), checked: view.group === group, run: () => choose({ group }) })),
     "-",
-    { label: "Dung lượng thư mục", checked: !!prefs.folderSizes, run: () => changePrefs({ folderSizes: !prefs.folderSizes }) },
-    { label: "Dọn thư mục này…", disabled: !ops.can.create, run: () => dialogs.ask("cleanup", { session: rows.session! }) },
-    { label: "Tìm file trùng…", disabled: atHome, run: () => dialogs.ask("duplicates", { path }) },
-    { label: "Xem phẳng cả thư mục con", disabled: atHome, run: results.flatten },
-    { label: "Mục có nhãn trong thư mục này", disabled: atHome, run: results.showLabelled },
-    { label: "So sánh hai khung…", disabled: !dual.shown, run: compare },
-    { label: "Trạng thái Git", checked: !!prefs.git, run: () => changePrefs({ git: !prefs.git }) },
-    { label: "Cột lồng nhau", checked: !!prefs.miller, run: () => changePrefs({ miller: !prefs.miller }) },
+    { label: t("Dung lượng thư mục"), checked: !!prefs.folderSizes, run: () => changePrefs({ folderSizes: !prefs.folderSizes }) },
+    { label: t("Dọn thư mục này…"), disabled: !ops.can.create, run: () => dialogs.ask("cleanup", { session: rows.session! }) },
+    { label: t("Tìm file trùng…"), disabled: atHome, run: () => dialogs.ask("duplicates", { path }) },
+    { label: t("Xem phẳng cả thư mục con"), disabled: atHome, run: results.flatten },
+    { label: t("Mục có nhãn trong thư mục này"), disabled: atHome, run: results.showLabelled },
+    { label: t("So sánh hai khung…"), disabled: !dual.shown, run: compare },
+    { label: t("Trạng thái Git"), checked: !!prefs.git, run: () => changePrefs({ git: !prefs.git }) },
+    { label: t("Cột lồng nhau"), checked: !!prefs.miller, run: () => changePrefs({ miller: !prefs.miller }) },
   ];
 }
 
@@ -106,16 +107,16 @@ export function barEntries(app: AppApi): Command[] {
   return [
     ...archiveEntries(app),
     ...shareEntries(app),
-    ...(actions.canRenameMany ? [{ label: "Đổi tên nhiều…", run: actions.askRenameMany }] : []),
+    ...(actions.canRenameMany ? [{ label: t("Đổi tên nhiều…"), run: actions.askRenameMany }] : []),
     ...(actions.canTerminal && !searching ? [{ label: "Terminal", run: actions.terminal }] : []),
     ...(dual.shown && selected.size
       ? [
-          { label: "Chép ▶", run: () => dual.send(false) },
-          { label: "Chuyển ▶", run: () => dual.send(true) },
+          { label: t("Chép ▶"), run: () => dual.send(false) },
+          { label: t("Chuyển ▶"), run: () => dual.send(true) },
         ]
       : []),
-    ...(!onMap && !searching ? [{ label: dual.open ? "Một khung" : "Hai khung", run: dual.toggle }] : []),
-    { label: prefs.details ? "Ẩn chi tiết" : "Hiện chi tiết", run: () => changePrefs({ details: !prefs.details }) },
+    ...(!onMap && !searching ? [{ label: t(dual.open ? "Một khung" : "Hai khung"), run: dual.toggle }] : []),
+    { label: t(prefs.details ? "Ẩn chi tiết" : "Hiện chi tiết"), run: () => changePrefs({ details: !prefs.details }) },
   ];
 }
 
@@ -124,9 +125,9 @@ export function barMenus(app: AppApi): { label: string; entries: Entry[] }[] {
   if (app.explorer.onMap) return [];
   const sends = shareEntries(app).length ? sendEntries(app) : [];
   return [
-    ...(sends.length ? [{ label: "Gửi đến", entries: sends }] : []),
-    { label: "Chọn", entries: pickEntries(app) },
-    { label: "Kiểu xem", entries: viewEntries(app) },
+    ...(sends.length ? [{ label: t("Gửi đến"), entries: sends }] : []),
+    { label: t("Chọn"), entries: pickEntries(app) },
+    { label: t("Kiểu xem"), entries: viewEntries(app) },
   ];
 }
 
@@ -135,32 +136,32 @@ export function itemEntries(app: AppApi, session: number, ids: number[]): Entry[
   const { ipc, explorer: { rows, searching, tabFor, newWindow, setEditing, failed }, actions: { ops, inZip, open, withFolder, pinned } } = app;
   const one = ids.length === 1 ? rows.find(ids[0]) : undefined;
   return [
-    ...(one ? [{ id: "open", label: "Mở", icon: "open", keys: "Enter", run: () => open(one) } as const] : []),
+    ...(one ? [{ id: "open", label: t("Mở"), icon: "open", keys: "Enter", run: () => open(one) } as const] : []),
     ...(one?.kind === "folder"
       ? ([
-          { id: "newTab", label: "Mở trong tab mới", icon: "open", run: () => withFolder(one, tabFor) },
-          { id: "newWindow", label: "Mở trong cửa sổ mới", icon: "apps", run: () => withFolder(one, newWindow) },
-          { id: "pin", label: "Ghim vào cột trái", icon: "home", run: () => withFolder(one, (full) => void ipc.pin(full).then(pinned, failed)) },
+          { id: "newTab", label: t("Mở trong tab mới"), icon: "open", run: () => withFolder(one, tabFor) },
+          { id: "newWindow", label: t("Mở trong cửa sổ mới"), icon: "apps", run: () => withFolder(one, newWindow) },
+          { id: "pin", label: t("Ghim vào cột trái"), icon: "home", run: () => withFolder(one, (full) => void ipc.pin(full).then(pinned, failed)) },
         ] as Entry[])
       : []),
     ...(one?.kind === "file"
-      ? ([{ id: "favorite", label: "Thêm vào Yêu thích", icon: "home", run: () => void ipc.rowPath(session, one.id).then(ipc.favorite).catch(failed) }] as Entry[])
+      ? ([{ id: "favorite", label: t("Thêm vào Yêu thích"), icon: "home", run: () => void ipc.rowPath(session, one.id).then(ipc.favorite).catch(failed) }] as Entry[])
       : []),
     ...(one ? (["-"] as Entry[]) : []),
-    { id: "cut", label: "Cắt", icon: "cut", keys: "Ctrl X", run: () => ops.copy(true, ids) },
-    { id: "copy", label: "Sao chép", icon: "copy", keys: "Ctrl C", run: () => ops.copy(false, ids) },
-    ...(one?.kind === "folder" && !searching ? [{ id: "pasteInto", label: "Dán vào thư mục này", icon: "paste", run: () => ops.paste(one.id) } as const] : []),
+    { id: "cut", label: t("Cắt"), icon: "cut", keys: "Ctrl X", run: () => ops.copy(true, ids) },
+    { id: "copy", label: t("Sao chép"), icon: "copy", keys: "Ctrl C", run: () => ops.copy(false, ids) },
+    ...(one?.kind === "folder" && !searching ? [{ id: "pasteInto", label: t("Dán vào thư mục này"), icon: "paste", run: () => ops.paste(one.id) } as const] : []),
     "-",
-    ...(one ? [{ id: "rename", label: "Đổi tên", icon: "rename", keys: "F2", run: () => setEditing(one.id) } as const] : []),
+    ...(one ? [{ id: "rename", label: t("Đổi tên"), icon: "rename", keys: "F2", run: () => setEditing(one.id) } as const] : []),
     ...(searching
       ? []
       : ([
-          { id: "compress", label: "Nén thành ZIP", run: () => ops.compress(ids) },
+          { id: "compress", label: t("Nén thành ZIP"), run: () => ops.compress(ids) },
           ...((one && isArchive(one.ext)) || inZip
-            ? [{ id: "extract", label: inZip ? "Giải nén mục đã chọn" : "Giải nén tất cả", run: () => ops.extract(ids) }]
+            ? [{ id: "extract", label: t(inZip ? "Giải nén mục đã chọn" : "Giải nén tất cả"), run: () => ops.extract(ids) }]
             : []),
         ] as Entry[])),
-    { id: "delete", label: "Xóa", icon: "trash", keys: "Delete", run: () => ops.remove(ids) },
+    { id: "delete", label: t("Xóa"), icon: "trash", keys: "Delete", run: () => ops.remove(ids) },
   ];
 }
 
@@ -177,54 +178,54 @@ export function paletteCommands(app: AppApi): Command[] {
   const files: Command[] = atHome
     ? []
     : [
-        { label: "Thư mục mới", keys: "Ctrl Shift N", disabled: !ops.can.create, run: () => ops.create(true) },
-        { label: "Tệp văn bản mới", disabled: !ops.can.create, run: () => ops.create(false) },
-        { label: "Cắt", keys: "Ctrl X", disabled: !ops.can.edit, run: () => ops.copy(true) },
-        { label: "Sao chép", keys: "Ctrl C", disabled: !ops.can.edit, run: () => ops.copy(false) },
-        { label: "Dán", keys: "Ctrl V", disabled: !ops.can.paste, run: () => ops.paste() },
-        { label: "Đổi tên", keys: "F2", disabled: !ops.can.rename, run: startRename },
-        { label: "Đổi tên nhiều mục", disabled: !canRenameMany, run: askRenameMany },
-        { label: "Xóa", keys: "Delete", disabled: !ops.can.edit, run: () => ops.remove() },
-        { label: "Hoàn tác", keys: "Ctrl Z", run: ops.undo },
-        { label: "Làm lại", keys: "Ctrl Y", run: ops.redo },
-        { label: "Chép đường dẫn", keys: "Ctrl Shift C", disabled: onMap || !selected.size, run: copyPaths },
-        { label: "Thêm vào giá tạm", disabled: onMap || !selected.size, run: shelf.add },
-        ...LABELS.map(([color, name]) => ({ label: `Nhãn: ${name}`, disabled: onMap || !selected.size, run: () => labels.set(color) })),
-        { label: "Bỏ nhãn", disabled: onMap || !selected.size, run: () => labels.set(null) },
-        { label: "Dán vào hàng đợi", keys: "Ctrl Shift V", disabled: searching, run: queuePaste },
-        { label: "Đổi định dạng và cỡ ảnh…", disabled: onMap || !selected.size, run: askConvert },
-        ...userCommands.map((c) => ({ label: `Chạy: ${c.name}`, run: () => runUserCommand(c.name) })),
-        { label: dual.open ? "Đóng khung thứ hai" : "Hai khung cạnh nhau", keys: "Ctrl Shift D", run: dual.toggle },
-        { label: "Mở Terminal tại đây", disabled: !canTerminal, run: terminal },
-        { label: "Tìm trong thư mục con", keys: "Ctrl K", run: search },
-        { label: "Lọc thư mục đang xem", keys: "Ctrl F", run: () => request("filter") },
+        { label: t("Thư mục mới"), keys: "Ctrl Shift N", disabled: !ops.can.create, run: () => ops.create(true) },
+        { label: t("Tệp văn bản mới"), disabled: !ops.can.create, run: () => ops.create(false) },
+        { label: t("Cắt"), keys: "Ctrl X", disabled: !ops.can.edit, run: () => ops.copy(true) },
+        { label: t("Sao chép"), keys: "Ctrl C", disabled: !ops.can.edit, run: () => ops.copy(false) },
+        { label: t("Dán"), keys: "Ctrl V", disabled: !ops.can.paste, run: () => ops.paste() },
+        { label: t("Đổi tên"), keys: "F2", disabled: !ops.can.rename, run: startRename },
+        { label: t("Đổi tên nhiều mục"), disabled: !canRenameMany, run: askRenameMany },
+        { label: t("Xóa"), keys: "Delete", disabled: !ops.can.edit, run: () => ops.remove() },
+        { label: t("Hoàn tác"), keys: "Ctrl Z", run: ops.undo },
+        { label: t("Làm lại"), keys: "Ctrl Y", run: ops.redo },
+        { label: t("Chép đường dẫn"), keys: "Ctrl Shift C", disabled: onMap || !selected.size, run: copyPaths },
+        { label: t("Thêm vào giá tạm"), disabled: onMap || !selected.size, run: shelf.add },
+        ...LABELS.map(([color, name]) => ({ label: t("Nhãn: {0}", t(name)), disabled: onMap || !selected.size, run: () => labels.set(color) })),
+        { label: t("Bỏ nhãn"), disabled: onMap || !selected.size, run: () => labels.set(null) },
+        { label: t("Dán vào hàng đợi"), keys: "Ctrl Shift V", disabled: searching, run: queuePaste },
+        { label: t("Đổi định dạng và cỡ ảnh…"), disabled: onMap || !selected.size, run: askConvert },
+        ...userCommands.map((c) => ({ label: t("Chạy: {0}", c.name), run: () => runUserCommand(c.name) })),
+        { label: t(dual.open ? "Đóng khung thứ hai" : "Hai khung cạnh nhau"), keys: "Ctrl Shift D", run: dual.toggle },
+        { label: t("Mở Terminal tại đây"), disabled: !canTerminal, run: terminal },
+        { label: t("Tìm trong thư mục con"), keys: "Ctrl K", run: search },
+        { label: t("Lọc thư mục đang xem"), keys: "Ctrl F", run: () => request("filter") },
         ...archiveEntries(app),
         ...shareEntries(app),
         ...(pickEntries(app) as Command[]),
-        ...(viewEntries(app).filter((v) => v !== "-") as Command[]).map((v) => ({ ...v, label: LAYOUT_NAMES.has(v.label) ? `Kiểu xem: ${v.label}` : v.label })),
-        { label: "Bản đồ dung lượng", run: () => show("map") },
-        { label: "Danh sách", run: () => show("list") },
-        { label: view.showHidden ? "Ẩn file ẩn" : "Hiện file ẩn", run: () => toggleHidden() },
-        { label: prefs.details ? "Ẩn khung chi tiết" : "Hiện khung chi tiết", keys: "Alt Shift P", run: () => changePrefs({ details: !prefs.details }) },
+        ...(viewEntries(app).filter((v) => v !== "-") as Command[]).map((v) => ({ ...v, label: LAYOUT_NAMES.has(v.label) ? t("Kiểu xem: {0}", v.label) : v.label })),
+        { label: t("Bản đồ dung lượng"), run: () => show("map") },
+        { label: t("Danh sách"), run: () => show("list") },
+        { label: t(view.showHidden ? "Ẩn file ẩn" : "Hiện file ẩn"), run: () => toggleHidden() },
+        { label: t(prefs.details ? "Ẩn khung chi tiết" : "Hiện khung chi tiết"), keys: "Alt Shift P", run: () => changePrefs({ details: !prefs.details }) },
       ];
   const all: Command[] = [
-    { label: "Tab mới", keys: "Ctrl T", run: () => newTab(path) },
-    { label: "Đóng tab", keys: "Ctrl W", run: () => closeActiveTab() },
-    { label: "Mở lại tab vừa đóng", keys: "Ctrl Shift T", disabled: !canReopen(), run: reopenTab },
-    { label: "Cửa sổ mới", keys: "Ctrl N", run: () => newWindow(path) },
-    { label: "Lên thư mục cha", keys: "Alt ↑", disabled: !parentOf(path), run: up },
-    { label: "Quay lại", keys: "Alt ←", disabled: !history.canBack, run: back },
-    { label: "Tiến tới", keys: "Alt →", disabled: !history.canForward, run: forward },
-    { label: "Đọc lại", keys: "F5", run: reload },
-    { label: "Đi tới đường dẫn", keys: "Ctrl L", run: () => request("address") },
-    { label: "Trang chủ", run: () => go(HOME) },
-    { label: "Thùng rác", run: () => go(BIN) },
-    { label: "Thư viện ảnh", run: () => go(GALLERY) },
-    { label: "Mạng", run: () => go(NET) },
-    { label: `Giải phóng dung lượng ổ ${drive.slice(0, 2)}…`, run: () => app.dialogs.ask("freeSpace", { path: drive }) },
+    { label: t("Tab mới"), keys: "Ctrl T", run: () => newTab(path) },
+    { label: t("Đóng tab"), keys: "Ctrl W", run: () => closeActiveTab() },
+    { label: t("Mở lại tab vừa đóng"), keys: "Ctrl Shift T", disabled: !canReopen(), run: reopenTab },
+    { label: t("Cửa sổ mới"), keys: "Ctrl N", run: () => newWindow(path) },
+    { label: t("Lên thư mục cha"), keys: "Alt ↑", disabled: !parentOf(path), run: up },
+    { label: t("Quay lại"), keys: "Alt ←", disabled: !history.canBack, run: back },
+    { label: t("Tiến tới"), keys: "Alt →", disabled: !history.canForward, run: forward },
+    { label: t("Đọc lại"), keys: "F5", run: reload },
+    { label: t("Đi tới đường dẫn"), keys: "Ctrl L", run: () => request("address") },
+    { label: t("Trang chủ"), run: () => go(HOME) },
+    { label: t("Thùng rác"), run: () => go(BIN) },
+    { label: t("Thư viện ảnh"), run: () => go(GALLERY) },
+    { label: t("Mạng"), run: () => go(NET) },
+    { label: t("Giải phóng dung lượng ổ {0}…", drive.slice(0, 2)), run: () => app.dialogs.ask("freeSpace", { path: drive }) },
     ...files,
-    { label: "Cài đặt", run: () => setSettingsOpen(true) },
-    { label: "Toàn màn hình", keys: "F11", run: () => void ipc.toggleFullscreen().catch(failed) },
+    { label: t("Cài đặt"), run: () => setSettingsOpen(true) },
+    { label: t("Toàn màn hình"), keys: "F11", run: () => void ipc.toggleFullscreen().catch(failed) },
   ];
   // Phím đã đổi thì bảng lệnh ghi phím mới.
   return all.map((command) => {

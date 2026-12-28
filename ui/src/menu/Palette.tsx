@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "../i18n";
 import type { Command } from "./Menu";
 
 /** So chữ không kể hoa thường và dấu tiếng Việt. */
@@ -18,14 +19,14 @@ export function Palette({ commands, onClose }: { commands: Command[]; onClose():
   };
   return (
     <div className="confirm palette" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-label="Bảng lệnh">
+      <div role="dialog" aria-label={t("Bảng lệnh")}>
         <input
           autoFocus
           role="combobox"
           aria-expanded="true"
           aria-controls="palette-list"
           aria-activedescendant={found.length ? `palette-${cursor}` : undefined}
-          placeholder="Gõ tên lệnh…"
+          placeholder={t("Gõ tên lệnh…")}
           value={text}
           onChange={(e) => {
             setText(e.target.value);
@@ -41,7 +42,7 @@ export function Palette({ commands, onClose }: { commands: Command[]; onClose():
             e.stopPropagation();
           }}
         />
-        <ul id="palette-list" role="listbox" aria-label="Lệnh">
+        <ul id="palette-list" role="listbox" aria-label={t("Lệnh")}>
           {found.map((command, i) => (
             <li
               key={command.label}
@@ -57,7 +58,7 @@ export function Palette({ commands, onClose }: { commands: Command[]; onClose():
             </li>
           ))}
         </ul>
-        {!found.length && <p className="mute">Không có lệnh nào khớp</p>}
+        {!found.length && <p className="mute">{t("Không có lệnh nào khớp")}</p>}
       </div>
     </div>
   );

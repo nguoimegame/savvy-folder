@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t, tm } from "../i18n";
 import type { FoundFile, Ipc, SfeError, Summary } from "../ipc";
 import { joinPath } from "../nav/path";
 
@@ -19,15 +20,15 @@ export function Insight({ ipc, session, id, ext }: { ipc: Ipc; session: number; 
   return (
     <div className="insight">
       <div className="actions">
-        <button type="button" className="secondary" disabled={!!busy} onClick={() => run("Đang tóm tắt…", ipc.summarize(session, id), setSummary)}>
-          Tóm tắt
+        <button type="button" className="secondary" disabled={!!busy} onClick={() => run(t("Đang tóm tắt…"), ipc.summarize(session, id), setSummary)}>
+          {t("Tóm tắt")}
         </button>
-        <button type="button" className="secondary" disabled={!!busy} onClick={() => run("Đang tìm…", ipc.related(session, id), setRelated)}>
-          File liên quan
+        <button type="button" className="secondary" disabled={!!busy} onClick={() => run(t("Đang tìm…"), ipc.related(session, id), setRelated)}>
+          {t("File liên quan")}
         </button>
       </div>
       {busy && <p className="mute">{busy}</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{tm(error)}</p>}
       {summary && (
         <>
           <ul>
@@ -35,12 +36,12 @@ export function Insight({ ipc, session, id, ext }: { ipc: Ipc; session: number; 
               <li key={i}>{line}</li>
             ))}
           </ul>
-          <p className="mute">{summary.byModel ? "Do model trên máy viết." : "Trích nguyên câu trong file."}</p>
+          <p className="mute">{t(summary.byModel ? "Do model trên máy viết." : "Trích nguyên câu trong file.")}</p>
         </>
       )}
       {related &&
         (related.length ? (
-          <ul aria-label="File liên quan">
+          <ul aria-label={t("File liên quan")}>
             {related.map((file) => (
               <li key={file.name}>
                 <button type="button" title={file.folder} onClick={() => void ipc.openPath(joinPath(file.folder, file.name)).catch((e: SfeError) => setError(e.message))}>
@@ -50,7 +51,7 @@ export function Insight({ ipc, session, id, ext }: { ipc: Ipc; session: number; 
             ))}
           </ul>
         ) : (
-          <p className="mute">Không thấy file nào cùng chủ đề trong thư mục này.</p>
+          <p className="mute">{t("Không thấy file nào cùng chủ đề trong thư mục này.")}</p>
         ))}
     </div>
   );

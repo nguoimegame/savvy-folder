@@ -22,7 +22,7 @@ Ngày 29/12/2026. Mục tiêu: người dùng Windows 11 mở trang là hiểu S
 ## Không làm
 
 - Nút tải app: chưa có bản phát hành công khai.
-- Bản tiếng Anh: giao diện app đang chỉ có tiếng Việt.
+- Bản tiếng Anh của trang: chưa làm.
 - Tên miền riêng: chưa mua.
 
 ## Đăng trang

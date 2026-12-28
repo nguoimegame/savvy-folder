@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "../i18n";
 import { formatCount } from "../listing/format";
 import { Dialog } from "./Dialog";
 import { planNames, type RenameItem, type RenameRule } from "./renamePlan";
@@ -19,39 +20,39 @@ export function RenameDialog({ items, onDone, onClose }: { items: RenameItem[]; 
   );
   return (
     <Dialog
-      label="Đổi tên nhiều mục"
-      title={`Đổi tên ${formatCount(items.length)} mục`}
+      label={t("Đổi tên nhiều mục")}
+      title={t("Đổi tên {0} mục", formatCount(items.length))}
       onClose={onClose}
       onSubmit={() => !error && changed && onDone(names)}
       actions={
         <button type="submit" className="primary" disabled={!!error || !changed}>
-          Đổi tên {changed > 0 && changed}
+          {changed > 0 ? t("Đổi tên {0}", changed) : t("Đổi tên")}
         </button>
       }
     >
       <div className="fields">
-        {field("Tìm", "find", "", true)}
-        {field("Thay bằng", "replace", "")}
-        {field("Mẫu tên", "pattern", "{name} {nn} {date}")}
+        {field(t("Tìm"), "find", "", true)}
+        {field(t("Thay bằng"), "replace", "")}
+        {field(t("Mẫu tên"), "pattern", "{name} {nn} {date}")}
         <label>
-          Số bắt đầu
+          {t("Số bắt đầu")}
           <input type="number" min={0} value={rule.start} onChange={(e) => set({ start: Math.max(0, Number(e.target.value) || 0) })} />
         </label>
         <label>
-          Chữ
+          {t("Chữ")}
           <select value={rule.letters} onChange={(e) => set({ letters: e.target.value as RenameRule["letters"] })}>
-            <option value="keep">Giữ nguyên</option>
-            <option value="lower">chữ thường</option>
-            <option value="upper">CHỮ HOA</option>
-            <option value="title">Hoa Đầu Từ</option>
+            <option value="keep">{t("Giữ nguyên")}</option>
+            <option value="lower">{t("chữ thường")}</option>
+            <option value="upper">{t("CHỮ HOA")}</option>
+            <option value="title">{t("Hoa Đầu Từ")}</option>
           </select>
         </label>
         <label className="check">
           <input type="checkbox" checked={rule.regex} onChange={(e) => set({ regex: e.target.checked })} />
-          Dùng regex
+          {t("Dùng regex")}
         </label>
       </div>
-      <table aria-label="Xem trước">
+      <table aria-label={t("Xem trước")}>
         <tbody>
           {items.slice(0, SHOWN).map((item, i) => (
             <tr key={item.id} className={names[i] === item.name ? "mute" : undefined}>
@@ -61,7 +62,7 @@ export function RenameDialog({ items, onDone, onClose }: { items: RenameItem[]; 
           ))}
         </tbody>
       </table>
-      {items.length > SHOWN && <p className="mute">…và {formatCount(items.length - SHOWN)} mục nữa</p>}
+      {items.length > SHOWN && <p className="mute">{t("…và {0} mục nữa", formatCount(items.length - SHOWN))}</p>}
       {error && <p role="alert">{error}</p>}
     </Dialog>
   );

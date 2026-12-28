@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { t, tm } from "../i18n";
 import { Icon } from "../Icon";
 
 export interface SearchBoxProps {
@@ -21,7 +22,7 @@ export function SearchBox({ folder, query, error, focusRequest, onQuery, onDown,
     box.current?.focus();
     box.current?.select();
   }, [focusRequest]);
-  const label = `Tìm trong ${folder}`;
+  const label = t("Tìm trong {0}", folder);
   return (
     <div className="filter search">
       <Icon name="search" />
@@ -43,12 +44,12 @@ export function SearchBox({ folder, query, error, focusRequest, onQuery, onDown,
           onDown();
         }}
       />
-      <button type="button" className="search-close" aria-label="Đóng tìm kiếm (Esc)" title="Đóng tìm kiếm (Esc)" onClick={onClose}>
+      <button type="button" className="search-close" aria-label={t("Đóng tìm kiếm (Esc)")} title={t("Đóng tìm kiếm (Esc)")} onClick={onClose}>
         <Icon name="close" />
       </button>
       {error && (
         <p id="search-error" role="alert">
-          {error}
+          {tm(error)}
         </p>
       )}
     </div>

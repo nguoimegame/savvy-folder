@@ -1,6 +1,7 @@
+import { tm } from "../i18n";
 import type { Tile } from "../ipc";
 import { formatSize } from "../listing/format";
-import { keyOf, tokenOf, visible } from "./tiles";
+import { isItem, keyOf, tokenOf, visible } from "./tiles";
 
 interface Scene {
   tiles: Tile[];
@@ -55,9 +56,10 @@ function label(ctx: CanvasRenderingContext2D, tile: Tile) {
   if (tile.w < TEXT_FROM || tile.h < LINE) return;
   const { x, y, w, h } = tile;
   const room = w - 2 * MARGIN;
-  const name = fit(ctx, tile.name, room);
+  const raw = isItem(tile) ? tile.name : tm(tile.name);
+  const name = fit(ctx, raw, room);
   ctx.fillText(name, x + MARGIN, y + LINE / 2);
-  if (name !== tile.name) return;
+  if (name !== raw) return;
   const size = formatSize(tile.size);
   const wide = ctx.measureText(size).width;
   // Dưới nhãn của thư mục là các ô con, nên dung lượng nằm cùng dòng với tên.

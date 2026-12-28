@@ -1,3 +1,4 @@
+import { t, tm } from "../i18n";
 import { Palette } from "../menu/Palette";
 import { CleanupDialog } from "../ops/CleanupDialog";
 import { CompareDialog } from "../ops/CompareDialog";
@@ -12,7 +13,7 @@ import type { Freed } from "../ipc";
 import type { AppApi } from "./useApp";
 
 const freedText = ({ bytes, left, binError }: Freed) =>
-  [`Đã giải phóng ${formatSize(bytes)}.`, left && `${formatCount(left)} file đang được dùng nên còn lại.`, binError].filter(Boolean).join(" ");
+  [t("Đã giải phóng {0}.", formatSize(bytes)), left && t("{0} file đang được dùng nên còn lại.", formatCount(left)), binError && tm(binError)].filter(Boolean).join(" ");
 
 /** Mọi hộp thoại đang hỏi. Trả lời hay bỏ thì đóng trước, rồi mới làm việc. */
 export function Dialogs({ app }: { app: AppApi }) {
@@ -22,9 +23,9 @@ export function Dialogs({ app }: { app: AppApi }) {
     <>
       {destroy && (
         <ConfirmDialog
-          title="Xóa vĩnh viễn"
-          text={`Xóa vĩnh viễn ${destroy.what}? Việc này không qua Thùng rác và không hoàn tác được.`}
-          action="Xóa vĩnh viễn"
+          title={t("Xóa vĩnh viễn")}
+          text={t("Xóa vĩnh viễn {0}? Việc này không qua Thùng rác và không hoàn tác được.", destroy.what)}
+          action={t("Xóa vĩnh viễn")}
           onConfirm={() => {
             dialogs.close("destroy");
             ops.destroy(destroy.session, destroy.ids);
@@ -34,7 +35,7 @@ export function Dialogs({ app }: { app: AppApi }) {
       )}
       {renameTile && (
         <PromptDialog
-          title="Đổi tên"
+          title={t("Đổi tên")}
           value={renameTile.name}
           onDone={(name) => {
             dialogs.close("renameTile");
@@ -45,9 +46,9 @@ export function Dialogs({ app }: { app: AppApi }) {
       )}
       {password && (
         <PromptDialog
-          title="File nén có mật khẩu"
-          label="Mật khẩu"
-          action="Mở"
+          title={t("File nén có mật khẩu")}
+          label={t("Mật khẩu")}
+          action={t("Mở")}
           secret
           value=""
           onDone={(typed) => {
@@ -75,7 +76,7 @@ export function Dialogs({ app }: { app: AppApi }) {
           onApply={(format, maxSide) => {
             dialogs.close("images");
             report(ipc.convertImages(images.session, images.ids, format, maxSide));
-            setProblem("Đang đổi ảnh…");
+            setProblem(t("Đang đổi ảnh…"));
           }}
         />
       )}
@@ -103,7 +104,7 @@ export function Dialogs({ app }: { app: AppApi }) {
             dialogs.close("freeSpace");
             // Đọc lại cột trái để thấy chỗ trống mới.
             report(ipc.freeSpaceClean(freeSpace.path, kinds, bin).then(freedText).finally(pinned));
-            setProblem("Đang giải phóng dung lượng…");
+            setProblem(t("Đang giải phóng dung lượng…"));
           }}
         />
       )}

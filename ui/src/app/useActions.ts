@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { t } from "../i18n";
 import type { DropTarget, Ipc, MenuOutcome, Row, SfeError, UserCommand } from "../ipc";
 import { copyPathText } from "../lib/clipboard";
 import { useLoaded } from "../lib/hooks";
@@ -131,7 +132,7 @@ export function useActions(ipc: Ipc, explorer: Explorer, dialogs: Dialogs, clipb
     const session = rows.session;
     if (session === undefined || !selected.size) return;
     const ids = [...selected];
-    const what = ids.length === 1 ? `“${rows.find(ids[0])?.name ?? "mục đang chọn"}”` : `${formatCount(ids.length)} mục`;
+    const what = ids.length === 1 ? `“${rows.find(ids[0])?.name ?? t("mục đang chọn")}”` : t("{0} mục", formatCount(ids.length));
     dialogs.ask("destroy", { session, ids, what });
   };
   const askConvert = () => {
@@ -139,11 +140,11 @@ export function useActions(ipc: Ipc, explorer: Explorer, dialogs: Dialogs, clipb
     if (session === undefined) return;
     const ids = [...selected].filter((id) => IMAGES.includes(rows.find(id)?.ext.toLowerCase() ?? ""));
     if (ids.length) dialogs.ask("images", { session, ids });
-    else setProblem("Chọn ảnh cần đổi trước.");
+    else setProblem(t("Chọn ảnh cần đổi trước."));
   };
   const copyPaths = () => {
     if (rows.session === undefined || !selected.size) return;
-    void rowPaths(ipc, rows.session, selected).then(copyPathText).catch(() => setProblem("Không chép được đường dẫn."));
+    void rowPaths(ipc, rows.session, selected).then(copyPathText).catch(() => setProblem(t("Không chép được đường dẫn.")));
   };
   const contextMenu = (ids: number[], at: Point) => {
     if (rows.session === undefined) return;
@@ -160,7 +161,7 @@ export function useActions(ipc: Ipc, explorer: Explorer, dialogs: Dialogs, clipb
         if (outcome === "delete") return ops.remove(ids);
         if (outcome === "rename") return setEditing(ids[0]);
         if (outcome === "paste") {
-          if (searching) return setProblem("Hãy dán ở Danh sách.");
+          if (searching) return setProblem(t("Hãy dán ở Danh sách."));
           const one = ids.length === 1 ? rows.find(ids[0]) : undefined;
           return ops.paste(one?.kind === "folder" ? one.id : undefined);
         }
@@ -183,7 +184,7 @@ export function useActions(ipc: Ipc, explorer: Explorer, dialogs: Dialogs, clipb
   const openSelected = () => {
     const session = rows.session;
     if (session === undefined) return;
-    if (selected.size > OPEN_AT_ONCE) return setProblem(`Chọn tối đa ${OPEN_AT_ONCE} mục để mở cùng lúc.`);
+    if (selected.size > OPEN_AT_ONCE) return setProblem(t("Chọn tối đa {0} mục để mở cùng lúc.", OPEN_AT_ONCE));
     setProblem("");
     for (const id of selected) {
       const row = rows.find(id);

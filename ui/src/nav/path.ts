@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+
 /** Đường dẫn thư mục của Windows, để vẽ từng cấp và đi lên thư mục cha. */
 interface Crumb {
   label: string;
@@ -26,8 +28,8 @@ export const GALLERY = "sfe:gallery";
 
 export function crumbs(path: string): Crumb[] {
   if (path === HOME) return [{ label: "Home", path }];
-  if (path === BIN) return [{ label: "Thùng rác", path }];
-  if (path === NET) return [{ label: "Mạng", path }];
+  if (path === BIN) return [{ label: t("Thùng rác"), path }];
+  if (path === NET) return [{ label: t("Mạng"), path }];
   if (path === GALLERY) return [{ label: "Gallery", path }];
   const device = deviceOf(path);
   if (device) return [{ label: device.name, path }];

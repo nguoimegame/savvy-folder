@@ -1,13 +1,14 @@
+import { t } from "../i18n";
 import type { SortKey } from "../ipc";
 
 /** Cột ngoài cột Tên. `sort` là cột sắp xếp được. */
 export const COLUMNS = {
-  modified: { label: "Sửa lần cuối", width: 136, sort: "modified" },
-  created: { label: "Ngày tạo", width: 136, sort: "created" },
-  type: { label: "Loại", width: 140, sort: "type" },
-  size: { label: "Dung lượng", width: 104, sort: "size" },
-  dimensions: { label: "Kích thước ảnh", width: 132, sort: "dimensions" },
-  author: { label: "Tác giả", width: 140, sort: "author" },
+  modified: { label: t("Sửa lần cuối"), width: 136, sort: "modified" },
+  created: { label: t("Ngày tạo"), width: 136, sort: "created" },
+  type: { label: t("Loại"), width: 140, sort: "type" },
+  size: { label: t("Dung lượng"), width: 104, sort: "size" },
+  dimensions: { label: t("Kích thước ảnh"), width: 132, sort: "dimensions" },
+  author: { label: t("Tác giả"), width: 140, sort: "author" },
 } satisfies Record<string, { label: string; width: number; sort: SortKey | undefined }>;
 
 export type ColumnId = keyof typeof COLUMNS;

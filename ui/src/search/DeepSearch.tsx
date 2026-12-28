@@ -1,3 +1,4 @@
+import { msg, t, tm } from "../i18n";
 import type { Ipc, SfeError, WindowsFound } from "../ipc";
 import { copyPathText } from "../lib/clipboard";
 import { useLoaded } from "../lib/hooks";
@@ -17,10 +18,10 @@ type Kind = "windows" | "images" | "meaning" | "labels";
 
 /** Mỗi cách tìm một dòng: chữ hiện lúc chờ, và lệnh của Rust. */
 const KINDS: Record<Kind, { waiting: string; find(ipc: Ipc, deep: Deep): Promise<WindowsFound> }> = {
-  windows: { waiting: "Đang tìm bằng Windows…", find: (ipc, { query, path }) => ipc.findWindows(query, path) },
-  images: { waiting: "Đang đọc chữ trong ảnh…", find: (ipc, { query, path }) => ipc.findInImages(query, path!) },
-  meaning: { waiting: "Đang so nghĩa…", find: (ipc, { query, path }) => ipc.meaningSearch(query, path!) },
-  labels: { waiting: "Đang xem nhãn…", find: (ipc, { query, path }) => ipc.labelled(path!, query || null) },
+  windows: { waiting: msg("Đang tìm bằng Windows…"), find: (ipc, { query, path }) => ipc.findWindows(query, path) },
+  images: { waiting: msg("Đang đọc chữ trong ảnh…"), find: (ipc, { query, path }) => ipc.findInImages(query, path!) },
+  meaning: { waiting: msg("Đang so nghĩa…"), find: (ipc, { query, path }) => ipc.meaningSearch(query, path!) },
+  labels: { waiting: msg("Đang xem nhãn…"), find: (ipc, { query, path }) => ipc.labelled(path!, query || null) },
 };
 
 /** Kết quả của bộ tìm kiếm Windows: trong nội dung file, theo thuộc tính, hoặc trên cả máy. */
@@ -45,43 +46,46 @@ export function DeepSearch({ ipc, deep, onGo, onReveal, onClose, onError }: {
   };
   const list = useListPage({
     keys: found?.files.map(full) ?? [],
-    label: "Kết quả của Windows",
+    label: t("Kết quả của Windows"),
     open: (chosen) => open(chosen[0]),
     entries: (chosen) => {
       const one = chosen.length === 1 ? file(chosen[0]) : undefined;
       return [
         ...(one
           ? [
-              { label: "Mở", icon: "open" as const, keys: "Enter", run: () => open(chosen[0]) },
-              { label: "Mở thư mục chứa", icon: "folder" as const, run: () => onReveal(one.folder, one.name) },
+              { label: t("Mở"), icon: "open" as const, keys: "Enter", run: () => open(chosen[0]) },
+              { label: t("Mở thư mục chứa"), icon: "folder" as const, run: () => onReveal(one.folder, one.name) },
             ]
           : []),
         {
-          label: "Chép đường dẫn",
+          label: t("Chép đường dẫn"),
           icon: "copy",
-          run: () => void copyPathText(chosen).catch(() => onError("Không chép được đường dẫn.")),
+          run: () => void copyPathText(chosen).catch(() => onError(t("Không chép được đường dẫn."))),
         },
       ];
     },
   });
 
   return (
-    <div className="bin" aria-label="Kết quả tìm bằng Windows" role="region">
+    <div className="bin" aria-label={t("Kết quả tìm bằng Windows")} role="region">
       <div className="bin-actions">
         <button type="button" className="secondary" onClick={onClose}>
-          Đóng kết quả này
+          {t("Đóng kết quả này")}
         </button>
         <span role="status">
-          {error ||
-            (found
-              ? `${found.files.length} mục${found.complete ? "" : " (hết thời gian, có thể còn thiếu)"}`
-              : kind.waiting)}
+          {error
+            ? tm(error)
+            : found
+              ? found.complete
+                ? t("{0} mục", found.files.length)
+                : t("{0} mục (hết thời gian, có thể còn thiếu)", found.files.length)
+              : t(kind.waiting)}
         </span>
       </div>
       <table {...list.table}>
         <tbody>
           {found?.files.map((file) => (
-            <tr key={full(file)} {...list.row(full(file))} title="Bấm đúp để mở thư mục chứa" onDoubleClick={() => onReveal(file.folder, file.name)}>
+            <tr key={full(file)} {...list.row(full(file))} title={t("Bấm đúp để mở thư mục chứa")} onDoubleClick={() => onReveal(file.folder, file.name)}>
               <td>{file.name}</td>
               <td title={file.folder}>{file.folder}</td>
               <td>{formatDate(file.modifiedMs)}</td>

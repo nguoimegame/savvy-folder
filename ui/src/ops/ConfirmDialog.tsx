@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type MouseEvent, useEffect, useRef } from "react";
+import { t } from "../i18n";
 
 /** Giữ phím và con trỏ ở trong hộp thoại. */
 const modal = (onClose: () => void) => ({
@@ -33,7 +34,7 @@ export function ConfirmDialog({ title, text, action, onConfirm, onClose }: { tit
             {action}
           </button>
           <button type="button" className="secondary" ref={cancel} onClick={onClose}>
-            Hủy
+            {t("Hủy")}
           </button>
         </div>
       </div>
@@ -42,7 +43,7 @@ export function ConfirmDialog({ title, text, action, onConfirm, onClose }: { tit
 }
 
 /** Hỏi một cái tên. */
-export function PromptDialog({ title, value, label = "Tên mới", action = "Đổi tên", secret, onDone, onClose }: {
+export function PromptDialog({ title, value, label = t("Tên mới"), action = t("Đổi tên"), secret, onDone, onClose }: {
   title: string;
   value: string;
   label?: string;
@@ -73,7 +74,7 @@ export function PromptDialog({ title, value, label = "Tên mới", action = "Đ�
             {action}
           </button>
           <button type="button" className="secondary" onClick={onClose}>
-            Hủy
+            {t("Hủy")}
           </button>
         </div>
       </form>

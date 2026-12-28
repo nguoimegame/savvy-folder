@@ -1,4 +1,5 @@
 import { type ButtonHTMLAttributes, type ReactNode, useEffect, useState } from "react";
+import { t } from "../i18n";
 import { Icon } from "../Icon";
 import type { Ipc, Named } from "../ipc";
 
@@ -28,14 +29,14 @@ export function Tree({ ipc, path, name, showHidden, item, children }: Props) {
   return (
     <>
       <div className="node">
-        <button type="button" className="twist" aria-expanded={open} aria-label={`${open ? "Thu gọn" : "Mở rộng"} ${name}`} onClick={() => setOpen(!open)}>
+        <button type="button" className="twist" aria-expanded={open} aria-label={t(open ? "Thu gọn {0}" : "Mở rộng {0}", name)} onClick={() => setOpen(!open)}>
           <Icon name="right" />
         </button>
         {children}
       </div>
       {open && found && (
         <div className="kids">
-          {found.length === 0 && <p>Không có thư mục con</p>}
+          {found.length === 0 && <p>{t("Không có thư mục con")}</p>}
           {found.map((f) => (
             <Tree key={f.path} ipc={ipc} path={f.path} name={f.name} showHidden={showHidden} item={item}>
               <button {...item(f.path)} data-drop={f.path} className="place">

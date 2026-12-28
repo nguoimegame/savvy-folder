@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import "./app.css";
+import { t } from "./i18n";
 import { barEntries, barMenus } from "./app/commands";
 import { Dialogs } from "./app/Dialogs";
 import { MainPane } from "./app/MainPane";
@@ -158,7 +159,7 @@ function Panes({ app }: { app: AppApi }) {
       onPointerDownCapture={(e) => dual.focus(!!(e.target as HTMLElement).closest(".side-pane"))}
     >
       <Sidebar ipc={ipc} path={path} showHidden={view.showHidden} pins={actions.pins} onGo={go} onNewTab={tabFor} onNewWindow={newWindow} onPinned={actions.pinned} onFreeSpace={(drive) => app.dialogs.ask("freeSpace", { path: drive })} onError={setProblem} />
-      {above && <Column {...column} path={above} pane={2} current={nameOf(path)} label="Cột thư mục cha" />}
+      {above && <Column {...column} path={above} pane={2} current={nameOf(path)} label={t("Cột thư mục cha")} />}
       <MainPane app={app} />
       {dual.shown && (
         <SidePane
@@ -176,7 +177,7 @@ function Panes({ app }: { app: AppApi }) {
           onPassword={(retry) => dialogs.ask("password", { retry })}
         />
       )}
-      {miller && one?.kind === "folder" && <Column {...column} path={joinPath(path, one.name)} pane={3} label="Cột bên trong mục đang chọn" />}
+      {miller && one?.kind === "folder" && <Column {...column} path={joinPath(path, one.name)} pane={3} label={t("Cột bên trong mục đang chọn")} />}
       {!atHome && !dual.shown && prefs.details && (
         <Details
           width={prefs.detailsWidth}

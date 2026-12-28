@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t, tm } from "../i18n";
 import type { DefaultExplorer } from "./useDefaultExplorer";
 
 const KEY = "sfe.defaultPrompt";
@@ -33,34 +34,35 @@ export function DefaultPrompt({ explorer }: { explorer: DefaultExplorer }) {
     setHidden(true);
   };
   return (
-    <section className="default-prompt" aria-label="Đặt làm mặc định">
+    <section className="default-prompt" aria-label={t("Đặt làm mặc định")}>
       {done ? (
         <>
           <p role="status">
-            <strong>Đã đặt làm mặc định.</strong> Nhấn Win E để thử. Muốn trả lại cho File Explorer, vào Cài đặt, mục Hệ thống.
+            <strong>{t("Đã đặt làm mặc định.")}</strong>{" "}
+            {t("Nhấn Win E để thử. Muốn trả lại cho File Explorer, vào Cài đặt, mục Hệ thống.")}
           </p>
-          <button type="button" className="secondary" aria-label="Đóng thông báo" onClick={() => setHidden(true)}>
-            Đóng
+          <button type="button" className="secondary" aria-label={t("Đóng thông báo")} onClick={() => setHidden(true)}>
+            {t("Đóng")}
           </button>
         </>
       ) : (
         <>
           <p>
-            <strong>SavvyFolder chưa phải trình duyệt file mặc định.</strong> Khi đặt làm mặc định, thư mục, ổ đĩa và Win E sẽ mở
-            bằng app này. Chỉ đổi cho tài khoản Windows của bạn, trả lại được trong Cài đặt.
+            <strong>{t("SavvyFolder chưa phải trình duyệt file mặc định.")}</strong>{" "}
+            {t("Khi đặt làm mặc định, thư mục, ổ đĩa và Win E sẽ mở bằng app này. Chỉ đổi cho tài khoản Windows của bạn, trả lại được trong Cài đặt.")}
           </p>
           <button type="button" className="primary" disabled={explorer.busy} onClick={() => void explorer.change(true).then(setDone)}>
-            Đặt làm mặc định
+            {t("Đặt làm mặc định")}
           </button>
           <button type="button" className="secondary" onClick={() => dismiss(String(Date.now() + LATER_MS))}>
-            Để sau
+            {t("Để sau")}
           </button>
           <button type="button" className="secondary" onClick={() => dismiss("never")}>
-            Không nhắc lại
+            {t("Không nhắc lại")}
           </button>
           {explorer.error && (
             <p role="alert" className="warn">
-              {explorer.error}
+              {tm(explorer.error)}
             </p>
           )}
         </>

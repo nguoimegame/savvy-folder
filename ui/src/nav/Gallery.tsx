@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { t } from "../i18n";
 import { Icon } from "../Icon";
 import type { Ipc, Photo, SfeError } from "../ipc";
 import { useLoaded } from "../lib/hooks";
@@ -29,7 +30,7 @@ export function Gallery({ ipc, reload, onReveal, onError }: { ipc: Ipc; reload: 
 
   return (
     <section className="bin" aria-label="Gallery">
-      {!photos ? <p>Đang đọc…</p> : !photos.length && <p>Thư mục Ảnh chưa có ảnh nào.</p>}
+      {!photos ? <p>{t("Đang đọc…")}</p> : !photos.length && <p>{t("Thư mục Ảnh chưa có ảnh nào.")}</p>}
       <div className="gallery">
         {photos?.slice(0, shown).map((photo) => (
           <button
@@ -50,16 +51,16 @@ export function Gallery({ ipc, reload, onReveal, onError }: { ipc: Ipc; reload: 
       </div>
       {photos && photos.length > shown && (
         <button type="button" className="secondary" onClick={() => setShown(shown + PAGE)}>
-          Xem thêm
+          {t("Xem thêm")}
         </button>
       )}
       {menu && (
         <Menu
           at={menu.at}
-          label="Lệnh cho ảnh"
+          label={t("Lệnh cho ảnh")}
           entries={[
-            { label: "Mở", icon: "open", run: () => open(menu.photo) },
-            { label: "Mở thư mục chứa", icon: "folder", run: () => onReveal(menu.photo.folder, menu.photo.name) },
+            { label: t("Mở"), icon: "open", run: () => open(menu.photo) },
+            { label: t("Mở thư mục chứa"), icon: "folder", run: () => onReveal(menu.photo.folder, menu.photo.name) },
           ]}
           onClose={() => setMenu(undefined)}
         />

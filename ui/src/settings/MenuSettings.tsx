@@ -1,9 +1,10 @@
+import { msg, t } from "../i18n";
 import { BLANK_COMMANDS, ITEM_COMMANDS, type MenuCommand } from "../menu/commands";
 import { Group, Switch } from "./parts";
 
 const GROUPS = [
-  { title: "File và thư mục", commands: ITEM_COMMANDS },
-  { title: "Vùng trống trong thư mục", commands: BLANK_COMMANDS },
+  { title: msg("File và thư mục"), commands: ITEM_COMMANDS },
+  { title: msg("Vùng trống trong thư mục"), commands: BLANK_COMMANDS },
 ];
 
 /** Chọn lệnh nào hiện trong menu chuột phải. */
@@ -12,15 +13,15 @@ export function MenuSettings({ hidden, onChange }: { hidden: MenuCommand[]; onCh
     <>
       <div className="set-intro">
         <p className="mute">
-          Tắt những lệnh bạn không dùng để menu gọn hơn. “Menu Windows đầy đủ…” luôn hiện. Phím tắt của lệnh đã ẩn vẫn chạy.
+          {t("Tắt những lệnh bạn không dùng để menu gọn hơn. “Menu Windows đầy đủ…” luôn hiện. Phím tắt của lệnh đã ẩn vẫn chạy.")}
         </p>
         <button type="button" className="secondary" disabled={!hidden.length} onClick={() => onChange([])}>
-          Hiện lại tất cả
+          {t("Hiện lại tất cả")}
         </button>
       </div>
       <div className="set-columns">
         {GROUPS.map(({ title, commands }) => (
-          <Group key={title} title={title}>
+          <Group key={title} title={t(title)}>
             {commands.map(({ id, label }) => (
               <Switch
                 key={id}

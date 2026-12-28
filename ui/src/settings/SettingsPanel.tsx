@@ -2,6 +2,7 @@ import { ModelPage } from "./ModelPage";
 import { ShortcutsPage } from "./ShortcutsPage";
 import { CommandsPage } from "./CommandsPage";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type Lang, lang, LANGS, setLang, t, tm } from "../i18n";
 import { Icon, type IconName } from "../Icon";
 import type { AiView, Ipc, SfeError, Theme, ThemeList, UserCommand } from "../ipc";
 import { ThemePicker } from "../theme/ThemePicker";
@@ -70,9 +71,24 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, expl
   const pages: Page[] = [
     {
       id: "look",
-      title: "Giao diện",
+      title: t("Giao diện"),
       icon: "image",
-      body: <ThemePicker ipc={ipc} onTheme={onTheme} />,
+      body: (
+        <>
+          <ThemePicker ipc={ipc} onTheme={onTheme} />
+          <Group title={t("Ngôn ngữ")}>
+            <Line title={t("Ngôn ngữ giao diện")} note={t("Đổi ngôn ngữ sẽ tải lại cửa sổ.")}>
+              <select aria-label={t("Ngôn ngữ")} value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+                {LANGS.map(([code, label]) => (
+                  <option key={code} value={code}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </Line>
+          </Group>
+        </>
+      ),
     },
   ];
   if (prefs) {
@@ -82,70 +98,70 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, expl
     pages.push(
       {
         id: "view",
-        title: "Hiển thị",
+        title: t("Hiển thị"),
         icon: "eye",
         body: (
           <>
-            <Group title="Danh sách file">
-              {toggle("hideExt", "Ẩn đuôi file")}
-              {toggle("showSystem", "Hiện file hệ thống", "Cần bật cả Hiện file ẩn.")}
-              {toggle("checkboxes", "Ô đánh dấu để chọn")}
+            <Group title={t("Danh sách file")}>
+              {toggle("hideExt", t("Ẩn đuôi file"))}
+              {toggle("showSystem", t("Hiện file hệ thống"), t("Cần bật cả Hiện file ẩn."))}
+              {toggle("checkboxes", t("Ô đánh dấu để chọn"))}
             </Group>
-            <Group title="Bố cục">{toggle("details", "Khung chi tiết bên phải", "Bật, tắt nhanh bằng Alt Shift P.")}</Group>
+            <Group title={t("Bố cục")}>{toggle("details", t("Khung chi tiết bên phải"), t("Bật, tắt nhanh bằng Alt Shift P."))}</Group>
           </>
         ),
       },
       {
         id: "menu",
-        title: "Menu chuột phải",
+        title: t("Menu chuột phải"),
         icon: "list",
         body: <MenuSettings hidden={prefs.menuHidden} onChange={(menuHidden) => onPrefs?.({ ...prefs, menuHidden })} />,
       },
     );
   }
-  if (prefs) pages.push({ id: "keys", title: "Phím tắt", icon: "list", body: <ShortcutsPage keys={prefs.keys ?? {}} onChange={(keys) => onPrefs?.({ ...prefs, keys })} /> });
-  pages.push({ id: "commands", title: "Lệnh tự đặt", icon: "app", body: <CommandsPage ipc={ipc} commands={userCommands} onChange={(next) => onUserCommands?.(next)} /> });
-  pages.push({ id: "model", title: "Model trên máy", icon: "app", body: <ModelPage ipc={ipc} /> });
+  if (prefs) pages.push({ id: "keys", title: t("Phím tắt"), icon: "list", body: <ShortcutsPage keys={prefs.keys ?? {}} onChange={(keys) => onPrefs?.({ ...prefs, keys })} /> });
+  pages.push({ id: "commands", title: t("Lệnh tự đặt"), icon: "app", body: <CommandsPage ipc={ipc} commands={userCommands} onChange={(next) => onUserCommands?.(next)} /> });
+  pages.push({ id: "model", title: t("Model trên máy"), icon: "app", body: <ModelPage ipc={ipc} /> });
   pages.push(
     {
       id: "system",
-      title: "Hệ thống",
+      title: t("Hệ thống"),
       icon: "app",
       alert: viewers.length > 0 || !!ai?.broken,
       body: (
         <>
           {explorer && (
-            <Group title="Trình duyệt file mặc định">
+            <Group title={t("Trình duyệt file mặc định")}>
               <Line
-                title={explorer.on ? "Đang dùng app này" : "Chưa dùng app này"}
-                note={explorer.on ? "Thư mục, ổ đĩa và Win E đang mở bằng app này." : "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này."}
+                title={t(explorer.on ? "Đang dùng app này" : "Chưa dùng app này")}
+                note={t(explorer.on ? "Thư mục, ổ đĩa và Win E đang mở bằng app này." : "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.")}
               >
                 <button type="button" className="secondary" disabled={explorer.busy} onClick={() => void explorer.change(!explorer.on)}>
-                  {explorer.on ? "Trả lại cho File Explorer" : "Đặt app này làm mặc định"}
+                  {t(explorer.on ? "Trả lại cho File Explorer" : "Đặt app này làm mặc định")}
                 </button>
               </Line>
               {explorer.error && (
                 <p className="warn" role="alert">
-                  {explorer.error}
+                  {tm(explorer.error)}
                 </p>
               )}
             </Group>
           )}
           {viewers.length > 0 && (
-            <Group title={`${viewers.length} trình xem lỗi`}>
+            <Group title={t("{0} trình xem lỗi", viewers.length)}>
               <ul>
                 {viewers.map((p) => (
-                  <li key={p.file}>{`${p.file}: ${p.issues.map((i) => `${i.path} ${i.message}`.trim()).join("; ")}`}</li>
+                  <li key={p.file}>{`${p.file}: ${p.issues.map((i) => `${i.path} ${tm(i.message)}`.trim()).join("; ")}`}</li>
                 ))}
               </ul>
             </Group>
           )}
           {ai?.broken && (
-            <Group title="File cài đặt hỏng">
-              <p>Một file cài đặt hỏng đã được giữ lại ở {ai.broken}</p>
+            <Group title={t("File cài đặt hỏng")}>
+              <p>{t("Một file cài đặt hỏng đã được giữ lại ở {0}", ai.broken)}</p>
             </Group>
           )}
-          {!explorer && !viewers.length && !ai?.broken && <p className="mute">Không có gì cần chỉnh.</p>}
+          {!explorer && !viewers.length && !ai?.broken && <p className="mute">{t("Không có gì cần chỉnh.")}</p>}
         </>
       ),
     },
@@ -155,23 +171,23 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, expl
       icon: "cloud",
       body: ai && (
         <>
-          <Group title="Quyền đọc">
+          <Group title={t("Quyền đọc")}>
             <Switch
-              title="Cho AI đọc các thư mục dưới đây"
-              note="Nếu AI bạn dùng chạy trên đám mây, nội dung file nó đọc sẽ rời khỏi máy này."
+              title={t("Cho AI đọc các thư mục dưới đây")}
+              note={t("Nếu AI bạn dùng chạy trên đám mây, nội dung file nó đọc sẽ rời khỏi máy này.")}
               checked={ai.enabled}
               onChange={(on) => change(ipc.setAiEnabled(on))}
             />
           </Group>
-          <Group title="Thư mục AI được đọc">
-            {ai.enabled && ai.roots.length === 0 && <p className="warn">Chọn ít nhất một thư mục.</p>}
+          <Group title={t("Thư mục AI được đọc")}>
+            {ai.enabled && ai.roots.length === 0 && <p className="warn">{t("Chọn ít nhất một thư mục.")}</p>}
             {ai.roots.length > 0 && (
               <ul>
                 {ai.roots.map((root) => (
                   <li key={root} className="set-line">
                     <span>{root}</span>
-                    <button type="button" className="secondary" aria-label={`Bỏ ${root}`} onClick={() => change(ipc.removeAiRoot(root))}>
-                      Bỏ
+                    <button type="button" className="secondary" aria-label={t("Bỏ {0}", root)} onClick={() => change(ipc.removeAiRoot(root))}>
+                      {t("Bỏ")}
                     </button>
                   </li>
                 ))}
@@ -184,36 +200,36 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, expl
                 setTyped("");
               }}
             >
-              <input aria-label="Thư mục khác" placeholder="D:\Thư mục khác" value={typed} onChange={(e) => setTyped(e.target.value)} />
+              <input aria-label={t("Thư mục khác")} placeholder={t("D:\\Thư mục khác")} value={typed} onChange={(e) => setTyped(e.target.value)} />
               <button type="submit" className="secondary" disabled={!typed.trim()}>
-                Thêm
+                {t("Thêm")}
               </button>
               {/* Home, Thùng rác... là trang ảo, không phải thư mục. */}
               <button type="button" className="secondary" disabled={currentFolder.startsWith("sfe:")} onClick={() => change(ipc.addAiRoot(currentFolder))}>
-                Thêm thư mục đang mở
+                {t("Thêm thư mục đang mở")}
               </button>
             </form>
             {problem && (
               <p className="warn" role="alert">
-                {problem}
+                {tm(problem)}
               </p>
             )}
           </Group>
-          <Group title="Kết nối">
-            <Line title="Cấu hình MCP" note="Dán vào phần cài đặt MCP của ứng dụng AI.">
-              {copied === "ok" && <span role="status">Đã chép.</span>}
+          <Group title={t("Kết nối")}>
+            <Line title={t("Cấu hình MCP")} note={t("Dán vào phần cài đặt MCP của ứng dụng AI.")}>
+              {copied === "ok" && <span role="status">{t("Đã chép.")}</span>}
               <button
                 type="button"
                 className="primary"
                 onClick={() => void navigator.clipboard.writeText(config()).then(() => setCopied("ok"), () => setCopied("failed"))}
               >
-                Chép cấu hình MCP
+                {t("Chép cấu hình MCP")}
               </button>
             </Line>
             {copied === "failed" && (
               <>
-                <p className="warn">Không chép được. Hãy chọn và chép đoạn dưới đây.</p>
-                <textarea aria-label="Cấu hình MCP" readOnly rows={8} value={config()} />
+                <p className="warn">{t("Không chép được. Hãy chọn và chép đoạn dưới đây.")}</p>
+                <textarea aria-label={t("Cấu hình MCP")} readOnly rows={8} value={config()} />
               </>
             )}
           </Group>
@@ -239,7 +255,7 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, expl
   /** Tab ở mép thì vòng lại, để con trỏ không rơi ra phía sau. */
   const keepInside = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key !== "Tab" || e.ctrlKey) return;
-    const stops = [...e.currentTarget.querySelectorAll<HTMLElement>("button, input, textarea, summary")].filter(
+    const stops = [...e.currentTarget.querySelectorAll<HTMLElement>("button, input, select, textarea, summary")].filter(
       (s) => !s.matches(":disabled, [tabindex='-1'], [type=radio]:not(:checked)") && !s.closest("[hidden]"),
     );
     const [first, last] = [stops[0], stops[stops.length - 1]];
@@ -251,10 +267,10 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, expl
 
   return (
     <div className="settings" hidden={!open} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={box} role="dialog" aria-modal="true" aria-label="Cài đặt" hidden={!open} tabIndex={-1} onKeyDown={keepInside}>
+      <div ref={box} role="dialog" aria-modal="true" aria-label={t("Cài đặt")} hidden={!open} tabIndex={-1} onKeyDown={keepInside}>
         <nav>
-          <h2>Cài đặt</h2>
-          <div role="tablist" aria-label="Mục cài đặt" aria-orientation="vertical" onKeyDown={tabKeys}>
+          <h2>{t("Cài đặt")}</h2>
+          <div role="tablist" aria-label={t("Mục cài đặt")} aria-orientation="vertical" onKeyDown={tabKeys}>
             {pages.map(({ id, title, icon, alert }) => (
               <button
                 key={id}
@@ -263,7 +279,7 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, expl
                 id={`set-tab-${id}`}
                 aria-controls={`set-${id}`}
                 aria-selected={id === shown}
-                aria-label={alert ? `${title}, có lỗi cần xem` : undefined}
+                aria-label={alert ? t("{0}, có lỗi cần xem", title) : undefined}
                 tabIndex={id === shown ? 0 : -1}
                 onClick={() => setShown(id)}
               >
@@ -277,7 +293,7 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, expl
         <div className="set-main">
           <header>
             <h3>{pages.find((p) => p.id === shown)?.title}</h3>
-            <button type="button" className="set-close" aria-label="Đóng" onClick={onClose}>
+            <button type="button" className="set-close" aria-label={t("Đóng")} onClick={onClose}>
               <Icon name="close" />
             </button>
           </header>

@@ -1,4 +1,5 @@
 import { type MouseEvent, useEffect, useRef, useState } from "react";
+import { t } from "../i18n";
 import { Icon, type IconName } from "../Icon";
 import { BIN, crumbs, GALLERY, HOME, NET } from "../nav/path";
 import type { Ipc, SfeError } from "../ipc";
@@ -25,16 +26,16 @@ function Caption({ ipc, onError }: { ipc: Ipc; onError(e: SfeError): void }) {
   const ask = () => void ipc.isMaximized().then(setLarge, () => {});
   useEffect(ask, [ipc]);
   useWindowEvent("resize", ask);
-  const name = large ? "Thu về" : "Phóng to";
+  const name = t(large ? "Thu về" : "Phóng to");
   return (
     <div className="caption">
-      <button type="button" aria-label="Thu nhỏ" title="Thu nhỏ" onClick={() => void ipc.minimizeWindow().catch(onError)}>
+      <button type="button" aria-label={t("Thu nhỏ")} title={t("Thu nhỏ")} onClick={() => void ipc.minimizeWindow().catch(onError)}>
         <Icon name="minimize" />
       </button>
       <button type="button" aria-label={name} title={name} onClick={() => void ipc.toggleMaximize().catch(onError)}>
         <Icon name={large ? "restore" : "maximize"} />
       </button>
-      <button type="button" className="quit" aria-label="Đóng cửa sổ" title="Đóng (Alt F4)" onClick={() => void ipc.closeWindow().catch(onError)}>
+      <button type="button" className="quit" aria-label={t("Đóng cửa sổ")} title={t("Đóng (Alt F4)")} onClick={() => void ipc.closeWindow().catch(onError)}>
         <Icon name="close" />
       </button>
     </div>
@@ -93,14 +94,14 @@ export function TabStrip({ ipc, tabs, active, onPick, onClose, onNew, onMove, on
                 <Icon name={iconOf(path)} />
                 <span>{label}</span>
               </button>
-              <button type="button" className="close" aria-label={`Đóng tab ${label}`} title="Đóng tab (Ctrl W)" onClick={() => onClose(tab)}>
+              <button type="button" className="close" aria-label={t("Đóng tab {0}", label)} title={t("Đóng tab (Ctrl W)")} onClick={() => onClose(tab)}>
                 <Icon name="close" />
               </button>
             </span>
           );
         })}
       </div>
-      <button type="button" className="add" aria-label="Tab mới" title="Tab mới (Ctrl T)" onClick={onNew}>
+      <button type="button" className="add" aria-label={t("Tab mới")} title={t("Tab mới (Ctrl T)")} onClick={onNew}>
         +
       </button>
       <Caption ipc={ipc} onError={onError} />

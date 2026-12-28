@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { t } from "../i18n";
 import { useWindowEvent } from "../lib/hooks";
 import { type Layout, LAYOUTS } from "../listing/layouts";
 import { translate } from "../nav/hotkeys";
@@ -26,7 +27,7 @@ export function useShortcuts({ ipc, prefs, changePrefs, settingsOpen, setSetting
       return () => void ipc.fileProperties(session, [...selected]).catch(failed);
     }
     // Trong ô nhập, hộp thoại hay khung Chi tiết thì các phím này là của chữ.
-    if ((e.target as HTMLElement).closest?.("input, textarea, select, iframe, [role=dialog], [role=menu], aside[aria-label='Chi tiết']")) return;
+    if ((e.target as HTMLElement).closest?.(`input, textarea, select, iframe, [role=dialog], [role=menu], aside[aria-label='${t("Chi tiết")}']`)) return;
     const key = e.key.toLowerCase();
     if (e.ctrlKey) {
       if (e.shiftKey) {

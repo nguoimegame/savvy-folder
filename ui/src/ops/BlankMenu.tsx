@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { type MenuCommand, visibleEntries } from "../menu/commands";
 import { Menu, type Point } from "../menu/Menu";
 import type { NewType } from "../ipc";
@@ -9,17 +10,17 @@ export function BlankMenu({ at, ops, types = [], hidden = [], onWindows, onClose
   return (
     <Menu
       at={at}
-      label="Lệnh cho thư mục này"
+      label={t("Lệnh cho thư mục này")}
       onClose={onClose}
       entries={visibleEntries([
-        { id: "paste", label: "Dán", icon: "paste", keys: "Ctrl V", disabled: !ops.can.paste, run: () => ops.paste() },
+        { id: "paste", label: t("Dán"), icon: "paste", keys: "Ctrl V", disabled: !ops.can.paste, run: () => ops.paste() },
         "-",
-        { id: "newFolder", label: "Thư mục mới", icon: "folder", keys: "Ctrl Shift N", disabled, run: () => ops.create(true) },
-        { id: "newText", label: "Tệp văn bản mới", icon: "doc", disabled, run: () => ops.create(false) },
-        ...types.map(({ ext, label }) => ({ id: "newTypes" as const, label, icon: "doc" as const, disabled, run: () => ops.createFrom(ext) })),
-        { id: "shortcut", label: "Lối tắt…", disabled, run: () => ops.createShortcut() },
+        { id: "newFolder", label: t("Thư mục mới"), icon: "folder", keys: "Ctrl Shift N", disabled, run: () => ops.create(true) },
+        { id: "newText", label: t("Tệp văn bản mới"), icon: "doc", disabled, run: () => ops.create(false) },
+        ...types.map(({ ext, label }) => ({ id: "newTypes" as const, label: t(label), icon: "doc" as const, disabled, run: () => ops.createFrom(ext) })),
+        { id: "shortcut", label: t("Lối tắt…"), disabled, run: () => ops.createShortcut() },
         "-",
-        { label: "Menu Windows đầy đủ…", disabled, run: onWindows },
+        { label: t("Menu Windows đầy đủ…"), disabled, run: onWindows },
       ], hidden)}
     />
   );

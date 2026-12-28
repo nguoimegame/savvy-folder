@@ -1,21 +1,23 @@
+import { t } from "../i18n";
+
 /** Đổi phím tắt: phím người dùng đặt được dịch về phím mặc định, phím mặc định cũ thì bỏ. */
 
 export const ACTIONS = [
-  ["newTab", "Tab mới", "Ctrl+T"],
-  ["closeTab", "Đóng tab", "Ctrl+W"],
-  ["reopenTab", "Mở lại tab vừa đóng", "Ctrl+Shift+T"],
-  ["newWindow", "Cửa sổ mới", "Ctrl+N"],
-  ["newFolder", "Thư mục mới", "Ctrl+Shift+N"],
-  ["palette", "Bảng lệnh", "Ctrl+Shift+P"],
-  ["dual", "Hai khung cạnh nhau", "Ctrl+Shift+D"],
-  ["search", "Tìm trong thư mục con", "Ctrl+K"],
-  ["filter", "Lọc thư mục đang xem", "Ctrl+F"],
-  ["reload", "Đọc lại", "F5"],
-  ["address", "Gõ đường dẫn", "Ctrl+L"],
-  ["rename", "Đổi tên", "F2"],
-  ["copyPath", "Chép đường dẫn", "Ctrl+Shift+C"],
-  ["fullscreen", "Toàn màn hình", "F11"],
-  ["queuePaste", "Dán vào hàng đợi", "Ctrl+Shift+V"],
+  ["newTab", t("Tab mới"), "Ctrl+T"],
+  ["closeTab", t("Đóng tab"), "Ctrl+W"],
+  ["reopenTab", t("Mở lại tab vừa đóng"), "Ctrl+Shift+T"],
+  ["newWindow", t("Cửa sổ mới"), "Ctrl+N"],
+  ["newFolder", t("Thư mục mới"), "Ctrl+Shift+N"],
+  ["palette", t("Bảng lệnh"), "Ctrl+Shift+P"],
+  ["dual", t("Hai khung cạnh nhau"), "Ctrl+Shift+D"],
+  ["search", t("Tìm trong thư mục con"), "Ctrl+K"],
+  ["filter", t("Lọc thư mục đang xem"), "Ctrl+F"],
+  ["reload", t("Đọc lại"), "F5"],
+  ["address", t("Gõ đường dẫn"), "Ctrl+L"],
+  ["rename", t("Đổi tên"), "F2"],
+  ["copyPath", t("Chép đường dẫn"), "Ctrl+Shift+C"],
+  ["fullscreen", t("Toàn màn hình"), "F11"],
+  ["queuePaste", t("Dán vào hàng đợi"), "Ctrl+Shift+V"],
 ] as const;
 
 export type Keys = Partial<Record<string, string>>;

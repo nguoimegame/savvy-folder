@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { Ipc } from "../ipc";
 import { usePolled } from "../lib/hooks";
 
@@ -7,14 +8,14 @@ export function QueueStatus({ ipc }: { ipc: Ipc }) {
   if (!state) return null;
   const percent = state.total ? Math.floor((state.done / state.total) * 100) : 0;
   return (
-    <span className="queue" role="group" aria-label="Hàng đợi sao chép">
-      <progress value={state.done} max={state.total || 1} aria-label="Tiến độ sao chép" />
-      {percent}%{state.waiting > 0 && ` · còn ${state.waiting} đợt chờ`}
+    <span className="queue" role="group" aria-label={t("Hàng đợi sao chép")}>
+      <progress value={state.done} max={state.total || 1} aria-label={t("Tiến độ sao chép")} />
+      {state.waiting > 0 ? t("{0}% · còn {1} đợt chờ", percent, state.waiting) : `${percent}%`}
       <button type="button" className="undo" onClick={() => void ipc.queueControl(!state.paused, false)}>
-        {state.paused ? "Tiếp tục" : "Tạm dừng"}
+        {t(state.paused ? "Tiếp tục" : "Tạm dừng")}
       </button>
       <button type="button" className="undo" onClick={() => void ipc.queueControl(null, true)}>
-        Hủy
+        {t("Hủy")}
       </button>
     </span>
   );

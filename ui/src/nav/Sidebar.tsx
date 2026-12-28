@@ -1,4 +1,5 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { lang, msg, t } from "../i18n";
 import { Icon, type IconName } from "../Icon";
 import type { Folder, Ipc, Places, SfeError, ShellEntry } from "../ipc";
 import { useWindowEvent } from "../lib/hooks";
@@ -93,19 +94,19 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
     if (!drive) return [];
     return [
       "-",
-      ...(drive.removable ? [{ label: "Đẩy ổ ra", run: () => void ipc.driveCommand(at, "Eject").then(() => setChanges((n) => n + 1), fail) }] : []),
-      { label: "Giải phóng dung lượng…", run: () => onFreeSpace(at) },
-      { label: "Đổi tên ổ…", icon: "rename", run: () => setRenaming(at) },
+      ...(drive.removable ? [{ label: t("Đẩy ổ ra"), run: () => void ipc.driveCommand(at, "Eject").then(() => setChanges((n) => n + 1), fail) }] : []),
+      { label: t("Giải phóng dung lượng…"), run: () => onFreeSpace(at) },
+      { label: t("Đổi tên ổ…"), icon: "rename", run: () => setRenaming(at) },
       // Ổ hệ thống thì Windows không cho format.
       ...(at.toUpperCase() === "C:\\" ? [] : [{ label: "Format…", run: () => void ipc.driveCommand(at, "Format").catch(fail) }]),
     ];
   };
   const entries = ({ path: at, pinned }: { path: string; pinned: boolean }): Entry[] => [
-    { label: "Mở trong tab mới", icon: "open", run: () => onNewTab(at) },
-    { label: "Mở trong cửa sổ mới", icon: "apps", run: () => onNewWindow(at) },
+    { label: t("Mở trong tab mới"), icon: "open", run: () => onNewTab(at) },
+    { label: t("Mở trong cửa sổ mới"), icon: "apps", run: () => onNewWindow(at) },
     ...driveEntries(at),
     ...(pinned
-      ? (["-", { label: "Bỏ ghim", icon: "trash", run: () => void ipc.unpin(at).then(onPinned, (e: SfeError) => onError(e.message)) }] as Entry[])
+      ? (["-", { label: t("Bỏ ghim"), icon: "trash", run: () => void ipc.unpin(at).then(onPinned, (e: SfeError) => onError(e.message)) }] as Entry[])
       : []),
   ];
 
@@ -130,7 +131,8 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
         <h2>
           <button type="button" aria-expanded={open} onClick={() => toggle(title)}>
             <Icon name="right" />
-            {title}
+            {/* Tiếng Anh: tên nhóm ở số nhiều, khác với loại "Folder" trong danh sách. */}
+            {lang === "en" && title === msg("Thư mục") ? "Folders" : t(title)}
           </button>
         </h2>
         {open && rows}
@@ -139,7 +141,7 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
   };
 
   return (
-    <nav className="side" aria-label="Vị trí" data-pin-here="">
+    <nav className="side" aria-label={t("Vị trí")} data-pin-here="">
       <button className="place root" {...place(HOME)}>
         <Icon name="home" />
         <span>Home</span>
@@ -149,20 +151,21 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
         <span>Gallery</span>
       </button>
       {group(
-        "Thư mục",
-        places.folders.map((f) =>
-          branch(
+        msg("Thư mục"),
+        places.folders.map((f) => {
+          const label = t(f.name);
+          return branch(
             f.path,
-            f.name,
+            label,
             <button className="place" {...place(f.path)}>
               <Icon name={ICONS[f.kind] ?? "folder"} />
-              <span>{f.name}</span>
+              <span>{label}</span>
             </button>,
-          ),
-        ),
+          );
+        }),
       )}
       {group(
-        "Đã ghim",
+        msg("Đã ghim"),
         places.pinned.map((p) =>
           branch(
             p.path,
@@ -175,7 +178,7 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
         ),
       )}
       {group(
-        "Ổ đĩa",
+        msg("Ổ đĩa"),
         places.drives.map((d) => {
           const used = d.free !== null && d.total ? 1 - d.free / d.total : undefined;
           const name = d.path.replace(/\\$/, "");
@@ -187,7 +190,7 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
               <span>
                 <span className="drive-name">
                   {name}
-                  {d.free !== null && <small>{formatSize(d.free)} trống</small>}
+                  {d.free !== null && <small>{t("{0} trống", formatSize(d.free))}</small>}
                 </span>
                 {used !== undefined && (
                   <span className={used >= NEARLY_FULL ? "meter full" : "meter"} aria-hidden="true">
@@ -200,7 +203,7 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
         }),
       )}
       {group(
-        "Thiết bị",
+        msg("Thiết bị"),
         devices.map((d) => (
           <button key={d.parsing} className="place" {...place(devicePath(d.name, d.parsing))}>
             <Icon name="drive" />
@@ -223,16 +226,16 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
       )}
       <button className="place root apart" {...place(NET)}>
         <Icon name="apps" />
-        <span>Mạng</span>
+        <span>{t("Mạng")}</span>
       </button>
       <button className="place root" {...place(BIN)}>
         <Icon name="trash" />
-        <span>Thùng rác</span>
+        <span>{t("Thùng rác")}</span>
       </button>
-      {menu && <Menu at={menu.at} label="Lệnh cho mục ở cột trái" entries={entries(menu)} onClose={() => setMenu(undefined)} />}
+      {menu && <Menu at={menu.at} label={t("Lệnh cho mục ở cột trái")} entries={entries(menu)} onClose={() => setMenu(undefined)} />}
       {renaming && (
         <PromptDialog
-          title={`Đổi tên ổ ${renaming.replace(/\\$/, "")}`}
+          title={t("Đổi tên ổ {0}", renaming.replace(/\\$/, ""))}
           value=""
           onDone={(label) => {
             setRenaming(undefined);
