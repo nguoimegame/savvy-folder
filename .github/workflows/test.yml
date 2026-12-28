@@ -1,9 +1,9 @@
 name: test
 
+# Tạm tắt chạy tự động để tiết kiệm phút Actions (runner Windows tính gấp đôi).
+# Chạy tay: tab Actions > test > Run workflow.
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
