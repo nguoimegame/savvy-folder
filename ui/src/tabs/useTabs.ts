@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { SortKey } from "../ipc";
 import { goBack, goForward, type History, jump, type Place, push, startAt, update } from "../nav/useHistory";
 import type { Mode } from "../nav/TopBar";
+import type { Layout } from "../listing/layouts";
 import type { Saved } from "./saved";
 
 /** Cách xem của một tab, giữ lại lúc tab không hiện. */
@@ -12,6 +13,7 @@ export interface Kept {
   filter: string;
   mode: Mode;
   mapFilter: string;
+  layout: Layout;
   /** Tên các mục đang chọn; `id` đổi sau mỗi lần đọc. */
   names: string[];
   top: number;
@@ -23,7 +25,7 @@ export interface Tab {
   kept: Kept;
 }
 
-export const fresh: Kept = { key: "name", desc: false, showHidden: false, filter: "", mode: "list", mapFilter: "", names: [], top: 0 };
+export const fresh: Kept = { key: "name", desc: false, showHidden: false, filter: "", mode: "list", mapFilter: "", layout: "details", names: [], top: 0 };
 
 export function useTabs(initialPath: string, saved?: Saved) {
   const [state, set] = useState(() => {

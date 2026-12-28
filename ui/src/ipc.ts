@@ -228,6 +228,8 @@ export interface Ipc {
   favorite(path: string): Promise<void>;
   unfavorite(path: string): Promise<void>;
   openPath(path: string): Promise<void>;
+  /** Ảnh `data:` của một mục; `null` khi Windows không vẽ được. */
+  thumbnail(session: number, id: number, size: number, iconOnly: boolean): Promise<string | null>;
   /** Thư mục con khớp chữ đang gõ dở. */
   suggest(text: string, showHidden: boolean): Promise<Named[]>;
   subfolders(path: string, showHidden: boolean): Promise<Named[]>;
@@ -301,6 +303,7 @@ export const tauriIpc: Ipc = {
   favorite: (path) => invoke("favorite", { path }),
   unfavorite: (path) => invoke("unfavorite", { path }),
   openPath: (path) => invoke("open_path", { path }),
+  thumbnail: (session, id, size, iconOnly) => invoke("thumbnail", { session, id, size, iconOnly }),
   suggest: (text, showHidden) => invoke("suggest", { text, showHidden }),
   subfolders: (path, showHidden) => invoke("subfolders", { path, showHidden }),
   linkFolder: (session, id) => invoke("link_folder", { session, id }),

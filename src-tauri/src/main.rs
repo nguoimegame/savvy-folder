@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use sfe_core::extension::{ExtensionStore, builtin_dir};
 use sfe_core::settings::data_dir;
-use sfe_shell::{ShellHost, host_beside};
+use sfe_shell::{ShellHost, ThumbHost, host_beside};
 use tauri::ipc::Invoke;
 use tauri::{Manager, Wry};
 
@@ -61,6 +61,7 @@ fn main() {
         commands::read_range,
         commands::ai_settings,
         commands::open_item,
+        commands::thumbnail,
         commands::find_ids,
         commands::ids_in,
         commands::visible_ids,
@@ -91,6 +92,7 @@ fn main() {
         })
         .manage(Arc::new(ShellHost::new(host_beside(&exe))))
         .manage(commands::Sessions::default())
+        .manage(Arc::new(ThumbHost::new(host_beside(&exe))))
         .manage(fileops::Files::new(host_beside(&exe)))
         .setup(|app| {
             let shell = app.state::<Arc<ShellHost>>().inner().clone();

@@ -1,7 +1,10 @@
+import { useState } from "react";
+import { type Entry, Menu, type Point } from "../menu/Menu";
 import type { FileOps } from "./useFileOps";
 
 /** Thanh lệnh có chữ; lệnh không dùng được thì mờ đi. */
-export function CommandBar({ ops, onRename }: { ops: FileOps; onRename(): void }) {
+export function CommandBar({ ops, onRename, views }: { ops: FileOps; onRename(): void; views?: Entry[] }) {
+  const [menu, setMenu] = useState<Point>();
   const command = (label: string, enabled: boolean, run: () => void, keys: string) => (
     <button type="button" disabled={!enabled} title={`${label} (${keys})`} onClick={run}>
       {label}
@@ -30,6 +33,22 @@ export function CommandBar({ ops, onRename }: { ops: FileOps; onRename(): void }
       {command("Dán", ops.can.paste, () => ops.paste(), "Ctrl V")}
       {command("Đổi tên", ops.can.rename, onRename, "F2")}
       {command("Xóa", ops.can.edit, () => ops.remove(), "Delete")}
+      {views && (
+        <>
+          <span className="split" aria-hidden="true" />
+          <button
+            type="button"
+            aria-haspopup="menu"
+            onClick={(e) => {
+              const { left, bottom } = e.currentTarget.getBoundingClientRect();
+              setMenu({ x: left, y: bottom + 2 });
+            }}
+          >
+            Kiểu xem
+          </button>
+          {menu && <Menu at={menu} label="Kiểu xem" entries={views} onClose={() => setMenu(undefined)} />}
+        </>
+      )}
     </div>
   );
 }

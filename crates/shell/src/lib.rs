@@ -2,6 +2,9 @@
 //! Hai bên nói chuyện bằng từng dòng JSON qua stdin/stdout.
 
 pub mod paths;
+mod thumb_host;
+
+pub use thumb_host::{THUMBS, ThumbHost, ThumbReply, ThumbRequest};
 
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Write};
