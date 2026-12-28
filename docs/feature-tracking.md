@@ -175,7 +175,7 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 - [x] **WIN-13** Giải phóng dung lượng ổ đĩa như Disk Cleanup của Windows (https://github.com/nguoimegame/savvy-folder/pull/48)
 - [x] **SYS-12** Trang giới thiệu trên GitHub Pages (https://github.com/nguoimegame/savvy-folder/pull/50)
 - [ ] **OPS-22** Chép file lên FTP từ trong app (đang làm: feat/tai-len-ftp)
-- [ ] **WIN-14** Giải nén RAR, 7z có mật khẩu
+- [ ] **WIN-14** Giải nén RAR, 7z có mật khẩu (đang làm: feat/giai-nen-mat-khau)
 - [ ] **VIEW-21** Nhãn màu theo file khi đổi tên ngoài app
 - [ ] **SYS-13** Giao diện tiếng Anh
 

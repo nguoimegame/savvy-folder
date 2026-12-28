@@ -40,13 +40,13 @@ fn beside(archive: &Path) -> Result<PathBuf, SfeError> {
 /// Giải nén một file nén vào thư mục mới `out`. ZIP dùng kiểu nén lạ thì nhờ `tar.exe` của Windows.
 fn unpack(archive: &Path, inner: &str, only: &[String], out: &Path, job: &Job) -> Result<(), SfeError> {
     if is_other_archive(archive) {
-        return extract_other(archive, out, job);
+        return extract_other(archive, out, password().as_deref(), job);
     }
     match extract_with(archive, inner, only, out, password().as_deref(), job) {
         Err(e) if e.code == ErrorCode::Unsupported && inner.is_empty() && only.is_empty() => {
             let _ = std::fs::remove_dir_all(out);
             std::fs::create_dir(out).map_err(|e| SfeError::from_io(&e))?;
-            extract_other(archive, out, job).map_err(|_| e)
+            extract_other(archive, out, None, job).map_err(|_| e)
         }
         done => done.map(drop),
     }
