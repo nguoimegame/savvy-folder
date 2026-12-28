@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use serde::Serialize;
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::extension::{ExtensionStore, Manifest};
-use sfe_core::listing::{ListEvent, Listing, Page, View};
+use sfe_core::listing::{ListEvent, Listing, Page, View, Properties};
 use sfe_core::path::{MIXED_FOLDERS, exact, is_ambiguous, same_folder};
 use sfe_core::places::Drive;
 use sfe_core::search::Search;
@@ -405,8 +405,17 @@ pub fn rows(sessions: State<'_, Sessions>, session: u32, start: u32, len: u32) -
 }
 
 #[tauri::command(async)]
-pub fn set_view(sessions: State<'_, Sessions>, session: u32, view: View) -> Result<u64, SfeError> {
-    Ok(sessions.folder(session)?.set_view(view))
+pub fn set_view(sessions: State<'_, Sessions>, thumbs: State<'_, Arc<ThumbHost>>, session: u32, view: View) -> Result<u64, SfeError> {
+    let listing = sessions.folder(session)?;
+    if view.key.is_property() {
+        // Mỗi file một lần hỏi host, nên thư mục nhiều file thì lâu. File chỉ ở trên mây thì không tải về.
+        listing.add_properties(listing.missing_properties().into_iter().map(|(name, at, path)| {
+            let cloud = std::fs::symlink_metadata(&path).is_ok_and(|m| sfe_core::listing::is_cloud_only(m.file_attributes()));
+            let read = (!cloud).then(|| thumbs.details(&path)).flatten().unwrap_or_default();
+            (name, at, Properties { dimensions: read.dimensions, author: read.author })
+        }));
+    }
+    Ok(listing.set_view(view))
 }
 
 #[tauri::command]

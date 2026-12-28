@@ -8,7 +8,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use sfe_core::error::ErrorCode;
-use sfe_core::listing::{ListEvent, Listing, SortKey, View};
+use sfe_core::listing::{ListEvent, Listing, Properties, SortKey, View};
 use tempfile::tempdir;
 
 fn open_events(dir: &Path, view: View) -> (Arc<Listing>, ListEvent) {
@@ -246,4 +246,27 @@ fn finds_by_prefix_from_a_position_and_sums_file_sizes() {
     assert_eq!(l.find_prefix("x", 0), None);
     assert_eq!(l.size_of(&l.ids_in(1, 3)), Some(15));
     assert_eq!(l.size_of(&l.ids_in(0, 3)), None);
+}
+
+#[test]
+fn sorts_by_properties_that_are_read_on_demand() {
+    let d = tempdir().unwrap();
+    touch(d.path(), &["a.jpg", "b.jpg", "c.jpg", "d.jpg"]);
+    let listing = open_wait(d.path(), View::default());
+    let missing = listing.missing_properties();
+    assert_eq!(missing.len(), 4);
+    let values = [("a.jpg", "1920 x 1080", "Vy"), ("b.jpg", "640 x 480", "an"), ("c.jpg", "", "Bình"), ("d.jpg", "4000 × 3000", "")];
+    listing.add_properties(missing.iter().map(|(name, at, _)| {
+        let (_, dimensions, author) = values.iter().find(|v| v.0 == name).unwrap();
+        (name.clone(), *at, Properties { dimensions: dimensions.to_string(), author: author.to_string() })
+    }));
+    assert!(listing.missing_properties().is_empty());
+    let view = View { key: SortKey::Dimensions, ..View::default() };
+    listing.set_view(view.clone());
+    // Theo số điểm ảnh, không theo chữ; không có giá trị đứng trước.
+    assert_eq!(names(&listing), ["c.jpg", "b.jpg", "a.jpg", "d.jpg"]);
+    listing.set_view(View { desc: true, ..view });
+    assert_eq!(names(&listing), ["d.jpg", "a.jpg", "b.jpg", "c.jpg"]);
+    listing.set_view(View { key: SortKey::Author, ..View::default() });
+    assert_eq!(names(&listing), ["d.jpg", "b.jpg", "c.jpg", "a.jpg"]);
 }

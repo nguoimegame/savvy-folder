@@ -1,7 +1,7 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { Channel, invoke } from "@tauri-apps/api/core";
 
-export type SortKey = "name" | "modified" | "created" | "size" | "type";
+export type SortKey = "name" | "modified" | "created" | "size" | "type" | "dimensions" | "author";
 export interface View {
   key: SortKey;
   desc: boolean;

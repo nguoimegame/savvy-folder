@@ -17,6 +17,7 @@ export function useListing(ipc: Ipc, path: string | undefined, view: View): List
         return { session, opened: undefined };
       },
       setView: (session, view) => ipc.setView(session, view),
+      resend: (view) => view.key === "dimensions" || view.key === "author",
       // Thư mục tự đọc lại: giữ các dòng cũ tới khi có trang mới, để bảng không chớp.
       keepRows: true,
     }),

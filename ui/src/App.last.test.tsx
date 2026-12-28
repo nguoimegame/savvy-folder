@@ -64,3 +64,11 @@ it("Gallery hiện ảnh mới nhất, bấm đúp để mở", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Xem thêm" }));
   expect(screen.getByRole("button", { name: "anh69.jpg" })).toBeTruthy();
 });
+
+it("bấm cột Kích thước ảnh thì sắp theo cột đó, đọc xong thư mục thì gửi lại", async () => {
+  localStorage.setItem("sfe.prefs", JSON.stringify({ columns: [{ id: "dimensions", width: 132 }] }));
+  const { ipc } = await start();
+  const sent = vi.spyOn(ipc, "setView");
+  fireEvent.click(screen.getByRole("button", { name: /^Kích thước ảnh/ }));
+  await vi.waitFor(() => expect(sent).toHaveBeenCalledWith(1, expect.objectContaining({ key: "dimensions" })));
+});

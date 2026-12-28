@@ -214,7 +214,8 @@ impl Index {
     /// tăng dần. Phần lâu nhất nằm ở `Sorting::finish`, không cần giữ khóa nào.
     pub(crate) fn sort(&mut self, tree: &Tree, ids: Vec<u32>, key: SortKey, desc: bool) -> Sorting {
         // Chỉ mục không giữ đuôi file hay ngày tạo: xếp theo tên.
-        let key = if matches!(key, SortKey::Type | SortKey::Created) { SortKey::Name } else { key };
+        // Kết quả tìm kiếm không có các cột này.
+        let key = if matches!(key, SortKey::Type | SortKey::Created | SortKey::Dimensions | SortKey::Author) { SortKey::Name } else { key };
         let known = self.orders[SortKey::Name as usize].as_ref().map_or(0, |order| order.ids.len());
         let old = ids.partition_point(|&id| (id as usize) < known);
         if ids.len() <= self.direct_limit || known == 0 || ids.len() - old > NEW_LIMIT {

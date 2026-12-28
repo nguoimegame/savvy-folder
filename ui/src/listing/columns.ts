@@ -6,8 +6,8 @@ export const COLUMNS = {
   created: { label: "Ngày tạo", width: 136, sort: "created" },
   type: { label: "Loại", width: 140, sort: "type" },
   size: { label: "Dung lượng", width: 104, sort: "size" },
-  dimensions: { label: "Kích thước ảnh", width: 132, sort: undefined },
-  author: { label: "Tác giả", width: 140, sort: undefined },
+  dimensions: { label: "Kích thước ảnh", width: 132, sort: "dimensions" },
+  author: { label: "Tác giả", width: 140, sort: "author" },
 } satisfies Record<string, { label: string; width: number; sort: SortKey | undefined }>;
 
 export type ColumnId = keyof typeof COLUMNS;

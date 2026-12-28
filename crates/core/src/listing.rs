@@ -33,6 +33,31 @@ pub enum SortKey {
     Size,
     Type,
     Created,
+    /// Hai cột này đọc từ nội dung từng file, chỉ khi được yêu cầu (`add_properties`).
+    Dimensions,
+    Author,
+}
+
+impl SortKey {
+    pub fn is_property(self) -> bool {
+        matches!(self, SortKey::Dimensions | SortKey::Author)
+    }
+}
+
+/// Thuộc tính đọc từ nội dung file; chuỗi rỗng là không có.
+#[derive(Debug, Clone, Default)]
+pub struct Properties {
+    pub dimensions: String,
+    pub author: String,
+}
+
+/// Giá trị để so của một thuộc tính: kích thước ảnh theo số điểm ảnh, còn lại theo chữ.
+fn property_key(value: &str, key: SortKey) -> (u64, String) {
+    if key != SortKey::Dimensions {
+        return (0, fold(value));
+    }
+    let sides = value.split(|c: char| !c.is_ascii_digit()).filter_map(|part| part.parse::<u64>().ok());
+    (sides.reduce(u64::saturating_mul).unwrap_or(0), String::new())
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -203,6 +228,8 @@ struct State {
     shown: Vec<bool>,
     groups: Vec<Group>,
     version: u64,
+    /// Thuộc tính đã đọc, theo tên, kèm giờ sửa lúc đọc.
+    properties: HashMap<String, (i64, Properties)>,
 }
 
 impl State {
@@ -223,7 +250,7 @@ impl State {
             })
             .collect();
         // Khóa nhóm tính một lần cho mỗi mục; rỗng khi không nhóm.
-        let grouper = view.group.map(|by| Grouper::new(by, std::time::SystemTime::now()));
+        let grouper = view.group.filter(|by| !by.is_property()).map(|by| Grouper::new(by, std::time::SystemTime::now()));
         let keys: Vec<(u64, &str)> = match &grouper {
             Some(grouper) => entries
                 .iter()
@@ -252,6 +279,14 @@ impl State {
                 SortKey::Size if x.kind == Kind::File => x.size.cmp(&y.size).then_with(by_name),
                 SortKey::Size => by_name(),
                 SortKey::Type => x.ext.cmp(&y.ext).then_with(by_name),
+                SortKey::Dimensions | SortKey::Author => {
+                    let of = |e: &Entry| {
+                        let read = self.properties.get(e.name.to_string_lossy().as_ref());
+                        let value = read.map_or("", |(_, p)| if view.key == SortKey::Author { &p.author } else { &p.dimensions });
+                        property_key(value, view.key)
+                    };
+                    of(x).cmp(&of(y)).then_with(by_name)
+                }
             };
             if view.desc { ordering.reverse() } else { ordering }
         });
@@ -447,6 +482,22 @@ impl Listing {
             .map(|&id| state.row(id, self.synced))
             .collect();
         Page { version: state.version, total: state.order.len() as u32, rows, groups: state.groups.clone() }
+    }
+
+    /// Các file chưa đọc thuộc tính, hoặc đã sửa từ lúc đọc: tên, giờ sửa và đường dẫn.
+    pub fn missing_properties(&self) -> Vec<(String, i64, PathBuf)> {
+        let state = self.lock();
+        state
+            .entries
+            .iter()
+            .filter(|e| !e.gone && e.kind == Kind::File)
+            .map(|e| (e.name.to_string_lossy().into_owned(), e.modified_ms, exact(&self.dir.join(&e.name))))
+            .filter(|(name, modified, _)| state.properties.get(name).is_none_or(|(at, _)| at != modified))
+            .collect()
+    }
+
+    pub fn add_properties(&self, read: impl IntoIterator<Item = (String, i64, Properties)>) {
+        self.lock().properties.extend(read.into_iter().map(|(name, at, properties)| (name, (at, properties))));
     }
 
     pub fn set_view(&self, view: View) -> u64 {
