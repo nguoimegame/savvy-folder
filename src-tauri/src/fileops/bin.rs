@@ -68,5 +68,5 @@ pub async fn bin_restore(window: WebviewWindow, files: State<'_, Files>, ids: Ve
 /// Dọn sạch Thùng rác. Giao diện đã hỏi người dùng.
 #[tauri::command]
 pub async fn bin_empty() -> Result<(), SfeError> {
-    blocking(sfe_shell::empty_recycle_bin).await
+    blocking(|| sfe_shell::empty_recycle_bin(None)).await
 }

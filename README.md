@@ -61,7 +61,7 @@ node scripts/bench-explorer.mjs
 | Tìm kiếm | Tìm trong mọi thư mục con, không cần gõ dấu; lọc theo đuôi, dung lượng, ngày; câu thường như "ảnh tuần trước"; tìm trong nội dung file và chữ trong ảnh |
 | Bản đồ dung lượng | Thấy ngay thư mục nào chiếm chỗ, rồi xóa hoặc chuyển ngay tại đó |
 | Thao tác file | Hoàn tác và làm lại, đổi tên hàng loạt có xem trước (tìm/thay, regex, số thứ tự, ngày), hàng đợi sao chép có Tạm dừng, giá tạm để gom file từ nhiều nơi |
-| Dọn dẹp | Tìm file trùng, đề xuất dọn thư mục, so sánh hai thư mục. Chỉ thay đổi file khi bạn chọn và bấm xác nhận |
+| Dọn dẹp | Giải phóng dung lượng ổ đĩa (file tạm, ảnh thu nhỏ, bộ đệm, Thùng rác), tìm file trùng, đề xuất dọn thư mục, so sánh hai thư mục. Chỉ thay đổi file khi bạn chọn và bấm xác nhận |
 | File nén | Duyệt trong ZIP như thư mục, thả file vào ZIP, ZIP có mật khẩu; giải nén RAR, 7z, TAR |
 | Xem trước | Phím Space để xem nhanh; ảnh, video, âm thanh, PDF, văn bản và mã nguồn, phần chữ của Word, Excel, PowerPoint; mã băm MD5, SHA-256 |
 | Nâng cao | Bảng lệnh, tự đổi phím tắt, lệnh tự đặt, trạng thái Git, nhãn màu, đổi định dạng ảnh hàng loạt, mở Terminal tại chỗ |
@@ -131,7 +131,7 @@ Phần lớn phím của các lệnh chung đổi được trong Cài đặt, m�
 ## Riêng tư và an toàn
 
 - **Không tự gửi gì ra ngoài.** Phần giao diện bị cắt mạng. Tìm theo nghĩa và tóm tắt bằng AI tắt sẵn; bật lên thì app chỉ gọi model chạy trên chính máy bạn (LM Studio, Ollama).
-- **Xóa thường thì vào Thùng rác** và hoàn tác được. `Shift Delete` xóa hẳn.
+- **Xóa thường thì vào Thùng rác** và hoàn tác được. `Shift Delete` và "Giải phóng dung lượng" xóa hẳn.
 - **Lệnh của app khác chạy ở tiến trình riêng.** Một tiện ích chuột phải bị treo thì app vẫn dùng được.
 - **Trình xem file bên thứ ba bị cách ly:** không vào được mạng, chỉ đọc file đang xem.
 

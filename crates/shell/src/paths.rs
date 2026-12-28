@@ -128,7 +128,7 @@ pub fn user_default_value(key: &str) -> Option<OsString> {
 }
 
 /// Chạy `work` trên một luồng riêng đã mở COM, để không đụng kiểu COM của luồng gọi.
-fn apartment<T: Send>(work: impl FnOnce() -> T + Send) -> T {
+pub(crate) fn apartment<T: Send>(work: impl FnOnce() -> T + Send) -> T {
     std::thread::scope(|scope| {
         let thread = scope.spawn(|| {
             let started = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();

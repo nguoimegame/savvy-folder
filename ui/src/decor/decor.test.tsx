@@ -33,7 +33,7 @@ it("ổ dùng từ 90% thì báo bằng màu", async () => {
   const ipc = fakeIpc([]);
   const drive = (path: string, free: number) => ({ path, free, total: 100 });
   ipc.places = async () => ({ folders: [], pinned: [], wsl: [], drives: [drive("C:\\", 10), drive("D:\\", 11)] });
-  render(<Sidebar showHidden={false} ipc={ipc} path={"C:\\x"} pins={0} onGo={() => {}} onNewTab={() => {}} onNewWindow={() => {}} onPinned={() => {}} onError={() => {}} />);
+  render(<Sidebar showHidden={false} ipc={ipc} path={"C:\\x"} pins={0} onGo={() => {}} onNewTab={() => {}} onNewWindow={() => {}} onFreeSpace={() => {}} onPinned={() => {}} onError={() => {}} />);
   await screen.findByText("C:");
   expect([...document.querySelectorAll(".meter")].map((m) => m.className)).toEqual(["meter full", "meter"]);
 });

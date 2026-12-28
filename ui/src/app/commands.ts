@@ -172,6 +172,8 @@ export function paletteCommands(app: AppApi): Command[] {
     newTab, closeActiveTab, reopenTab, newWindow, up, back, forward, reload, request, go, search, show, toggleHidden, failed,
   } = explorer;
   const { ops, userCommands, canRenameMany, canTerminal, startRename, askRenameMany, askConvert, copyPaths, queuePaste, runUserCommand, terminal } = actions;
+  // Trang không nằm trên ổ nào (Trang chủ, mạng) thì là ổ C.
+  const drive = `${/^[a-z]:/i.exec(path)?.[0] ?? "C:"}\\`.toUpperCase();
   const files: Command[] = atHome
     ? []
     : [
@@ -219,6 +221,7 @@ export function paletteCommands(app: AppApi): Command[] {
     { label: "Thùng rác", run: () => go(BIN) },
     { label: "Thư viện ảnh", run: () => go(GALLERY) },
     { label: "Mạng", run: () => go(NET) },
+    { label: `Giải phóng dung lượng ổ ${drive.slice(0, 2)}…`, run: () => app.dialogs.ask("freeSpace", { path: drive }) },
     ...files,
     { label: "Cài đặt", run: () => setSettingsOpen(true) },
     { label: "Toàn màn hình", keys: "F11", run: () => void ipc.toggleFullscreen().catch(failed) },
