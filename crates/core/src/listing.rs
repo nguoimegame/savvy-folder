@@ -14,6 +14,7 @@ use crate::error::{ErrorCode, SfeError};
 use crate::path::exact;
 use crate::text::{fold, sort_key};
 use crate::watch::Changes;
+use crate::groups::{Group, Grouper};
 use crate::win::{ATTR_DIRECTORY, ATTR_HIDDEN, unix_ms};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -31,6 +32,7 @@ pub enum SortKey {
     Modified,
     Size,
     Type,
+    Created,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -42,6 +44,8 @@ pub struct View {
     pub show_hidden: bool,
     /// File hệ thống được bảo vệ (ẩn + hệ thống) chỉ hiện khi bật cả hai.
     pub show_system: bool,
+    /// Gom các mục thành nhóm theo cột này.
+    pub group: Option<SortKey>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -53,6 +57,7 @@ pub struct Row {
     pub kind: Kind,
     pub size: Option<u64>,
     pub modified_ms: i64,
+    pub created_ms: i64,
     pub cloud_only: bool,
     /// Trạng thái đồng bộ, chỉ có với mục trong OneDrive.
     pub sync: Option<SyncState>,
@@ -87,6 +92,8 @@ pub struct Page {
     pub version: u64,
     pub total: u32,
     pub rows: Vec<Row>,
+    /// Các nhóm theo thứ tự hiện; rỗng khi không nhóm.
+    pub groups: Vec<Group>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -122,6 +129,7 @@ struct Entry {
     kind: Kind,
     size: u64,
     modified_ms: i64,
+    created_ms: i64,
     hidden: bool,
     system: bool,
     cloud_only: bool,
@@ -152,6 +160,7 @@ impl Entry {
             kind,
             size: meta.file_size(),
             modified_ms: unix_ms(meta.last_write_time()),
+            created_ms: unix_ms(meta.creation_time()),
             hidden: attributes & ATTR_HIDDEN != 0,
             cloud_only: is_cloud_only(attributes),
             system: attributes & ATTR_HIDDEN != 0 && attributes & ATTR_SYSTEM != 0,
@@ -168,6 +177,7 @@ struct State {
     view: View,
     order: Vec<u32>,
     shown: Vec<bool>,
+    groups: Vec<Group>,
     version: u64,
 }
 
@@ -188,8 +198,24 @@ impl State {
                 keep
             })
             .collect();
+        // Khóa nhóm tính một lần cho mỗi mục; rỗng khi không nhóm.
+        let grouper = view.group.map(|by| Grouper::new(by, std::time::SystemTime::now()));
+        let keys: Vec<(u64, &str)> = match &grouper {
+            Some(grouper) => entries
+                .iter()
+                .map(|e| grouper.key(e.kind == Kind::Folder, &e.folded, &e.ext, e.size, e.modified_ms))
+                .collect(),
+            None => Vec::new(),
+        };
+        let reverse_groups = view.desc && view.group == Some(view.key);
         order.sort_unstable_by(|&a, &b| {
             let (x, y) = (&entries[a as usize], &entries[b as usize]);
+            if !keys.is_empty() {
+                let grouped = keys[a as usize].cmp(&keys[b as usize]);
+                if grouped != Ordering::Equal {
+                    return if reverse_groups { grouped.reverse() } else { grouped };
+                }
+            }
             let folders_first = (x.kind == Kind::File).cmp(&(y.kind == Kind::File));
             if folders_first != Ordering::Equal {
                 return folders_first;
@@ -198,12 +224,18 @@ impl State {
             let ordering = match view.key {
                 SortKey::Name => by_name(),
                 SortKey::Modified => x.modified_ms.cmp(&y.modified_ms).then_with(by_name),
+                SortKey::Created => x.created_ms.cmp(&y.created_ms).then_with(by_name),
                 SortKey::Size if x.kind == Kind::File => x.size.cmp(&y.size).then_with(by_name),
                 SortKey::Size => by_name(),
                 SortKey::Type => x.ext.cmp(&y.ext).then_with(by_name),
             };
             if view.desc { ordering.reverse() } else { ordering }
         });
+        let groups = match &grouper {
+            Some(grouper) => grouper.count(order.iter().map(|&i| keys[i as usize])),
+            None => Vec::new(),
+        };
+        self.groups = groups;
         self.order = order;
         self.shown = shown;
         self.version += 1;
@@ -218,6 +250,7 @@ impl State {
             kind: e.kind,
             size: (e.kind == Kind::File).then_some(e.size),
             modified_ms: e.modified_ms,
+            created_ms: e.created_ms,
             cloud_only: e.cloud_only,
             sync: synced.then_some(e.sync),
             folder: None,
@@ -377,7 +410,7 @@ impl Listing {
             .take(len.min(PAGE_MAX) as usize)
             .map(|&id| state.row(id, self.synced))
             .collect();
-        Page { version: state.version, total: state.order.len() as u32, rows }
+        Page { version: state.version, total: state.order.len() as u32, rows, groups: state.groups.clone() }
     }
 
     pub fn set_view(&self, view: View) -> u64 {

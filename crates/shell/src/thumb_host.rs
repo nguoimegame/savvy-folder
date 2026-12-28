@@ -20,12 +20,22 @@ pub struct ThumbRequest {
     pub path: Vec<u16>,
     pub size: i32,
     pub icon_only: bool,
+    /// Đọc thuộc tính thay vì vẽ ảnh.
+    pub details: bool,
+}
+
+/// Thuộc tính Windows đọc được từ trong file; chuỗi rỗng là không có.
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct Details {
+    pub dimensions: String,
+    pub author: String,
 }
 
 #[derive(Serialize, Deserialize)]
 pub struct ThumbReply {
     /// Ảnh PNG dạng `data:`; `None` khi Windows không vẽ được.
     pub png: Option<String>,
+    pub details: Option<Details>,
 }
 
 struct Proc {
@@ -51,9 +61,18 @@ impl ThumbHost {
         Self { exe, proc: Mutex::new(None) }
     }
 
-    /// `None` khi không vẽ được; tiến trình vẽ lỗi hay treo thì bỏ, lần sau mở cái mới.
+    /// `None` khi không vẽ được.
     pub fn image(&self, path: &Path, size: i32, icon_only: bool) -> Option<String> {
-        let request = ThumbRequest { path: path.as_os_str().encode_wide().collect(), size, icon_only };
+        self.ask(path, size, icon_only, false)?.png
+    }
+
+    pub fn details(&self, path: &Path) -> Option<Details> {
+        self.ask(path, 0, false, true)?.details
+    }
+
+    /// Tiến trình vẽ lỗi hay treo thì bỏ, lần sau mở cái mới.
+    fn ask(&self, path: &Path, size: i32, icon_only: bool, details: bool) -> Option<ThumbReply> {
+        let request = ThumbRequest { path: path.as_os_str().encode_wide().collect(), size, icon_only, details };
         let line = serde_json::to_string(&request).ok()?;
         let mut slot = self.proc.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         if slot.is_none() {
@@ -65,7 +84,7 @@ impl ThumbHost {
             .ok()
             .and_then(|()| proc.replies.recv_timeout(PATIENCE).ok());
         match answer {
-            Some(answer) => serde_json::from_str::<ThumbReply>(&answer).ok()?.png,
+            Some(answer) => serde_json::from_str::<ThumbReply>(&answer).ok(),
             None => {
                 *slot = None;
                 None

@@ -62,6 +62,7 @@ fn main() {
         commands::ai_settings,
         commands::open_item,
         commands::thumbnail,
+        commands::item_details,
         commands::find_ids,
         commands::ids_in,
         commands::visible_ids,
