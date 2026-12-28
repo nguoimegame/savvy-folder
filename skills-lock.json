@@ -1,0 +1,29 @@
+{
+  "skills": {
+    "rust-best-practices": {
+      "commit": "7bb6475737811c4e20d6cee177d582b091ad44e0",
+      "computedHash": "7e12e68aa50152eb7ba9ea1f88ca5380c846ea0175f8ab6788bb79b7faf12ca0",
+      "installMode": "copy",
+      "skillPath": "skills/rust-best-practices/SKILL.md",
+      "source": "apollographql/skills",
+      "sourceType": "github"
+    },
+    "vercel-react-best-practices": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "5b2570ca07db182833ba721f0f2c4482370a91a2d4b494050c3388fb8efe6a05",
+      "installMode": "copy",
+      "skillPath": "skills/react-best-practices/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "vitest": {
+      "commit": "33347c73b1227a4e15ee653fc4d617ac2e820b86",
+      "computedHash": "bd95e41d66d76da9008893c9bc48c30f0a68f352cd2b00017767f5e4c129501d",
+      "installMode": "copy",
+      "skillPath": "skills/vitest/SKILL.md",
+      "source": "antfu/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
