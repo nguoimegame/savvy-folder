@@ -283,7 +283,8 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
           {header("name", "Tên")}
           {showFolder && <div role="columnheader">Thư mục</div>}
           {header("modified", "Sửa lần cuối", "c-date")}
-          {header("type", "Loại", "c-type")}
+          {/* Chỉ mục tìm kiếm không xếp được theo loại. */}
+          {showFolder ? <div role="columnheader" className="c-type">Loại</div> : header("type", "Loại", "c-type")}
           {header("size", "Dung lượng", "num")}
         </div>
       )}
