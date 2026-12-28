@@ -86,6 +86,15 @@ export interface CleanupItem {
   reason: string;
   size: number;
 }
+export interface DuplicateFound {
+  groups: { size: number; files: string[] }[];
+  complete: boolean;
+}
+export type DiffStatus = "onlyLeft" | "onlyRight" | "newerLeft" | "newerRight" | "different";
+export interface Comparison {
+  diffs: { rel: string; status: DiffStatus; isFolder: boolean; leftSize: number | null; rightSize: number | null }[];
+  complete: boolean;
+}
 export interface Summary {
   lines: string[];
   byModel: boolean;
@@ -348,6 +357,14 @@ export interface Ipc {
   /** Tìm bằng bộ tìm kiếm của Windows; `path` là `null` thì tìm cả máy. */
   findWindows(query: string, path: string | null): Promise<WindowsFound>;
   findInImages(query: string, path: string): Promise<WindowsFound>;
+  labels(): Promise<Record<string, string>>;
+  setLabels(session: number, ids: number[], color: string | null): Promise<void>;
+  labelled(path: string, color: string | null): Promise<WindowsFound>;
+  fileHashes(session: number, id: number): Promise<{ md5: string; sha256: string }>;
+  findDuplicates(path: string): Promise<DuplicateFound>;
+  deleteDuplicates(chosen: [number, number][]): Promise<OpSummary>;
+  compareFolders(left: string, right: string): Promise<Comparison>;
+  syncFolders(from: string, to: string, rels: string[]): Promise<OpSummary>;
   cleanupSuggest(session: number): Promise<CleanupItem[]>;
   cleanupApply(session: number, names: string[]): Promise<OpSummary>;
   meaningSearch(query: string, path: string): Promise<WindowsFound>;
@@ -498,6 +515,14 @@ export const tauriIpc: Ipc = {
   findWindows: (query, path) => invoke("find_windows", { query, path }),
   cleanupSuggest: (session) => invoke("cleanup_suggest", { session }),
   cleanupApply: (session, names) => invoke("cleanup_apply", { session, names }),
+  labels: () => invoke("labels"),
+  setLabels: (session, ids, color) => invoke("set_labels", { session, ids, color }),
+  labelled: (path, color) => invoke("labelled", { path, color }),
+  fileHashes: (session, id) => invoke("file_hashes", { session, id }),
+  findDuplicates: (path) => invoke("find_duplicates", { path }),
+  deleteDuplicates: (chosen) => invoke("delete_duplicates", { chosen }),
+  compareFolders: (left, right) => invoke("compare_folders", { left, right }),
+  syncFolders: (from, to, rels) => invoke("sync_folders", { from, to, rels }),
   findInImages: (query, path) => invoke("find_in_images", { query, path }),
   meaningSearch: (query, path) => invoke("meaning_search", { query, path }),
   summarize: (session, id) => invoke("summarize_item", { session, id }),

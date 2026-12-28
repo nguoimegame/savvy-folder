@@ -8,7 +8,7 @@ export interface Deep {
   /** `null`: cả máy. */
   path: string | null;
   /** Chữ trong ảnh hay theo nghĩa; không có thì là bộ tìm kiếm của Windows. */
-  kind?: "images" | "meaning";
+  kind?: "images" | "meaning" | "labels";
 }
 
 /** Kết quả của bộ tìm kiếm Windows: trong nội dung file, theo thuộc tính, hoặc trên cả máy. */
@@ -27,7 +27,7 @@ export function DeepSearch({ ipc, deep, onGo, onReveal, onClose, onError }: {
     setFound(undefined);
     setError("");
     const search =
-      deep.kind === "images" ? ipc.findInImages(deep.query, deep.path!) : deep.kind === "meaning" ? ipc.meaningSearch(deep.query, deep.path!) : ipc.findWindows(deep.query, deep.path);
+      deep.kind === "labels" ? ipc.labelled(deep.path!, deep.query || null) : deep.kind === "images" ? ipc.findInImages(deep.query, deep.path!) : deep.kind === "meaning" ? ipc.meaningSearch(deep.query, deep.path!) : ipc.findWindows(deep.query, deep.path);
     search.then(
       (result) => !stale && setFound(result),
       (e: SfeError) => !stale && setError(e.message),
@@ -75,7 +75,7 @@ export function DeepSearch({ ipc, deep, onGo, onReveal, onClose, onError }: {
           {error ||
             (found
               ? `${found.files.length} mục${found.complete ? "" : " (hết thời gian, có thể còn thiếu)"}`
-              : deep.kind === "images" ? "Đang đọc chữ trong ảnh…" : deep.kind === "meaning" ? "Đang so nghĩa…" : "Đang tìm bằng Windows…")}
+              : deep.kind === "labels" ? "Đang xem nhãn…" : deep.kind === "images" ? "Đang đọc chữ trong ảnh…" : deep.kind === "meaning" ? "Đang so nghĩa…" : "Đang tìm bằng Windows…")}
         </span>
       </div>
       <table {...list.table}>

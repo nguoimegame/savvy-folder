@@ -26,6 +26,7 @@ features = [
     "Storage",
     "Storage_Streams",
     "Win32_Foundation",
+    "Win32_System_RestartManager",
     "Win32_NetworkManagement_WNet",
     "Win32_Graphics_Gdi",
     "Win32_Storage_EnhancedStorage",

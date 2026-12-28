@@ -10,6 +10,7 @@ mod zips;
 mod fileops;
 mod home;
 mod nav;
+mod manage;
 mod search;
 mod smart;
 mod space;
@@ -110,6 +111,14 @@ fn main() {
         fileops::bin_empty,
         fileops::cleanup_suggest,
         fileops::cleanup_apply,
+        fileops::delete_duplicates,
+        fileops::sync_folders,
+        manage::labels,
+        manage::set_labels,
+        manage::labelled,
+        manage::file_hashes,
+        manage::find_duplicates,
+        manage::compare_folders,
         fileops::zip_compress,
         fileops::zip_extract,
         commands::find_prefix,
@@ -174,6 +183,7 @@ fn main() {
         .manage(system::Browsed::default())
         .manage(Arc::new(ThumbHost::new(host_beside(&exe))))
         .manage(fileops::Files::new(host_beside(&exe)))
+        .manage(manage::Duplicates::default())
         .setup(|app| {
             let shell = app.state::<Arc<ShellHost>>().inner().clone();
             std::thread::spawn(move || shell.start());

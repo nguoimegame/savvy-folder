@@ -15,6 +15,7 @@ use sfe_shell::{OpRequest, new_templates, run_op};
 use tauri::{State, WebviewWindow};
 
 use crate::commands::{Sessions, Source, blocking, lock, refuse_ambiguous};
+use crate::manage::{Duplicates, chosen_copies};
 use crate::space::Spaces;
 
 /// Nhật ký dùng chung và chỗ của tiến trình phụ.
@@ -113,6 +114,24 @@ fn summarize(report: &Report, verb: Verb, dest: Option<&Path>) -> OpSummary {
     OpSummary { message, names, undoable: top.len() > permanent }
 }
 
+/// Xóa, đổi tên, di chuyển không xong: chương trình nào đang giữ các file còn lại.
+fn held_by(ops: &[FileOp], done: &[Done]) -> Vec<String> {
+    let left: Vec<PathBuf> = ops
+        .iter()
+        .flat_map(|op| match op {
+            FileOp::Rename { path, .. } => vec![path.clone()],
+            FileOp::Delete { paths } | FileOp::Destroy { paths } => paths.clone(),
+            FileOp::Move { items } => items.iter().map(|i| i.from.clone()).collect(),
+            _ => Vec::new(),
+        })
+        .filter(|item| !done.iter().any(|d| match d {
+            Done::Renamed { from, .. } | Done::Moved { from, .. } | Done::Deleted { from, .. } => same_path(from, item),
+            _ => false,
+        }))
+        .collect();
+    sfe_shell::holders(&left)
+}
+
 /// Chạy một lệnh và ghi nhật ký những gì đã xong. Không giữ khóa nhật ký trong lúc chạy.
 fn execute(
     journal: &Mutex<Journal>,
@@ -123,7 +142,11 @@ fn execute(
 ) -> Result<OpSummary, SfeError> {
     let request = OpRequest { ops, owner: 0, recycle_only: false, silent: false };
     let report = run(&request)?;
-    let summary = summarize(&report, verb, dest);
+    let mut summary = summarize(&report, verb, dest);
+    let held = held_by(&request.ops, &report.done);
+    if !held.is_empty() {
+        summary.message = sentence(&[(1, format!("Đang được giữ bởi: {}", held.join(", ")))], summary.message);
+    }
     // Xóa vĩnh viễn không hoàn tác được: để Ctrl Z vẫn là lệnh trước đó.
     if !matches!(request.ops.first(), Some(FileOp::Destroy { .. })) {
         lock(journal).record(request.ops, report.done);
@@ -815,6 +838,44 @@ pub async fn cleanup_apply(window: WebviewWindow, files: State<'_, Files>, sessi
     let journal = files.journal.clone();
     let run = runner(files.exe.clone(), &window);
     blocking(move || clean(&journal, &dir, &names, run)).await
+}
+
+/// Đưa các bản trùng đã chọn vào Thùng rác.
+#[tauri::command]
+pub async fn delete_duplicates(window: WebviewWindow, files: State<'_, Files>, duplicates: State<'_, Duplicates>, chosen: Vec<(usize, usize)>) -> Result<OpSummary, SfeError> {
+    let paths = chosen_copies(&lock(&duplicates.0), &chosen);
+    if paths.is_empty() {
+        return Ok(OpSummary::only("Không có gì để xóa"));
+    }
+    let journal = files.journal.clone();
+    let run = runner(files.exe.clone(), &window);
+    blocking(move || execute(&journal, vec![FileOp::Delete { paths }], Verb::Delete, None, run)).await
+}
+
+/// Chép các mục khác nhau từ `from` sang `to`, giữ đường dẫn tương đối. Trùng tên thì Windows hỏi.
+fn sync_ops(from: &Path, to: &Path, rels: &[String]) -> Result<Vec<FileOp>, SfeError> {
+    let mut by_dir = std::collections::BTreeMap::<PathBuf, Vec<PathBuf>>::new();
+    for rel in rels {
+        let rel = Path::new(rel);
+        if rel.components().any(|c| !matches!(c, std::path::Component::Normal(_))) {
+            return Err(SfeError::new(ErrorCode::Invalid, "Đường dẫn không hợp lệ."));
+        }
+        let dir = to.join(rel).parent().unwrap_or(to).to_path_buf();
+        by_dir.entry(dir).or_default().push(from.join(rel));
+    }
+    Ok(by_dir.into_iter().map(|(dest, paths)| FileOp::Copy { paths, dest, keep_both: false }).collect())
+}
+
+#[tauri::command]
+pub async fn sync_folders(window: WebviewWindow, files: State<'_, Files>, sessions: State<'_, Sessions>, from: String, to: String, rels: Vec<String>) -> Result<OpSummary, SfeError> {
+    let (from, to) = (sessions.resolve(&from), sessions.resolve(&to));
+    let ops = sync_ops(&from, &to, &rels)?;
+    if ops.is_empty() {
+        return Ok(OpSummary::only("Không có gì để chép"));
+    }
+    let journal = files.journal.clone();
+    let run = runner(files.exe.clone(), &window);
+    blocking(move || execute(&journal, ops, Verb::Copy, None, run)).await
 }
 
 /// Nén các mục đang chọn thành một file ZIP cạnh chúng.

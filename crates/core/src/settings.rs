@@ -15,6 +15,8 @@ pub struct Settings {
     /// File đánh dấu Yêu thích, theo thứ tự thêm.
     pub favorites: Vec<PathBuf>,
     pub model: ModelSettings,
+    /// Nhãn màu theo đường dẫn viết thường.
+    pub labels: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -45,7 +47,7 @@ impl Default for ModelSettings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { theme: "system".into(), ai: AiSettings::default(), pins: Vec::new(), favorites: Vec::new(), model: ModelSettings::default() }
+        Self { theme: "system".into(), ai: AiSettings::default(), pins: Vec::new(), favorites: Vec::new(), model: ModelSettings::default(), labels: Default::default() }
     }
 }
 

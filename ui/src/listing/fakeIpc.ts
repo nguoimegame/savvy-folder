@@ -1,4 +1,4 @@
-import type { AiView, CleanupItem, Ipc, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
+import type { AiView, CleanupItem, Comparison, DuplicateFound, Ipc, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
 
 const folder: SpaceRow = { id: 0, name: "x", ext: "", kind: "folder", size: 0, files: 0, modifiedMs: 0, unreadable: false };
 
@@ -110,6 +110,14 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     fileRenameList: async (_session: number, _ids: number[], _names: string[]) => ({ message: "", names: [] as string[], undoable: true }),
     cleanupSuggest: async (_session: number): Promise<CleanupItem[]> => [],
     cleanupApply: async (_session: number, _names: string[]) => ({ message: "", names: [], undoable: false }),
+    labels: async (): Promise<Record<string, string>> => ({}),
+    setLabels: async (_session: number, _ids: number[], _color: string | null) => {},
+    labelled: async (_path: string, _color: string | null) => ({ files: [], complete: true }),
+    fileHashes: async (_session: number, _id: number) => ({ md5: "", sha256: "" }),
+    findDuplicates: async (_path: string): Promise<DuplicateFound> => ({ groups: [], complete: true }),
+    deleteDuplicates: async (_chosen: [number, number][]) => ({ message: "", names: [], undoable: false }),
+    compareFolders: async (_left: string, _right: string): Promise<Comparison> => ({ diffs: [], complete: true }),
+    syncFolders: async (_from: string, _to: string, _rels: string[]) => ({ message: "", names: [], undoable: false }),
     findInImages: async (_query: string, _path: string) => ({ files: [], complete: true }),
     meaningSearch: async (_query: string, _path: string) => ({ files: [], complete: true }),
     summarize: async (_session: number, _id: number) => ({ lines: [] as string[], byModel: false }),

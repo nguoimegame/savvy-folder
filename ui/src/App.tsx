@@ -22,6 +22,10 @@ import { type Command, type Entry, Menu, type Point } from "./menu/Menu";
 import { Palette } from "./menu/Palette";
 import { QuickLook } from "./details/QuickLook";
 import { CleanupDialog } from "./ops/CleanupDialog";
+import { CompareDialog } from "./ops/CompareDialog";
+import { DuplicatesDialog } from "./ops/DuplicatesDialog";
+import { LABELS, labelKey } from "./ops/labels";
+import { loadShelf, saveShelf, Shelf } from "./ops/Shelf";
 import { RenameDialog } from "./ops/RenameDialog";
 import type { RenameItem } from "./ops/renamePlan";
 import { type SideHandle, SidePane } from "./listing/SidePane";
@@ -90,7 +94,11 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   const [searches, setSearches] = useState(loadSearches);
   const [deep, setDeep] = useState<Deep>();
   // Gõ câu khác hay rời tìm kiếm thì bỏ kết quả của Windows.
-  useEffect(() => setDeep(undefined), [query, searching]);
+  const keepDeep = useRef(false);
+  useEffect(() => {
+    if (keepDeep.current) keepDeep.current = false;
+    else setDeep(undefined);
+  }, [query, searching]);
   /** Kết quả của Windows đang che bảng: không được còn gì chọn ở phía sau. */
   const covered = searching && !!deep;
   const searchDeep = (next: Deep) => {
@@ -819,8 +827,53 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     if (key === "f2") return startRename;
   };
 
+  const [labels, setLabels] = useState<Record<string, string>>({});
+  const readLabels = () => void ipc.labels().then(setLabels, () => {});
+  useEffect(readLabels, [ipc]);
+  const labelOf = (row: { folder?: string | null; name: string }) => labels[labelKey([path.replace(/\\+$/, ""), row.folder, row.name].filter(Boolean).join("\\"))];
+  const setLabel = (color: string | null) => {
+    if (rows.session === undefined || !selected.size) return;
+    ipc.setLabels(rows.session, [...selected], color).then(readLabels, failed);
+  };
+
+  /** Việc của Rust báo kết quả ở dòng trạng thái. */
+  const report = (work: Promise<{ message: string }>) => {
+    setProblem("");
+    work.then((summary) => setProblem(summary.message), failed);
+  };
+  const [finding, setFinding] = useState(false);
+  const [comparing, setComparing] = useState<{ left: string; right: string }>();
+  const compare = () => {
+    const right = sidePane.current?.path;
+    if (right) setComparing({ left: path, right });
+  };
+  const flatView = () => {
+    search();
+    history.update({ query: "file:" });
+  };
+  const showLabelled = () => {
+    keepDeep.current = !searching;
+    search();
+    searchDeep({ query: "", path, kind: "labels" });
+  };
+
+  const [shelf, setShelf] = useState(loadShelf);
+  const changeShelf = (next: string[]) => (setShelf(next), saveShelf(next));
+  const shelve = () => {
+    const session = rows.session;
+    if (session === undefined || !selected.size) return;
+    Promise.all([...selected].map((id) => ipc.rowPath(session, id))).then((paths) => changeShelf([...new Set([...shelf, ...paths])]), failed);
+  };
+  const dropShelf = (effect: "copy" | "move") => {
+    setProblem("");
+    ipc.fileDrop(shelf, { session: listing.session }, effect).then((summary) => {
+      setProblem(summary.message);
+      if (effect === "move") changeShelf([]);
+    }, failed);
+  };
+
   /** Hộp thoại đang hỏi: mọi thứ phía sau đứng yên. */
-  const asking = (!!doomed && doomed.session === rows.session) || (!!renaming && onMap) || !!locked || palette || (cleaning !== undefined && cleaning === rows.session) || (!!renameMany && renameMany.session === rows.session);
+  const asking = (!!doomed && doomed.session === rows.session) || (!!renaming && onMap) || !!locked || palette || finding || !!comparing || (cleaning !== undefined && cleaning === rows.session) || (!!renameMany && renameMany.session === rows.session);
   // Phím tắt chung. Chặn cả phím của WebView2: F5 tải lại trang, Ctrl F mở ô tìm của trình duyệt.
   const shortcut = (e: KeyboardEvent) => {
     const key = e.key.toLowerCase();
@@ -998,6 +1051,10 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     "-",
     { label: "Dung lượng thư mục", checked: !!prefs.folderSizes, run: () => changePrefs({ ...prefs, folderSizes: !prefs.folderSizes }) },
     { label: "Dọn thư mục này…", disabled: !ops.can.create, run: () => setCleaning(rows.session) },
+    { label: "Tìm file trùng…", disabled: atHome, run: () => setFinding(true) },
+    { label: "Xem phẳng cả thư mục con", disabled: atHome, run: flatView },
+    { label: "Mục có nhãn trong thư mục này", disabled: atHome, run: showLabelled },
+    { label: "So sánh hai khung…", disabled: !dualShown, run: compare },
   ];
   const commands = (): Command[] => {
     const files: Command[] = atHome
@@ -1014,6 +1071,9 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           { label: "Hoàn tác", keys: "Ctrl Z", run: ops.undo },
           { label: "Làm lại", keys: "Ctrl Y", run: ops.redo },
           { label: "Chép đường dẫn", keys: "Ctrl Shift C", disabled: onMap || !selected.size, run: copyPaths },
+          { label: "Thêm vào giá tạm", disabled: onMap || !selected.size, run: shelve },
+          ...LABELS.map(([color, name]) => ({ label: `Nhãn: ${name}`, disabled: onMap || !selected.size, run: () => setLabel(color) })),
+          { label: "Bỏ nhãn", disabled: onMap || !selected.size, run: () => setLabel(null) },
           { label: dual ? "Đóng khung thứ hai" : "Hai khung cạnh nhau", keys: "Ctrl Shift D", run: toggleDual },
           { label: "Mở Terminal tại đây", disabled: !canTerminal, run: terminal },
           { label: "Tìm trong thư mục con", keys: "Ctrl K", run: search },
@@ -1051,6 +1111,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       inactive={!!dualShown && dual.active}
       onPeek={() => setPeeking(true)}
       folderSizes={prefs.folderSizes}
+      labelOf={labelOf}
       key={searching ? "search" : "list"}
       listing={rows}
       scroller={scroller}
@@ -1285,7 +1346,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
               onPassword={(retry) => setLocked({ retry })}
             />
         )}
-        {!atHome && !dualShown && prefs.details && <Details width={prefs.detailsWidth} onResize={(detailsWidth) => changePrefs({ ...prefs, detailsWidth })} ipc={ipc} theme={theme} one={viewed} count={selected.size} space={spaceRow} map={onMap} filtered={!!mapFilter.trim()} />}
+        {!atHome && !dualShown && prefs.details && <Details width={prefs.detailsWidth} onResize={(detailsWidth) => changePrefs({ ...prefs, detailsWidth })} ipc={ipc} theme={theme} one={viewed} count={selected.size} space={spaceRow} map={onMap} filtered={!!mapFilter.trim()} label={viewed && labelOf(viewed.row)} onLabel={viewed && !onMap ? setLabel : undefined} />}
       </main>
       {itemMenu && !onMap && itemMenu.session === rows.session && itemMenuOf(itemMenu)}
       {doomed && doomed.session === rows.session && (
@@ -1348,6 +1409,29 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           }}
         />
       )}
+      {finding && (
+        <DuplicatesDialog
+          ipc={ipc}
+          path={path}
+          onClose={() => setFinding(false)}
+          onApply={(chosen) => {
+            setFinding(false);
+            report(ipc.deleteDuplicates(chosen));
+          }}
+        />
+      )}
+      {comparing && (
+        <CompareDialog
+          ipc={ipc}
+          left={comparing.left}
+          right={comparing.right}
+          onClose={() => setComparing(undefined)}
+          onSync={(from, to, rels) => {
+            setComparing(undefined);
+            report(ipc.syncFolders(from, to, rels));
+          }}
+        />
+      )}
       {renameMany && renameMany.session === rows.session && (
         <RenameDialog
           items={renameMany.items}
@@ -1365,6 +1449,15 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           if (session !== undefined) shellCommand(session, [], ipc.showFolderMenu(session));
         }} />}
       <SettingsPanel ipc={ipc} explorer={explorer} prefs={prefs} onPrefs={changePrefs} open={settingsOpen} currentFolder={path} onClose={() => setSettingsOpen(false)} onTheme={setTheme} />
+      {shelf.length > 0 && (
+        <Shelf
+          paths={shelf}
+          canDrop={!atHome && !searching && listing.session !== undefined}
+          onDrop={dropShelf}
+          onRemove={(gone) => changeShelf(shelf.filter((p) => p !== gone))}
+          onClear={() => changeShelf([])}
+        />
+      )}
       <footer>
         {/* Số kết quả đã có ở dòng trạng thái của tìm kiếm, Bản đồ cũng có dòng trạng thái riêng. */}
         {searching ? "Tìm kiếm" : !onMap && !atHome && `${listing.total.toLocaleString("vi-VN")} mục${listing.done || listing.error ? "" : ", đang đọc..."}`}

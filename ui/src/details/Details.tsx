@@ -7,6 +7,8 @@ import { iconOf, typeName } from "../listing/kinds";
 import { ViewerHost } from "../viewer/ViewerHost";
 import { EditProps } from "./EditProps";
 import { Insight } from "./Insight";
+import { Hashes } from "./Hashes";
+import { LABELS } from "../ops/labels";
 import { builtIn, Media } from "./Media";
 
 // Bấm vào chữ trong khung phải đưa con trỏ vào đó, để Ctrl A và phím mũi tên không chạy sang danh sách.
@@ -27,6 +29,9 @@ interface Props {
   map?: boolean;
   /** Bản đồ đang lọc: ô chỉ tính phần khớp, còn ở đây là số của cả thư mục. */
   filtered?: boolean;
+  /** Nhãn màu của dòng đang chọn. */
+  label?: string;
+  onLabel?(color: string | null): void;
 }
 
 /** Mép trái của khung, kéo để đổi bề rộng. */
@@ -66,7 +71,7 @@ function About({ row, children }: { row: Pick<Row, "name" | "kind" | "ext" | "si
   );
 }
 
-export function Details({ width, onResize, ipc, theme, one, count, space, map, filtered }: Props) {
+export function Details({ width, onResize, ipc, theme, one, count, space, map, filtered, label, onLabel }: Props) {
   if (space)
     return (
       <aside {...pane} style={{ width }}>
@@ -108,6 +113,14 @@ export function Details({ width, onResize, ipc, theme, one, count, space, map, f
       {/* Khóa đổi thì khối này gắn lại và hiện dần. */}
       <About key={`${session}:${row.id}`} row={row} />
       {row.kind === "file" && <EditProps key={`p:${session}:${row.id}`} ipc={ipc} session={session} id={row.id} />}
+      {onLabel && (
+        <div className="swatches" role="group" aria-label="Nhãn màu">
+          {LABELS.map(([color, name]) => (
+            <button key={color} type="button" data-label={color} title={name} aria-label={`Nhãn ${name}`} aria-pressed={label === color} onClick={() => onLabel(label === color ? null : color)} />
+          ))}
+        </div>
+      )}
+      {row.kind === "file" && !row.cloudOnly && <Hashes key={`h:${session}:${row.id}`} ipc={ipc} session={session} id={row.id} />}
       {row.kind === "file" && !row.cloudOnly && <Insight key={`i:${session}:${row.id}`} ipc={ipc} session={session} id={row.id} ext={row.ext} />}
       {row.kind === "file" &&
         (builtIn(row.ext) ? (
