@@ -511,3 +511,16 @@ footer { flex: none; min-height: 33px; padding: 6px 18px; border-radius: var(--c
 .rename-many table { display: block; min-height: 80px; overflow: auto; border-collapse: collapse; }
 .rename-many td { padding: 2px 16px 2px 0; overflow-wrap: anywhere; }
 .rename-many p { margin: 0; }
+
+/* Hai khung */
+main.dual > :not(.side) { flex: 1; min-width: 0; }
+.side-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--edge); border-radius: var(--corner); overflow: hidden; }
+.side-pane > header { flex: none; display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.side-pane > header nav { flex: 1; min-width: 0; display: flex; overflow: hidden; }
+.side-pane > header button { padding: 4px 8px; border-radius: 6px; white-space: nowrap; }
+.side-pane > header button:hover:not(:disabled) { background: var(--hover); }
+.side-pane > .table, .side-pane > .state { flex: 1; min-height: 0; border-radius: 0; box-shadow: none; }
+main.dual .side-pane.active { border-color: var(--acc); }
+main.dual:has(.side-pane.active) > :not(.side-pane) [aria-selected="true"] { background-color: var(--hover); }
+main.dual .side-pane:not(.active) [aria-selected="true"] { background-color: var(--hover); }
+.rename-many input[type="checkbox"] { width: auto; margin: 0; }

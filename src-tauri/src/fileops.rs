@@ -1120,7 +1120,7 @@ mod tests {
         let exact = PathBuf::from(format!(r"\\?\{}\foo.", d.path().display()));
         std::fs::create_dir(&exact).unwrap();
         let sessions = Sessions::default();
-        let id = sessions.open_folder(&d.path().join("foo."), Default::default(), |_| {});
+        let id = sessions.open_folder(0, &d.path().join("foo."), Default::default(), |_| {});
         let refused = folder_of(&sessions, id).is_err();
         sessions.folder(id).unwrap().cancel();
         let _ = std::fs::remove_dir(&exact);

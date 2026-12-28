@@ -131,13 +131,13 @@ So lại trên `main` (`0425b46`) bằng cách đọc code. Chưa đối chiếu
 So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Commander và File Explorer bản 2026. Phần của app chỉ đọc code trên `main` (`91d1057`), chưa chạy app. Phần của app khác lấy từ trang giới thiệu của họ. Thứ tự các đợt là *(đề xuất)*.
 
 ### Đợt 1: nên làm trước
-- [ ] **NAV-21** ⭐ Hai khung cạnh nhau, có lệnh chép/chuyển sang khung kia (Files, OneCommander, XYplorer, Opus; màn 4 của [bản thiết kế gốc](superpowers/specs/2026-12-25-smart-file-explorer-design.md))
-- [ ] **PREV-6** ⭐ Xem nhanh bằng phím Space (OneCommander)
-- [ ] **VIEW-15** ⭐ Dung lượng thư mục ngay trong danh sách, kèm vạch so sánh (Files, XYplorer; có trong thiết kế gốc)
-- [ ] **NAV-22** ⭐ Bảng lệnh: gõ tên để chạy lệnh (Files, File Pilot; Ctrl K hiện là tìm trong thư mục con nên phải chọn phím)
-- [ ] **OPS-15** ⭐ Đổi tên hàng loạt nâng cao: tìm/thay, regex, số thứ tự, ngày, xem trước (XYplorer, OneCommander, Total Commander; hiện chỉ ra `tên (1)`, `tên (2)`)
-- [ ] **NAV-23** ⭐ Mở lại tab vừa đóng, Ctrl Shift T (Files)
-- [ ] **WIN-12** ⭐ Nút riêng cho Mở Terminal tại đây (có thể đã hiện trong menu Windows)
+- [ ] **NAV-21** ⭐ Hai khung cạnh nhau, có lệnh chép/chuyển sang khung kia (Files, OneCommander, XYplorer, Opus; màn 4 của [bản thiết kế gốc](superpowers/specs/2026-12-25-smart-file-explorer-design.md)) (đang làm: feat/quick-wins)
+- [ ] **PREV-6** ⭐ Xem nhanh bằng phím Space (OneCommander) (đang làm: feat/quick-wins)
+- [ ] **VIEW-15** ⭐ Dung lượng thư mục ngay trong danh sách, kèm vạch so sánh (Files, XYplorer; có trong thiết kế gốc) (đang làm: feat/quick-wins)
+- [ ] **NAV-22** ⭐ Bảng lệnh: gõ tên để chạy lệnh (Files, File Pilot; Ctrl K hiện là tìm trong thư mục con nên phải chọn phím) (đang làm: feat/quick-wins)
+- [ ] **OPS-15** ⭐ Đổi tên hàng loạt nâng cao: tìm/thay, regex, số thứ tự, ngày, xem trước (XYplorer, OneCommander, Total Commander; hiện chỉ ra `tên (1)`, `tên (2)`) (đang làm: feat/quick-wins)
+- [ ] **NAV-23** ⭐ Mở lại tab vừa đóng, Ctrl Shift T (Files) (đang làm: feat/quick-wins)
+- [ ] **WIN-12** ⭐ Nút riêng cho Mở Terminal tại đây (có thể đã hiện trong menu Windows) (đang làm: feat/quick-wins)
 
 ### Đợt 2: tính năng thông minh trong thiết kế gốc
 - [ ] **FIND-5** Tìm bằng câu thường, hiện từng điều kiện app đã hiểu và bỏ được

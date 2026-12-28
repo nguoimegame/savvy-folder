@@ -116,6 +116,8 @@ struct Open {
     source: Source,
     /// Số thứ tự của lệnh mở, cấp bởi `Spaces::arrive`; phiên thư mục thì là 0.
     order: u32,
+    /// Khung đang mở phiên thư mục này: mỗi khung giữ một thư mục.
+    pane: u32,
 }
 
 #[derive(Default)]
@@ -147,18 +149,18 @@ impl Sessions {
     }
 
     /// Mở một thư mục, thay thư mục đang mở; phiên tìm kiếm vẫn còn.
-    pub fn open_folder(&self, dir: &Path, view: View, on_event: impl Fn(ListEvent) + Send + 'static) -> u32 {
+    pub fn open_folder(&self, pane: u32, dir: &Path, view: View, on_event: impl Fn(ListEvent) + Send + 'static) -> u32 {
         let source = Source::Folder(Listing::watch(dir, view, on_event));
         let mut open = lock(&self.open);
         open.retain(|_, old| {
-            let keep = matches!(old.source, Source::Found(_));
+            let keep = matches!(old.source, Source::Found(_)) || old.pane != pane;
             if !keep {
                 old.source.close();
             }
             keep
         });
         let id = self.next.fetch_add(1, Ordering::Relaxed) + 1;
-        open.insert(id, Open { source, order: 0 });
+        open.insert(id, Open { source, order: 0, pane });
         id
     }
 
@@ -177,13 +179,13 @@ impl Sessions {
             keep
         });
         let id = self.next.fetch_add(1, Ordering::Relaxed) + 1;
-        open.insert(id, Open { source: Source::Found(search), order });
+        open.insert(id, Open { source: Source::Found(search), order, pane: 0 });
         Some(id)
     }
 
     /// Đóng một phiên. Tìm kiếm thì trả luôn cây, trừ khi đã có lệnh mở khác dùng nó.
     pub fn close(&self, spaces: &Arc<Spaces>, session: u32) {
-        let Some(Open { source, order }) = lock(&self.open).remove(&session) else { return };
+        let Some(Open { source, order, .. }) = lock(&self.open).remove(&session) else { return };
         source.close();
         if let Source::Found(_) = source {
             spaces.close_own(order);
@@ -409,8 +411,8 @@ pub fn toggle_fullscreen(window: WebviewWindow) -> Result<(), SfeError> {
 
 /// Đồng bộ để các lần mở chạy đúng thứ tự; việc đọc nằm ở luồng nền.
 #[tauri::command]
-pub fn open_dir(sessions: State<'_, Sessions>, path: String, view: View, on_event: Channel<ListEvent>) -> u32 {
-    sessions.open_folder(&sessions.resolve(&path), view, move |event| {
+pub fn open_dir(sessions: State<'_, Sessions>, path: String, view: View, on_event: Channel<ListEvent>, pane: Option<u32>) -> u32 {
+    sessions.open_folder(pane.unwrap_or(0), &sessions.resolve(&path), view, move |event| {
         let _ = on_event.send(event);
     })
 }
@@ -1023,7 +1025,7 @@ mod tests {
         listing.set_view(View { filter: "alpha".into(), ..View::default() });
 
         let sessions = Sessions::default();
-        lock(&sessions.open).insert(1, Open { source: Source::Folder(listing), order: 0 });
+        lock(&sessions.open).insert(1, Open { source: Source::Folder(listing), order: 0, pane: 0 });
 
         let err = sessions.shell_paths(1, &[beta]).unwrap_err();
         assert_eq!(err.code, ErrorCode::NotFound);
@@ -1051,7 +1053,7 @@ mod tests {
         while !matches!(rx.recv().unwrap(), ListEvent::Done { .. } | ListEvent::Failed { .. }) {}
         let id = listing.page(0, 9).rows[0].id;
         let sessions = Sessions::default();
-        lock(&sessions.open).insert(1, Open { source: Source::Folder(listing), order: 0 });
+        lock(&sessions.open).insert(1, Open { source: Source::Folder(listing), order: 0, pane: 0 });
 
         let first = sessions.real_paths(1, &[id]).unwrap();
         assert_eq!(first[0].file_name().unwrap(), "a.txt");
@@ -1087,7 +1089,7 @@ mod tests {
         while !matches!(rx.recv().unwrap(), ListEvent::Done { .. } | ListEvent::Failed { .. }) {}
         let sessions = Sessions::default();
         let rows = listing.page(0, 9).rows;
-        lock(&sessions.open).insert(1, Open { source: Source::Folder(listing), order: 0 });
+        lock(&sessions.open).insert(1, Open { source: Source::Folder(listing), order: 0, pane: 0 });
         for row in &rows {
             assert!(sessions.paths(1, &[row.id]).is_ok());
             assert_eq!(sessions.shell_paths(1, &[row.id]).is_ok(), row.name == "note.txt", "{}", row.name);

@@ -43,6 +43,8 @@ export interface FileTableProps {
   checkboxes?: boolean;
   /** Mở thư mục chứa một dòng. */
   folderSizes?: boolean;
+  /** Khung khác đang được dùng: không nghe phím. */
+  inactive?: boolean;
   /** Space khi đang chọn một mục. */
   onPeek?(): void;
   onReveal?(row: Row): void;
@@ -74,7 +76,7 @@ export function taken(e: KeyboardEvent) {
 }
 
 export function FileTable({ listing, scroller: given, selected, onSelect, onOpen, onMiddle, onContextMenu, onDragOut, sort, onSort, reveal, showFolder, onOpenMany,
-  hideExt, onPeek, folderSizes, layout = "details", ipc, columnSet = DEFAULT_COLUMNS, onColumns, group, checkboxes, onReveal, editing, onEdit, cut, onBlankMenu }: FileTableProps) {
+  hideExt, inactive, onPeek, folderSizes, layout = "details", ipc, columnSet = DEFAULT_COLUMNS, onColumns, group, checkboxes, onReveal, editing, onEdit, cut, onBlankMenu }: FileTableProps) {
   const own = useRef<HTMLDivElement>(null);
   const scroller = given ?? own;
   const marked = useRef<number>(undefined);
@@ -296,7 +298,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
   };
 
   const keys = (e: KeyboardEvent) => {
-    if (taken(e) || !listing.total) return;
+    if (inactive || taken(e) || !listing.total) return;
     const last = listing.total - 1;
     const page = across * Math.max(1, Math.floor((scroller.current?.clientHeight ?? 0) / height) - 1);
     const first = () => across * Math.ceil((scroller.current?.scrollTop ?? 0) / height);

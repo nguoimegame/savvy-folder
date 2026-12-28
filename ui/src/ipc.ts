@@ -373,7 +373,8 @@ export interface Ipc {
   driveMask(): Promise<number>;
   /** Đưa mục ghim `path` tới chỗ của mục `before`. */
   movePin(path: string, before: string): Promise<void>;
-  openDir(path: string, view: View, onEvent: (e: ListEvent) => void): Promise<number>;
+  /** `pane`: mỗi khung giữ một thư mục đang mở; 0 là khung chính. */
+  openDir(path: string, view: View, onEvent: (e: ListEvent) => void, pane?: number): Promise<number>;
   rows(session: number, start: number, len: number): Promise<Page>;
   setView(session: number, view: View): Promise<number>;
   rowPath(session: number, id: number): Promise<string>;
@@ -506,10 +507,10 @@ export const tauriIpc: Ipc = {
   isMaximized: () => invoke("is_maximized"),
   driveMask: () => invoke("drive_mask"),
   movePin: (path, before) => invoke("move_pin", { path, before }),
-  openDir(path, view, onEvent) {
+  openDir(path, view, onEvent, pane) {
     const channel = new Channel<ListEvent>();
     channel.onmessage = onEvent;
-    return invoke("open_dir", { path, view, onEvent: channel });
+    return invoke("open_dir", { path, view, onEvent: channel, pane });
   },
   rows: (session, start, len) => invoke("rows", { session, start, len }),
   setView: (session, view) => invoke("set_view", { session, view }),
