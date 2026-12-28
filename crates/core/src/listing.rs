@@ -5,7 +5,7 @@ use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering as Atomic};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -247,6 +247,12 @@ impl State {
                 .collect(),
             None => Vec::new(),
         };
+        // Như khóa nhóm: tính trong lúc so thì mỗi mục bị tính lại hàng chục lần.
+        let property_keys: Vec<(u64, String)> = if view.key.is_property() {
+            entries.iter().map(|e| self.property_key(e)).collect()
+        } else {
+            Vec::new()
+        };
         let reverse_groups = view.desc && view.group == Some(view.key);
         order.sort_unstable_by(|&a, &b| {
             let (x, y) = (&entries[a as usize], &entries[b as usize]);
@@ -269,12 +275,7 @@ impl State {
                 SortKey::Size => by_name(),
                 SortKey::Type => x.ext.cmp(&y.ext).then_with(by_name),
                 SortKey::Dimensions | SortKey::Author => {
-                    let of = |e: &Entry| {
-                        let read = self.properties.get(e.name.to_string_lossy().as_ref());
-                        let value = read.map_or("", |(_, p)| if view.key == SortKey::Author { &p.author } else { &p.dimensions });
-                        property_key(value, view.key)
-                    };
-                    of(x).cmp(&of(y)).then_with(by_name)
+                    property_keys[a as usize].cmp(&property_keys[b as usize]).then_with(by_name)
                 }
             };
             if view.desc { ordering.reverse() } else { ordering }
@@ -287,6 +288,12 @@ impl State {
         self.order = order;
         self.shown = shown;
         self.version += 1;
+    }
+
+    fn property_key(&self, e: &Entry) -> (u64, String) {
+        let read = self.properties.get(e.name.to_string_lossy().as_ref());
+        let value = read.map_or("", |(_, p)| if self.view.key == SortKey::Author { &p.author } else { &p.dimensions });
+        property_key(value, self.view.key)
     }
 
     fn row(&self, id: u32, synced: bool) -> Row {
@@ -311,8 +318,9 @@ pub struct Listing {
     dir: PathBuf,
     /// Thư mục nằm trong OneDrive.
     synced: bool,
-    /// Đang xem bên trong một file ZIP: các mục không có trên đĩa.
-    archive: Option<(PathBuf, String)>,
+    /// Đang xem bên trong một file ZIP: các mục không có trên đĩa. Phải hỏi ổ đĩa mới biết, nên
+    /// luồng nền tìm, không phải `open`.
+    archive: OnceLock<Option<(PathBuf, String)>>,
     state: Mutex<State>,
     cancelled: AtomicBool,
 }
@@ -327,11 +335,12 @@ impl Listing {
         Self::start(dir, view, true, on_event)
     }
 
+    /// Không đụng tới ổ đĩa hay mạng: người gọi là luồng vẽ cửa sổ.
     fn start(dir: &Path, view: View, live: bool, on_event: impl Fn(ListEvent) + Send + 'static) -> Arc<Listing> {
         let listing = Arc::new(Listing {
             synced: in_onedrive(&normalize(dir)),
             dir: normalize(dir),
-            archive: Some(normalize(dir)).filter(|d| !d.is_dir()).and_then(|d| crate::archive::split(&d)),
+            archive: OnceLock::new(),
             state: Mutex::new(State { view, ..State::default() }),
             cancelled: AtomicBool::new(false),
         });
@@ -352,7 +361,7 @@ impl Listing {
         if !self.dir.is_absolute() {
             return fail(SfeError::new(ErrorCode::Invalid, "Đường dẫn phải đầy đủ, ví dụ C:\\Users."));
         }
-        if let Some((archive, inner)) = &self.archive {
+        if let Some((archive, inner)) = self.archive() {
             let items = match crate::archive::list(archive, inner) {
                 Ok(items) => items,
                 Err(e) => return fail(e),
@@ -498,7 +507,7 @@ impl Listing {
 
     /// File ZIP và đường dẫn bên trong, khi đang xem trong ZIP.
     pub fn archive(&self) -> Option<&(PathBuf, String)> {
-        self.archive.as_ref()
+        self.archive.get_or_init(|| crate::archive::split(&self.dir)).as_ref()
     }
 
     /// Thư mục đang đọc.

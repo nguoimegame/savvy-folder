@@ -60,6 +60,23 @@ it("mỗi loại file chỉ xin icon một lần", async () => {
   expect(ipc.thumbnail).toHaveBeenCalledTimes(1);
 });
 
+it("xin vài ảnh cùng lúc, nên một ảnh chậm không giữ các ảnh khác", async () => {
+  const { ipc } = start(["a.jpg", "b.jpg", "c.jpg", "d.jpg", "e.jpg", "f.jpg"]);
+  await screen.findByText("a.jpg");
+  await waitFor(() => expect(rowOf("f").querySelector("img")).not.toBeNull());
+  const asked: number[] = [];
+  let finish = () => {};
+  ipc.thumbnail = (_session, id) => {
+    asked.push(id);
+    return new Promise((done) => (finish = () => done("data:image/png;base64,BBBB")));
+  };
+  choose("Icon lớn");
+  await waitFor(() => expect(asked).toHaveLength(4));
+  finish();
+  await waitFor(() => expect(asked).toHaveLength(5));
+  expect(new Set(asked).size).toBe(5);
+});
+
 it("sắp xếp được từ menu kiểu xem khi không có tiêu đề cột", async () => {
   const { ipc } = start();
   const views: string[] = [];

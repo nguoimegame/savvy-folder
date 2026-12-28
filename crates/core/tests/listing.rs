@@ -270,3 +270,15 @@ fn sorts_by_properties_that_are_read_on_demand() {
     listing.set_view(View { key: SortKey::Author, ..View::default() });
     assert_eq!(names(&listing), ["d.jpg", "b.jpg", "c.jpg", "a.jpg"]);
 }
+
+/// `open` chạy trên luồng vẽ cửa sổ: máy chủ tắt thì chỉ danh sách phải chờ, không phải cả app.
+#[test]
+fn opening_a_dead_share_does_not_hold_the_caller() {
+    for path in [r"\\sfe-may-khong-co\chia-se", r"\\sfe-may-khong-co\chia-se\g.zip\trong"] {
+        let start = std::time::Instant::now();
+        let listing = Listing::open(Path::new(path), View::default(), |_| {});
+        let held = start.elapsed();
+        listing.cancel();
+        assert!(held < Duration::from_millis(200), "{path}: {held:?}");
+    }
+}

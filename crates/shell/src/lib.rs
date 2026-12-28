@@ -12,6 +12,7 @@ mod ocr_host;
 mod one_shot;
 mod op_host;
 pub mod paths;
+mod pool;
 mod recycle;
 mod templates;
 mod thumb_host;

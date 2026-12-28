@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fs::File;
-use std::io::{Read, Write};
+use std::io::{BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, UNIX_EPOCH};
@@ -99,8 +99,9 @@ pub fn split(path: &Path) -> Option<(PathBuf, String)> {
     Some((archive.to_path_buf(), parts.join("/")))
 }
 
-fn open(archive: &Path) -> Result<ZipArchive<File>, SfeError> {
-    ZipArchive::new(File::open(exact(archive)).map_err(io)?).map_err(broken)
+/// Mục lục của ZIP được đọc từng mẩu vài byte, nên phải có bộ đệm.
+fn open(archive: &Path) -> Result<ZipArchive<BufReader<File>>, SfeError> {
+    ZipArchive::new(BufReader::new(File::open(exact(archive)).map_err(io)?)).map_err(broken)
 }
 
 /// Các phần của một tên trong ZIP; `None` khi tên đó thoát ra khỏi thư mục giải nén.
@@ -130,12 +131,13 @@ fn stamped(options: SimpleFileOptions, meta: &std::fs::Metadata) -> SimpleFileOp
 
 /// Các mục ngay trong `inner`. Thư mục không được ghi riêng trong ZIP vẫn hiện ra.
 pub fn list(archive: &Path, inner: &str) -> Result<Vec<Item>, SfeError> {
-    let mut zip = open(archive)?;
+    let zip = open(archive)?;
     let under: Vec<&str> = inner.split('/').filter(|p| !p.is_empty()).collect();
     let mut found: BTreeMap<String, Item> = BTreeMap::new();
     let mut exists = under.is_empty();
     for i in 0..zip.len() {
-        let entry = zip.by_index_raw(i).map_err(broken)?;
+        // Chỉ xem mục lục, không đọc tới phần đầu của từng mục trong file.
+        let entry = zip.by_index_data(i).map_err(broken)?;
         let Ok(name) = entry.name() else { continue };
         let Some(parts) = parts(&name) else { continue };
         if parts.len() <= under.len() || parts[..under.len()] != under[..] {
@@ -193,7 +195,7 @@ pub fn extract_with(
     };
     let mut chosen = Vec::new();
     for i in 0..zip.len() {
-        let entry = zip.by_index_raw(i).map_err(broken)?;
+        let entry = zip.by_index_data(i).map_err(broken)?;
         if entry.name().is_ok_and(|name| wanted(&name)) {
             job.total.fetch_add(entry.size(), Ordering::Relaxed);
             chosen.push(i);
