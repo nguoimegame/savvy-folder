@@ -5,6 +5,7 @@ mod drag_out;
 mod ext_protocol;
 mod media;
 mod system;
+mod zips;
 mod fileops;
 mod home;
 mod nav;
@@ -27,6 +28,9 @@ fn main() {
         commands::close_window,
         commands::toggle_fullscreen,
         commands::move_pin,
+        zips::zip_password,
+        zips::zip_progress,
+        zips::zip_cancel,
         system::drive_mask,
         commands::missing_dirs,
         commands::new_window,

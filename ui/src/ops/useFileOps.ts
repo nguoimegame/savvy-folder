@@ -14,6 +14,8 @@ export interface FileOpsContext {
   /** Một lệnh chạy xong (hoặc lỗi giữa chừng): đọc lại chỗ đang xem. `path` là nơi lúc ra lệnh. */
   changed(summary: OpSummary | undefined, path: string, edit: boolean): void;
   onError(message: string): void;
+  /** File nén cần mật khẩu: hỏi, rồi chạy `retry`. */
+  onPassword(retry: () => void): void;
   /** Clipboard có thể vừa đổi. */
   clipboardChanged(): void;
 }
@@ -39,11 +41,14 @@ export interface FileOps {
   destroy(session: number, ids: number[]): void;
   drop(paths: string[], target: DropTarget): void;
   status?: OpSummary;
+  /** Còn lệnh đang chạy. */
+  busy: boolean;
   can: { edit: boolean; rename: boolean; paste: boolean; create: boolean };
 }
 
 export function useFileOps(context: FileOpsContext): FileOps {
   const [status, setStatus] = useState<OpSummary>();
+  const [running, setRunning] = useState(0);
   // Lệnh chạy lâu; lúc xong phải dùng trạng thái mới nhất của màn hình.
   const latest = useRef(context);
   latest.current = context;
@@ -60,13 +65,17 @@ export function useFileOps(context: FileOpsContext): FileOps {
     const { path } = latest.current;
     latest.current.onError("");
     setStatus(undefined);
+    setRunning((n) => n + 1);
     call().then(
       (summary) => {
+        setRunning((n) => n - 1);
         setStatus(summary);
         latest.current.clipboardChanged();
         latest.current.changed(summary, path, edit);
       },
       (e: SfeError) => {
+        setRunning((n) => n - 1);
+        if (e.code === "password") return latest.current.onPassword(() => run(call, edit));
         latest.current.onError(e.message);
         latest.current.changed(undefined, path, false);
       },
@@ -76,6 +85,7 @@ export function useFileOps(context: FileOpsContext): FileOps {
 
   return {
     status,
+    busy: running > 0,
     can,
     remove(chosen = latest.current.ids) {
       const { session, space, onMap } = latest.current;
@@ -89,8 +99,14 @@ export function useFileOps(context: FileOpsContext): FileOps {
     copy(cut, chosen = ids) {
       if (!can.edit) return;
       latest.current.onError("");
-      const written = onMap ? ipc.spaceClipboard(space!.session, space!.id, cut) : ipc.fileClipboard(session!, chosen, cut);
-      void written.then(() => latest.current.clipboardChanged(), failed);
+      const write = () => {
+        const written = onMap ? ipc.spaceClipboard(space!.session, space!.id, cut) : ipc.fileClipboard(session!, chosen, cut);
+        void written.then(
+          () => latest.current.clipboardChanged(),
+          (e: SfeError) => (e.code === "password" ? latest.current.onPassword(write) : failed(e)),
+        );
+      };
+      write();
     },
     copyTile(tile, cut) {
       latest.current.onError("");

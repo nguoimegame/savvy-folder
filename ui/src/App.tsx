@@ -22,6 +22,7 @@ import { BlankMenu } from "./ops/BlankMenu";
 import { CommandBar } from "./ops/CommandBar";
 import { ConfirmDialog, PromptDialog } from "./ops/ConfirmDialog";
 import { useDrop } from "./ops/useDrop";
+import { ZipProgress } from "./ops/ZipProgress";
 import { useFileOps } from "./ops/useFileOps";
 import { DeepSearch, type Deep } from "./search/DeepSearch";
 import { loadSearches, remembered, toggled } from "./search/saved";
@@ -53,6 +54,9 @@ const OPEN_AT_ONCE = 15;
 /** Các kiểu xem từ nhỏ tới lớn. */
 const ZOOM_STEPS: Layout[] = ["content", "tiles", "compact", "details", "list", "medium", "large", "xlarge"];
 const WHEEL_NOTCH = 100;
+
+/** Đuôi file nén giải được: ZIP do app đọc, còn lại nhờ `tar.exe` của Windows. */
+const ARCHIVES = ["zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "zst"];
 
 /** Phiên đóng trong lúc hỏi thì câu trả lời không còn cần nữa. */
 const ignore = () => {};
@@ -489,8 +493,10 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
         if (searching) setMode("list");
         go(target);
       }, failed);
-    else ipc.openItem(session, row.id).catch(failed);
+    else openFile(session, row.id);
   };
+  const openFile = (session: number, id: number) =>
+    void ipc.openItem(session, id).catch((e: SfeError) => (e.code === "password" ? setLocked({ retry: () => openFile(session, id) }) : failed(e)));
   /** Mở thư mục chứa một kết quả và chọn sẵn nó. */
   const openContaining = (row: Row) => {
     const session = rows.session;
@@ -543,7 +549,10 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   const [types, setTypes] = useState<NewType[]>([]);
   useEffect(() => void ipc.newTypes().then(setTypes, () => {}), [ipc]);
   const [renaming, setRenaming] = useState<{ name: string }>();
+  /** Việc đang đợi mật khẩu của file nén. */
+  const [locked, setLocked] = useState<{ retry(): void }>();
   const ops = useFileOps({
+    onPassword: (retry) => setLocked({ retry }),
     ipc,
     session: rows.session,
     ids: [...selected],
@@ -651,7 +660,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
         ? []
         : ([
             { label: "Nén thành ZIP", run: () => ops.compress(ids) },
-            ...(one?.ext.toLowerCase() === "zip" || inZip
+            ...((one && ARCHIVES.includes(one.ext.toLowerCase())) || inZip
               ? [{ label: inZip ? "Giải nén mục đã chọn" : "Giải nén tất cả", run: () => ops.extract(ids) }]
               : []),
           ] as Entry[])),
@@ -735,7 +744,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   };
 
   /** Hộp thoại đang hỏi: mọi thứ phía sau đứng yên. */
-  const asking = (!!doomed && doomed.session === rows.session) || (!!renaming && onMap);
+  const asking = (!!doomed && doomed.session === rows.session) || (!!renaming && onMap) || !!locked;
   // Phím tắt chung. Chặn cả phím của WebView2: F5 tải lại trang, Ctrl F mở ô tìm của trình duyệt.
   const shortcut = (e: KeyboardEvent) => {
     const key = e.key.toLowerCase();
@@ -751,7 +760,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       if (browser || !inside) e.preventDefault();
       if (inside) return;
       e.stopPropagation();
-      if (key === "escape") (setDoomed(undefined), setRenaming(undefined));
+      if (key === "escape") (setDoomed(undefined), setRenaming(undefined), setLocked(undefined));
       if (key === "tab") document.querySelector<HTMLElement>("[role=dialog] input, [role=dialog] button.secondary")?.focus();
       return;
     }
@@ -839,7 +848,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       ? [{ label: "Giải nén", run: () => ops.extract([...selected]) }]
       : [
           ...(selected.size ? [{ label: "Nén", run: () => ops.compress([...selected]) }] : []),
-          ...(one?.kind === "file" && one.ext.toLowerCase() === "zip" ? [{ label: "Giải nén", run: () => ops.extract([one.id]) }] : []),
+          ...(one?.kind === "file" && ARCHIVES.includes(one.ext.toLowerCase()) ? [{ label: "Giải nén", run: () => ops.extract([one.id]) }] : []),
         ];
   const [targets, setTargets] = useState<string[]>([]);
   useEffect(() => void ipc.sendTargets().then(setTargets, () => {}), [ipc]);
@@ -1118,6 +1127,20 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           onClose={() => setRenaming(undefined)}
         />
       )}
+      {locked && (
+        <PromptDialog
+          title="File nén có mật khẩu"
+          label="Mật khẩu"
+          action="Mở"
+          secret
+          value=""
+          onDone={(password) => {
+            setLocked(undefined);
+            void ipc.zipPassword(password).then(locked.retry, failed);
+          }}
+          onClose={() => setLocked(undefined)}
+        />
+      )}
       {blankMenu && !onMap && !searching && <BlankMenu at={blankMenu} ops={ops} types={types} onClose={closeBlankMenu} onWindows={() => {
           const session = rows.session;
           if (session !== undefined) shellCommand(session, [], ipc.showFolderMenu(session));
@@ -1134,6 +1157,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           </span>
         )}
         <span role="status"> {problem || ops.status?.message}</span>
+        {ops.busy && <ZipProgress ipc={ipc} />}
         {ops.status?.undoable && (
           <button type="button" className="undo" onClick={ops.undo}>
             Hoàn tác

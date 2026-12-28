@@ -323,6 +323,11 @@ export interface Ipc {
   zipCompress(session: number, ids: number[]): Promise<OpSummary>;
   /** Các file ZIP đang chọn, hoặc (đang ở trong ZIP) các mục đang chọn; `ids` rỗng là tất cả. */
   zipExtract(session: number, ids: number[]): Promise<OpSummary>;
+  /** Mật khẩu cho file ZIP, giữ tới khi đóng app. */
+  zipPassword(password: string): Promise<void>;
+  /** Việc nén, giải nén đang chạy; `total` bằng 0 khi không biết trước. */
+  zipProgress(): Promise<{ done: number; total: number } | null>;
+  zipCancel(): Promise<void>;
   /** Xóa vĩnh viễn; hỏi người dùng trước khi gọi. */
   fileDestroy(session: number, ids: number[]): Promise<OpSummary>;
   fileDrop(paths: string[], target: DropTarget): Promise<OpSummary>;
@@ -442,6 +447,9 @@ export const tauriIpc: Ipc = {
   binEmpty: () => invoke("bin_empty"),
   zipCompress: (session, ids) => invoke("zip_compress", { session, ids }),
   zipExtract: (session, ids) => invoke("zip_extract", { session, ids }),
+  zipPassword: (password) => invoke("zip_password", { password }),
+  zipProgress: () => invoke("zip_progress"),
+  zipCancel: () => invoke("zip_cancel"),
   fileDestroy: (session, ids) => invoke("file_destroy", { session, ids }),
   fileDrop: (paths, target) => invoke("file_drop", { paths, path: null, session: null, id: null, ...target }),
   onDrop: (handler) => {

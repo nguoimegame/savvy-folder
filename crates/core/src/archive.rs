@@ -2,7 +2,9 @@
 
 use std::collections::BTreeMap;
 use std::fs::File;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, UNIX_EPOCH};
 
 use zip::write::SimpleFileOptions;
@@ -11,7 +13,7 @@ use zip::{ZipArchive, ZipWriter};
 use crate::error::{ErrorCode, SfeError};
 use crate::fileop::free_name;
 use crate::path::exact;
-use crate::win::{ATTR_REPARSE_POINT, local_midnight_ms, local_parts, unix_ms};
+use crate::win::{local_midnight_ms, local_parts, unix_ms};
 
 /// Một mục ngay trong một thư mục của file ZIP.
 #[derive(Debug, Clone, PartialEq)]
@@ -20,6 +22,58 @@ pub struct Item {
     pub folder: bool,
     pub size: u64,
     pub modified_ms: i64,
+}
+
+/// Tiến độ của một lần nén hay giải nén, và nút Hủy của nó.
+#[derive(Default)]
+pub struct Job {
+    done: AtomicU64,
+    total: AtomicU64,
+    stop: AtomicBool,
+}
+
+impl Job {
+    pub fn done(&self) -> u64 {
+        self.done.load(Ordering::Relaxed)
+    }
+    /// 0 khi không biết trước.
+    pub fn total(&self) -> u64 {
+        self.total.load(Ordering::Relaxed)
+    }
+    pub fn cancel(&self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
+    fn check(&self) -> Result<(), SfeError> {
+        match self.stop.load(Ordering::Relaxed) {
+            true => Err(SfeError::new(ErrorCode::Cancelled, "Đã hủy.")),
+            false => Ok(()),
+        }
+    }
+    /// Chép từng khúc để đếm được và dừng được giữa chừng.
+    fn copy(&self, from: &mut impl Read, to: &mut impl Write) -> Result<(), SfeError> {
+        let mut block = vec![0; 64 * 1024];
+        loop {
+            self.check()?;
+            let read = from.read(&mut block).map_err(io)?;
+            if read == 0 {
+                return Ok(());
+            }
+            to.write_all(&block[..read]).map_err(io)?;
+            self.done.fetch_add(read as u64, Ordering::Relaxed);
+        }
+    }
+}
+
+fn unreadable(e: zip::result::ZipError) -> SfeError {
+    use zip::result::ZipError;
+    match e {
+        ZipError::InvalidPassword => SfeError::new(ErrorCode::Password, "Sai mật khẩu."),
+        ZipError::UnsupportedArchive(why) if why == ZipError::PASSWORD_REQUIRED => {
+            SfeError::new(ErrorCode::Password, "File ZIP này có mật khẩu.")
+        }
+        ZipError::UnsupportedArchive(why) => SfeError::new(ErrorCode::Unsupported, format!("Không đọc được file ZIP: {why}")),
+        other => broken(other),
+    }
 }
 
 fn broken(what: impl std::fmt::Display) -> SfeError {
@@ -111,23 +165,48 @@ fn zone_stream(path: &Path) -> PathBuf {
 /// Giải nén vào `dest` (đã có sẵn). `only` rỗng là tất cả; không thì là các mục của thư mục `inner`.
 /// Không ghi đè: mục trùng tên được đặt tên mới. Trả về các mục mới nằm ngay trong `dest`.
 pub fn extract(archive: &Path, inner: &str, only: &[String], dest: &Path) -> Result<Vec<PathBuf>, SfeError> {
+    extract_with(archive, inner, only, dest, None, &Job::default())
+}
+
+/// Như `extract`, có mật khẩu, tiến độ và hủy.
+pub fn extract_with(
+    archive: &Path,
+    inner: &str,
+    only: &[String],
+    dest: &Path,
+    password: Option<&str>,
+    job: &Job,
+) -> Result<Vec<PathBuf>, SfeError> {
     let mut zip = open(archive)?;
     // File ZIP tải từ mạng về thì những gì lấy ra từ nó cũng vậy.
     let zone = std::fs::read(zone_stream(archive)).ok();
     let under: Vec<&str> = inner.split('/').filter(|p| !p.is_empty()).collect();
     // Tên ở gốc đích -> tên thật sẽ ghi.
     let mut roots: BTreeMap<String, PathBuf> = BTreeMap::new();
+    // Mục được chọn hay không chỉ tùy tên, biết được mà chưa cần mở nội dung.
+    let wanted = |name: &str| {
+        parts(name).is_some_and(|parts| {
+            parts.len() > under.len() && parts[..under.len()] == under[..] && (only.is_empty() || only.iter().any(|n| n == parts[under.len()]))
+        })
+    };
+    let mut chosen = Vec::new();
     for i in 0..zip.len() {
-        let mut entry = zip.by_index(i).map_err(broken)?;
+        let entry = zip.by_index_raw(i).map_err(broken)?;
+        if entry.name().is_ok_and(|name| wanted(&name)) {
+            job.total.fetch_add(entry.size(), Ordering::Relaxed);
+            chosen.push(i);
+        }
+    }
+    for i in chosen {
+        job.check()?;
+        let mut entry = match password {
+            Some(password) => zip.by_index_decrypt(i, password.as_bytes()),
+            None => zip.by_index(i),
+        }
+        .map_err(unreadable)?;
         let Ok(name) = entry.name().map(|n| n.into_owned()) else { continue };
         let Some(parts) = parts(&name) else { continue };
-        if parts.len() <= under.len() || parts[..under.len()] != under[..] {
-            continue;
-        }
         let rest = &parts[under.len()..];
-        if !only.is_empty() && !only.iter().any(|n| n == rest[0]) {
-            continue;
-        }
         let folder = rest.len() > 1 || entry.is_dir();
         let root = roots
             .entry(rest[0].to_string())
@@ -150,7 +229,11 @@ pub fn extract(archive: &Path, inner: &str, only: &[String], dest: &Path) -> Res
         }
         let time = modified_ms(entry.last_modified());
         let mut out = File::create_new(exact(&target)).map_err(io)?;
-        std::io::copy(&mut entry, &mut out).map_err(io)?;
+        if let Err(e) = job.copy(&mut entry, &mut out) {
+            drop(out);
+            let _ = std::fs::remove_file(exact(&target));
+            return Err(e);
+        }
         if let Some(zone) = &zone {
             // Đĩa FAT, exFAT không có luồng phụ: file vẫn giải nén được, chỉ không mang dấu.
             let _ = std::fs::write(zone_stream(&target), zone);
@@ -166,27 +249,54 @@ pub fn extract(archive: &Path, inner: &str, only: &[String], dest: &Path) -> Res
 
 /// Nén các mục vào file ZIP mới `out`. Liên kết (junction, symlink) không được đi theo.
 pub fn compress(paths: &[PathBuf], out: &Path) -> Result<(), SfeError> {
+    compress_with(paths, out, &Job::default())
+}
+
+/// Như `compress`, có tiến độ và hủy.
+pub fn compress_with(paths: &[PathBuf], out: &Path, job: &Job) -> Result<(), SfeError> {
     let file = File::create_new(exact(out)).map_err(io)?;
-    let done = write(paths, file);
+    let done = write(paths, file, job);
     if done.is_err() {
         let _ = std::fs::remove_file(exact(out));
     }
     done
 }
 
-fn write(paths: &[PathBuf], out: File) -> Result<(), SfeError> {
-    use std::os::windows::fs::MetadataExt;
-    let failed = |e: zip::result::ZipError| SfeError::new(ErrorCode::Io, format!("Không nén được: {e}"));
+fn unzippable(e: zip::result::ZipError) -> SfeError {
+    SfeError::new(ErrorCode::Io, format!("Không nén được: {e}"))
+}
+
+fn write(paths: &[PathBuf], out: File, job: &Job) -> Result<(), SfeError> {
     let mut zip = ZipWriter::new(out);
+    let items = paths.iter().filter_map(|p| Some((p.clone(), p.file_name()?.to_string_lossy().into_owned()))).collect();
+    fill(&mut zip, items, job)?;
+    zip.finish().map_err(unzippable)?;
+    Ok(())
+}
+
+/// Tổng dung lượng sẽ đọc, để vẽ thanh tiến độ. Không đi theo liên kết.
+fn weigh(path: &Path) -> u64 {
+    let Ok(meta) = std::fs::symlink_metadata(exact(path)) else { return 0 };
+    if meta.is_file() {
+        return meta.len();
+    }
+    if !meta.is_dir() || crate::win::is_link(&meta) {
+        return 0;
+    }
+    let Ok(inside) = std::fs::read_dir(exact(path)) else { return 0 };
+    inside.filter_map(Result::ok).map(|e| weigh(&path.join(e.file_name()))).sum()
+}
+
+/// Ghi từng mục (đường dẫn, tên trong ZIP) và mọi thứ bên dưới nó.
+fn fill(zip: &mut ZipWriter<File>, mut pending: Vec<(PathBuf, String)>, job: &Job) -> Result<(), SfeError> {
+    let failed = unzippable;
     let options = SimpleFileOptions::default().large_file(true);
-    let mut pending: Vec<(PathBuf, String)> = paths
-        .iter()
-        .filter_map(|p| Some((p.clone(), p.file_name()?.to_string_lossy().into_owned())))
-        .collect();
+    job.total.fetch_add(pending.iter().map(|(p, _)| weigh(p)).sum(), Ordering::Relaxed);
     pending.reverse();
     while let Some((path, name)) = pending.pop() {
+        job.check()?;
         let meta = std::fs::symlink_metadata(exact(&path)).map_err(io)?;
-        if meta.file_attributes() & ATTR_REPARSE_POINT != 0 && meta.is_dir() || meta.file_type().is_symlink() {
+        if crate::win::is_link(&meta) {
             continue;
         }
         if meta.is_dir() {
@@ -196,9 +306,120 @@ fn write(paths: &[PathBuf], out: File) -> Result<(), SfeError> {
             pending.extend(inside.into_iter().map(|e| (path.join(e.file_name()), format!("{name}/{}", e.file_name().to_string_lossy()))));
         } else {
             zip.start_file(name, stamped(options, &meta)).map_err(failed)?;
-            std::io::copy(&mut File::open(exact(&path)).map_err(io)?, &mut zip).map_err(io)?;
+            job.copy(&mut File::open(exact(&path)).map_err(io)?, zip)?;
         }
     }
-    zip.finish().map_err(failed)?;
     Ok(())
+}
+
+/// Thêm file, thư mục vào thư mục `inner` của một ZIP đã có; trùng tên thì đặt tên mới. Làm trên
+/// bản nháp rồi mới thay, nên lỗi hay hủy giữa chừng không làm hỏng file cũ.
+pub fn add(archive: &Path, inner: &str, paths: &[PathBuf], job: &Job) -> Result<(), SfeError> {
+    let target = exact(archive);
+    let same = |p: &PathBuf| p.as_os_str().to_string_lossy().eq_ignore_ascii_case(&archive.as_os_str().to_string_lossy());
+    if paths.iter().any(same) {
+        return Err(SfeError::new(ErrorCode::Invalid, "Không thêm file ZIP vào chính nó."));
+    }
+    let under: Vec<&str> = inner.split('/').filter(|p| !p.is_empty()).collect();
+    let mut taken: Vec<String> = list(archive, inner)?.into_iter().map(|i| i.name.to_lowercase()).collect();
+    let items = paths
+        .iter()
+        .filter_map(|path| {
+            let name = path.file_name()?.to_string_lossy().into_owned();
+            let file = Path::new(&name);
+            let (stem, ext) = match file.extension().filter(|_| !path.is_dir()) {
+                Some(ext) => (file.file_stem().unwrap_or_default().to_string_lossy().into_owned(), format!(".{}", ext.to_string_lossy())),
+                None => (name.clone(), String::new()),
+            };
+            let mut free = name.clone();
+            let mut n = 1;
+            while taken.contains(&free.to_lowercase()) {
+                n += 1;
+                free = format!("{stem} ({n}){ext}");
+            }
+            taken.push(free.to_lowercase());
+            let inside = under.iter().copied().chain([free.as_str()]).collect::<Vec<_>>().join("/");
+            Some((path.clone(), inside))
+        })
+        .collect();
+
+    let mut draft = archive.as_os_str().to_owned();
+    draft.push(".sfe-tmp");
+    let draft = exact(Path::new(&draft));
+    let done = (|| {
+        std::fs::copy(&target, &draft).map_err(io)?;
+        let file = File::options().read(true).write(true).open(&draft).map_err(io)?;
+        let mut zip = ZipWriter::new_append(file).map_err(unzippable)?;
+        fill(&mut zip, items, job)?;
+        zip.finish().map_err(unzippable)?;
+        std::fs::rename(&draft, &target).map_err(io)
+    })();
+    if done.is_err() {
+        let _ = std::fs::remove_file(&draft);
+    }
+    done
+}
+
+/// Các kiểu file nén mà app không đọc được nhưng `tar.exe` của Windows thì được.
+pub fn is_other_archive(path: &Path) -> bool {
+    const KINDS: [&str; 8] = ["rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "zst"];
+    path.extension().is_some_and(|e| KINDS.iter().any(|k| e.eq_ignore_ascii_case(k)))
+}
+
+/// Giải nén cả file bằng `tar.exe` (libarchive) vào `dest`. Nó tự từ chối đường dẫn thoát ra ngoài.
+pub fn extract_other(archive: &Path, dest: &Path, job: &Job) -> Result<(), SfeError> {
+    use std::os::windows::process::CommandExt;
+    let windows = std::env::var_os("SystemRoot").ok_or_else(|| broken("không tìm thấy Windows"))?;
+    // Không hiện cửa sổ lệnh. Không hỏi mật khẩu: không có chỗ trả lời.
+    let mut tar = std::process::Command::new(Path::new(&windows).join(r"System32\tar.exe"))
+        .arg("-xf")
+        .arg(archive)
+        .arg("-C")
+        .arg(dest)
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .creation_flags(0x0800_0000)
+        .spawn()
+        .map_err(io)?;
+    let status = loop {
+        if let Err(e) = job.check() {
+            let _ = tar.kill();
+            let _ = tar.wait();
+            return Err(e);
+        }
+        match tar.try_wait().map_err(io)? {
+            Some(status) => break status,
+            None => std::thread::sleep(Duration::from_millis(100)),
+        }
+    };
+    if !status.success() {
+        return Err(broken("Windows không giải nén được file này (có thể có mật khẩu)"));
+    }
+    if let Ok(zone) = std::fs::read(zone_stream(archive)) {
+        mark(dest, &zone);
+    }
+    Ok(())
+}
+
+/// Gắn dấu "tải từ Internet" cho mọi file trong `dir`.
+fn mark(dir: &Path, zone: &[u8]) {
+    let Ok(inside) = std::fs::read_dir(exact(dir)) else { return };
+    for entry in inside.filter_map(Result::ok) {
+        let path = dir.join(entry.file_name());
+        let Ok(meta) = std::fs::symlink_metadata(exact(&path)) else { continue };
+        if crate::win::is_link(&meta) {
+            continue;
+        }
+        if meta.is_dir() {
+            mark(&path, zone);
+            continue;
+        }
+        let when = meta.modified().ok();
+        if std::fs::write(zone_stream(&path), zone).is_ok()
+            && let Some(when) = when
+            && let Ok(file) = File::options().write(true).open(exact(&path))
+        {
+            let _ = file.set_modified(when);
+        }
+    }
 }

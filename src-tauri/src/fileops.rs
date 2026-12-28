@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
-use sfe_core::archive::{compress, extract};
+use sfe_core::archive::{Job, add, compress_with, extract_other, extract_with, is_other_archive};
 use sfe_core::clipboard;
 use sfe_core::recycle::{self, Trashed};
 use sfe_core::error::{ErrorCode, SfeError};
@@ -421,6 +421,10 @@ pub async fn file_paste(
     sessions: State<'_, Sessions>,
     session: u32,
 ) -> Result<OpSummary, SfeError> {
+    if let Some((archive, inner)) = zip_of(&sessions, session) {
+        let Some((paths, _)) = clipboard::read() else { return Ok(OpSummary::only("")) };
+        return add_to_zip(archive, inner, paths).await;
+    }
     let dest = folder_of(&sessions, session)?;
     paste_into(&files, &window, dest).await
 }
@@ -499,6 +503,11 @@ pub async fn file_drop(
 ) -> Result<OpSummary, SfeError> {
     // Đọc phím ngay lúc nhận, trước khi người dùng kịp nhả.
     let (ctrl, shift) = (held(0x11), held(0x10));
+    if let (Some(session), None, None) = (session, id, &path)
+        && let Some((archive, inner)) = zip_of(&sessions, session)
+    {
+        return add_to_zip(archive, inner, paths).await;
+    }
     let dest = match (session, id, path) {
         (Some(session), Some(id), _) => sessions.shell_paths(session, &[id])?.remove(0),
         (_, _, Some(path)) => path,
@@ -668,7 +677,7 @@ pub async fn zip_compress(files: State<'_, Files>, sessions: State<'_, Sessions>
         let Some(first) = paths.first() else { return Ok(OpSummary::only("Chưa chọn gì để nén")) };
         let stem = if first.is_dir() { first.file_name() } else { first.file_stem() };
         let out = dir.join(free_name(&dir, &stem.unwrap_or_default().to_string_lossy(), ".zip"));
-        compress(&paths, &out)?;
+        compress_with(&paths, &out, &crate::zips::Running::start().0)?;
         Ok(created(&journal, &[out], format!("Đã nén {} mục", paths.len())))
     })
     .await
@@ -682,7 +691,22 @@ fn beside(archive: &Path) -> Result<PathBuf, SfeError> {
     Ok(out)
 }
 
-/// Giải nén: các file ZIP đang chọn, hoặc (đang ở trong ZIP) các mục đang chọn; `ids` rỗng là tất cả.
+/// Giải nén một file nén vào thư mục mới `out`. ZIP dùng kiểu nén lạ thì nhờ `tar.exe` của Windows.
+fn unpack(archive: &Path, inner: &str, only: &[String], out: &Path, job: &Job) -> Result<(), SfeError> {
+    if is_other_archive(archive) {
+        return extract_other(archive, out, job);
+    }
+    match extract_with(archive, inner, only, out, crate::zips::password().as_deref(), job) {
+        Err(e) if e.code == ErrorCode::Unsupported && inner.is_empty() && only.is_empty() => {
+            let _ = std::fs::remove_dir_all(out);
+            std::fs::create_dir(out).map_err(|e| SfeError::from_io(&e))?;
+            extract_other(archive, out, job).map_err(|_| e)
+        }
+        done => done.map(drop),
+    }
+}
+
+/// Giải nén: các file nén đang chọn, hoặc (đang ở trong ZIP) các mục đang chọn; `ids` rỗng là tất cả.
 #[tauri::command]
 pub async fn zip_extract(files: State<'_, Files>, sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>) -> Result<OpSummary, SfeError> {
     let listing = sessions.folder(session)?;
@@ -693,19 +717,25 @@ pub async fn zip_extract(files: State<'_, Files>, sessions: State<'_, Sessions>,
     };
     let inside = listing.archive().is_some();
     blocking(move || {
+        let running = crate::zips::Running::start();
         let mut made = Vec::new();
         for (archive, inner, only) in jobs {
             let out = beside(&archive)?;
-            if let Err(e) = extract(&archive, &inner, &only, &out) {
-                // Phần đã giải nén vẫn ghi lại để Ctrl Z dọn được.
-                created(&journal, &[out], String::new());
+            if let Err(e) = unpack(&archive, &inner, &only, &out, &running.0) {
+                // Hủy hay sai mật khẩu thì dọn thư mục vừa tạo; lỗi khác giữ phần đã ra để Ctrl Z dọn được.
+                if matches!(e.code, ErrorCode::Password | ErrorCode::Cancelled) {
+                    let _ = std::fs::remove_dir_all(&out);
+                } else {
+                    made.push(out);
+                }
+                created(&journal, &made, String::new());
                 return Err(e);
             }
             made.push(out);
         }
         let message = match made.first() {
             Some(first) if inside => format!("Đã giải nén vào {}", first.display()),
-            _ => format!("Đã giải nén {} file ZIP", made.len()),
+            _ => format!("Đã giải nén {} file nén", made.len()),
         };
         let mut summary = created(&journal, &made, message);
         if inside {
@@ -714,6 +744,25 @@ pub async fn zip_extract(files: State<'_, Files>, sessions: State<'_, Sessions>,
         Ok(summary)
     })
     .await
+}
+
+/// Thêm file, thư mục vào thư mục đang mở bên trong một file ZIP.
+async fn add_to_zip(archive: PathBuf, inner: String, paths: Vec<PathBuf>) -> Result<OpSummary, SfeError> {
+    // Kéo nhầm trong cùng file ZIP chỉ tạo ra bản trùng.
+    if paths.iter().all(|p| crate::commands::is_staged(p)) {
+        return Ok(OpSummary::only(""));
+    }
+    blocking(move || {
+        let running = crate::zips::Running::start();
+        add(&archive, &inner, &paths, &running.0)?;
+        Ok(OpSummary::only(&format!("Đã thêm {} mục vào file ZIP", paths.len())))
+    })
+    .await
+}
+
+/// File ZIP và thư mục bên trong mà phiên này đang xem.
+fn zip_of(sessions: &Sessions, session: u32) -> Option<(PathBuf, String)> {
+    sessions.folder(session).ok()?.archive().cloned()
 }
 
 #[tauri::command(async)]
