@@ -15,7 +15,7 @@ $winE = "$classes\CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}\shell\opennewwind
 if (Test-Path "$winE\command") {
     if ((Get-Item "$winE\command").GetValue('') -like '*smart-file-explorer.exe*') { Remove-Item -Recurse -Force $winE }
 }
-foreach ($name in 'smart-file-explorer.exe', 'sfe-shell-host.exe', 'sfe.exe', 'install.ps1', 'extensions', 'LICENSE', 'uninstall.ps1') {
+foreach ($name in 'smart-file-explorer.exe', 'sfe-shell-host.exe', 'sfe.exe', 'install.ps1', 'extensions', 'LICENSE', 'THIRD-PARTY-LICENSES.txt', 'uninstall.ps1') {
     $path = Join-Path $PSScriptRoot $name
     if (Test-Path $path) { Remove-Item -Recurse -Force $path }
 }
