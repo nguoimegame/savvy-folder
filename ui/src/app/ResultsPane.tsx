@@ -1,4 +1,5 @@
 import { Art } from "../decor/Art";
+import { t } from "../i18n";
 import { type Deep, DeepSearch } from "../search/DeepSearch";
 import { SearchHints } from "../search/SearchHints";
 import { SearchStatus } from "../search/SearchStatus";
@@ -18,10 +19,10 @@ export function ResultsPane({ app }: { app: AppApi }) {
       </div>
     );
   const others: [string, Deep][] = [
-    ["Tìm trong nội dung file", { query, path }],
-    ["Tìm trên cả máy", { query, path: null }],
-    ["Tìm chữ trong ảnh", { query, path, kind: "images" }],
-    ["Tìm theo nghĩa", { query, path, kind: "meaning" }],
+    [t("Tìm trong nội dung file"), { query, path }],
+    [t("Tìm trên cả máy"), { query, path: null }],
+    [t("Tìm chữ trong ảnh"), { query, path, kind: "images" }],
+    [t("Tìm theo nghĩa"), { query, path, kind: "meaning" }],
   ];
   return (
     <div className="results">
@@ -34,7 +35,7 @@ export function ResultsPane({ app }: { app: AppApi }) {
               </button>
             ))}
             <button type="button" className="secondary" aria-pressed={results.saved} onClick={results.toggleSaved}>
-              {results.saved ? "Bỏ lưu câu tìm" : "Lưu câu tìm"}
+              {t(results.saved ? "Bỏ lưu câu tìm" : "Lưu câu tìm")}
             </button>
           </div>
           <Understood key={query} query={query} onApply={(next) => history.update({ query: next })} />
@@ -48,7 +49,7 @@ export function ResultsPane({ app }: { app: AppApi }) {
       ) : (
         <div className="state">
           {found.done && <Art name="nomatch" />}
-          <p>{found.done ? `Không có mục nào khớp “${query}”` : "Đang đọc, chưa thấy mục nào khớp"}</p>
+          <p>{found.done ? t("Không có mục nào khớp “{0}”", query) : t("Đang đọc, chưa thấy mục nào khớp")}</p>
         </div>
       )}
     </div>

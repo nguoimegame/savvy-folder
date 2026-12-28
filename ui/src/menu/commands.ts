@@ -1,30 +1,31 @@
+import { t } from "../i18n";
 import type { Entry } from "./Menu";
 
 /** Lệnh ẩn được trong menu của file, thư mục. "Menu Windows đầy đủ…" không có ở đây vì luôn hiện. */
 export const ITEM_COMMANDS = [
-  { id: "open", label: "Mở" },
-  { id: "newTab", label: "Mở trong tab mới" },
-  { id: "newWindow", label: "Mở trong cửa sổ mới" },
-  { id: "pin", label: "Ghim vào cột trái" },
-  { id: "favorite", label: "Thêm vào Yêu thích" },
-  { id: "cut", label: "Cắt" },
-  { id: "copy", label: "Sao chép" },
-  { id: "pasteInto", label: "Dán vào thư mục này" },
-  { id: "rename", label: "Đổi tên" },
-  { id: "compress", label: "Nén thành ZIP" },
-  { id: "extract", label: "Giải nén" },
-  { id: "delete", label: "Xóa" },
-  { id: "properties", label: "Thuộc tính" },
-  { id: "others", label: "Ứng dụng khác" },
+  { id: "open", label: t("Mở") },
+  { id: "newTab", label: t("Mở trong tab mới") },
+  { id: "newWindow", label: t("Mở trong cửa sổ mới") },
+  { id: "pin", label: t("Ghim vào cột trái") },
+  { id: "favorite", label: t("Thêm vào Yêu thích") },
+  { id: "cut", label: t("Cắt") },
+  { id: "copy", label: t("Sao chép") },
+  { id: "pasteInto", label: t("Dán vào thư mục này") },
+  { id: "rename", label: t("Đổi tên") },
+  { id: "compress", label: t("Nén thành ZIP") },
+  { id: "extract", label: t("Giải nén") },
+  { id: "delete", label: t("Xóa") },
+  { id: "properties", label: t("Thuộc tính") },
+  { id: "others", label: t("Ứng dụng khác") },
 ] as const;
 
 /** Lệnh ẩn được trong menu của vùng trống. */
 export const BLANK_COMMANDS = [
-  { id: "paste", label: "Dán" },
-  { id: "newFolder", label: "Thư mục mới" },
-  { id: "newText", label: "Tệp văn bản mới" },
-  { id: "newTypes", label: "Loại tệp mới khác (Word, Excel…)" },
-  { id: "shortcut", label: "Lối tắt" },
+  { id: "paste", label: t("Dán") },
+  { id: "newFolder", label: t("Thư mục mới") },
+  { id: "newText", label: t("Tệp văn bản mới") },
+  { id: "newTypes", label: t("Loại tệp mới khác (Word, Excel…)") },
+  { id: "shortcut", label: t("Lối tắt") },
 ] as const;
 
 export type MenuCommand = (typeof ITEM_COMMANDS)[number]["id"] | (typeof BLANK_COMMANDS)[number]["id"];

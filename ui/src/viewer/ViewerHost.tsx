@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { t, tm } from "../i18n";
 import type { Ipc, Manifest, Row, SfeError, Theme } from "../ipc";
 import { CloudGate } from "../details/CloudGate";
 import { useLatest } from "../lib/hooks";
@@ -25,12 +26,13 @@ function Viewer({ ipc, session, row, theme }: Props) {
   useEffect(() => void ipc.viewerFor(row.ext).then(setManifest), [ipc, row.ext]);
 
   if (manifest === undefined) return null;
-  if (manifest === null) return <p className="mute">Chưa có trình xem cho file {row.ext ? `.${row.ext}` : "không có đuôi"}</p>;
+  if (manifest === null)
+    return <p className="mute">{row.ext ? t("Chưa có trình xem cho file .{0}", row.ext) : t("Chưa có trình xem cho file không có đuôi")}</p>;
   return (
     <CloudGate row={row}>
       {failure ? (
         <div className="viewer-failed">
-          <p>{failure}</p>
+          <p>{tm(failure)}</p>
           <button
             type="button"
             className="primary"
@@ -39,12 +41,12 @@ function Viewer({ ipc, session, row, theme }: Props) {
               setAttempt((n) => n + 1);
             }}
           >
-            Thử lại
+            {t("Thử lại")}
           </button>
         </div>
       ) : (
         <div className="viewer">
-          {row.size !== null && row.size > manifest.maxBytes && <p className="mute">Đang hiện {formatSize(manifest.maxBytes)} đầu</p>}
+          {row.size !== null && row.size > manifest.maxBytes && <p className="mute">{t("Đang hiện {0} đầu", formatSize(manifest.maxBytes))}</p>}
           <Frame key={attempt} ipc={ipc} session={session} row={row} theme={theme} manifest={manifest} onFail={setFailure} />
         </div>
       )}
@@ -74,7 +76,7 @@ function Frame({ ipc, session, row, theme, manifest, onFail }: Props & { manifes
     let timer: ReturnType<typeof setTimeout>;
     const run = () => {
       since = Date.now();
-      timer = setTimeout(() => onFail("Trình xem không phản hồi."), left);
+      timer = setTimeout(() => onFail(t("Trình xem không phản hồi.")), left);
     };
     const settle = () => {
       settled = true;
@@ -97,7 +99,7 @@ function Frame({ ipc, session, row, theme, manifest, onFail }: Props & { manifes
       } else if (message.type === "read") {
         const { req, offset, len } = message;
         const allowed = Number.isInteger(offset) && Number.isInteger(len) && offset >= 0 && len > 0 && len <= MAX_READ;
-        if (!allowed || offset + len > manifest.maxBytes) return send({ type: "denied", req, message: "Ngoài phạm vi được đọc." });
+        if (!allowed || offset + len > manifest.maxBytes) return send({ type: "denied", req, message: t("Ngoài phạm vi được đọc.") });
         if (reading++ === 0 && !settled) {
           clearTimeout(timer);
           left -= Date.now() - since;
@@ -106,7 +108,7 @@ function Frame({ ipc, session, row, theme, manifest, onFail }: Props & { manifes
           const bytes = await ipc.readRange(session, row.id, offset, len);
           send({ type: "data", req, bytes }, [bytes]);
         } catch (error) {
-          send({ type: "denied", req, message: (error as SfeError).message });
+          send({ type: "denied", req, message: tm((error as SfeError).message) });
         } finally {
           if (--reading === 0 && !settled) run();
         }

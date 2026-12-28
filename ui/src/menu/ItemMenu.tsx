@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { t, tm } from "../i18n";
 import type { LoadedMenu, MenuItem, SfeError } from "../ipc";
 import { type MenuCommand, visibleEntries } from "./commands";
 import { type Command, type Entry, Menu, type Point } from "./Menu";
@@ -29,7 +30,7 @@ const entriesOf = (items: MenuItem[], run: (item: number) => void): Entry[] =>
 
 /** Menu cho file, thư mục hay ô của Bản đồ. Hiện ngay với lệnh của app; lệnh của app khác nạp sau. */
 export function ItemMenu({ at, commands, shell, hidden = [], onClose }: { at: Point; commands: Entry[]; shell: Shell; hidden?: readonly MenuCommand[]; onClose(): void }) {
-  const [others, setOthers] = useState<Command["items"]>("Đang tải…");
+  const [others, setOthers] = useState<Command["items"]>(() => t("Đang tải…"));
   // Mỗi lần bấm phải là một `ItemMenu` mới, nên giữ nguyên các lệnh của lần đó.
   const first = useRef(shell);
   const wanted = !hidden.includes("others");
@@ -47,9 +48,9 @@ export function ItemMenu({ at, commands, shell, hidden = [], onClose }: { at: Po
           token = undefined; // lệnh tự lấy menu đi, thả lúc này có thể chạy trước nó
           run(menu.token, item);
         };
-        setOthers(menu.items.length ? entriesOf(menu.items, start) : "Không có lệnh nào khác");
+        setOthers(menu.items.length ? entriesOf(menu.items, start) : t("Không có lệnh nào khác"));
       },
-      (e: SfeError) => !gone && setOthers(e.message),
+      (e: SfeError) => !gone && setOthers(tm(e.message)),
     );
     return () => {
       gone = true;
@@ -60,9 +61,9 @@ export function ItemMenu({ at, commands, shell, hidden = [], onClose }: { at: Po
   const entries: Entry[] = [
     ...commands,
     "-",
-    { id: "properties", label: "Thuộc tính", icon: "info", run: shell.properties },
-    { id: "others", label: "Ứng dụng khác", icon: "apps", items: others },
-    { label: "Menu Windows đầy đủ…", run: shell.full },
+    { id: "properties", label: t("Thuộc tính"), icon: "info", run: shell.properties },
+    { id: "others", label: t("Ứng dụng khác"), icon: "apps", items: others },
+    { label: t("Menu Windows đầy đủ…"), run: shell.full },
   ];
-  return <Menu at={at} label="Lệnh cho mục đang chọn" entries={visibleEntries(entries, hidden)} onClose={onClose} />;
+  return <Menu at={at} label={t("Lệnh cho mục đang chọn")} entries={visibleEntries(entries, hidden)} onClose={onClose} />;
 }

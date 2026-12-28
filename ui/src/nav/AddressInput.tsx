@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { t } from "../i18n";
 import type { Named } from "../ipc";
 import { typed } from "./typed";
 
@@ -45,7 +46,7 @@ export function AddressInput({ path, suggest, onGo, onClose }: AddressInputProps
       }}
     >
       <input
-        aria-label="Đường dẫn"
+        aria-label={t("Đường dẫn")}
         aria-autocomplete="list"
         aria-controls="suggest"
         aria-activedescendant={at < 0 ? undefined : `suggest-${at}`}
@@ -75,7 +76,7 @@ export function AddressInput({ path, suggest, onGo, onClose }: AddressInputProps
           id="suggest"
           className="suggest"
           role="listbox"
-          aria-label="Gợi ý"
+          aria-label={t("Gợi ý")}
           // Giữ con trỏ trong ô, để bấm vào mục hay thanh cuộn không đóng ô.
           onMouseDown={(e) => e.preventDefault()}
         >

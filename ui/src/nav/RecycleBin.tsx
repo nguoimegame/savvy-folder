@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { t, tm } from "../i18n";
 import { formatDate, formatSize } from "../listing/format";
 import type { Ipc, SfeError, Trashed } from "../ipc";
 import { ConfirmDialog } from "../ops/ConfirmDialog";
@@ -12,10 +13,10 @@ export function RecycleBin({ ipc, reload, onError }: { ipc: Ipc; reload: number;
   const fail = useCallback((e: SfeError) => onError(e.message), [onError]);
   const list = useListPage({
     keys: items?.map((i) => i.id) ?? [],
-    label: "Mục trong Thùng rác",
+    label: t("Mục trong Thùng rác"),
     entries: (ids) => [
-      { label: "Khôi phục", run: () => restore(ids) },
-      { label: "Chọn tất cả", keys: "Ctrl A", run: () => list.selectAll() },
+      { label: t("Khôi phục"), run: () => restore(ids) },
+      { label: t("Chọn tất cả"), keys: "Ctrl A", run: () => list.selectAll() },
     ],
   });
   const load = useCallback(() => {
@@ -33,26 +34,26 @@ export function RecycleBin({ ipc, reload, onError }: { ipc: Ipc; reload: number;
     }, fail);
 
   return (
-    <section className="bin" aria-label="Thùng rác">
+    <section className="bin" aria-label={t("Thùng rác")}>
       <div className="bin-actions">
         <button type="button" className="secondary" disabled={!list.chosen.length} onClick={() => restore(list.chosen)}>
-          Khôi phục
+          {t("Khôi phục")}
         </button>
         <button type="button" className="secondary" disabled={!items?.length} onClick={() => setAsking(true)}>
-          Dọn sạch Thùng rác
+          {t("Dọn sạch Thùng rác")}
         </button>
-        <span role="status">{message}</span>
+        <span role="status">{tm(message)}</span>
       </div>
       {items && !items.length ? (
-        <p>Thùng rác trống.</p>
+        <p>{t("Thùng rác trống.")}</p>
       ) : (
         <table {...list.table}>
           <thead>
             <tr>
-              <th>Tên</th>
-              <th>Vị trí cũ</th>
-              <th>Ngày xóa</th>
-              <th>Kích thước</th>
+              <th>{t("Tên")}</th>
+              <th>{t("Vị trí cũ")}</th>
+              <th>{t("Ngày xóa")}</th>
+              <th>{t("Kích thước")}</th>
             </tr>
           </thead>
           <tbody>
@@ -70,13 +71,13 @@ export function RecycleBin({ ipc, reload, onError }: { ipc: Ipc; reload: number;
       {list.menu}
       {asking && (
         <ConfirmDialog
-          title="Dọn sạch Thùng rác?"
-          text={`${items?.length ?? 0} mục sẽ bị xóa vĩnh viễn và không lấy lại được.`}
-          action="Dọn sạch"
+          title={t("Dọn sạch Thùng rác?")}
+          text={t("{0} mục sẽ bị xóa vĩnh viễn và không lấy lại được.", items?.length ?? 0)}
+          action={t("Dọn sạch")}
           onConfirm={() => {
             setAsking(false);
             void ipc.binEmpty().then(() => {
-              setMessage("Đã dọn sạch Thùng rác");
+              setMessage(t("Đã dọn sạch Thùng rác"));
               load();
             }, fail);
           }}

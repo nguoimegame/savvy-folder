@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { t } from "../i18n";
 
 /** Ô đổi tên ngay trong dòng. Enter hoặc bấm ra ngoài là lưu, Esc là bỏ. */
 /** `step`: Tab sang mục kế (1) hay mục trước (-1). */
@@ -21,7 +22,7 @@ export function RenameBox({ name, folder, onDone }: { name: string; folder: bool
     <input
       ref={input}
       className="rename"
-      aria-label="Tên mới"
+      aria-label={t("Tên mới")}
       defaultValue={name}
       spellCheck={false}
       onClick={own}

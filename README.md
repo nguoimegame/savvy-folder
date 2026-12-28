@@ -182,6 +182,7 @@ cargo test --workspace --locked
 
 ## Giới hạn đã biết
 
+- Giao diện tiếng Anh chọn ở Cài đặt > Giao diện. Câu tìm kiếm tự nhiên chỉ hiểu tiếng Việt, và tên mục mới do app tạo vẫn là tiếng Việt.
 - Chưa thay hộp thoại Open/Save, desktop và taskbar của Windows. Việc này nằm ngoài mục tiêu.
 - Điện thoại, máy ảnh cắm USB (MTP) hiện ở cột trái: mở, chép về Tải xuống, dán file vào. Chưa xóa hay đổi tên trên thiết bị.
 - Cắt file trong ZIP: mục chỉ rời khỏi ZIP khi dán trong app (không hoàn tác được); dán ở app khác thì ZIP giữ nguyên. RAR có mật khẩu cần máy đã cài 7-Zip hoặc WinRAR; mật khẩu RAR có dấu có thể không nhận.

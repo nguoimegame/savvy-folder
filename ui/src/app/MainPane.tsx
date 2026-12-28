@@ -1,5 +1,6 @@
 import { Art } from "../decor/Art";
 import { Home } from "../home/Home";
+import { t, tm } from "../i18n";
 import { Gallery } from "../nav/Gallery";
 import { BIN, deviceOf, GALLERY, NET, parentOf } from "../nav/path";
 import { RecycleBin } from "../nav/RecycleBin";
@@ -27,14 +28,14 @@ export function MainPane({ app }: { app: AppApi }) {
     return (
       <div className="state">
         <Art name="error" />
-        <p>{rows.error.message}</p>
+        <p>{tm(rows.error.message)}</p>
         <div className="actions">
           <button type="button" className="primary" onClick={rows.reload}>
-            Thử lại
+            {t("Thử lại")}
           </button>
           {searching && parentOf(path) && (
             <button type="button" className="secondary" onClick={explorer.up}>
-              Lên thư mục cha
+              {t("Lên thư mục cha")}
             </button>
           )}
         </div>
@@ -51,7 +52,7 @@ export function MainPane({ app }: { app: AppApi }) {
         }}
       >
         <Art name={view.filter ? "nomatch" : "empty"} />
-        <p>{view.filter ? `Không có mục nào khớp “${view.filter}”` : "Thư mục này đang trống"}</p>
+        <p>{view.filter ? t("Không có mục nào khớp “{0}”", view.filter) : t("Thư mục này đang trống")}</p>
       </div>
     );
   return <ListTable app={app} />;
@@ -77,7 +78,7 @@ function MapPane({ app: { ipc, theme, prefs, explorer, actions: { ops } } }: { a
       onCommand={(outcome, tile) => {
         if (outcome === "delete") ops.removeTile(tile);
         else if (outcome === "cut" || outcome === "copy") ops.copyTile(tile, outcome === "cut");
-        else if (outcome === "paste" || outcome === "rename") setProblem("Hãy dán và đổi tên ở Danh sách.");
+        else if (outcome === "paste" || outcome === "rename") setProblem(t("Hãy dán và đổi tên ở Danh sách."));
       }}
       onProblem={setProblem}
     />

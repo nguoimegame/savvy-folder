@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { Icon } from "../Icon";
 import type { Ipc, Row, Theme } from "../ipc";
 import { formatSize } from "../listing/format";
@@ -14,7 +15,7 @@ export function QuickLook({ ipc, theme, one, onClose }: { ipc: Ipc; theme?: Them
   const key = `${session}:${row.id}`;
   return (
     <div className="peek" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <section role="region" aria-label="Xem nhanh">
+      <section role="region" aria-label={t("Xem nhanh")}>
         <header>
           <Icon name={iconOf(row)} />
           <h2>{row.name}</h2>
@@ -23,7 +24,7 @@ export function QuickLook({ ipc, theme, one, onClose }: { ipc: Ipc; theme?: Them
             {row.size !== null && ` · ${formatSize(row.size)}`}
           </span>
           <button type="button" className="secondary" onClick={onClose}>
-            Đóng (Esc)
+            {t("Đóng (Esc)")}
           </button>
         </header>
         {row.kind === "file" &&

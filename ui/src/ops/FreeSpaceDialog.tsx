@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { msg, t } from "../i18n";
 import type { Ipc, Junk } from "../ipc";
 import { useLoaded } from "../lib/hooks";
 import { flipped } from "../lib/sets";
@@ -9,12 +10,12 @@ type Kind = Junk | "bin";
 
 /** Tên, giải thích, và có chọn sẵn không. Thứ có thể còn cần thì để người dùng tự chọn. */
 const KINDS: Record<Kind, [name: string, about: string, ready: boolean]> = {
-  temp: ["File tạm", "Các app để lại, đã quá 7 ngày", true],
-  thumbnails: ["Ảnh thu nhỏ", "Windows tự tạo lại khi cần", true],
-  shaders: ["Bộ đệm đồ họa DirectX", "Game và app tự tạo lại", true],
-  internet: ["File Internet tạm", "Bản lưu của trang web đã xem", true],
-  reports: ["Báo cáo lỗi", "Ghi lại lúc app bị hỏng, để tìm nguyên nhân", false],
-  bin: ["Thùng rác", "Mọi mục đã xóa của ổ này", false],
+  temp: [msg("File tạm"), msg("Các app để lại, đã quá 7 ngày"), true],
+  thumbnails: [msg("Ảnh thu nhỏ"), msg("Windows tự tạo lại khi cần"), true],
+  shaders: [msg("Bộ đệm đồ họa DirectX"), msg("Game và app tự tạo lại"), true],
+  internet: [msg("File Internet tạm"), msg("Bản lưu của trang web đã xem"), true],
+  reports: [msg("Báo cáo lỗi"), msg("Ghi lại lúc app bị hỏng, để tìm nguyên nhân"), false],
+  bin: [msg("Thùng rác"), msg("Mọi mục đã xóa của ổ này"), false],
 };
 
 /** Rác của một ổ đĩa theo từng loại. Không có gì bị xóa cho tới khi bấm nút. */
@@ -27,14 +28,14 @@ export function FreeSpaceDialog({ ipc, path, onApply, onSystem, onClose }: { ipc
   const total = picked.reduce((sum, i) => sum + i.bytes, 0);
   return (
     <Dialog
-      label="Giải phóng dung lượng"
-      title={`Giải phóng dung lượng ổ ${path.replace(/\\$/, "")}`}
+      label={t("Giải phóng dung lượng")}
+      title={t("Giải phóng dung lượng ổ {0}", path.replace(/\\$/, ""))}
       onClose={onClose}
       actions={
         <>
           {found?.system && (
-            <button type="button" className="secondary" title="Mở Disk Cleanup của Windows, cần quyền quản trị" onClick={onSystem}>
-              Dọn file hệ thống…
+            <button type="button" className="secondary" title={t("Mở Disk Cleanup của Windows, cần quyền quản trị")} onClick={onSystem}>
+              {t("Dọn file hệ thống…")}
             </button>
           )}
           <button
@@ -43,27 +44,27 @@ export function FreeSpaceDialog({ ipc, path, onApply, onSystem, onClose }: { ipc
             disabled={!picked.length}
             onClick={() => onApply(picked.flatMap((i) => (i.kind === "bin" ? [] : [i.kind])), picked.some((i) => i.kind === "bin"))}
           >
-            Xóa vĩnh viễn {picked.length > 0 && `(${formatSize(total)})`}
+            {picked.length > 0 ? t("Xóa vĩnh viễn ({0})", formatSize(total)) : t("Xóa vĩnh viễn")}
           </button>
         </>
       }
     >
-      <Pending of={scan} text="Đang tìm rác trên ổ…" />
-      {found && !items.length && <p className="mute">Không thấy gì cần dọn.</p>}
+      <Pending of={scan} text={t("Đang tìm rác trên ổ…")} />
+      {found && !items.length && <p className="mute">{t("Không thấy gì cần dọn.")}</p>}
       {!!items.length && (
         <>
-          <p className="mute">Các mục đã chọn bị xóa hẳn, không qua Thùng rác và không hoàn tác được.</p>
-          <table aria-label="Rác trên ổ">
+          <p className="mute">{t("Các mục đã chọn bị xóa hẳn, không qua Thùng rác và không hoàn tác được.")}</p>
+          <table aria-label={t("Rác trên ổ")}>
             <tbody>
               {items.map(({ kind, bytes }) => (
                 <tr key={kind}>
                   <td>
                     <label className="check">
                       <input type="checkbox" checked={picked.some((i) => i.kind === kind)} onChange={() => setChanged(flipped(changed, kind))} />
-                      {KINDS[kind][0]}
+                      {t(KINDS[kind][0])}
                     </label>
                   </td>
-                  <td className="mute">{KINDS[kind][1]}</td>
+                  <td className="mute">{t(KINDS[kind][1])}</td>
                   <td>{formatSize(bytes)}</td>
                 </tr>
               ))}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { t, tm } from "../i18n";
 import type { Ipc, SfeError, UserCommand } from "../ipc";
 import { Group } from "./parts";
 
@@ -21,7 +22,7 @@ export function CommandsPage({ ipc, commands, onChange }: { ipc: Ipc; commands: 
     </label>
   );
   return (
-    <Group title="Lệnh tự đặt" note="Gọi từ bảng lệnh (Ctrl Shift P). {path}: mục đang chọn, {paths}: mọi mục đang chọn, {dir}: thư mục đang mở.">
+    <Group title={t("Lệnh tự đặt")} note={t("Gọi từ bảng lệnh (Ctrl Shift P). {path}: mục đang chọn, {paths}: mọi mục đang chọn, {dir}: thư mục đang mở.")}>
       {commands.map((command) => (
         <div key={command.name} className="set-line">
           <div>
@@ -30,8 +31,8 @@ export function CommandsPage({ ipc, commands, onChange }: { ipc: Ipc; commands: 
               {command.program} {command.args}
             </small>
           </div>
-          <button type="button" className="secondary" aria-label={`Xóa lệnh ${command.name}`} onClick={() => save(commands.filter((c) => c.name !== command.name))}>
-            Xóa
+          <button type="button" className="secondary" aria-label={t("Xóa lệnh {0}", command.name)} onClick={() => save(commands.filter((c) => c.name !== command.name))}>
+            {t("Xóa")}
           </button>
         </div>
       ))}
@@ -41,12 +42,10 @@ export function CommandsPage({ ipc, commands, onChange }: { ipc: Ipc; commands: 
           <div key={command.name} className="set-line">
             <div>
               <span>{command.name}</span>
-              <small>
-                Extension đề xuất chạy: {command.program} {command.args}
-              </small>
+              <small>{t("Extension đề xuất chạy: {0} {1}", command.program, command.args)}</small>
             </div>
-            <button type="button" className="secondary" aria-label={`Thêm lệnh ${command.name}`} onClick={() => save([...commands, command])}>
-              Thêm
+            <button type="button" className="secondary" aria-label={t("Thêm lệnh {0}", command.name)} onClick={() => save([...commands, command])}>
+              {t("Thêm")}
             </button>
           </div>
         ))}
@@ -59,16 +58,16 @@ export function CommandsPage({ ipc, commands, onChange }: { ipc: Ipc; commands: 
           setDraft(EMPTY);
         }}
       >
-        {field("Tên lệnh", "name", "Mở bằng VS Code")}
-        {field("Chương trình", "program", "C:\\...\\Code.exe")}
-        {field("Tham số", "args", "{paths}")}
+        {field(t("Tên lệnh"), "name", t("Mở bằng VS Code"))}
+        {field(t("Chương trình"), "program", "C:\\...\\Code.exe")}
+        {field(t("Tham số"), "args", "{paths}")}
         <button type="submit" className="secondary" disabled={!draft.name.trim() || !draft.program.trim()}>
-          Thêm lệnh
+          {t("Thêm lệnh")}
         </button>
       </form>
       {problem && (
         <p className="warn" role="alert">
-          {problem}
+          {tm(problem)}
         </p>
       )}
     </Group>

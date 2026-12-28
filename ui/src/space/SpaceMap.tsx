@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { Art } from "../decor/Art";
+import { t, tm } from "../i18n";
 import type { Ipc, MenuOutcome, SfeError, SpaceRow, Theme, Tile } from "../ipc";
 import { useWindowEvent } from "../lib/hooks";
 import { taken } from "../listing/FileTable";
@@ -37,31 +38,35 @@ const FLASH_MS = 600;
 const DARK: ReadonlySet<string> = new Set();
 
 const clock = new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit" });
-const describe = (t: Tile) => `${t.name}, ${formatSize(t.size)}${t.unreadable ? ", không đọc được" : ""}`;
+const tileName = (tile: Tile) => (isItem(tile) ? tile.name : tm(tile.name));
+const describe = (tile: Tile) =>
+  tile.unreadable
+    ? t("{0}, {1}, không đọc được", tileName(tile), formatSize(tile.size))
+    : `${tileName(tile)}, ${formatSize(tile.size)}`;
 
 function status(at: Opening): string {
-  const missing = at.unreadable ? `, ${formatCount(at.unreadable)} thư mục không đọc được` : "";
-  if (at.phase === "scanning") return `Đang quét… ${formatSize(at.bytes)}, ${formatCount(at.files)} file`;
-  if (at.phase === "stopped") return `Đã dừng ở ${formatSize(at.bytes)}${missing}`;
+  const missing = at.unreadable ? t(", {0} thư mục không đọc được", formatCount(at.unreadable)) : "";
+  if (at.phase === "scanning") return t("Đang quét… {0}, {1} file", formatSize(at.bytes), formatCount(at.files));
+  if (at.phase === "stopped") return `${t("Đã dừng ở {0}", formatSize(at.bytes))}${missing}`;
   // Cây có thể rộng hơn thư mục đang xem, nên lấy số của chính thư mục ấy.
   const [size, files] = at.map ? [at.map.focus.size, at.map.focus.files] : [at.bytes, at.files];
-  return `${formatSize(size)}, ${formatCount(files)} file${missing}`;
+  return `${t("{0}, {1} file", formatSize(size), formatCount(files))}${missing}`;
 }
 
 /** Vì sao bản đồ có thể không còn đúng. */
 function age({ gap, scannedMs, stale }: Opening): string {
-  const scanned = gap && scannedMs !== null ? `Quét lúc ${clock.format(scannedMs)}` : "";
-  if (stale) return `${scanned && `${scanned}. `}Có thể đã cũ, F5 để quét lại`;
-  return scanned && `${scanned}, F5 để quét lại`;
+  const scanned = gap && scannedMs !== null ? t("Quét lúc {0}", clock.format(scannedMs)) : "";
+  if (stale) return scanned ? t("{0}. Có thể đã cũ, F5 để quét lại", scanned) : t("Có thể đã cũ, F5 để quét lại");
+  return scanned ? t("{0}, F5 để quét lại", scanned) : "";
 }
 
 /** Lời thay cho bản đồ không có ô nào. */
 function emptiness({ map, phase, version }: Opening): string {
   if (!map || phase === "scanning" || map.version < version || map.tiles.length || map.focus.size) return "";
   // File chỉ có trên đám mây tính là 0: vẫn khớp bộ lọc, chỉ là không chiếm chỗ.
-  if (map.asked.filter && !map.focus.files) return `Không có file nào khớp “${map.asked.filter}”`;
-  if (map.focus.unreadable) return "Không đọc được thư mục này";
-  return phase === "done" ? "Thư mục này không chiếm dung lượng" : "";
+  if (map.asked.filter && !map.focus.files) return t("Không có file nào khớp “{0}”", map.asked.filter);
+  if (map.focus.unreadable) return t("Không đọc được thư mục này");
+  return phase === "done" ? t("Thư mục này không chiếm dung lượng") : "";
 }
 
 export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, onGo, onSelect, onProblem, onCommand }: SpaceMapProps) {
@@ -154,36 +159,36 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, 
     clearProblem();
     setOpened({ from: at, session, tile: t, at: where });
   };
-  const menuOf = ({ session, tile: t, at: where }: NonNullable<typeof opened>) => {
-    const command = (outcome: MenuOutcome | "cut" | "copy") => isCurrent(at) && onCommand?.(outcome, { session, id: t.id });
+  const menuOf = ({ session, tile: target, at: where }: NonNullable<typeof opened>) => {
+    const command = (outcome: MenuOutcome | "cut" | "copy") => isCurrent(at) && onCommand?.(outcome, { session, id: target.id });
     const wait = (outcome: Promise<MenuOutcome>) => {
       clearProblem();
       outcome.then(command, failed);
     };
     // Thư mục đang xem thì không cắt, chép, xóa: ô của nó là cả bản đồ.
-    const disabled = t.id === map?.focus.id;
+    const disabled = target.id === map?.focus.id;
     return (
       <ItemMenu
-        key={`${t.id} ${where.x} ${where.y}`}
+        key={`${target.id} ${where.x} ${where.y}`}
         at={where}
         hidden={menuHidden}
         commands={[
-          { id: "open", label: "Mở", icon: "open", keys: "Enter", disabled: disabled && t.kind === "folder", run: () => open(t) },
+          { id: "open", label: t("Mở"), icon: "open", keys: "Enter", disabled: disabled && target.kind === "folder", run: () => open(target) },
           "-",
-          { id: "cut", label: "Cắt", icon: "cut", keys: "Ctrl X", disabled, run: () => command("cut") },
-          { id: "copy", label: "Sao chép", icon: "copy", keys: "Ctrl C", disabled, run: () => command("copy") },
+          { id: "cut", label: t("Cắt"), icon: "cut", keys: "Ctrl X", disabled, run: () => command("cut") },
+          { id: "copy", label: t("Sao chép"), icon: "copy", keys: "Ctrl C", disabled, run: () => command("copy") },
           "-",
-          { id: "delete", label: "Xóa", icon: "trash", keys: "Delete", disabled, run: () => command("delete") },
+          { id: "delete", label: t("Xóa"), icon: "trash", keys: "Delete", disabled, run: () => command("delete") },
         ]}
         shell={{
-          load: () => ipc.spaceMenuLoad(session, t.id),
+          load: () => ipc.spaceMenuLoad(session, target.id),
           release: (token) => ipc.menuRelease(token),
-          run: (token, item) => wait(ipc.spaceMenuRun(session, t.id, token, item)),
+          run: (token, item) => wait(ipc.spaceMenuRun(session, target.id, token, item)),
           properties: () => {
             clearProblem();
-            ipc.spaceProperties(session, t.id).catch(failed);
+            ipc.spaceProperties(session, target.id).catch(failed);
           },
-          full: () => wait(ipc.spaceMenu(session, t.id)),
+          full: () => wait(ipc.spaceMenu(session, target.id)),
         }}
         onClose={() => setOpened(undefined)}
       />
@@ -228,7 +233,7 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, 
             <p>{status(at)}</p>
             {at.phase === "scanning" && (
               <button type="button" className="secondary" disabled={session === undefined} onClick={() => ipc.spaceStop(session!).catch(failed)}>
-                Dừng
+                {t("Dừng")}
               </button>
             )}
             {old && <p className="mute">{old}</p>}
@@ -237,13 +242,13 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, 
         <p className="space-picked" aria-live="polite">
           {tile && describe(tile)}
         </p>
-        <div className="space-depth" role="group" aria-label="Số cấp">
-          <span>Số cấp</span>
-          <button type="button" className="tool" aria-label="Bớt cấp" disabled={depth === MIN_DEPTH} onClick={() => deeper(-1)}>
+        <div className="space-depth" role="group" aria-label={t("Số cấp")}>
+          <span>{t("Số cấp")}</span>
+          <button type="button" className="tool" aria-label={t("Bớt cấp")} disabled={depth === MIN_DEPTH} onClick={() => deeper(-1)}>
             −
           </button>
           <output>{depth}</output>
-          <button type="button" className="tool" aria-label="Thêm cấp" disabled={depth === MAX_DEPTH} onClick={() => deeper(1)}>
+          <button type="button" className="tool" aria-label={t("Thêm cấp")} disabled={depth === MAX_DEPTH} onClick={() => deeper(1)}>
             +
           </button>
         </div>
@@ -253,7 +258,7 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, 
           ref={canvas}
           tabIndex={0}
           role="application"
-          aria-label="Bản đồ dung lượng"
+          aria-label={t("Bản đồ dung lượng")}
           // Cú bấm thứ hai của bấm đúp không chọn lại: khi đang quét, ô khác có thể vừa trôi tới dưới chuột.
           onClick={(e) => e.detail < 2 && pick(under(e))}
           onDoubleClick={() => open(tile)}
@@ -287,9 +292,9 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, 
         {at.error ? (
           <div className="state">
             <Art name="error" />
-            <p>{at.error.message}</p>
+            <p>{tm(at.error.message)}</p>
             <button type="button" className="primary" onClick={retry}>
-              Thử lại
+              {t("Thử lại")}
             </button>
           </div>
         ) : (

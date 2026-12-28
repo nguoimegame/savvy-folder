@@ -177,7 +177,7 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 - [ ] **OPS-22** Chép file lên FTP từ trong app (đang làm: feat/tai-len-ftp)
 - [ ] **WIN-14** Giải nén RAR, 7z có mật khẩu (đang làm: feat/giai-nen-mat-khau)
 - [ ] **VIEW-21** Nhãn màu theo file khi đổi tên ngoài app (đang làm: feat/nhan-theo-file)
-- [ ] **SYS-13** Giao diện tiếng Anh
+- [ ] **SYS-13** Giao diện tiếng Anh (đang làm: feat/tieng-anh)
 
 ## Không làm
 - Thay hộp thoại Open/Save, desktop, taskbar của Windows: đã loại trong [bản thiết kế gốc](superpowers/specs/2026-12-25-smart-file-explorer-design.md), mục 2.

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { t, tm } from "../i18n";
 import type { Ipc, ModelSettings, SfeError } from "../ipc";
 import { Group, Switch } from "./parts";
 
@@ -7,7 +8,7 @@ export function ModelPage({ ipc }: { ipc: Ipc }) {
   const [model, setModel] = useState<ModelSettings>();
   const [problem, setProblem] = useState("");
   useEffect(() => void ipc.modelSettings().then(setModel, (e: SfeError) => setProblem(e.message)), [ipc]);
-  if (!model) return problem ? <p className="warn">{problem}</p> : null;
+  if (!model) return problem ? <p className="warn">{tm(problem)}</p> : null;
   const change = (next: Partial<ModelSettings>) => {
     const settings = { ...model, ...next };
     setModel(settings);
@@ -24,20 +25,20 @@ export function ModelPage({ ipc }: { ipc: Ipc }) {
     </label>
   );
   return (
-    <Group title="Model trên máy" note="Cần LM Studio hoặc Ollama đang chạy trên máy này. Nội dung file không rời khỏi máy.">
-      <Switch title="Dùng model trên máy" checked={model.enabled} onChange={(enabled) => change({ enabled })} />
+    <Group title={t("Model trên máy")} note={t("Cần LM Studio hoặc Ollama đang chạy trên máy này. Nội dung file không rời khỏi máy.")}>
+      <Switch title={t("Dùng model trên máy")} checked={model.enabled} onChange={(enabled) => change({ enabled })} />
       <label className="set-line">
         <div>
-          <span>Cổng</span>
+          <span>{t("Cổng")}</span>
           <small>LM Studio: 1234. Ollama: 11434.</small>
         </div>
-        <input aria-label="Cổng" type="number" min={1} max={65535} value={model.port} onChange={(e) => change({ port: Math.min(65535, Math.max(1, Number(e.target.value) || 1)) })} />
+        <input aria-label={t("Cổng")} type="number" min={1} max={65535} value={model.port} onChange={(e) => change({ port: Math.min(65535, Math.max(1, Number(e.target.value) || 1)) })} />
       </label>
-      {field("Model tìm theo nghĩa", "embed", "Tên model embedding, ví dụ nomic-embed-text.")}
-      {field("Model tóm tắt", "chat", "Tên model chat. Để trống thì app tự trích câu.")}
+      {field(t("Model tìm theo nghĩa"), "embed", t("Tên model embedding, ví dụ nomic-embed-text."))}
+      {field(t("Model tóm tắt"), "chat", t("Tên model chat. Để trống thì app tự trích câu."))}
       {problem && (
         <p className="warn" role="alert">
-          {problem}
+          {tm(problem)}
         </p>
       )}
     </Group>

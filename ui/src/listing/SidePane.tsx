@@ -1,4 +1,5 @@
 import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { t, tm } from "../i18n";
 import type { Ipc, SfeError, SortKey, View } from "../ipc";
 import { crumbs, parentOf } from "../nav/path";
 import { goBack, goForward, push, startAt } from "../nav/useHistory";
@@ -106,32 +107,32 @@ export function SidePane({ ipc, start, active, showHidden, showSystem, hideExt, 
   };
 
   return (
-    <section className={active ? "side-pane active" : "side-pane"} role="region" aria-label="Khung thứ hai" data-drop-session={listing.session}>
+    <section className={active ? "side-pane active" : "side-pane"} role="region" aria-label={t("Khung thứ hai")} data-drop-session={listing.session}>
       <header>
-        <button type="button" title="Quay lại" disabled={!history.back.length} onClick={() => setHistory(goBack)}>
+        <button type="button" title={t("Quay lại")} disabled={!history.back.length} onClick={() => setHistory(goBack)}>
           ←
         </button>
-        <button type="button" title="Lên thư mục cha" disabled={!parentOf(path)} onClick={up}>
+        <button type="button" title={t("Lên thư mục cha")} disabled={!parentOf(path)} onClick={up}>
           ↑
         </button>
         {/* Đường dẫn dài thì giữ phần cuối, là chỗ đang đứng. */}
-        <nav aria-label="Đường dẫn khung thứ hai" ref={(el) => void (el && (el.scrollLeft = el.scrollWidth))}>
+        <nav aria-label={t("Đường dẫn khung thứ hai")} ref={(el) => void (el && (el.scrollLeft = el.scrollWidth))}>
           {crumbs(path).map((part) => (
             <button key={part.path} type="button" onClick={() => go(part.path)}>
               {part.label}
             </button>
           ))}
         </nav>
-        <button type="button" disabled={!selected.size} title="Chép sang khung trái (F6)" onClick={() => send(false)}>
-          ◀ Chép
+        <button type="button" disabled={!selected.size} title={t("Chép sang khung trái (F6)")} onClick={() => send(false)}>
+          {t("◀ Chép")}
         </button>
-        <button type="button" disabled={!selected.size} title="Chuyển sang khung trái (Shift F6)" onClick={() => send(true)}>
-          ◀ Chuyển
+        <button type="button" disabled={!selected.size} title={t("Chuyển sang khung trái (Shift F6)")} onClick={() => send(true)}>
+          {t("◀ Chuyển")}
         </button>
       </header>
       {listing.error ? (
         <div className="state">
-          <p>{listing.error.message}</p>
+          <p>{tm(listing.error.message)}</p>
         </div>
       ) : (
         <FileTable

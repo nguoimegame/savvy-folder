@@ -5,6 +5,11 @@ import { en, patterns } from "./en";
 const KEY = "sfe.lang";
 export type Lang = "vi" | "en";
 
+export const LANGS: readonly [Lang, string][] = [
+  ["vi", "Tiếng Việt"],
+  ["en", "English"],
+];
+
 export const lang: Lang = readStored(KEY) === "en" ? "en" : "vi";
 
 /** Đổi ngôn ngữ rồi nạp lại trang: nhiều bảng chữ được dựng ngay khi nạp mã. */

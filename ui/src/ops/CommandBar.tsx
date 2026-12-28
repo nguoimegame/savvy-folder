@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "../i18n";
 import { type Command, type Entry, Menu, type Point } from "../menu/Menu";
 import type { NewType } from "../ipc";
 import type { FileOps } from "./useFileOps";
@@ -16,17 +17,17 @@ export function CommandBar({ ops, onRename, menus = [], types = [], actions = []
     ops.create(folder);
   };
   return (
-    <div className="commands" role="toolbar" aria-label="Lệnh">
+    <div className="commands" role="toolbar" aria-label={t("Lệnh")}>
       <details className={ops.can.create ? "new" : "new off"}>
-        <summary>Mới ▾</summary>
+        <summary>{t("Mới ▾")}</summary>
         <div>
           <button type="button" disabled={!ops.can.create} onClick={pick(true)}>
-            Thư mục mới
+            {t("Thư mục mới")}
           </button>
           <button type="button" disabled={!ops.can.create} onClick={pick(false)}>
-            Tệp văn bản mới
+            {t("Tệp văn bản mới")}
           </button>
-          {[...types, { ext: "lnk", label: "Lối tắt…" }].map(({ ext, label }) => (
+          {[...types.map(({ ext, label }) => ({ ext, label: t(label) })), { ext: "lnk", label: t("Lối tắt…") }].map(({ ext, label }) => (
             <button
               key={ext}
               type="button"
@@ -43,11 +44,11 @@ export function CommandBar({ ops, onRename, menus = [], types = [], actions = []
         </div>
       </details>
       <span className="split" aria-hidden="true" />
-      {command("Cắt", ops.can.edit, () => ops.copy(true), "Ctrl X")}
-      {command("Chép", ops.can.edit, () => ops.copy(false), "Ctrl C")}
-      {command("Dán", ops.can.paste, () => ops.paste(), "Ctrl V")}
-      {command("Đổi tên", ops.can.rename, onRename, "F2")}
-      {command("Xóa", ops.can.edit, () => ops.remove(), "Delete")}
+      {command(t("Cắt"), ops.can.edit, () => ops.copy(true), "Ctrl X")}
+      {command(t("Chép"), ops.can.edit, () => ops.copy(false), "Ctrl C")}
+      {command(t("Dán"), ops.can.paste, () => ops.paste(), "Ctrl V")}
+      {command(t("Đổi tên"), ops.can.rename, onRename, "F2")}
+      {command(t("Xóa"), ops.can.edit, () => ops.remove(), "Delete")}
       {actions.map(({ label, run }) => (
         <button key={label} type="button" onClick={run}>
           {label}

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Art } from "../decor/Art";
+import { t } from "../i18n";
 import { Icon } from "../Icon";
 import type { Ipc, Row, SpaceRow, Theme } from "../ipc";
 import { formatCount, formatDate, formatSize } from "../listing/format";
@@ -12,7 +13,7 @@ import { LABELS } from "../ops/labels";
 import { builtIn, Media } from "./Media";
 
 // Bấm vào chữ trong khung phải đưa con trỏ vào đó, để Ctrl A và phím mũi tên không chạy sang danh sách.
-const pane = { "aria-label": "Chi tiết", tabIndex: -1 } as const;
+const pane = { "aria-label": t("Chi tiết"), tabIndex: -1 } as const;
 
 interface Props {
   /** Bề rộng người dùng đã kéo. */
@@ -40,7 +41,7 @@ function Grip({ width, onResize }: { width: number; onResize?(width: number): vo
     <div
       className="grip-pane"
       role="separator"
-      aria-label="Kéo để đổi bề rộng khung chi tiết"
+      aria-label={t("Kéo để đổi bề rộng khung chi tiết")}
       aria-orientation="vertical"
       onPointerDown={(e) => {
         const from = e.clientX;
@@ -65,7 +66,7 @@ function About({ row, children }: { row: Pick<Row, "name" | "kind" | "ext" | "si
           {row.size !== null && ` · ${formatSize(row.size)}`}
         </p>
         {children}
-        <p className="mute">Sửa {formatDate(row.modifiedMs)}</p>
+        <p className="mute">{t("Sửa {0}", formatDate(row.modifiedMs))}</p>
       </div>
     </header>
   );
@@ -79,8 +80,8 @@ export function Details({ width, onResize, ipc, theme, one, count, space, map, f
         <About key={space.id} row={space}>
           {space.kind === "folder" && (
             <>
-              <p className="mute">{formatCount(space.files)} file</p>
-              {filtered && <p className="mute">Tổng, không lọc</p>}
+              <p className="mute">{t("{0} file", formatCount(space.files))}</p>
+              {filtered && <p className="mute">{t("Tổng, không lọc")}</p>}
             </>
           )}
         </About>
@@ -92,7 +93,7 @@ export function Details({ width, onResize, ipc, theme, one, count, space, map, f
         <Grip width={width ?? 300} onResize={onResize} />
         <div className="hint">
           <Art name="pick" />
-          <p className="mute">Chọn một ô để xem chi tiết</p>
+          <p className="mute">{t("Chọn một ô để xem chi tiết")}</p>
         </div>
       </aside>
     );
@@ -102,7 +103,7 @@ export function Details({ width, onResize, ipc, theme, one, count, space, map, f
         <Grip width={width ?? 300} onResize={onResize} />
         <div className="hint">
           <Art name="pick" />
-          <p className="mute">{count ? `Đang chọn ${count} mục` : "Chọn một file để xem"}</p>
+          <p className="mute">{count ? t("Đang chọn {0} mục", count) : t("Chọn một file để xem")}</p>
         </div>
       </aside>
     );
@@ -114,9 +115,9 @@ export function Details({ width, onResize, ipc, theme, one, count, space, map, f
       <About key={`${session}:${row.id}`} row={row} />
       {row.kind === "file" && <EditProps key={`p:${session}:${row.id}`} ipc={ipc} session={session} id={row.id} />}
       {onLabel && (
-        <div className="swatches" role="group" aria-label="Nhãn màu">
+        <div className="swatches" role="group" aria-label={t("Nhãn màu")}>
           {LABELS.map(([color, name]) => (
-            <button key={color} type="button" data-label={color} title={name} aria-label={`Nhãn ${name}`} aria-pressed={label === color} onClick={() => onLabel(label === color ? null : color)} />
+            <button key={color} type="button" data-label={color} title={t(name)} aria-label={t("Nhãn {0}", t(name))} aria-pressed={label === color} onClick={() => onLabel(label === color ? null : color)} />
           ))}
         </div>
       )}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { t, tm } from "../i18n";
 import type { Ipc, Theme, ThemeList } from "../ipc";
 import { useWindowEvent } from "../lib/hooks";
 import { applyTheme } from "./applyTheme";
@@ -68,18 +69,18 @@ export function ThemePicker({ ipc, onTheme }: { ipc: Ipc; onTheme?(theme: Theme)
 
   return (
     <div className="themes">
-      <div className="theme-cards" role="radiogroup" aria-label="Giao diện">
-        {card("system", "Theo Windows", ["light", "dark"].map((id) => list.themes.find((t) => t.id === id)))}
-        {list.themes.map((t) => card(t.id, t.name, [t]))}
-        {missing && card(list.selected, `${list.selected} (đang lỗi)`, [undefined])}
+      <div className="theme-cards" role="radiogroup" aria-label={t("Giao diện")}>
+        {card("system", t("Theo Windows"), ["light", "dark"].map((id) => list.themes.find((item) => item.id === id)))}
+        {list.themes.map((item) => card(item.id, item.id === "light" || item.id === "dark" ? t(item.name) : item.name, [item]))}
+        {missing && card(list.selected, t("{0} (đang lỗi)", list.selected), [undefined])}
       </div>
       {list.problems.length > 0 && (
         <details>
-          <summary>{list.problems.length} theme lỗi</summary>
+          <summary>{t("{0} theme lỗi", list.problems.length)}</summary>
           <ul>
             {list.problems.map((p) => (
               <li key={p.file}>
-                {p.file}: {p.issues.map((i) => `${i.path} ${i.message}`.trim()).join("; ")}
+                {p.file}: {p.issues.map((i) => `${i.path} ${tm(i.message)}`.trim()).join("; ")}
               </li>
             ))}
           </ul>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { t, tm } from "../i18n";
 import type { Ipc, Row } from "../ipc";
 import { useLoaded } from "../lib/hooks";
 import { CloudGate } from "./CloudGate";
@@ -40,12 +41,12 @@ function Pdf({ src }: { src: string }) {
     const timer = setTimeout(() => setReady(true), PDF_WAIT_MS);
     return () => clearTimeout(timer);
   }, []);
-  return <iframe title="Xem PDF" src={ready ? src : undefined} />;
+  return <iframe title={t("Xem PDF")} src={ready ? src : undefined} />;
 }
 
 function Office({ ipc, session, id }: { ipc: Ipc; session: number; id: number }) {
   const { value: text, error } = useLoaded(() => ipc.officeText(session, id), [ipc, session, id]);
-  if (error) return <p className="mute">{error}</p>;
+  if (error) return <p className="mute">{tm(error)}</p>;
   if (text === undefined) return null;
-  return <div className="viewer">{text.trim() ? <pre className="office">{text}</pre> : <p className="mute">Tài liệu không có chữ để hiện</p>}</div>;
+  return <div className="viewer">{text.trim() ? <pre className="office">{text}</pre> : <p className="mute">{t("Tài liệu không có chữ để hiện")}</p>}</div>;
 }
