@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::process::background;
+use sfe_core::sftp::{Client, is_sftp};
 use sfe_core::sync::lock;
 use sfe_shell::{BrowseRequest, ShellEntry, browse, browse_detached};
 use tauri::State;
@@ -62,8 +63,20 @@ impl Browsed {
 /// `place`: `network`, hoặc tên Shell đọc được (`\\máy`, `ftp://…`, `::{…}`).
 #[tauri::command]
 pub async fn shell_list(browsed: State<'_, Browsed>, place: String) -> Result<Vec<ShellEntry>, SfeError> {
-    let exe = host_exe()?;
     let shown = place.clone();
+    if is_sftp(&place) {
+        let found: Vec<ShellEntry> = blocking(move || Client::default().list(&place))
+            .await?
+            .into_iter()
+            .map(|e| ShellEntry { name: e.name, parsing: e.url, folder: e.folder })
+            .collect();
+        let mut seen = lock(&browsed.0);
+        seen.extend(found.iter().map(|e| e.parsing.clone()));
+        seen.insert(shown);
+        drop(seen);
+        return Ok(found);
+    }
+    let exe = host_exe()?;
     let request = match place.as_str() {
         "network" => BrowseRequest::Network,
         _ => BrowseRequest::Folder(place),
@@ -100,6 +113,10 @@ pub async fn shell_paste(browsed: State<'_, Browsed>, place: String) -> Result<S
     let Some((paths, _)) = sfe_core::clipboard::read().filter(|(paths, _)| !paths.is_empty()) else {
         return Ok("Không có file nào để dán. Hãy sao chép file trước.".into());
     };
+    if is_sftp(&place) {
+        let sent = blocking(move || Client::default().upload(&place, &paths)).await?;
+        return Ok(format!("Đã gửi {sent} mục lên máy chủ"));
+    }
     if place.to_ascii_lowercase().starts_with("ftp://") {
         let sent = blocking(move || sfe_core::upload::ftp(&place, &paths, || false)).await?;
         return Ok(format!("Đã gửi {sent} file lên máy chủ"));
@@ -110,11 +127,16 @@ pub async fn shell_paste(browsed: State<'_, Browsed>, place: String) -> Result<S
 }
 
 /// Chép vào thư mục Tải xuống; Windows hiện tiến trình của nó.
-#[tauri::command(async)]
-pub fn shell_copy_to_downloads(browsed: State<'_, Browsed>, items: Vec<String>) -> Result<String, SfeError> {
+#[tauri::command]
+pub async fn shell_copy_to_downloads(browsed: State<'_, Browsed>, items: Vec<String>) -> Result<String, SfeError> {
     browsed.allow(&items)?;
     let profile = std::env::var_os("USERPROFILE").ok_or_else(|| SfeError::new(ErrorCode::NotFound, "Không tìm thấy thư mục người dùng."))?;
     let dest = PathBuf::from(profile).join("Downloads").to_string_lossy().into_owned();
+    if items.iter().any(|i| is_sftp(i)) {
+        let into = PathBuf::from(&dest);
+        blocking(move || Client::default().download(&items, &into)).await?;
+        return Ok(dest);
+    }
     browse_detached(&host_exe()?, &BrowseRequest::Copy { items, dest: dest.clone(), silent: false })?;
     Ok(dest)
 }

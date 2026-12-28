@@ -55,6 +55,9 @@ pub fn places(app: AppHandle) -> Places {
         ("music", "Nhạc", resolver.audio_dir()),
         ("videos", "Video", resolver.video_dir()),
         ("onedrive", "OneDrive", std::env::var_os("OneDrive").map(PathBuf::from).ok_or(tauri::Error::UnknownPath)),
+        ("cloud", "Dropbox", resolver.home_dir().map(|home| home.join("Dropbox"))),
+        ("cloud", "Google Drive", resolver.home_dir().map(|home| home.join("Google Drive"))),
+        ("cloud", "iCloud Drive", resolver.home_dir().map(|home| home.join("iCloudDrive"))),
         ("home", "Thư mục người dùng", resolver.home_dir()),
     ];
     let folders = known

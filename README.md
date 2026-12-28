@@ -185,6 +185,7 @@ cargo test --workspace --locked
 - Chưa thay hộp thoại Open/Save, desktop và taskbar của Windows. Việc này nằm ngoài mục tiêu.
 - Điện thoại, máy ảnh cắm USB (MTP) hiện ở cột trái: mở, chép về Tải xuống, dán file vào. Chưa xóa hay đổi tên trên thiết bị.
 - Cắt file trong ZIP: mục chỉ rời khỏi ZIP khi dán trong app (không hoàn tác được); dán ở app khác thì ZIP giữ nguyên. RAR có mật khẩu cần máy đã cài 7-Zip hoặc WinRAR; mật khẩu RAR có dấu có thể không nhận.
+- SFTP (`sftp://tên@máy/thư-mục` ở trang Mạng) chỉ đăng nhập bằng khóa SSH; chưa xóa hay đổi tên trên máy chủ. Thư mục Dropbox, Google Drive, iCloud Drive hiện ở cột trái nếu có.
 - Chép lên FTP: sao chép file, mở máy chủ ở trang Mạng rồi bấm "Dán vào đây". Chưa có thanh tiến độ và nút Hủy; thư mục rỗng không được tạo.
 - Nhãn màu theo file khi đổi tên hay chuyển trong cùng ổ NTFS; chuyển sang ổ khác thì mất nhãn.
 
