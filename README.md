@@ -14,6 +14,7 @@ Trình duyệt file cho Windows 11, viết bằng Rust (Tauri 2) và React. Mụ
 - [Mở rộng](#mở-rộng)
 - [Phát triển](#phát-triển)
 - [Giới hạn đã biết](#giới-hạn-đã-biết)
+- [Giấy phép](#giấy-phép)
 
 ## So với File Explorer
 
@@ -186,4 +187,9 @@ cargo test --workspace --locked
 - Không cắt được file từ trong ZIP; không mở được RAR và 7z có mật khẩu.
 - Chép lên FTP từ trong app chưa làm được.
 - Nhãn màu lưu theo đường dẫn, nên đổi tên file ngoài app thì nhãn không theo.
-- Chưa có giấy phép mã nguồn.
+
+## Giấy phép
+
+Copyright (C) 2026 nguoimegame
+
+Phát hành theo [GNU GPL phiên bản 3](LICENSE) (`GPL-3.0-only`). Bạn được dùng, sửa và chia sẻ; nếu phát hành app hay bản sửa thì phải kèm mã nguồn theo cùng giấy phép. App không có bảo hành.
