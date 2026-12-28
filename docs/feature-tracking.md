@@ -132,37 +132,37 @@ So lại trên `main` (`0425b46`) bằng cách đọc code. Chưa đối chiếu
 So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Commander và File Explorer bản 2026. Phần của app chỉ đọc code trên `main` (`91d1057`), chưa chạy app. Phần của app khác lấy từ trang giới thiệu của họ. Thứ tự các đợt là *(đề xuất)*.
 
 ### Đợt 1: nên làm trước
-- [ ] **NAV-21** ⭐ Hai khung cạnh nhau, có lệnh chép/chuyển sang khung kia (Files, OneCommander, XYplorer, Opus; màn 4 của [bản thiết kế gốc](superpowers/specs/2026-12-25-smart-file-explorer-design.md)) (PR #32)
-- [ ] **PREV-6** ⭐ Xem nhanh bằng phím Space (OneCommander) (PR #32)
-- [ ] **VIEW-15** ⭐ Dung lượng thư mục ngay trong danh sách, kèm vạch so sánh (Files, XYplorer; có trong thiết kế gốc) (PR #32)
-- [ ] **NAV-22** ⭐ Bảng lệnh: gõ tên để chạy lệnh (Files, File Pilot; Ctrl K hiện là tìm trong thư mục con nên phải chọn phím) (PR #32)
-- [ ] **OPS-15** ⭐ Đổi tên hàng loạt nâng cao: tìm/thay, regex, số thứ tự, ngày, xem trước (XYplorer, OneCommander, Total Commander; hiện chỉ ra `tên (1)`, `tên (2)`) (PR #32)
-- [ ] **NAV-23** ⭐ Mở lại tab vừa đóng, Ctrl Shift T (Files) (PR #32)
-- [ ] **WIN-12** ⭐ Nút riêng cho Mở Terminal tại đây (có thể đã hiện trong menu Windows) (PR #32)
+- [x] **NAV-21** ⭐ Hai khung cạnh nhau, có lệnh chép/chuyển sang khung kia (Files, OneCommander, XYplorer, Opus; màn 4 của [bản thiết kế gốc](superpowers/specs/2026-12-25-smart-file-explorer-design.md)) (https://github.com/nguoimegame/smart-file-explorer/pull/32)
+- [x] **PREV-6** ⭐ Xem nhanh bằng phím Space (OneCommander) (https://github.com/nguoimegame/smart-file-explorer/pull/32)
+- [x] **VIEW-15** ⭐ Dung lượng thư mục ngay trong danh sách, kèm vạch so sánh (Files, XYplorer; có trong thiết kế gốc) (https://github.com/nguoimegame/smart-file-explorer/pull/32)
+- [x] **NAV-22** ⭐ Bảng lệnh: gõ tên để chạy lệnh (Files, File Pilot; Ctrl K hiện là tìm trong thư mục con nên phải chọn phím) (https://github.com/nguoimegame/smart-file-explorer/pull/32)
+- [x] **OPS-15** ⭐ Đổi tên hàng loạt nâng cao: tìm/thay, regex, số thứ tự, ngày, xem trước (XYplorer, OneCommander, Total Commander; hiện chỉ ra `tên (1)`, `tên (2)`) (https://github.com/nguoimegame/smart-file-explorer/pull/32)
+- [x] **NAV-23** ⭐ Mở lại tab vừa đóng, Ctrl Shift T (Files) (https://github.com/nguoimegame/smart-file-explorer/pull/32)
+- [x] **WIN-12** ⭐ Nút riêng cho Mở Terminal tại đây (có thể đã hiện trong menu Windows) (https://github.com/nguoimegame/smart-file-explorer/pull/32)
 
 ### Đợt 2: tính năng thông minh trong thiết kế gốc
-- [ ] **FIND-5** Tìm bằng câu thường, hiện từng điều kiện app đã hiểu và bỏ được (PR #33)
-- [ ] **FIND-6** Tìm theo nghĩa, model chạy trên máy (PR #33)
-- [ ] **FIND-7** Tìm chữ trong ảnh bằng OCR của Windows (PR #33)
-- [ ] **OPS-16** Đề xuất dọn dẹp: duyệt từng dòng, chỉ đổi khi bấm Áp dụng (PR #33)
-- [ ] **PREV-7** Tóm tắt nội dung file và gợi ý file liên quan, chạy trên máy (PR #33)
+- [x] **FIND-5** Tìm bằng câu thường, hiện từng điều kiện app đã hiểu và bỏ được (https://github.com/nguoimegame/smart-file-explorer/pull/33)
+- [x] **FIND-6** Tìm theo nghĩa, model chạy trên máy (https://github.com/nguoimegame/smart-file-explorer/pull/33)
+- [x] **FIND-7** Tìm chữ trong ảnh bằng OCR của Windows (https://github.com/nguoimegame/smart-file-explorer/pull/33)
+- [x] **OPS-16** Đề xuất dọn dẹp: duyệt từng dòng, chỉ đổi khi bấm Áp dụng (https://github.com/nguoimegame/smart-file-explorer/pull/33)
+- [x] **PREV-7** Tóm tắt nội dung file và gợi ý file liên quan, chạy trên máy (https://github.com/nguoimegame/smart-file-explorer/pull/33)
 
 ### Đợt 3: dọn dẹp và quản lý
-- [ ] **FIND-8** Tìm file trùng (XYplorer, Opus, Total Commander) (PR #34)
-- [ ] **OPS-17** So sánh và đồng bộ hai thư mục (Opus, Total Commander; làm sau NAV-21) (PR #34)
-- [ ] **VIEW-16** Nhãn màu và lọc theo nhãn (Files, XYplorer, Opus; hiện chỉ sửa được thẻ chữ) (PR #34)
-- [ ] **VIEW-17** Xem phẳng: gộp file của mọi thư mục con vào một danh sách (XYplorer, File Pilot) (PR #34)
-- [ ] **OPS-18** Giá tạm: gom file từ nhiều nơi rồi chép một lần (Paper Folders của XYplorer) (PR #34)
-- [ ] **OPS-19** Báo app nào đang giữ file khi không xóa, di chuyển được (File Explorer bản 2026) (PR #34)
-- [ ] **PREV-8** Mã băm MD5, SHA-256 (Files; XYplorer có kiểm tra mã băm) (PR #34)
+- [x] **FIND-8** Tìm file trùng (XYplorer, Opus, Total Commander) (https://github.com/nguoimegame/smart-file-explorer/pull/34)
+- [x] **OPS-17** So sánh và đồng bộ hai thư mục (Opus, Total Commander; làm sau NAV-21) (https://github.com/nguoimegame/smart-file-explorer/pull/34)
+- [x] **VIEW-16** Nhãn màu và lọc theo nhãn (Files, XYplorer, Opus; hiện chỉ sửa được thẻ chữ) (https://github.com/nguoimegame/smart-file-explorer/pull/34)
+- [x] **VIEW-17** Xem phẳng: gộp file của mọi thư mục con vào một danh sách (XYplorer, File Pilot) (https://github.com/nguoimegame/smart-file-explorer/pull/34)
+- [x] **OPS-18** Giá tạm: gom file từ nhiều nơi rồi chép một lần (Paper Folders của XYplorer) (https://github.com/nguoimegame/smart-file-explorer/pull/34)
+- [x] **OPS-19** Báo app nào đang giữ file khi không xóa, di chuyển được (File Explorer bản 2026) (https://github.com/nguoimegame/smart-file-explorer/pull/34)
+- [x] **PREV-8** Mã băm MD5, SHA-256 (Files; XYplorer có kiểm tra mã băm) (https://github.com/nguoimegame/smart-file-explorer/pull/34)
 
 ### Đợt 4: cho người dùng nâng cao
-- [ ] **SYS-7** Tự đổi phím tắt (Files, File Pilot, XYplorer, Opus) (PR #35)
-- [ ] **SYS-8** Lệnh và script tự đặt (OneCommander, XYplorer, Opus) (PR #35)
-- [ ] **OPS-20** Hàng đợi sao chép (XYplorer, Opus); tiến độ ở thanh trạng thái, có Tạm dừng (thiết kế gốc) (PR #35)
-- [ ] **VIEW-18** Trạng thái Git: file đã đổi, nhánh đang mở (Files) (PR #35)
-- [ ] **OPS-21** Đổi định dạng và cỡ ảnh hàng loạt (OneCommander, Opus) (PR #35)
-- [ ] **VIEW-19** Kiểu xem cột lồng nhau như Finder (OneCommander) (PR #35)
+- [x] **SYS-7** Tự đổi phím tắt (Files, File Pilot, XYplorer, Opus) (https://github.com/nguoimegame/smart-file-explorer/pull/35)
+- [x] **SYS-8** Lệnh và script tự đặt (OneCommander, XYplorer, Opus) (https://github.com/nguoimegame/smart-file-explorer/pull/35)
+- [x] **OPS-20** Hàng đợi sao chép (XYplorer, Opus); tiến độ ở thanh trạng thái, có Tạm dừng (thiết kế gốc) (https://github.com/nguoimegame/smart-file-explorer/pull/35)
+- [x] **VIEW-18** Trạng thái Git: file đã đổi, nhánh đang mở (Files) (https://github.com/nguoimegame/smart-file-explorer/pull/35)
+- [x] **OPS-21** Đổi định dạng và cỡ ảnh hàng loạt (OneCommander, Opus) (https://github.com/nguoimegame/smart-file-explorer/pull/35)
+- [x] **VIEW-19** Kiểu xem cột lồng nhau như Finder (OneCommander) (https://github.com/nguoimegame/smart-file-explorer/pull/35)
 
 ### Chưa nên làm *(đề xuất)*
 - [ ] **SYS-9** SFTP và ổ đám mây riêng: tốn công, OneDrive đã có
