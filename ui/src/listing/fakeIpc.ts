@@ -101,6 +101,7 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     closeWindow: async () => {},
     toggleFullscreen: async () => {},
     driveMask: async () => 4,
+    movePin: async (_path: string, _before: string) => {},
     async openDir(_path: string, _view: View, onEvent: (e: ListEvent) => void) {
       ipc.opened++;
       queueMicrotask(() => onEvent(opts.fail ? { type: "failed", error: opts.fail } : { type: "done", version, total: order.length }));

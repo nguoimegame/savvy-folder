@@ -71,6 +71,17 @@ export function useTabs(initialPath: string, saved?: Saved) {
     activate(id: number, keep: Kept) {
       set((s) => ({ active: id, tabs: s.tabs.map((t) => (t.id === s.active ? { ...t, kept: keep } : t)) }));
     },
+    /** Đưa tab `id` tới chỗ của tab `to`. */
+    move(id: number, to: number) {
+      set((s) => {
+        const moved = s.tabs.find((t) => t.id === id);
+        const at = s.tabs.findIndex((t) => t.id === to);
+        if (!moved || at < 0 || id === to) return s;
+        const rest = s.tabs.filter((t) => t !== moved);
+        rest.splice(at, 0, moved);
+        return { ...s, tabs: rest };
+      });
+    },
     remove(id: number) {
       set((s) => (s.tabs.length < 2 || id === s.active ? s : { ...s, tabs: s.tabs.filter((t) => t.id !== id) }));
     },

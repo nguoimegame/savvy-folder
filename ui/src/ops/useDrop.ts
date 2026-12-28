@@ -5,18 +5,19 @@ const MARK = "drop-over";
 
 /** Nơi nhận ở dưới con trỏ: dòng thư mục, chỗ ghi sẵn đường dẫn, hoặc thư mục đang mở. */
 function targetAt(x: number, y: number, session: number | undefined) {
-  const at = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-drop-row], [data-drop], [data-drop-here]");
+  const at = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-drop-row], [data-drop], [data-drop-here], [data-pin-here]");
   if (!at) return;
-  const { dropRow, drop } = at.dataset;
+  const { dropRow, drop, pinHere } = at.dataset;
+  if (pinHere !== undefined) return { at, target: "pin" as const };
   if (dropRow !== undefined) return session === undefined ? undefined : { at, target: { session, id: Number(dropRow) } };
   if (drop !== undefined) return { at, target: { path: drop } };
   return session === undefined ? undefined : { at, target: { session } };
 }
 
 /** Nhận file kéo vào cửa sổ, từ app này hay app khác, và tô sáng nơi sẽ nhận. */
-export function useDrop(ipc: Ipc, session: number | undefined, onDrop: (paths: string[], target: DropTarget) => void) {
-  const latest = useRef({ session, onDrop });
-  latest.current = { session, onDrop };
+export function useDrop(ipc: Ipc, session: number | undefined, onDrop: (paths: string[], target: DropTarget) => void, onPin: (paths: string[]) => void) {
+  const latest = useRef({ session, onDrop, onPin });
+  latest.current = { session, onDrop, onPin };
   useEffect(() => {
     let marked: Element | undefined;
     const mark = (next?: Element) => {
@@ -29,7 +30,9 @@ export function useDrop(ipc: Ipc, session: number | undefined, onDrop: (paths: s
       // Hộp thoại đang mở thì không nhận gì.
       const found = type === "leave" || document.querySelector("[role=dialog]:not([hidden])") ? undefined : targetAt(x, y, latest.current.session);
       mark(type === "over" ? found?.at : undefined);
-      if (!gone && type === "drop" && found) latest.current.onDrop(paths, found.target);
+      if (gone || type !== "drop" || !found) return;
+      if (found.target === "pin") latest.current.onPin(paths);
+      else latest.current.onDrop(paths, found.target);
     });
     return () => {
       gone = true;

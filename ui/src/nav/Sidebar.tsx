@@ -68,6 +68,16 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
     },
   });
   const fail = (e: SfeError) => onError(e.message);
+  /** Kéo một mục ghim thả lên mục ghim khác để đổi thứ tự. */
+  const hold = (e: MouseEvent, path: string) => {
+    if (e.button !== 0) return;
+    const drop = (up: globalThis.MouseEvent) => {
+      window.removeEventListener("mouseup", drop);
+      const before = (up.target as Element).closest?.<HTMLElement>("[data-pin]")?.dataset.pin;
+      if (before && before !== path) void ipc.movePin(path, before).then(() => setChanges((n) => n + 1), fail);
+    };
+    window.addEventListener("mouseup", drop);
+  };
   /** Lệnh riêng của ổ đĩa. */
   const driveEntries = (at: string): Entry[] => {
     const drive = places.drives.find((d) => d.path === at);
@@ -97,7 +107,7 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
   );
 
   return (
-    <nav className="side" aria-label="Vị trí">
+    <nav className="side" aria-label="Vị trí" data-pin-here="">
       <button className="place root" {...place(HOME)}>
         <Icon name="home" />
         <span>Home</span>
@@ -129,7 +139,7 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
         branch(
           p.path,
           p.name,
-          <button className="place" title={p.path} {...place(p.path, true)}>
+          <button className="place" title={p.path} {...place(p.path, true)} data-pin={p.path} onMouseDown={(e) => (e.button === 1 ? e.preventDefault() : hold(e, p.path))}>
             <Icon name="folder" />
             <span>{p.name}</span>
           </button>,

@@ -341,6 +341,8 @@ export interface Ipc {
   toggleFullscreen(): Promise<void>;
   /** Mỗi bit là một chữ ổ đĩa đang có. */
   driveMask(): Promise<number>;
+  /** Đưa mục ghim `path` tới chỗ của mục `before`. */
+  movePin(path: string, before: string): Promise<void>;
   openDir(path: string, view: View, onEvent: (e: ListEvent) => void): Promise<number>;
   rows(session: number, start: number, len: number): Promise<Page>;
   setView(session: number, view: View): Promise<number>;
@@ -460,6 +462,7 @@ export const tauriIpc: Ipc = {
   closeWindow: () => invoke("close_window"),
   toggleFullscreen: () => invoke("toggle_fullscreen"),
   driveMask: () => invoke("drive_mask"),
+  movePin: (path, before) => invoke("move_pin", { path, before }),
   openDir(path, view, onEvent) {
     const channel = new Channel<ListEvent>();
     channel.onmessage = onEvent;
