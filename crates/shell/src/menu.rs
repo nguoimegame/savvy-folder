@@ -2,15 +2,14 @@
 //! (Properties...) vẫn được bơm thông điệp trong lúc chờ yêu cầu tiếp theo.
 
 use std::cell::RefCell;
-use std::io::{BufRead, Write};
-use std::os::windows::ffi::OsStrExt;
+use std::io::BufRead;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::path::{MIXED_FOLDERS, same_folder};
-use sfe_shell::{Action, MenuItem, MenuOutcome, Reply, Request, WinVerb, expired};
+use sfe_shell::{Action, MenuItem, MenuOutcome, Reply, Request, WinVerb, expired, wide};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::Com::IDataObject;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -25,6 +24,7 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{Interface, PCSTR, PCWSTR, PSTR, PWSTR, w};
+use crate::stdio;
 
 const WM_REQUEST: u32 = WM_APP + 1;
 const FIRST_ID: u32 = 1;
@@ -148,14 +148,8 @@ fn forward(msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
 }
 
 fn answer(hwnd: HWND, line: &str) {
-    let reply = match serde_json::from_str::<Request>(line) {
-        Ok(request) => handle(hwnd, &request).unwrap_or_else(Reply::Error),
-        Err(e) => Reply::Error(SfeError::new(ErrorCode::Invalid, e.to_string())),
-    };
-    let mut out = std::io::stdout().lock();
-    let _ = serde_json::to_writer(&mut out, &reply);
-    let _ = out.write_all(b"\n");
-    let _ = out.flush();
+    let reply = stdio::parse(line).and_then(|request| handle(hwnd, &request)).unwrap_or_else(Reply::Error);
+    let _ = stdio::reply(&reply);
 }
 
 fn win_error(e: windows::core::Error) -> SfeError {
@@ -171,15 +165,9 @@ impl Drop for Pidl {
 }
 
 fn parse(path: &Path) -> Result<Pidl, SfeError> {
-    // Shell chỉ nhận dấu gạch ngược.
-    let wide: Vec<u16> = path
-        .as_os_str()
-        .encode_wide()
-        .map(|c| if c == u16::from(b'/') { u16::from(b'\\') } else { c })
-        .chain([0])
-        .collect();
+    let name = wide::encode_shell(path);
     let mut pidl = std::ptr::null_mut();
-    unsafe { SHParseDisplayName(PCWSTR(wide.as_ptr()), None, &mut pidl, 0, None) }
+    unsafe { SHParseDisplayName(PCWSTR(name.as_ptr()), None, &mut pidl, 0, None) }
         .map_err(|_| SfeError::new(ErrorCode::NotFound, "Không tìm thấy file hoặc thư mục."))?;
     Ok(Pidl(pidl))
 }
@@ -237,9 +225,8 @@ impl Drop for Menu {
 fn open(hwnd: HWND, path: &Path) -> Result<Reply, SfeError> {
     // Kiểm tra trước, để mục không còn thì trả lỗi thay vì hiện hộp thoại của Windows.
     parse(path)?;
-    let wide = |p: &Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<u16>>();
-    let file = wide(path);
-    let folder = path.parent().map(wide);
+    let file = wide::encode_z(path);
+    let folder = path.parent().map(wide::encode_z);
     let mut info = SHELLEXECUTEINFOW {
         cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
         fMask: SEE_MASK_NOASYNC,
@@ -301,7 +288,7 @@ fn run_verb(hwnd: HWND, verb: WinVerb, paths: &[PathBuf]) -> Result<Reply, SfeEr
 }
 
 fn open_with(hwnd: HWND, paths: &[PathBuf]) -> Result<Reply, SfeError> {
-    let file: Vec<u16> = first(paths)?.as_os_str().encode_wide().chain([0]).collect();
+    let file = wide::encode_z(first(paths)?);
     let info = OPENASINFO { pcszFile: PCWSTR(file.as_ptr()), pcszClass: PCWSTR::null(), oaifInFlags: OAIF_EXEC | OAIF_ALLOW_REGISTRATION };
     let _ = unsafe { SetForegroundWindow(hwnd) };
     // Người dùng đóng hộp thoại cũng trả lỗi, nên bỏ qua.

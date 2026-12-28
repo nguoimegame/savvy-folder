@@ -1,8 +1,6 @@
 //! `sfe-shell-host --browse`: duyệt những nơi chỉ Shell của Windows đọc được (mạng, FTP), mở và chép
 //! mục ở đó, gắn hay ngắt ổ mạng.
 
-use std::io::{BufRead, Write};
-
 use sfe_shell::{BrowseRequest, ShellEntry};
 use windows::Win32::NetworkManagement::WNet::{RESOURCETYPE_DISK, WNetConnectionDialog, WNetDisconnectDialog};
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree};
@@ -17,12 +15,10 @@ use windows::Win32::UI::Shell::{
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{HSTRING, PCWSTR};
 
+use crate::stdio;
+
 pub fn run() {
-    let mut line = String::new();
-    if std::io::stdin().lock().read_line(&mut line).is_err() {
-        return;
-    }
-    let Ok(request) = serde_json::from_str::<BrowseRequest>(&line) else { return };
+    let Ok(request) = stdio::request() else { return };
     if let Err(e) = unsafe { handle(request) } {
         eprintln!("{}", e.message());
         std::process::exit(1);
@@ -86,7 +82,6 @@ unsafe fn handle(request: BrowseRequest) -> windows::core::Result<()> {
 unsafe fn list(folder: &IShellItem) -> windows::core::Result<()> {
     unsafe {
         let items: IEnumShellItems = folder.BindToHandler(None, &BHID_EnumItems)?;
-        let mut out = std::io::stdout().lock();
         loop {
             let mut next = [None];
             let mut got = 0;
@@ -96,9 +91,7 @@ unsafe fn list(folder: &IShellItem) -> windows::core::Result<()> {
                 continue;
             };
             let folder = child.GetAttributes(SFGAO_FOLDER).is_ok_and(|a| a.contains(SFGAO_FOLDER));
-            serde_json::to_writer(&mut out, &ShellEntry { name: shown, parsing, folder }).ok();
-            out.write_all(b"\n").ok();
-            out.flush().ok();
+            stdio::reply(&ShellEntry { name: shown, parsing, folder }).ok();
         }
     }
 }

@@ -2,8 +2,7 @@
 
 use std::cell::RefCell;
 use std::ffi::OsString;
-use std::io::{BufRead, Write};
-use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::os::windows::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -11,26 +10,19 @@ use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::fileop::{Done, FileOp, Report, check_name, outermost, stamp, stamp_moved};
 use sfe_core::path::{exact, is_ambiguous, plain};
 use sfe_shell::OpRequest;
+use sfe_shell::wide::encode_shell;
 use windows::Win32::Foundation::{E_ABORT, HWND};
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree};
 use windows::Win32::System::Ole::OleInitialize;
 use windows::Win32::UI::Shell::*;
 use windows::core::{HRESULT, PCWSTR, Ref, implement};
 
+use crate::stdio;
+
 pub fn run() {
-    let mut line = String::new();
-    let report = match std::io::stdin().lock().read_line(&mut line) {
-        Ok(_) => match serde_json::from_str::<OpRequest>(&line) {
-            Ok(request) => perform(&request),
-            Err(e) => failed(SfeError::new(ErrorCode::Invalid, e.to_string())),
-        },
-        Err(e) => failed(SfeError::from_io(&e)),
-    };
-    let mut out = std::io::stdout().lock();
+    let report = stdio::request().map_or_else(failed, |request| perform(&request));
     // App đã đóng thì không còn ai nhận; lệnh vẫn đã chạy xong.
-    let _ = serde_json::to_writer(&mut out, &report);
-    let _ = out.write_all(b"\n");
-    let _ = out.flush();
+    let _ = stdio::reply(&report);
 }
 
 fn failed(error: SfeError) -> Report {
@@ -60,8 +52,7 @@ struct State {
 }
 
 fn wide(path: &Path) -> Vec<u16> {
-    // Shell chỉ nhận dấu gạch ngược.
-    plain(path).as_os_str().encode_wide().map(|c| if c == u16::from(b'/') { u16::from(b'\\') } else { c }).chain([0]).collect()
+    encode_shell(&plain(path))
 }
 
 fn item(path: &Path) -> Result<IShellItem, SfeError> {

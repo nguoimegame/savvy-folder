@@ -1,15 +1,17 @@
 //! Phía app của tiến trình vẽ ảnh thu nhỏ.
 
-use std::io::{BufRead, BufReader, Write};
-use std::os::windows::ffi::OsStrExt;
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, Stdio};
 use std::sync::Mutex;
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use sfe_core::error::{ErrorCode, SfeError};
+use sfe_core::sync::lock;
+
+use crate::{one_shot, wide};
 
 /// Trình vẽ lâu hơn chừng này thì coi là treo.
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -19,19 +21,15 @@ pub const THUMBS: &str = "--thumbs";
 pub struct ThumbRequest {
     /// Mã UTF-16, để tên lạ không bị hỏng.
     pub path: Vec<u16>,
-    pub size: i32,
-    pub icon_only: bool,
-    /// Đọc thuộc tính thay vì vẽ ảnh.
-    pub details: bool,
-    /// Đọc hay ghi thuộc tính sửa được.
-    #[serde(default)]
-    pub props: Option<PropsAsk>,
+    pub ask: ThumbAsk,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub enum PropsAsk {
-    Read,
-    Write(Props),
+pub enum ThumbAsk {
+    Image { size: i32, icon_only: bool },
+    Details,
+    ReadProps,
+    WriteProps(Props),
 }
 
 /// Thuộc tính người dùng sửa được; chuỗi rỗng là không có.
@@ -52,15 +50,14 @@ pub struct Details {
     pub author: String,
 }
 
+/// Trả lời cho loại yêu cầu cùng tên. `None` khi Windows không làm được.
 #[derive(Serialize, Deserialize)]
-pub struct ThumbReply {
-    /// Ảnh PNG dạng `data:`; `None` khi Windows không vẽ được.
-    pub png: Option<String>,
-    pub details: Option<Details>,
-    #[serde(default)]
-    pub props: Option<Props>,
-    #[serde(default)]
-    pub error: Option<SfeError>,
+pub enum ThumbReply {
+    /// Ảnh PNG dạng `data:`.
+    Image(Option<String>),
+    Details(Option<Details>),
+    Props(Option<Props>),
+    Written(Result<(), SfeError>),
 }
 
 struct Proc {
@@ -88,31 +85,37 @@ impl ThumbHost {
 
     /// `None` khi không vẽ được.
     pub fn image(&self, path: &Path, size: i32, icon_only: bool) -> Option<String> {
-        self.ask(path, size, icon_only, false, None)?.png
+        match self.ask(path, ThumbAsk::Image { size, icon_only })? {
+            ThumbReply::Image(png) => png,
+            _ => None,
+        }
     }
 
     pub fn details(&self, path: &Path) -> Option<Details> {
-        self.ask(path, 0, false, true, None)?.details
+        match self.ask(path, ThumbAsk::Details)? {
+            ThumbReply::Details(details) => details,
+            _ => None,
+        }
     }
 
     pub fn props(&self, path: &Path) -> Option<Props> {
-        self.ask(path, 0, false, false, Some(PropsAsk::Read))?.props
+        match self.ask(path, ThumbAsk::ReadProps)? {
+            ThumbReply::Props(props) => props,
+            _ => None,
+        }
     }
 
     pub fn set_props(&self, path: &Path, props: Props) -> Result<(), SfeError> {
-        let reply = self.ask(path, 0, false, false, Some(PropsAsk::Write(props)));
-        match reply {
-            Some(ThumbReply { error: None, .. }) => Ok(()),
-            Some(ThumbReply { error: Some(e), .. }) => Err(e),
-            None => Err(SfeError::new(ErrorCode::Io, "Không ghi được thuộc tính.")),
+        match self.ask(path, ThumbAsk::WriteProps(props)) {
+            Some(ThumbReply::Written(result)) => result,
+            _ => Err(SfeError::new(ErrorCode::Io, "Không ghi được thuộc tính.")),
         }
     }
 
     /// Tiến trình vẽ lỗi hay treo thì bỏ, lần sau mở cái mới.
-    fn ask(&self, path: &Path, size: i32, icon_only: bool, details: bool, props: Option<PropsAsk>) -> Option<ThumbReply> {
-        let request = ThumbRequest { path: path.as_os_str().encode_wide().collect(), size, icon_only, details, props };
-        let line = serde_json::to_string(&request).ok()?;
-        let mut slot = self.proc.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    fn ask(&self, path: &Path, ask: ThumbAsk) -> Option<ThumbReply> {
+        let line = serde_json::to_string(&ThumbRequest { path: wide::encode(path), ask }).ok()?;
+        let mut slot = lock(&self.proc);
         if slot.is_none() {
             *slot = self.spawn();
         }
@@ -131,18 +134,9 @@ impl ThumbHost {
     }
 
     fn spawn(&self) -> Option<Proc> {
-        let mut child = Command::new(&self.exe).arg(THUMBS).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().ok()?;
+        let mut child = one_shot::spawn(&self.exe, THUMBS, Stdio::inherit()).ok()?;
         let stdin = child.stdin.take()?;
-        let stdout = BufReader::new(child.stdout.take()?);
-        let (tx, replies) = channel();
-        std::thread::spawn(move || {
-            for line in stdout.lines() {
-                let Ok(line) = line else { return };
-                if tx.send(line).is_err() {
-                    return;
-                }
-            }
-        });
+        let replies = one_shot::lines(child.stdout.take()?);
         Some(Proc { child, stdin, replies })
     }
 }

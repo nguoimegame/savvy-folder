@@ -1,7 +1,6 @@
 //! Kéo file từ app sang chỗ khác bằng OLE của Windows. Chạy trên luồng giao diện của app.
 
-use std::os::windows::ffi::OsStrExt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::path::plain;
@@ -13,6 +12,8 @@ use windows::Win32::UI::Shell::{
     BHID_DataObject, ILFree, SHCreateShellItemArrayFromIDLists, SHDoDragDrop, SHParseDisplayName,
 };
 use windows::core::PCWSTR;
+
+use crate::wide::encode_shell;
 
 fn failed(what: impl std::fmt::Display) -> SfeError {
     SfeError::new(ErrorCode::Io, format!("Không kéo được file: {what}"))
@@ -29,18 +30,14 @@ impl Drop for Ids {
     }
 }
 
-fn shell_path(path: &Path) -> PathBuf {
-    PathBuf::from(plain(path).to_string_lossy().replace('/', "\\"))
-}
-
 /// Gói dữ liệu như File Explorer tạo, nên mọi app nhận file đều đọc được. Các mục có thể nằm ở
 /// nhiều thư mục khác nhau (kết quả tìm kiếm).
 fn data_object(paths: &[PathBuf]) -> Result<IDataObject, SfeError> {
     let mut ids = Ids(Vec::new());
     for path in paths {
-        let wide: Vec<u16> = shell_path(path).as_os_str().encode_wide().chain([0]).collect();
+        let name = encode_shell(&plain(path));
         let mut id = std::ptr::null_mut();
-        unsafe { SHParseDisplayName(PCWSTR(wide.as_ptr()), None, &mut id, 0, None) }.map_err(failed)?;
+        unsafe { SHParseDisplayName(PCWSTR(name.as_ptr()), None, &mut id, 0, None) }.map_err(failed)?;
         ids.0.push(id);
     }
     unsafe { SHCreateShellItemArrayFromIDLists(&ids.0).and_then(|items| items.BindToHandler(None, &BHID_DataObject)) }
