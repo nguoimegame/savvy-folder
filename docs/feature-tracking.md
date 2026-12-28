@@ -168,5 +168,8 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 - [ ] **SYS-9** SFTP và ổ đám mây riêng: tốn công, OneDrive đã có
 - [ ] **SYS-10** Hệ thống plugin lớn hơn: đã có extension xem file và MCP
 
+## Trước khi mở mã nguồn
+- [ ] **SYS-11** Đổi tên app thành SavvyFolder (https://github.com/nguoimegame/savvy-folder/pull/46)
+
 ## Không làm
 - Thay hộp thoại Open/Save, desktop, taskbar của Windows: đã loại trong [bản thiết kế gốc](superpowers/specs/2026-12-25-smart-file-explorer-design.md), mục 2.

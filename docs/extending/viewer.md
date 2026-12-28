@@ -1,10 +1,10 @@
-# Viết trình xem file cho Smart File Explorer
+# Viết trình xem file cho SavvyFolder
 
 Một trình xem là một thư mục gồm `manifest.json` và một trang HTML. App chạy trang đó trong khung cách ly ở cạnh danh sách file khi người dùng chọn một file có đuôi mà trình xem khai báo.
 
 ## Cài đặt
 
-Đặt thư mục vào `%APPDATA%\SmartFileExplorer\extensions\<id>\`, rồi **khởi động lại app**.
+Đặt thư mục vào `%APPDATA%\SavvyFolder\extensions\<id>\`, rồi **khởi động lại app**.
 
 ```
 extensions\

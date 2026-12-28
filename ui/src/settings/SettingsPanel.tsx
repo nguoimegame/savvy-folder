@@ -65,7 +65,7 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, expl
     request.then(setAi, (e: SfeError) => setProblem(e.message));
   };
   const config = () =>
-    JSON.stringify({ mcpServers: { "smart-file-explorer": { command: ai?.mcpCommand, args: ["mcp"] } } }, null, 2);
+    JSON.stringify({ mcpServers: { "savvyfolder": { command: ai?.mcpCommand, args: ["mcp"] } } }, null, 2);
 
   const pages: Page[] = [
     {

@@ -1,10 +1,10 @@
-# Viết theme cho Smart File Explorer
+# Viết theme cho SavvyFolder
 
 Theme là một file JSON gồm 18 màu. Không có CSS, không có ảnh, không có font.
 
 ## Cài đặt
 
-Đặt file `.json` vào `%APPDATA%\SmartFileExplorer\themes\`. Quay lại cửa sổ app là thấy theme trong **Cài đặt → Giao diện**. Sửa file đang dùng rồi quay lại app, màu đổi ngay. File hỏng thì app giữ màu hiện tại và ghi lý do trong Cài đặt.
+Đặt file `.json` vào `%APPDATA%\SavvyFolder\themes\`. Quay lại cửa sổ app là thấy theme trong **Cài đặt → Giao diện**. Sửa file đang dùng rồi quay lại app, màu đổi ngay. File hỏng thì app giữ màu hiện tại và ghi lý do trong Cài đặt.
 
 ## Định dạng
 

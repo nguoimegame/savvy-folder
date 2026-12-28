@@ -67,7 +67,7 @@ impl Default for Settings {
 pub fn data_dir() -> PathBuf {
     match std::env::var_os("SFE_DATA_DIR") {
         Some(dir) => PathBuf::from(dir),
-        None => PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join("SmartFileExplorer"),
+        None => PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join("SavvyFolder"),
     }
 }
 

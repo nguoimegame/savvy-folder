@@ -43,6 +43,6 @@
     "extensions",
     "maxBytes"
   ],
-  "title": "Smart File Explorer viewer manifest",
+  "title": "SavvyFolder viewer manifest",
   "type": "object"
 }

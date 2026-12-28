@@ -192,7 +192,7 @@ pub fn schema() -> Value {
     let tokens: serde_json::Map<String, Value> = TOKENS.iter().map(|t| (t.to_string(), color.clone())).collect();
     json!({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "title": "Smart File Explorer theme",
+        "title": "SavvyFolder theme",
         "type": "object",
         "required": ["id", "name", "appearance", "tokens"],
         "properties": {

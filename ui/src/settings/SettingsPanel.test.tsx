@@ -54,7 +54,7 @@ it("chép cấu hình MCP", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Chép cấu hình MCP" }));
   expect(await screen.findByText("Đã chép.")).toBeTruthy();
   expect(JSON.parse(writeText.mock.calls[0][0])).toEqual({
-    mcpServers: { "smart-file-explorer": { command: "C:\\app\\sfe.exe", args: ["mcp"] } },
+    mcpServers: { "savvyfolder": { command: "C:\\app\\sfe.exe", args: ["mcp"] } },
   });
 });
 
@@ -72,7 +72,7 @@ it("chép không được thì báo và đưa cấu hình ra để chép tay", a
   setup();
   fireEvent.click(await screen.findByRole("button", { name: "Chép cấu hình MCP" }));
   expect(await screen.findByText("Không chép được. Hãy chọn và chép đoạn dưới đây.")).toBeTruthy();
-  expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Cấu hình MCP" }).value).toContain('"smart-file-explorer"');
+  expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Cấu hình MCP" }).value).toContain('"savvyfolder"');
 });
 
 it("nói rõ trình xem nào không nạp được và bản cài đặt hỏng nằm đâu", async () => {

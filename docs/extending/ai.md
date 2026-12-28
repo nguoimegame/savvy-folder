@@ -1,4 +1,4 @@
-# Cho AI dùng Smart File Explorer
+# Cho AI dùng SavvyFolder
 
 `sfe mcp` là một máy chủ MCP qua stdio. Giai đoạn này AI **chỉ đọc**: không tạo, sửa, đổi tên hay xóa file.
 
@@ -10,7 +10,7 @@
 4. Bấm **Chép cấu hình MCP**, dán vào cấu hình MCP của ứng dụng AI:
 
 ```json
-{ "mcpServers": { "smart-file-explorer": { "command": "C:\\đường\\dẫn\\sfe.exe", "args": ["mcp"] } } }
+{ "mcpServers": { "savvyfolder": { "command": "C:\\đường\\dẫn\\sfe.exe", "args": ["mcp"] } } }
 ```
 
 **Quyền riêng tư:** nếu AI chạy trên đám mây, tên và nội dung file nó đọc sẽ rời khỏi máy.

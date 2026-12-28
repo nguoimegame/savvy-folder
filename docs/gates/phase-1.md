@@ -22,7 +22,7 @@ Lõi Rust riêng (`cargo test -p sfe-core --release --test perf -- --ignored`): 
 
 - Máy này không cài 7-Zip; TortoiseGit được dùng làm mẫu (`SFE_EXPECT_MENU=TortoiseGit cargo test -p sfe-shell`).
 - Cách thử: bấm phải qua WebView2 debugging, rồi gửi phím cho riêng tiến trình `sfe-shell-host.exe`. Chưa có người thử bằng chuột thật (ví dụ bấm ra ngoài để đóng menu).
-- Build bản phát hành phải gồm cả host: `cargo build --release -p smart-file-explorer -p sfe-shell -p sfe-cli`.
+- Build bản phát hành phải gồm cả host: `cargo build --release -p savvyfolder -p sfe-shell -p sfe-cli`.
 
 ## Cổng 3: kéo file sang app khác
 

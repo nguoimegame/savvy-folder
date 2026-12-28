@@ -68,7 +68,7 @@ const explorerTask = async (task, hwnd, command, options) => {
 const goQuietly = async (hwnd, to) => (await ask({ do: "go", hwnd, to }), await sleep(1200));
 
 // --- App
-const exe = join(targetDir, "release", "smart-file-explorer.exe");
+const exe = join(targetDir, "release", "savvyfolder.exe");
 /** Vùng danh sách của app, tính bằng điểm ảnh thật từ góc cửa sổ. */
 const listOf = (page) =>
   page.evaluate(() => {

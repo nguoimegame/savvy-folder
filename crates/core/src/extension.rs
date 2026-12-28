@@ -206,7 +206,7 @@ fn mime(path: &Path) -> &'static str {
 pub fn schema() -> Value {
     json!({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "title": "Smart File Explorer viewer manifest",
+        "title": "SavvyFolder viewer manifest",
         "type": "object",
         "required": ["api", "id", "name", "version", "entry", "extensions", "maxBytes"],
         "properties": {

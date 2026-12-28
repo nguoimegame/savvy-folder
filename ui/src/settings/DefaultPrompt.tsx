@@ -46,7 +46,7 @@ export function DefaultPrompt({ explorer }: { explorer: DefaultExplorer }) {
       ) : (
         <>
           <p>
-            <strong>Smart File Explorer chưa phải trình duyệt file mặc định.</strong> Khi đặt làm mặc định, thư mục, ổ đĩa và Win E sẽ mở
+            <strong>SavvyFolder chưa phải trình duyệt file mặc định.</strong> Khi đặt làm mặc định, thư mục, ổ đĩa và Win E sẽ mở
             bằng app này. Chỉ đổi cho tài khoản Windows của bạn, trả lại được trong Cài đặt.
           </p>
           <button type="button" className="primary" disabled={explorer.busy} onClick={() => void explorer.change(true).then(setDone)}>

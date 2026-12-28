@@ -1,4 +1,4 @@
-// Thư viện cho trình xem của Smart File Explorer. Xem docs/extending/viewer.md.
+// Thư viện cho trình xem của SavvyFolder. Xem docs/extending/viewer.md.
 const CHUNK = 4 * 1024 * 1024;
 
 export function decodeText(bytes, truncated) {

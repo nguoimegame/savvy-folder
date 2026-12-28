@@ -1,5 +1,5 @@
 // Mở app thật với hai extension xấu trong tests/fixtures và xác nhận không gì lọt ra ngoài.
-// Chạy sau `cargo build --release -p smart-file-explorer -p sfe-shell`.
+// Chạy sau `cargo build --release -p savvyfolder -p sfe-shell`.
 import { createSocket } from "node:dgram";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
