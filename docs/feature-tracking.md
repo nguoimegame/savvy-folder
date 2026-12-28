@@ -173,7 +173,7 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 
 ## Yêu cầu thêm
 - [x] **WIN-13** Giải phóng dung lượng ổ đĩa như Disk Cleanup của Windows (https://github.com/nguoimegame/savvy-folder/pull/48)
-- [ ] **SYS-12** Trang giới thiệu trên GitHub Pages (đang làm: docs/trang-gioi-thieu)
+- [ ] **SYS-12** Trang giới thiệu trên GitHub Pages (https://github.com/nguoimegame/savvy-folder/pull/50)
 
 ## Không làm
 - Thay hộp thoại Open/Save, desktop, taskbar của Windows: đã loại trong [bản thiết kế gốc](superpowers/specs/2026-12-25-smart-file-explorer-design.md), mục 2.
