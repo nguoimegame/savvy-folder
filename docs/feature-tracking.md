@@ -165,7 +165,7 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 - [x] **VIEW-19** Kiểu xem cột lồng nhau như Finder (OneCommander) (https://github.com/nguoimegame/smart-file-explorer/pull/35)
 
 ### Chưa nên làm *(đề xuất)*
-- [ ] **SYS-9** SFTP và ổ đám mây riêng: tốn công, OneDrive đã có
+- [ ] **SYS-9** SFTP và ổ đám mây riêng: tốn công, OneDrive đã có (đang làm: feat/sftp)
 - [ ] **SYS-10** Hệ thống plugin lớn hơn: đã có extension xem file và MCP
 
 ## Trước khi mở mã nguồn

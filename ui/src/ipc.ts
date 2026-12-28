@@ -194,7 +194,7 @@ interface Drive {
   total: number | null;
 }
 export interface Folder {
-  kind: "downloads" | "documents" | "desktop" | "pictures" | "music" | "videos" | "onedrive" | "home";
+  kind: "downloads" | "documents" | "desktop" | "pictures" | "music" | "videos" | "onedrive" | "cloud" | "home";
   name: string;
   path: string;
 }

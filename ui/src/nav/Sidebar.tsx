@@ -9,7 +9,7 @@ import { PromptDialog } from "../ops/ConfirmDialog";
 import { BIN, devicePath, HOME, NET, samePath, GALLERY } from "./path";
 import { Tree } from "./Tree";
 
-const ICONS: Record<Folder["kind"], IconName> = { downloads: "folder", documents: "doc", desktop: "app", pictures: "image", music: "audio", videos: "video", onedrive: "folder", home: "folder" };
+const ICONS: Record<Folder["kind"], IconName> = { downloads: "folder", documents: "doc", desktop: "app", pictures: "image", music: "audio", videos: "video", onedrive: "folder", cloud: "folder", home: "folder" };
 
 /** Ổ dùng từ chừng này trở lên thì báo bằng màu. */
 const NEARLY_FULL = 0.9;

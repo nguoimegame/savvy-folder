@@ -33,7 +33,7 @@ it("Mạng: gắn ổ mạng và gõ địa chỉ FTP", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Mạng" }));
   fireEvent.click(await screen.findByRole("button", { name: "Gắn ổ mạng…" }));
   expect(map).toHaveBeenCalledWith(true);
-  const box = screen.getByRole("textbox", { name: "Địa chỉ FTP hoặc máy" });
+  const box = screen.getByRole("textbox", { name: "Địa chỉ FTP, SFTP hoặc máy" });
   fireEvent.change(box, { target: { value: "ftp://may" } });
   fireEvent.submit(box.closest("form")!);
   expect(list).toHaveBeenLastCalledWith("ftp://may");
@@ -45,7 +45,7 @@ it("Mạng: dán file đã sao chép vào máy chủ FTP đang mở", async () =
   render(<App ipc={ipc} initialPath="sfe:net" />);
   const button = await screen.findByRole("button", { name: "Dán vào đây" });
   expect(button).toHaveProperty("disabled", true);
-  const box = screen.getByRole("textbox", { name: "Địa chỉ FTP hoặc máy" });
+  const box = screen.getByRole("textbox", { name: "Địa chỉ FTP, SFTP hoặc máy" });
   fireEvent.change(box, { target: { value: "ftp://may" } });
   fireEvent.submit(box.closest("form")!);
   await vi.waitFor(() => expect(button).toHaveProperty("disabled", false));
@@ -65,4 +65,16 @@ it("Thiết bị đang cắm hiện ở cột trái, mở được và dán vào
   expect(list).toHaveBeenLastCalledWith("::{pc}\\\\?\\usb#1");
   expect(screen.getByRole("button", { name: "Dán vào đây" })).toHaveProperty("disabled", false);
   expect(screen.queryByRole("button", { name: "Gắn ổ mạng…" })).toBeNull();
+});
+
+it("Mạng: gõ địa chỉ SFTP, bấm đúp file thì chép về Tải xuống", async () => {
+  const ipc = fakeIpc(["a.txt"]);
+  ipc.shellList = vi.fn(async (place: string) => (place === "network" ? [] : [{ name: "log.txt", parsing: `${place}/log.txt`, folder: false }]));
+  const copy = vi.spyOn(ipc, "shellCopyToDownloads");
+  render(<App ipc={ipc} initialPath="sfe:net" />);
+  const box = await screen.findByRole("textbox", { name: "Địa chỉ FTP, SFTP hoặc máy" });
+  fireEvent.change(box, { target: { value: "sftp://an@may/srv" } });
+  fireEvent.submit(box.closest("form")!);
+  fireEvent.doubleClick(await screen.findByText("log.txt"));
+  expect(copy).toHaveBeenCalledWith(["sftp://an@may/srv/log.txt"]);
 });

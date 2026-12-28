@@ -16,7 +16,7 @@ interface Props {
 
 const onDisk = (parsing: string) => /^([a-z]:\\|\\\\[^\\]+\\[^\\]+)/i.test(parsing);
 
-/** Mạng: máy trong mạng, FTP. */
+/** Mạng: máy trong mạng, FTP, SFTP. */
 export function ShellBrowser({ ipc, reload, onGo, onNewTab, onError, device }: Props) {
   /** Đường đi từ gốc, không tính gốc. */
   const [trail, setTrail] = useState<{ name: string; parsing: string }[]>([]);
@@ -59,7 +59,8 @@ export function ShellBrowser({ ipc, reload, onGo, onNewTab, onError, device }: P
     },
   });
   const open = (item: ShellEntry) => {
-    if (!item.folder) return void ipc.shellOpen(item.parsing).catch(fail);
+    // File trên SFTP phải tải về rồi mới mở được.
+    if (!item.folder) return /^sftp:/i.test(item.parsing) ? copy([item.parsing]) : void ipc.shellOpen(item.parsing).catch(fail);
     if (onDisk(item.parsing)) return onGo(item.parsing);
     setTrail([...trail, item]);
   };
@@ -101,11 +102,11 @@ export function ShellBrowser({ ipc, reload, onGo, onNewTab, onError, device }: P
           onSubmit={(e) => {
             e.preventDefault();
             const to = address.trim();
-            if (/^(ftp:\/\/|\\\\)./i.test(to)) setTrail([{ name: to, parsing: to }]);
-            else setMessage("Gõ địa chỉ dạng ftp://máy hoặc \\\\máy");
+            if (/^(s?ftp:\/\/|\\\\)./i.test(to)) setTrail([{ name: to, parsing: to }]);
+            else setMessage("Gõ địa chỉ dạng sftp://tên@máy, ftp://máy hoặc \\\\máy");
           }}
         >
-          <input aria-label="Địa chỉ FTP hoặc máy" placeholder="ftp://máy hoặc \\máy" value={address} onChange={(e) => setAddress(e.target.value)} />
+          <input aria-label="Địa chỉ FTP, SFTP hoặc máy" placeholder="sftp://, ftp:// hoặc \\máy" value={address} onChange={(e) => setAddress(e.target.value)} />
         </form>
           </>
         )}

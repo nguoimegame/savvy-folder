@@ -27,6 +27,7 @@ pub mod process;
 pub mod recycle;
 pub mod search;
 pub mod settings;
+pub mod sftp;
 pub mod space;
 pub mod sync;
 pub mod text;
