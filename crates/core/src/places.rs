@@ -1,6 +1,14 @@
 //! Danh sách ổ đĩa trên máy và dung lượng trống.
 
+use std::os::windows::ffi::OsStrExt;
+use std::os::windows::fs::MetadataExt;
+use std::path::Path;
+
 use serde::Serialize;
+
+use crate::path::exact;
+use crate::text::{fold, sort_key};
+use crate::win::{ATTR_DIRECTORY, ATTR_HIDDEN};
 
 #[link(name = "kernel32")]
 unsafe extern "system" {
@@ -99,4 +107,28 @@ mod tests {
         assert!(drive.total.is_some_and(|t| t > 0), "{drive:?}");
         assert!(drive.free.is_some_and(|f| f <= drive.total.unwrap()), "{drive:?}");
     }
+}
+
+/// Tên các thư mục con của `dir` bắt đầu bằng `prefix`, xếp như Danh sách. Đọc lỗi thì không có gì.
+/// Thư mục ẩn chỉ hiện khi `show_hidden`, hoặc người dùng đã gõ dấu chấm đầu tên.
+pub fn subfolders(dir: &Path, prefix: &str, show_hidden: bool, limit: usize) -> Vec<String> {
+    let needle = fold(prefix);
+    let hidden_too = show_hidden || prefix.starts_with('.');
+    let Ok(entries) = std::fs::read_dir(exact(dir)) else { return Vec::new() };
+    let mut found: Vec<(Box<[u8]>, String)> = entries
+        .filter_map(|entry| {
+            let entry = entry.ok()?;
+            let attributes = entry.metadata().ok()?.file_attributes();
+            if attributes & ATTR_DIRECTORY == 0 || (!hidden_too && attributes & ATTR_HIDDEN != 0) {
+                return None;
+            }
+            let name = entry.file_name();
+            let wide: Vec<u16> = name.encode_wide().collect();
+            let name = name.to_string_lossy().into_owned();
+            fold(&name).starts_with(&needle).then(|| (sort_key(&wide), name))
+        })
+        .collect();
+    found.sort_unstable();
+    found.truncate(limit);
+    found.into_iter().map(|(_, name)| name).collect()
 }
