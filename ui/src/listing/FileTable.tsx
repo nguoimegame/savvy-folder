@@ -43,6 +43,8 @@ export interface FileTableProps {
   checkboxes?: boolean;
   /** Mở thư mục chứa một dòng. */
   folderSizes?: boolean;
+  /** Nhãn màu của một dòng. */
+  labelOf?(row: Row): string | undefined;
   /** Khung khác đang được dùng: không nghe phím. */
   inactive?: boolean;
   /** Space khi đang chọn một mục. */
@@ -76,7 +78,7 @@ export function taken(e: KeyboardEvent) {
 }
 
 export function FileTable({ listing, scroller: given, selected, onSelect, onOpen, onMiddle, onContextMenu, onDragOut, sort, onSort, reveal, showFolder, onOpenMany,
-  hideExt, inactive, onPeek, folderSizes, layout = "details", ipc, columnSet = DEFAULT_COLUMNS, onColumns, group, checkboxes, onReveal, editing, onEdit, cut, onBlankMenu }: FileTableProps) {
+  hideExt, inactive, onPeek, folderSizes, labelOf, layout = "details", ipc, columnSet = DEFAULT_COLUMNS, onColumns, group, checkboxes, onReveal, editing, onEdit, cut, onBlankMenu }: FileTableProps) {
   const own = useRef<HTMLDivElement>(null);
   const scroller = given ?? own;
   const marked = useRef<number>(undefined);
@@ -565,6 +567,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
                   ) : (
                     <span>{shown(row)}</span>
                   )}
+                  {labelOf?.(row) && <i className="label-dot" data-label={labelOf(row)} role="img" aria-label="Có nhãn" />}
                   {row.sync && (
                     <span className="sync" role="img" aria-label={SYNC[row.sync][1]} title={SYNC[row.sync][1]}>
                       <Icon name={SYNC[row.sync][0]} />

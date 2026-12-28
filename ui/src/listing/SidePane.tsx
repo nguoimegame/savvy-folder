@@ -8,6 +8,7 @@ import { useListing } from "./useListing";
 
 export interface SideHandle {
   session?: number;
+  path: string;
   /** Nhận một phím khi khung này đang được dùng; `true` là đã làm. */
   key(e: KeyboardEvent): boolean;
 }
@@ -70,6 +71,7 @@ export function SidePane({ ipc, start, active, showHidden, showSystem, hideExt, 
 
   useImperativeHandle(handle, () => ({
     session: listing.session,
+    path,
     key(e) {
       const key = e.key.toLowerCase();
       const act = (run: () => void) => (e.repeat || run(), true);
