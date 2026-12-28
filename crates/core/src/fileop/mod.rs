@@ -59,6 +59,14 @@ pub enum FileOp {
     Move {
         items: Vec<MoveItem>,
     },
+    /// File mới chép từ một file mẫu.
+    Template {
+        #[serde(with = "wire")]
+        from: PathBuf,
+        #[serde(with = "wire")]
+        dir: PathBuf,
+        name: String,
+    },
 }
 
 /// Một việc Windows báo đã làm xong.
@@ -131,6 +139,25 @@ pub fn free_name(dir: &Path, base: &str, ext: &str) -> String {
         name = format!("{base} ({n}){ext}");
     }
     name
+}
+
+/// Đổi tên nhiều mục một lần như File Explorer: `base (1)`, `base (2)`… mỗi file giữ đuôi của nó.
+pub fn plan_rename_many(paths: &[PathBuf], base: &str) -> Vec<FileOp> {
+    let mut n = 0;
+    paths
+        .iter()
+        .map(|path| {
+            let ext = path.extension().filter(|_| !exact(path).is_dir()).map(|e| format!(".{}", e.to_string_lossy()));
+            let name = loop {
+                n += 1;
+                let name = format!("{base} ({n}){}", ext.as_deref().unwrap_or(""));
+                if exact(&path.with_file_name(&name)).symlink_metadata().is_err() {
+                    break name;
+                }
+            };
+            FileOp::Rename { path: path.clone(), name }
+        })
+        .collect()
 }
 
 /// Thư mục cha, so không phân biệt hoa thường.

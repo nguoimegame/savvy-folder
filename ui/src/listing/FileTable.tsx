@@ -43,7 +43,9 @@ export interface FileTableProps {
   /** `id` của dòng đang đổi tên. */
   editing?: number;
   /** Xong đổi tên; `null` là bỏ. */
-  onEdit?(row: Row, name: string | null): void;
+  onEdit?(row: Row, name: string | null, next?: Row): void;
+  /** Các mục đã Cắt, vẽ mờ. */
+  cut?: Set<number>;
   /** Bấm phải vào vùng trống. */
   onBlankMenu?(at: { x: number; y: number }): void;
 }
@@ -66,7 +68,7 @@ export function taken(e: KeyboardEvent) {
 }
 
 export function FileTable({ listing, scroller: given, selected, onSelect, onOpen, onMiddle, onContextMenu, onDragOut, sort, onSort, reveal, showFolder,
-  hideExt, layout = "details", ipc, columnSet = DEFAULT_COLUMNS, onColumns, group, checkboxes, onReveal, editing, onEdit, onBlankMenu }: FileTableProps) {
+  hideExt, layout = "details", ipc, columnSet = DEFAULT_COLUMNS, onColumns, group, checkboxes, onReveal, editing, onEdit, cut, onBlankMenu }: FileTableProps) {
   const own = useRef<HTMLDivElement>(null);
   const scroller = given ?? own;
   const marked = useRef<number>(undefined);
@@ -507,7 +509,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
                 aria-rowindex={item.index + 2}
                 aria-selected={selected.has(row.id)}
                 data-drop-row={row.kind === "folder" ? row.id : undefined}
-                className={`${cols} row${cursor === item.index ? " cursor" : ""}`}
+                className={`${cols} row${cursor === item.index ? " cursor" : ""}${cut?.has(row.id) ? " cut" : ""}`}
                 style={style}
                 onMouseDown={(e) => press(row, e)}
                 onClick={(e) => click(row, item.index, e)}
@@ -540,7 +542,11 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
                     <Icon name={iconOf(row)} />
                   )}
                   {editing === row.id ? (
-                    <RenameBox name={row.name} folder={row.kind === "folder"} onDone={(name) => onEdit?.(row, name)} />
+                    <RenameBox
+                      name={row.name}
+                      folder={row.kind === "folder"}
+                      onDone={(name, step) => onEdit?.(row, name, step ? listing.row(item.index + step) : undefined)}
+                    />
                   ) : (
                     <span>{shown(row)}</span>
                   )}

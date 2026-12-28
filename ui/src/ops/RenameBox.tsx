@@ -1,13 +1,14 @@
 import { useEffect, useRef } from "react";
 
 /** Ô đổi tên ngay trong dòng. Enter hoặc bấm ra ngoài là lưu, Esc là bỏ. */
-export function RenameBox({ name, folder, onDone }: { name: string; folder: boolean; onDone(name: string | null): void }) {
+/** `step`: Tab sang mục kế (1) hay mục trước (-1). */
+export function RenameBox({ name, folder, onDone }: { name: string; folder: boolean; onDone(name: string | null, step?: number): void }) {
   const input = useRef<HTMLInputElement>(null);
   const settled = useRef(false);
-  const settle = (next: string | null) => {
+  const settle = (next: string | null, step?: number) => {
     if (settled.current) return;
     settled.current = true;
-    onDone(next === name ? null : next);
+    onDone(next === name ? null : next, step);
   };
   useEffect(() => {
     const dot = name.lastIndexOf(".");
@@ -30,6 +31,11 @@ export function RenameBox({ name, folder, onDone }: { name: string; folder: bool
       onBlur={(e) => settle(e.target.value)}
       onKeyDown={(e) => {
         if (e.nativeEvent.isComposing) return;
+        if (e.key === "Tab") {
+          e.preventDefault();
+          e.stopPropagation();
+          return settle(e.currentTarget.value, e.shiftKey ? -1 : 1);
+        }
         if (e.key !== "Enter" && e.key !== "Escape") return;
         e.preventDefault();
         e.stopPropagation();

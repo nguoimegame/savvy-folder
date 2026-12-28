@@ -182,6 +182,8 @@ main { flex: 1; min-height: 0; display: flex; gap: var(--gap); }
 .thumb { flex: none; object-fit: contain; }
 .drop-over { outline: 2px solid var(--acc); outline-offset: -2px; }
 .confirm { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: color-mix(in srgb, #000 40%, transparent); }
+.confirm input { width: 100%; margin: 12px 0 16px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.row.cut .name > :not(input) { opacity: .45; }
 .confirm > [role="dialog"] { width: min(420px, calc(100vw - 32px)); padding: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--corner); box-shadow: 0 16px 40px -8px var(--shadow); }
 .confirm p { margin: 8px 0 16px; overflow-wrap: anywhere; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }

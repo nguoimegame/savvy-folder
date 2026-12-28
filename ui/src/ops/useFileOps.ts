@@ -14,6 +14,8 @@ export interface FileOpsContext {
   /** Một lệnh chạy xong (hoặc lỗi giữa chừng): đọc lại chỗ đang xem. `path` là nơi lúc ra lệnh. */
   changed(summary: OpSummary | undefined, path: string, edit: boolean): void;
   onError(message: string): void;
+  /** Clipboard có thể vừa đổi. */
+  clipboardChanged(): void;
 }
 
 export interface FileOps {
@@ -26,6 +28,8 @@ export interface FileOps {
   /** `into`: dán vào thư mục đang chọn thay vì thư mục đang mở. */
   paste(into?: number): void;
   create(folder: boolean): void;
+  createFrom(ext: string): void;
+  createShortcut(): void;
   rename(id: number, name: string): void;
   undo(): void;
   redo(): void;
@@ -33,7 +37,7 @@ export interface FileOps {
   destroy(session: number, ids: number[]): void;
   drop(paths: string[], target: DropTarget): void;
   status?: OpSummary;
-  can: { edit: boolean; rename: boolean; paste: boolean };
+  can: { edit: boolean; rename: boolean; paste: boolean; create: boolean };
 }
 
 export function useFileOps(context: FileOpsContext): FileOps {
@@ -44,8 +48,10 @@ export function useFileOps(context: FileOpsContext): FileOps {
   const { ipc, session, ids, searching, onMap, space } = context;
   const can = {
     edit: onMap ? !!space : session !== undefined && ids.length > 0,
-    rename: !onMap && session !== undefined && ids.length === 1,
-    paste: !onMap && !searching && session !== undefined,
+    // Đổi tên nhiều mục chỉ làm được trong một thư mục.
+    rename: onMap ? !!space : session !== undefined && (ids.length === 1 || (!searching && ids.length > 1)),
+    paste: onMap || (session !== undefined),
+    create: !onMap && !searching && session !== undefined,
   };
 
   const run = (call: () => Promise<OpSummary>, edit = false) => {
@@ -55,6 +61,7 @@ export function useFileOps(context: FileOpsContext): FileOps {
     call().then(
       (summary) => {
         setStatus(summary);
+        latest.current.clipboardChanged();
         latest.current.changed(summary, path, edit);
       },
       (e: SfeError) => {
@@ -80,24 +87,42 @@ export function useFileOps(context: FileOpsContext): FileOps {
     copy(cut) {
       if (!can.edit) return;
       latest.current.onError("");
-      if (onMap) void ipc.spaceClipboard(space!.session, space!.id, cut).catch(failed);
-      else void ipc.fileClipboard(session!, ids, cut).catch(failed);
+      const written = onMap ? ipc.spaceClipboard(space!.session, space!.id, cut) : ipc.fileClipboard(session!, ids, cut);
+      void written.then(() => latest.current.clipboardChanged(), failed);
     },
     copyTile(tile, cut) {
       latest.current.onError("");
       void ipc.spaceClipboard(tile.session, tile.id, cut).catch(failed);
     },
     paste(into) {
-      const { session } = latest.current;
-      if (session === undefined) return;
-      if (into !== undefined) run(() => ipc.filePasteInto(session, into));
-      else if (can.paste) run(() => ipc.filePaste(session));
+      const { session, path, onMap, searching, space } = latest.current;
+      if (onMap) {
+        // Ô thư mục đang chọn nhận; không thì thư mục đang xem.
+        run(async () => {
+          const tile = space ? await ipc.spaceRow(space.session, space.id) : undefined;
+          return ipc.filePasteAt(tile?.kind === "folder" ? await ipc.spacePath(space!.session, space!.id) : path);
+        });
+      } else if (session === undefined) return;
+      else if (into !== undefined) run(() => ipc.filePasteInto(session, into));
+      else if (searching) run(() => ipc.filePasteAt(path));
+      else run(() => ipc.filePaste(session));
     },
     create(folder) {
-      if (can.paste) run(() => ipc.fileNew(session!, folder), true);
+      if (can.create) run(() => ipc.fileNew(session!, folder), true);
+    },
+    createFrom(ext) {
+      if (can.create) run(() => ipc.fileNewFrom(session!, ext), true);
+    },
+    createShortcut() {
+      if (can.create) void ipc.newShortcut(session!).catch(failed);
     },
     rename(id, name) {
-      if (session !== undefined) run(() => ipc.fileRename(session, id, name));
+      const { session, ids, space, onMap, searching } = latest.current;
+      if (onMap) {
+        if (space) run(() => ipc.spaceRename(space.session, space.id, name));
+      } else if (session === undefined) return;
+      else if (!searching && ids.length > 1 && ids.includes(id)) run(() => ipc.fileRenameMany(session, ids, id, name));
+      else run(() => ipc.fileRename(session, id, name));
     },
     undo() {
       const { session } = latest.current;

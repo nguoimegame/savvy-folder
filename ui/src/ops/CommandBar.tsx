@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { type Entry, Menu, type Point } from "../menu/Menu";
+import type { NewType } from "../ipc";
 import type { FileOps } from "./useFileOps";
 
 /** Thanh lệnh có chữ; lệnh không dùng được thì mờ đi. */
-export function CommandBar({ ops, onRename, menus = [] }: { ops: FileOps; onRename(): void; menus?: { label: string; entries: Entry[] }[] }) {
+export function CommandBar({ ops, onRename, menus = [], types = [] }: { ops: FileOps; onRename(): void; menus?: { label: string; entries: Entry[] }[]; types?: NewType[] }) {
   const [menu, setMenu] = useState<{ at: Point; label: string }>();
   const command = (label: string, enabled: boolean, run: () => void, keys: string) => (
     <button type="button" disabled={!enabled} title={`${label} (${keys})`} onClick={run}>
@@ -16,15 +17,29 @@ export function CommandBar({ ops, onRename, menus = [] }: { ops: FileOps; onRena
   };
   return (
     <div className="commands" role="toolbar" aria-label="Lệnh">
-      <details className={ops.can.paste ? "new" : "new off"}>
+      <details className={ops.can.create ? "new" : "new off"}>
         <summary>Mới ▾</summary>
         <div>
-          <button type="button" disabled={!ops.can.paste} onClick={pick(true)}>
+          <button type="button" disabled={!ops.can.create} onClick={pick(true)}>
             Thư mục mới
           </button>
-          <button type="button" disabled={!ops.can.paste} onClick={pick(false)}>
+          <button type="button" disabled={!ops.can.create} onClick={pick(false)}>
             Tệp văn bản mới
           </button>
+          {[...types, { ext: "lnk", label: "Lối tắt…" }].map(({ ext, label }) => (
+            <button
+              key={ext}
+              type="button"
+              disabled={!ops.can.create}
+              onClick={(e) => {
+                e.currentTarget.closest("details")!.open = false;
+                if (ext === "lnk") ops.createShortcut();
+                else ops.createFrom(ext);
+              }}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </details>
       <span className="split" aria-hidden="true" />

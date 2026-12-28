@@ -4,7 +4,7 @@ import { Art } from "./decor/Art";
 import { Backdrop } from "./decor/Backdrop";
 import { play, ripple } from "./decor/motion";
 import { Details } from "./details/Details";
-import type { Ipc, MenuOutcome, Row, SfeError, SortKey, SpaceRow, Theme, View } from "./ipc";
+import type { Ipc, MenuOutcome, Row, SfeError, SortKey, SpaceRow, Theme, View, NewType } from "./ipc";
 import { FileTable } from "./listing/FileTable";
 import { formatSize } from "./listing/format";
 import { hasColumns, type Layout, LAYOUTS } from "./listing/layouts";
@@ -18,7 +18,7 @@ import { ItemMenu } from "./menu/ItemMenu";
 import type { Entry, Point } from "./menu/Menu";
 import { BlankMenu } from "./ops/BlankMenu";
 import { CommandBar } from "./ops/CommandBar";
-import { ConfirmDialog } from "./ops/ConfirmDialog";
+import { ConfirmDialog, PromptDialog } from "./ops/ConfirmDialog";
 import { useDrop } from "./ops/useDrop";
 import { useFileOps } from "./ops/useFileOps";
 import { SearchHints } from "./search/SearchHints";
@@ -489,6 +489,27 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     setReveal({ at: 0, version });
     void rows.idsIn(0, 0).then((ids) => current.current === session && setSelected(new Set(ids)), () => {});
   };
+  const tabTo = useRef<string>(undefined);
+  const [clipTick, setClipTick] = useState(0);
+  const [cutIds, setCutIds] = useState(new Set<number>());
+  useEffect(() => {
+    const focused = () => setClipTick((n) => n + 1);
+    window.addEventListener("focus", focused);
+    return () => window.removeEventListener("focus", focused);
+  }, []);
+  useEffect(() => {
+    const session = rows.session;
+    if (searching || session === undefined) return setCutIds(new Set());
+    let stale = false;
+    ipc.cutIds(session).then(
+      (ids) => !stale && setCutIds(new Set(ids)),
+      () => {},
+    );
+    return () => void (stale = true);
+  }, [ipc, rows.session, rows.version, clipTick, searching]);
+  const [types, setTypes] = useState<NewType[]>([]);
+  useEffect(() => void ipc.newTypes().then(setTypes, () => {}), [ipc]);
+  const [renaming, setRenaming] = useState<{ name: string }>();
   const ops = useFileOps({
     ipc,
     session: rows.session,
@@ -498,12 +519,19 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     onMap,
     space: spaceRow && spaceSession !== undefined ? { session: spaceSession, id: spaceRow.id } : undefined,
     onError: setProblem,
+    clipboardChanged: () => setClipTick((n) => n + 1),
     changed: (summary, from, edit) => {
       // Kết quả tìm kiếm và Bản đồ tự cập nhật; chỉ Danh sách phía sau là có thể cũ.
       if (searching || onMap) return void (outdated.current = listing.session);
       if (!samePath(from, path)) return;
       const again = () => {
-        if (summary?.names.length) {
+        const next = tabTo.current;
+        tabTo.current = undefined;
+        if (next !== undefined) {
+          // Tab khi đổi tên: đọc lại rồi mở ô đổi tên của mục kế.
+          restore.current = { path, session: listing.session, names: [next], edit: true };
+          listing.reload();
+        } else if (summary?.names.length) {
           restore.current = { path, session: listing.session, names: summary.names, edit };
           listing.reload();
         } else reread([...selected], scroller.current?.scrollTop ?? 0);
@@ -514,7 +542,17 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   });
   useDrop(ipc, onMap || atHome || searching ? undefined : rows.session, ops.drop);
   const startRename = () => {
-    if (ops.can.rename) setEditing([...selected][0]);
+    if (!ops.can.rename) return;
+    // Bản đồ không có dòng để gõ tại chỗ, nên hỏi bằng hộp thoại.
+    if (onMap) setRenaming({ name: spaceRow!.name });
+    else setEditing([...selected][0]);
+  };
+  const copyPaths = () => {
+    const session = rows.session;
+    if (session === undefined || !selected.size) return;
+    void Promise.all([...selected].map((id) => ipc.rowPath(session, id)))
+      .then((paths) => navigator.clipboard.writeText(paths.map((p) => `"${p}"`).join("\r\n")))
+      .catch(() => setProblem("Không chép được đường dẫn."));
   };
   const contextMenu = (ids: number[], at: Point) => {
     if (rows.session === undefined) return;
@@ -608,12 +646,20 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
 
   /** Lệnh ứng với phím, nếu phím đó đang dành cho file. */
   const fileKey = (e: KeyboardEvent): (() => void) | undefined => {
-    if (atHome || settingsOpen || e.repeat || e.defaultPrevented || e.altKey || e.metaKey) return;
+    if (atHome || settingsOpen || e.repeat || e.defaultPrevented || e.metaKey) return;
+    if (e.altKey) {
+      const session = rows.session;
+      if (e.key !== "Enter" || e.ctrlKey || onMap || session === undefined || !selected.size) return;
+      return () => void ipc.fileProperties(session, [...selected]).catch(failed);
+    }
     // Trong ô nhập, hộp thoại hay khung Chi tiết thì các phím này là của chữ.
     if ((e.target as HTMLElement).closest?.("input, textarea, select, iframe, [role=dialog], [role=menu], aside[aria-label='Chi tiết']")) return;
     const key = e.key.toLowerCase();
     if (e.ctrlKey) {
-      if (e.shiftKey) return key === "n" ? () => ops.create(true) : undefined;
+      if (e.shiftKey) {
+        if (key === "c") return onMap ? undefined : copyPaths;
+        return key === "n" ? () => ops.create(true) : undefined;
+      }
       if (key === "c") return () => ops.copy(false);
       if (key === "x") return () => ops.copy(true);
       if (key === "v") return () => ops.paste();
@@ -749,8 +795,14 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       onSort={sortBy}
       reveal={reveal}
       editing={editing}
-      onEdit={(row, name) => {
+      cut={cutIds}
+      onEdit={(row, name, next) => {
         setEditing(undefined);
+        if (next) {
+          // Không đổi gì thì sang ngay; có đổi thì đợi đổi xong, vì đọc lại đổi `id`.
+          if (name === null) setEditing(next.id);
+          else tabTo.current = next.name;
+        }
         // Đổi tên xong thì chính lệnh đó đọc lại; bỏ thì làm nốt lần đọc đã hoãn.
         const waiting = deferred.current;
         deferred.current = undefined;
@@ -818,6 +870,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       />
       {!atHome && <CommandBar
           ops={ops}
+          types={types}
           onRename={startRename}
           menus={onMap ? [] : [{ label: "Chọn", entries: picks }, { label: "Kiểu xem", entries: views }]}
         />}
@@ -893,7 +946,15 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
           onClose={() => setDoomed(undefined)}
         />
       )}
-      {blankMenu && !onMap && !searching && <BlankMenu at={blankMenu} ops={ops} onClose={closeBlankMenu} />}
+      {renaming && onMap && (
+        <PromptDialog
+          title="Đổi tên"
+          value={renaming.name}
+          onDone={(name) => (setRenaming(undefined), ops.rename(0, name))}
+          onClose={() => setRenaming(undefined)}
+        />
+      )}
+      {blankMenu && !onMap && !searching && <BlankMenu at={blankMenu} ops={ops} types={types} onClose={closeBlankMenu} />}
       <SettingsPanel ipc={ipc} prefs={prefs} onPrefs={changePrefs} open={settingsOpen} currentFolder={path} onClose={() => setSettingsOpen(false)} onTheme={setTheme} />
       <footer>
         {/* Số kết quả đã có ở dòng trạng thái của tìm kiếm, Bản đồ cũng có dòng trạng thái riêng. */}
