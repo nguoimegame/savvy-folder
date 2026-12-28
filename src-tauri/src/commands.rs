@@ -121,7 +121,7 @@ impl Sessions {
 
     /// Mở một thư mục, thay thư mục đang mở; phiên tìm kiếm vẫn còn.
     pub fn open_folder(&self, dir: &Path, view: View, on_event: impl Fn(ListEvent) + Send + 'static) -> u32 {
-        let source = Source::Folder(Listing::open(dir, view, on_event));
+        let source = Source::Folder(Listing::watch(dir, view, on_event));
         let mut open = lock(&self.open);
         open.retain(|_, old| {
             let keep = matches!(old.source, Source::Found(_));

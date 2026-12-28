@@ -51,7 +51,7 @@ impl Action for ListFolder {
         });
         loop {
             match rx.recv_timeout(Duration::from_secs(30)) {
-                Ok(ListEvent::Progress { .. }) => {}
+                Ok(ListEvent::Progress { .. } | ListEvent::Changed { .. }) => {}
                 Ok(ListEvent::Done { .. }) => break,
                 Ok(ListEvent::Failed { error }) => return Err(error),
                 Err(_) => {

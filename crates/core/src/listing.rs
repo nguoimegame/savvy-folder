@@ -1,17 +1,19 @@
 use std::cmp::Ordering;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering as Atomic};
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
 use crate::error::{ErrorCode, SfeError};
 use crate::path::exact;
 use crate::text::{fold, sort_key};
+use crate::watch::Changes;
 use crate::win::{ATTR_DIRECTORY, ATTR_HIDDEN, unix_ms};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -28,6 +30,7 @@ pub enum SortKey {
     Name,
     Modified,
     Size,
+    Type,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -37,6 +40,8 @@ pub struct View {
     pub desc: bool,
     pub filter: String,
     pub show_hidden: bool,
+    /// File hệ thống được bảo vệ (ẩn + hệ thống) chỉ hiện khi bật cả hai.
+    pub show_system: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -49,8 +54,31 @@ pub struct Row {
     pub size: Option<u64>,
     pub modified_ms: i64,
     pub cloud_only: bool,
+    /// Trạng thái đồng bộ, chỉ có với mục trong OneDrive.
+    pub sync: Option<SyncState>,
     /// Thư mục chứa, tính từ thư mục đang tìm. `None` khi đang duyệt một thư mục.
     pub folder: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SyncState {
+    /// Chỉ có trên mây.
+    Cloud,
+    /// Đã tải về, Windows có thể bỏ đi khi cần chỗ.
+    Local,
+    /// Luôn giữ trên máy.
+    Pinned,
+}
+
+fn sync_state(attributes: u32) -> SyncState {
+    if attributes & ATTR_PINNED != 0 {
+        SyncState::Pinned
+    } else if is_cloud_only(attributes) {
+        SyncState::Cloud
+    } else {
+        SyncState::Local
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -66,10 +94,18 @@ pub struct Page {
 pub enum ListEvent {
     Progress { version: u64, total: u32 },
     Done { version: u64, total: u32 },
+    /// Thư mục đổi trên đĩa sau khi đã đọc xong.
+    Changed { version: u64, total: u32 },
     Failed { error: SfeError },
 }
 
 const ATTR_RECALL_ON_DATA_ACCESS: u32 = 0x0040_0000;
+const ATTR_PINNED: u32 = 0x0008_0000;
+const ATTR_SYSTEM: u32 = 0x4;
+/// Gom các thay đổi đến liền nhau vào một lần đọc lại.
+const SETTLE: Duration = Duration::from_millis(300);
+/// Nhịp xem phiên đã đóng chưa trong lúc chờ thay đổi.
+const POLL: Duration = Duration::from_millis(250);
 /// Số mục đã đọc khi phát kết quả tạm.
 const PROGRESS_AT: [usize; 3] = [256, 2_048, 16_384];
 pub(crate) const PAGE_MAX: u32 = 500;
@@ -87,7 +123,11 @@ struct Entry {
     size: u64,
     modified_ms: i64,
     hidden: bool,
+    system: bool,
     cloud_only: bool,
+    sync: SyncState,
+    /// Đã biến mất khỏi thư mục. Mục vẫn giữ chỗ để `id` của các mục khác không đổi.
+    gone: bool,
 }
 
 impl Entry {
@@ -114,6 +154,9 @@ impl Entry {
             modified_ms: unix_ms(meta.last_write_time()),
             hidden: attributes & ATTR_HIDDEN != 0,
             cloud_only: is_cloud_only(attributes),
+            system: attributes & ATTR_HIDDEN != 0 && attributes & ATTR_SYSTEM != 0,
+            sync: sync_state(attributes),
+            gone: false,
             name,
         })
     }
@@ -137,7 +180,10 @@ impl State {
         let mut order: Vec<u32> = (0..entries.len() as u32)
             .filter(|&i| {
                 let e = &entries[i as usize];
-                let keep = (view.show_hidden || !e.hidden) && (needle.is_empty() || e.folded.contains(&needle));
+                let keep = !e.gone
+                    && (view.show_hidden || !e.hidden)
+                    && (view.show_system || !e.system)
+                    && (needle.is_empty() || e.folded.contains(&needle));
                 shown[i as usize] = keep;
                 keep
             })
@@ -154,6 +200,7 @@ impl State {
                 SortKey::Modified => x.modified_ms.cmp(&y.modified_ms).then_with(by_name),
                 SortKey::Size if x.kind == Kind::File => x.size.cmp(&y.size).then_with(by_name),
                 SortKey::Size => by_name(),
+                SortKey::Type => x.ext.cmp(&y.ext).then_with(by_name),
             };
             if view.desc { ordering.reverse() } else { ordering }
         });
@@ -162,7 +209,7 @@ impl State {
         self.version += 1;
     }
 
-    fn row(&self, id: u32) -> Row {
+    fn row(&self, id: u32, synced: bool) -> Row {
         let e = &self.entries[id as usize];
         Row {
             id,
@@ -172,6 +219,7 @@ impl State {
             size: (e.kind == Kind::File).then_some(e.size),
             modified_ms: e.modified_ms,
             cloud_only: e.cloud_only,
+            sync: synced.then_some(e.sync),
             folder: None,
         }
     }
@@ -180,19 +228,38 @@ impl State {
 /// Nội dung một thư mục đang mở. Giao diện chỉ xin từng đoạn qua `page`.
 pub struct Listing {
     dir: PathBuf,
+    /// Thư mục nằm trong OneDrive.
+    synced: bool,
     state: Mutex<State>,
     cancelled: AtomicBool,
 }
 
 impl Listing {
     pub fn open(dir: &Path, view: View, on_event: impl Fn(ListEvent) + Send + 'static) -> Arc<Listing> {
+        Self::start(dir, view, false, on_event)
+    }
+
+    /// Như `open`, rồi tự đọc lại khi thư mục đổi, tới khi gọi `cancel`.
+    pub fn watch(dir: &Path, view: View, on_event: impl Fn(ListEvent) + Send + 'static) -> Arc<Listing> {
+        Self::start(dir, view, true, on_event)
+    }
+
+    fn start(dir: &Path, view: View, live: bool, on_event: impl Fn(ListEvent) + Send + 'static) -> Arc<Listing> {
         let listing = Arc::new(Listing {
+            synced: in_onedrive(&normalize(dir)),
             dir: normalize(dir),
             state: Mutex::new(State { view, ..State::default() }),
             cancelled: AtomicBool::new(false),
         });
         let worker = listing.clone();
-        std::thread::spawn(move || worker.read(&on_event));
+        std::thread::spawn(move || {
+            // Nghe từ trước khi đọc, để thay đổi trong lúc đọc không bị lọt.
+            let changes = live.then(|| Changes::of(&worker.dir)).flatten();
+            worker.read(&on_event);
+            if let Some(changes) = changes {
+                worker.follow(changes, &on_event);
+            }
+        });
         listing
     }
 
@@ -230,6 +297,66 @@ impl Listing {
         }
     }
 
+    /// Đọc lại mỗi khi thư mục đổi, tới khi phiên đóng.
+    fn follow(&self, mut changes: Changes, on_event: &dyn Fn(ListEvent)) {
+        let mut pause = SETTLE;
+        while !self.cancelled.load(Atomic::Relaxed) {
+            match changes.wait(POLL) {
+                None => return,
+                Some(false) => continue,
+                Some(true) => {}
+            }
+            std::thread::sleep(pause);
+            let started = Instant::now();
+            if let Some((version, total)) = self.refresh() {
+                on_event(ListEvent::Changed { version, total });
+            }
+            // Thư mục lớn đổi liên tục thì đọc lại thưa đi.
+            pause = SETTLE.max(started.elapsed() * 5);
+        }
+    }
+
+    /// So lại với đĩa. Mục còn thì giữ nguyên `id`. `None` khi không có gì khác.
+    fn refresh(&self) -> Option<(u64, u32)> {
+        let found: Vec<Entry> = std::fs::read_dir(&self.dir)
+            .ok()?
+            .filter_map(|item| Entry::read(&item.ok()?))
+            .collect();
+        let mut state = self.lock();
+        let known: HashMap<OsString, usize> =
+            state.entries.iter().enumerate().map(|(i, e)| (e.name.clone(), i)).collect();
+        let mut seen = vec![false; state.entries.len()];
+        let mut changed = false;
+        for entry in found {
+            match known.get(&entry.name) {
+                Some(&i) => {
+                    seen[i] = true;
+                    let old = &mut state.entries[i];
+                    let same = !old.gone
+                        && (old.kind, old.size, old.modified_ms, old.hidden, old.system, old.sync)
+                            == (entry.kind, entry.size, entry.modified_ms, entry.hidden, entry.system, entry.sync);
+                    changed |= !same;
+                    *old = entry;
+                }
+                None => {
+                    changed = true;
+                    state.entries.push(entry);
+                }
+            }
+        }
+        for (i, seen) in seen.into_iter().enumerate() {
+            if !seen && !state.entries[i].gone {
+                state.entries[i].gone = true;
+                changed = true;
+            }
+        }
+        if !changed {
+            return None;
+        }
+        state.reorder();
+        Some((state.version, state.order.len() as u32))
+    }
+
     fn append(&self, batch: &mut Vec<Entry>) -> (u64, u32) {
         let mut state = self.lock();
         state.entries.append(batch);
@@ -248,7 +375,7 @@ impl Listing {
             .iter()
             .skip(start as usize)
             .take(len.min(PAGE_MAX) as usize)
-            .map(|&id| state.row(id))
+            .map(|&id| state.row(id, self.synced))
             .collect();
         Page { version: state.version, total: state.order.len() as u32, rows }
     }
@@ -273,7 +400,7 @@ impl Listing {
     pub fn ids_of(&self, names: &[String]) -> Vec<u32> {
         let wanted: HashSet<&str> = names.iter().map(String::as_str).collect();
         let state = self.lock();
-        let found = state.entries.iter().enumerate().filter(|(_, e)| wanted.contains(e.name.to_string_lossy().as_ref()));
+        let found = state.entries.iter().enumerate().filter(|(_, e)| !e.gone && wanted.contains(e.name.to_string_lossy().as_ref()));
         found.map(|(id, _)| id as u32).collect()
     }
 
@@ -304,6 +431,13 @@ impl Listing {
     }
 }
 
+fn in_onedrive(dir: &Path) -> bool {
+    std::env::var_os("OneDrive").is_some_and(|root| {
+        let mut parts = dir.components();
+        Path::new(&root).components().all(|r| parts.next().is_some_and(|p| p.as_os_str().eq_ignore_ascii_case(r.as_os_str())))
+    })
+}
+
 /// Đổi "/" thành "\" vì shell của Windows chỉ nhận dấu sau. "C:" nghĩa là thư mục
 /// hiện hành của ổ C, người dùng thì muốn gốc ổ.
 pub(crate) fn normalize(dir: &Path) -> PathBuf {
@@ -317,4 +451,16 @@ pub(crate) fn normalize(dir: &Path) -> PathBuf {
         path.push("\\");
     }
     PathBuf::from(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sync_state_follows_the_cloud_attributes() {
+        assert_eq!(sync_state(ATTR_PINNED), SyncState::Pinned);
+        assert_eq!(sync_state(ATTR_RECALL_ON_DATA_ACCESS), SyncState::Cloud);
+        assert_eq!(sync_state(0), SyncState::Local);
+    }
 }

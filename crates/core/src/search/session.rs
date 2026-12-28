@@ -451,6 +451,7 @@ fn row(tree: &Tree, scope: u32, id: u32) -> Row {
     let name = OsString::from_wide(tree.name(id));
     let ext = if folder { None } else { Path::new(&name).extension() };
     Row {
+        sync: None,
         id,
         ext: ext.map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default(),
         name: name.to_string_lossy().into_owned(),

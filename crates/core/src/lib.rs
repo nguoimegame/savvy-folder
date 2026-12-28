@@ -13,4 +13,5 @@ pub mod settings;
 pub mod space;
 pub mod text;
 pub mod theme;
+mod watch;
 pub(crate) mod win;
