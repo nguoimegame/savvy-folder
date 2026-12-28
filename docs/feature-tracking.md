@@ -105,7 +105,7 @@ Nén, giải nén, chia sẻ, Open with, Send to có thể đã hiện trong "�
 So lại trên `main` (`0425b46`) bằng cách đọc code. Chưa đối chiếu bằng tay với File Explorer đang chạy.
 
 ### File ZIP và file nén
-- [x] **WIN-7** ⭐ Sao chép, cắt, dán, kéo file từ trong ZIP ra (hiện chỉ có nút Giải nén) ([#24](https://github.com/nguoimegame/smart-file-explorer/pull/24); cắt từ trong ZIP:) (https://github.com/nguoimegame/savvy-folder/pull/51)
+- [x] **WIN-7** ⭐ Sao chép, cắt, dán, kéo file từ trong ZIP ra (hiện chỉ có nút Giải nén) ([#24](https://github.com/nguoimegame/smart-file-explorer/pull/24)) (https://github.com/nguoimegame/savvy-folder/pull/51)
 - [x] **WIN-8** Mở ZIP có mật khẩu ([#27](https://github.com/nguoimegame/smart-file-explorer/pull/27))
 - [x] **WIN-9** Giải nén RAR, 7z, TAR; ZIP nén kiểu khác Deflate ([#27](https://github.com/nguoimegame/smart-file-explorer/pull/27); chưa mở được RAR, 7z có mật khẩu)
 - [x] **WIN-10** Thanh tiến trình và nút Hủy khi nén, giải nén ([#27](https://github.com/nguoimegame/smart-file-explorer/pull/27))
