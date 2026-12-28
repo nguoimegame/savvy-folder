@@ -1,0 +1,99 @@
+import { useRef, useState } from "react";
+import type { Named } from "../ipc";
+import { typed } from "./typed";
+
+export interface AddressInputProps {
+  path: string;
+  suggest(text: string): Promise<Named[]>;
+  /** `isTyped`: chữ người dùng tự gõ, còn lại là đường dẫn thật của một gợi ý. */
+  onGo(text: string, isTyped: boolean): void;
+  onClose(): void;
+}
+
+/** Ô gõ đường dẫn: chưa gõ gì thì gợi ý địa chỉ cũ, đang gõ thì gợi ý thư mục con. */
+export function AddressInput({ path, suggest, onGo, onClose }: AddressInputProps) {
+  const [draft, setDraft] = useState(path);
+  /** Thư mục khớp chữ đang gõ; chưa gõ gì thì không có. */
+  const [found, setFound] = useState<Named[]>();
+  const [past] = useState(typed);
+  const [at, setAt] = useState(-1);
+  const asked = useRef(0);
+
+  const options = found ? found.map((f) => ({ label: f.name, value: f.path })) : past.map((t) => ({ label: t, value: t }));
+  const change = (text: string) => {
+    setDraft(text);
+    setAt(-1);
+    const turn = ++asked.current;
+    const show = (next: Named[]) => turn === asked.current && setFound(next);
+    setFound((old) => old ?? []);
+    suggest(text).then(show, () => show([]));
+  };
+  const go = (index: number) => {
+    const option = options[index];
+    // Địa chỉ cũ là chữ đã gõ, có thể còn `%BIẾN%`; gợi ý thư mục là đường dẫn thật.
+    if (option) onGo(option.value, !found);
+    else if (draft.trim()) onGo(draft.trim(), true);
+    else onClose();
+  };
+
+  return (
+    <form
+      className="address editing"
+      onSubmit={(e) => {
+        e.preventDefault();
+        go(at);
+      }}
+    >
+      <input
+        aria-label="Đường dẫn"
+        aria-autocomplete="list"
+        aria-controls="suggest"
+        aria-activedescendant={at < 0 ? undefined : `suggest-${at}`}
+        autoFocus
+        onFocus={(e) => e.target.select()}
+        value={draft}
+        spellCheck={false}
+        onChange={(e) => change(e.target.value)}
+        onBlur={onClose}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") return onClose();
+          if (!options.length) return;
+          const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+          if (step) {
+            e.preventDefault();
+            // -1 là về lại chữ đang gõ.
+            setAt((now) => ((now + 1 + step + options.length + 1) % (options.length + 1)) - 1);
+          } else if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey) {
+            e.preventDefault();
+            const { value } = options[Math.max(at, 0)];
+            change(found ? `${value.replace(/\\$/, "")}\\` : value);
+          }
+        }}
+      />
+      {options.length > 0 && (
+        <ul
+          id="suggest"
+          className="suggest"
+          role="listbox"
+          aria-label="Gợi ý"
+          // Giữ con trỏ trong ô, để bấm vào mục hay thanh cuộn không đóng ô.
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          {options.map((option, i) => (
+            <li
+              key={option.value}
+              id={`suggest-${i}`}
+              role="option"
+              aria-selected={i === at}
+              title={option.value}
+              ref={i === at ? (item) => item?.scrollIntoView?.({ block: "nearest" }) : undefined}
+              onClick={() => go(i)}
+            >
+              {option.label}
+            </li>
+          ))}
+        </ul>
+      )}
+    </form>
+  );
+}

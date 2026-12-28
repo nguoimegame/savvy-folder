@@ -4,6 +4,7 @@ mod commands;
 mod drag_out;
 mod ext_protocol;
 mod fileops;
+mod nav;
 mod search;
 mod space;
 
@@ -25,6 +26,10 @@ fn main() {
         commands::new_window,
         commands::pin,
         commands::unpin,
+        nav::resolve_address,
+        nav::suggest,
+        nav::subfolders,
+        nav::link_folder,
         commands::open_dir,
         commands::rows,
         commands::set_view,

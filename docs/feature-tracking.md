@@ -26,12 +26,12 @@ Lập ngày 28/12/2026, bằng cách đọc code nhánh `main` (`9ff3bb2`) và s
 - [ ] **NAV-5** Cây thư mục mở rộng được ở cột trái
 - [ ] **NAV-6** Thêm vào cột trái: Nhạc, Video, Thùng rác, This PC, Network, OneDrive, Linux (WSL)
 - [ ] **NAV-7** Nhớ thư mục và tab của lần trước (hiện luôn mở ở Tải xuống) (đang làm: feat/tabs, https://github.com/nguoimegame/smart-file-explorer/pull/4)
-- [ ] **NAV-8** Thanh địa chỉ: gợi ý khi gõ và lịch sử
-- [ ] **NAV-9** Thanh địa chỉ: menu thư mục con ở dấu `›`
-- [ ] **NAV-10** Thanh địa chỉ: hiểu `%APPDATA%`, `shell:`
-- [ ] **NAV-11** Nút Back/Forward trên chuột
-- [ ] **NAV-12** Danh sách lịch sử của nút Back
-- [ ] **NAV-13** Mở lối tắt (`.lnk`) tới thư mục ngay trong app (cần kiểm tra hành vi hiện tại)
+- [ ] **NAV-8** Thanh địa chỉ: gợi ý khi gõ và lịch sử (đang làm: feat/address-bar)
+- [ ] **NAV-9** Thanh địa chỉ: menu thư mục con ở dấu `›` (đang làm: feat/address-bar)
+- [ ] **NAV-10** Thanh địa chỉ: hiểu `%APPDATA%`, `shell:` (đang làm: feat/address-bar)
+- [ ] **NAV-11** Nút Back/Forward trên chuột (đang làm: feat/address-bar)
+- [ ] **NAV-12** Danh sách lịch sử của nút Back (đang làm: feat/address-bar)
+- [ ] **NAV-13** Mở lối tắt (`.lnk`) tới thư mục ngay trong app (đang làm: feat/address-bar)
 
 ## 2. Hiển thị danh sách
 - [ ] **VIEW-1** ⭐ Tự cập nhật Danh sách khi app khác đổi file (hiện phải bấm F5)

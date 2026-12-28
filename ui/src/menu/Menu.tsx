@@ -162,7 +162,7 @@ function Panel({ label, entries, anchor, enter, close, leave }: PanelProps) {
 }
 
 /** Menu bật lên tại `at`, theo theme của app. Lệnh chạy sau khi menu đóng và trả con trỏ về chỗ cũ. */
-export function Menu({ at, label, entries, onClose }: { at: Point; label: string; entries: Entry[]; onClose(): void }) {
+export function Menu({ at, label, entries, onClose }: { at: Point; label: string; entries: Entry[] | string; onClose(): void }) {
   const root = useRef<HTMLDivElement>(null);
   const before = useRef(document.activeElement as HTMLElement | null);
   const latest = useRef(onClose);

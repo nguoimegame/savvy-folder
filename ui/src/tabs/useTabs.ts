@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { SortKey } from "../ipc";
-import { goBack, goForward, type History, type Place, push, startAt, update } from "../nav/useHistory";
+import { goBack, goForward, type History, jump, type Place, push, startAt, update } from "../nav/useHistory";
 import type { Mode } from "../nav/TopBar";
 import type { Saved } from "./saved";
 
@@ -53,6 +53,10 @@ export function useTabs(initialPath: string, saved?: Saved) {
       update: (search: Place["search"]) => step((h) => update(h, search)),
       back: () => step(goBack),
       forward: () => step(goForward),
+      jump: (by: number) => step((h) => jump(h, by)),
+      /** Các chỗ đã qua và sắp tới, gần nhất đứng đầu. */
+      backList: [...now.back].reverse(),
+      forwardList: now.forward,
     },
     /** Thêm tab, chưa chuyển sang. */
     add(path: string, kept: Partial<Kept> = {}): Tab {

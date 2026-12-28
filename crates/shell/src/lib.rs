@@ -1,6 +1,8 @@
 //! Menu chuột phải của Windows, chạy trong `sfe-shell-host.exe` để extension lỗi không kéo app theo.
 //! Hai bên nói chuyện bằng từng dòng JSON qua stdin/stdout.
 
+pub mod paths;
+
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Write};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};

@@ -234,11 +234,11 @@ it("Backspace, Ctrl F chạy như ở Danh sách; nút Hiện file ẩn bị t�
   await waitFor(() => expect(filterBox().selectionStart).toBe(0));
   filterBox().focus();
   await press("Backspace");
-  expect(shown()).toBe("C:›x›a");
+  expect(shown()).toBe("C:›x›a›");
   map()!.focus();
   await press("Backspace");
   await settle();
-  expect(shown()).toBe("C:›x");
+  expect(shown()).toBe("C:›x›");
   await toList();
   expect(button("Hiện file ẩn").disabled).toBe(false);
 });

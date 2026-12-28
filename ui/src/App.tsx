@@ -8,6 +8,7 @@ import type { Ipc, MenuOutcome, Row, SfeError, SortKey, SpaceRow, Theme, View } 
 import { FileTable } from "./listing/FileTable";
 import { type ListingApi, useListing } from "./listing/useListing";
 import { crumbs, parentOf, samePath } from "./nav/path";
+import { remember as rememberTyped } from "./nav/typed";
 import { Sidebar } from "./nav/Sidebar";
 import { type Mode, TopBar } from "./nav/TopBar";
 import { ItemMenu } from "./menu/ItemMenu";
@@ -209,6 +210,48 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     history.forward();
   };
 
+  /** Đi tới chữ gõ ở thanh địa chỉ. */
+  const goTyped = (text: string) => {
+    setProblem("");
+    const arrive = (path: string) => {
+      latestGo.current(path);
+      // Chỗ không có thì không đáng nhớ.
+      void ipc.missingDirs([path]).then((missing) => missing.length || rememberTyped(text), ignore);
+    };
+    // Đường dẫn thường thì đi ngay, khỏi hỏi Windows.
+    if (!text.includes("%") && !/^shell:/i.test(text)) return arrive(text);
+    const tab = tabs.active;
+    ipc.resolveAddress(text).then((path) => activeTab.current === tab && arrive(path), failed);
+  };
+  // Câu trả lời về sau một lần vẽ khác, nên phải đọc tab và `go` mới nhất.
+  const latestGo = useRef(go);
+  latestGo.current = go;
+  const activeTab = useRef(tabs.active);
+  activeTab.current = tabs.active;
+
+  const jumpTo = (by: number) => {
+    leave();
+    history.jump(by);
+  };
+
+  // Nút bên hông chuột.
+  const sideButton = (e: MouseEvent) => {
+    if (e.button !== 3 && e.button !== 4) return;
+    e.preventDefault();
+    if (e.type === "mouseup" && !settingsOpen) (e.button === 3 ? back : forward)();
+  };
+  const latestSide = useRef(sideButton);
+  latestSide.current = sideButton;
+  useEffect(() => {
+    const listen = (e: MouseEvent) => latestSide.current(e);
+    window.addEventListener("mousedown", listen);
+    window.addEventListener("mouseup", listen);
+    return () => {
+      window.removeEventListener("mousedown", listen);
+      window.removeEventListener("mouseup", listen);
+    };
+  }, []);
+
   // Đọc lại sau một lệnh trong menu không được làm người dùng mất chỗ đang đứng.
   useEffect(() => {
     const kept = restore.current;
@@ -358,6 +401,13 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
         if (current.current !== session) return;
         if (searching) setMode("list");
         go(full);
+      }, failed);
+    else if (row.ext.toLowerCase() === "lnk")
+      ipc.linkFolder(session, row.id).then((target) => {
+        if (current.current !== session) return;
+        if (target === null) return void ipc.openItem(session, row.id).catch(failed);
+        if (searching) setMode("list");
+        go(target);
       }, failed);
     else ipc.openItem(session, row.id).catch(failed);
   };
@@ -607,8 +657,8 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       <TabStrip tabs={tabs.tabs} active={tabs.active} onPick={switchTo} onClose={closeTab} onNew={() => newTab(path)} />
       <TopBar
         path={path}
-        canBack={history.canBack}
-        canForward={history.canForward}
+        backList={history.backList}
+        forwardList={history.forwardList}
         filter={onMap ? mapFilter : view.filter}
         showHidden={view.showHidden}
         mode={searching ? undefined : mode}
@@ -616,6 +666,10 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
         filterRequest={filterRequest}
         onBack={back}
         onForward={forward}
+        onJump={jumpTo}
+        suggest={(text) => ipc.suggest(text, view.showHidden)}
+        subfolders={(folder) => ipc.subfolders(folder, view.showHidden)}
+        onTyped={goTyped}
         onUp={up}
         onGo={go}
         onNewTab={tabFor}
