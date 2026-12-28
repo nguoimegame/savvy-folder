@@ -25,6 +25,12 @@ impl Problem {
     }
 }
 
+/// Lệnh do extension đề xuất; chỉ để hiện, chưa phải lệnh chạy được.
+#[tauri::command]
+pub fn extension_commands(store: State<'_, Arc<ExtensionStore>>) -> Vec<sfe_core::settings::UserCommand> {
+    store.commands()
+}
+
 #[tauri::command]
 pub fn extension_problems(store: State<'_, Arc<ExtensionStore>>) -> Vec<Problem> {
     store.problems().iter().map(|(dir, issues)| Problem::new(dir, issues.clone())).collect()

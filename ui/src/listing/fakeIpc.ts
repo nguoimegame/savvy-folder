@@ -115,6 +115,7 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     fileRenameList: async (_session: number, _ids: number[], _names: string[]) => ({ message: "", names: [] as string[], undoable: true }),
     cleanupSuggest: async (_session: number): Promise<CleanupItem[]> => [],
     cleanupApply: async (_session: number, _names: string[]) => ({ message: "", names: [], undoable: false }),
+    extensionCommands: async (): Promise<UserCommand[]> => [],
     userCommands: async (): Promise<UserCommand[]> => [],
     setUserCommands: async (_commands: UserCommand[]) => {},
     runUserCommand: async (_session: number, _ids: number[], _name: string) => {},

@@ -1,8 +1,46 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "required": [
+        "entry",
+        "extensions",
+        "maxBytes"
+      ]
+    },
+    {
+      "required": [
+        "commands"
+      ]
+    }
+  ],
   "properties": {
     "api": {
       "const": 1
+    },
+    "commands": {
+      "items": {
+        "properties": {
+          "args": {
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "program": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "program"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
     },
     "entry": {
       "minLength": 1,
@@ -38,10 +76,7 @@
     "api",
     "id",
     "name",
-    "version",
-    "entry",
-    "extensions",
-    "maxBytes"
+    "version"
   ],
   "title": "SavvyFolder viewer manifest",
   "type": "object"

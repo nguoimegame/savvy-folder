@@ -394,6 +394,8 @@ export interface Ipc {
   findWindows(query: string, path: string | null): Promise<WindowsFound>;
   findInImages(query: string, path: string): Promise<WindowsFound>;
   userCommands(): Promise<UserCommand[]>;
+  /** Lệnh do extension đề xuất. */
+  extensionCommands(): Promise<UserCommand[]>;
   setUserCommands(commands: UserCommand[]): Promise<void>;
   runUserCommand(session: number, ids: number[], name: string): Promise<void>;
   queueState(): Promise<QueueState | null>;
@@ -567,6 +569,7 @@ export const tauriIpc: Ipc = {
   cleanupSuggest: (session) => invoke("cleanup_suggest", { session }),
   cleanupApply: (session, names) => invoke("cleanup_apply", { session, names }),
   userCommands: () => invoke("user_commands"),
+  extensionCommands: () => invoke("extension_commands"),
   setUserCommands: (commands) => invoke("set_user_commands", { commands }),
   runUserCommand: (session, ids, name) => invoke("run_user_command", { session, ids, name }),
   queueState: () => invoke("queue_state"),

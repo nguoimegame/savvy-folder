@@ -67,3 +67,18 @@ it("cột lồng nhau hiện thư mục cha", async () => {
   await command("cot long nhau");
   expect(await screen.findByRole("list", { name: "Cột thư mục cha" })).toBeTruthy();
 });
+
+it("lệnh do extension đề xuất chỉ thành lệnh khi người dùng bấm Thêm", async () => {
+  const ipc = fakeIpc(["a.txt"]);
+  const suggested = { name: "Công cụ: Mở", program: "notepad.exe", args: "{path}" };
+  ipc.extensionCommands = async () => [suggested];
+  const set = vi.spyOn(ipc, "setUserCommands");
+  render(<App ipc={ipc} initialPath={"C:\\x"} />);
+  await screen.findByText("a.txt");
+  fireEvent.click(screen.getByRole("button", { name: "Cài đặt" }));
+  fireEvent.click(await screen.findByRole("tab", { name: "Lệnh tự đặt" }));
+  expect(await screen.findByText(/notepad\.exe \{path\}/)).toBeTruthy();
+  expect(set).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Thêm lệnh Công cụ: Mở" }));
+  expect(set).toHaveBeenCalledWith([suggested]);
+});

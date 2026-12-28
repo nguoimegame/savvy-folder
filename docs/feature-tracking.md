@@ -166,7 +166,7 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 
 ### Chưa nên làm *(đề xuất)*
 - [ ] **SYS-9** SFTP và ổ đám mây riêng: tốn công, OneDrive đã có (đang làm: feat/sftp)
-- [ ] **SYS-10** Hệ thống plugin lớn hơn: đã có extension xem file và MCP
+- [ ] **SYS-10** Hệ thống plugin lớn hơn: đã có extension xem file và MCP (đang làm: feat/lenh-cua-extension)
 
 ## Trước khi mở mã nguồn
 - [x] **SYS-11** Đổi tên app thành SavvyFolder (https://github.com/nguoimegame/savvy-folder/pull/46)
