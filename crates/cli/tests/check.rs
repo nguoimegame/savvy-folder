@@ -24,9 +24,9 @@ fn builtin_extensions_and_themes_pass() {
         let (code, out) = check("ext", &repo(dir));
         assert!(code == 0 && out.starts_with("Hợp lệ"), "{dir}: {code} {out}");
     }
-    for file in ["themes/light.json", "themes/dark.json"] {
-        let (code, out) = check("theme", &repo(file));
-        assert!(code == 0 && out.starts_with("Hợp lệ"), "{file}: {code} {out}");
+    for file in fs::read_dir(repo("themes")).unwrap().map(|e| e.unwrap().path()) {
+        let (code, out) = check("theme", &file);
+        assert!(code == 0 && out.starts_with("Hợp lệ"), "{}: {code} {out}", file.display());
     }
 }
 

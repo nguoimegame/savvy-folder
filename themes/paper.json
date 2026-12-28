@@ -1,0 +1,25 @@
+{
+  "id": "savvy-paper",
+  "name": "Giấy",
+  "appearance": "light",
+  "tokens": {
+    "bg": "#e9e0cf",
+    "panel": "#f5eddf",
+    "surface": "#fcf7ec",
+    "ink": "#33291f",
+    "mute": "#6b5c4b",
+    "line": "#dccfb8",
+    "hover": "#f1e7d4",
+    "sel": "#ecd7b0",
+    "acc": "#8f4a1d",
+    "onacc": "#ffffff",
+    "folder": "#c98a24",
+    "doc": "#3a62a0",
+    "img": "#87508f",
+    "vid": "#a8402a",
+    "sheet": "#4f7038",
+    "app": "#6b6257",
+    "mark": "#f6dc93",
+    "shadow": "#33291f2e"
+  }
+}

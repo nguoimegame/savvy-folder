@@ -1,0 +1,25 @@
+{
+  "id": "savvy-violet",
+  "name": "Tím khói",
+  "appearance": "dark",
+  "tokens": {
+    "bg": "#17111f",
+    "panel": "#1e1729",
+    "surface": "#251d33",
+    "ink": "#eee8f6",
+    "mute": "#b3a6c6",
+    "line": "#3b2f50",
+    "hover": "#30263f",
+    "sel": "#453163",
+    "acc": "#c4a1ff",
+    "onacc": "#22103f",
+    "folder": "#e3ae4c",
+    "doc": "#8ab4f5",
+    "img": "#dba0e0",
+    "vid": "#f29a86",
+    "sheet": "#7fcb98",
+    "app": "#b3a6c6",
+    "mark": "#5d4a12",
+    "shadow": "#00000080"
+  }
+}

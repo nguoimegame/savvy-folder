@@ -78,3 +78,10 @@ it("đọc lại mà theme không đổi thì không áp lại", async () => {
   expect(read).toHaveBeenCalledTimes(2);
   expect(onTheme).toHaveBeenCalledTimes(1);
 });
+
+it("tên theme có sẵn lấy từ bảng dịch, theme tự viết giữ nguyên tên", async () => {
+  const themes = [light, dark, theme("savvy-sea", "?", "light", "#ffffff"), theme("nau", "Nâu", "dark", "#000000")];
+  render(<ThemePicker ipc={ipcWith({ themes })} />);
+  expect(await screen.findByRole("radio", { name: "Biển" })).toBeTruthy();
+  expect(screen.getByRole("radio", { name: "Nâu" })).toBeTruthy();
+});

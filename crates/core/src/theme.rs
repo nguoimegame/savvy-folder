@@ -21,8 +21,21 @@ const PAIRS: [(&str, &str); 6] = [
     ("onacc", "acc"),
 ];
 
-const LIGHT: &str = include_str!("../../../themes/light.json");
-const DARK: &str = include_str!("../../../themes/dark.json");
+/// Theme có sẵn, theo thứ tự hiện trong Cài đặt. Mã mới có tiền tố `savvy-` để không trùng theme người dùng đã viết.
+const BUILTIN: [&str; 8] = [
+    include_str!("../../../themes/light.json"),
+    include_str!("../../../themes/dark.json"),
+    include_str!("../../../themes/paper.json"),
+    include_str!("../../../themes/sea.json"),
+    include_str!("../../../themes/blossom.json"),
+    include_str!("../../../themes/midnight.json"),
+    include_str!("../../../themes/charcoal.json"),
+    include_str!("../../../themes/violet.json"),
+];
+
+fn builtin() -> impl Iterator<Item = Theme> {
+    BUILTIN.into_iter().filter_map(|json| parse_theme(json).ok())
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Issue {
@@ -151,7 +164,7 @@ pub fn parse_theme(json: &str) -> Result<Theme, Vec<Issue>> {
 /// Như `parse_theme`, cộng điều app kiểm tra khi nạp: không dùng mã của theme có sẵn.
 pub fn check_user_theme(json: &str) -> Result<Theme, Vec<Issue>> {
     let theme = parse_theme(json)?;
-    let builtin = [LIGHT, DARK].into_iter().filter_map(|j| parse_theme(j).ok()).find(|t| t.id == theme.id);
+    let builtin = builtin().find(|t| t.id == theme.id);
     let same = |t: &Theme| serde_json::to_value(t).ok() == serde_json::to_value(&theme).ok();
     if builtin.is_some_and(|t| !same(&t)) {
         return Err(vec![issue("id", format!("Mã \"{}\" đã được theme có sẵn dùng.", theme.id))]);
@@ -160,10 +173,7 @@ pub fn check_user_theme(json: &str) -> Result<Theme, Vec<Issue>> {
 }
 
 pub fn load_themes(user: &Path) -> ThemeSet {
-    let mut set = ThemeSet {
-        themes: [LIGHT, DARK].into_iter().filter_map(|json| parse_theme(json).ok()).collect(),
-        problems: Vec::new(),
-    };
+    let mut set = ThemeSet { themes: builtin().collect(), problems: Vec::new() };
     let Ok(entries) = std::fs::read_dir(user) else { return set };
     let mut files: Vec<PathBuf> = entries
         .filter_map(|e| Some(e.ok()?.path()))
@@ -190,13 +200,14 @@ pub fn load_themes(user: &Path) -> ThemeSet {
 pub fn schema() -> Value {
     let color = json!({ "type": "string", "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$" });
     let tokens: serde_json::Map<String, Value> = TOKENS.iter().map(|t| (t.to_string(), color.clone())).collect();
+    let reserved: Vec<String> = std::iter::once("system".to_string()).chain(builtin().map(|t| t.id)).collect();
     json!({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "title": "SavvyFolder theme",
         "type": "object",
         "required": ["id", "name", "appearance", "tokens"],
         "properties": {
-            "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$", "not": { "enum": ["system", "light", "dark"] } },
+            "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$", "not": { "enum": reserved } },
             "name": { "type": "string", "minLength": 1 },
             "appearance": { "enum": ["light", "dark"] },
             "tokens": { "type": "object", "required": TOKENS, "properties": tokens, "additionalProperties": false }

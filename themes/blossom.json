@@ -1,0 +1,25 @@
+{
+  "id": "savvy-blossom",
+  "name": "Hoa đào",
+  "appearance": "light",
+  "tokens": {
+    "bg": "#f6e9ed",
+    "panel": "#fcf4f6",
+    "surface": "#fffdfd",
+    "ink": "#2e1c23",
+    "mute": "#6e5660",
+    "line": "#ecd6dd",
+    "hover": "#f8ebef",
+    "sel": "#f7d3de",
+    "acc": "#b02a5b",
+    "onacc": "#ffffff",
+    "folder": "#d9962f",
+    "doc": "#3b64b0",
+    "img": "#8a4fa8",
+    "vid": "#b5432c",
+    "sheet": "#2f7a4a",
+    "app": "#74616a",
+    "mark": "#fbe3a6",
+    "shadow": "#3a14222e"
+  }
+}

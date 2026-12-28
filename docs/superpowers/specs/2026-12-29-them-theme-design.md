@@ -1,0 +1,33 @@
+# Thêm theme có sẵn (SYS-14)
+
+Ngày 29/12/2026. Người dùng yêu cầu: "Thêm một số theme cho savvy folder". Các lựa chọn dưới đây do Claude chọn, theo lời dặn tự quyết thiết kế.
+
+**Mục tiêu:** chọn được nhiều kiểu màu ngay trong Cài đặt → Giao diện, không phải tự viết file JSON.
+
+## Cách tiếp cận
+
+| Cách | Được | Mất |
+|---|---|---|
+| **Nhúng thêm file JSON vào app (chọn)** | Dùng lại định dạng, bộ kiểm tra và bộ chọn đã có; luôn có sẵn | Thêm mã giữ chỗ |
+| Chép file mẫu vào `%APPDATA%` khi cài | Người dùng sửa trực tiếp được | Cập nhật app không cập nhật được theme; người dùng xóa nhầm |
+| Bộ chọn màu nhấn riêng | Nhiều tổ hợp | Khó giữ đủ tương phản; là tính năng khác |
+
+## Cách làm
+
+| Theme | Mã | Kiểu | Màu |
+|---|---|---|---|
+| Giấy | `savvy-paper` | Sáng | Nền kem, nhấn nâu đất |
+| Biển | `savvy-sea` | Sáng | Nền xanh nhạt, nhấn xanh dương |
+| Hoa đào | `savvy-blossom` | Sáng | Nền hồng nhạt, nhấn hồng đậm |
+| Đêm xanh | `savvy-midnight` | Tối | Nền xanh đen, nhấn xanh da trời |
+| Than | `savvy-charcoal` | Tối | Nền đen hẳn cho màn hình OLED, nhấn vàng hổ phách |
+| Tím khói | `savvy-violet` | Tối | Nền tím than, nhấn tím nhạt |
+
+- Tiền tố `savvy-` để không trùng theme người dùng đã viết.
+- Mọi theme qua bộ kiểm tra tương phản 4,5 của app. Chữ phụ trên dòng đang chọn (`mute`/`sel`) và cảnh báo (`vid`/`panel`) cũng giữ trên 4,5 dù bộ kiểm tra không bắt buộc.
+- Tên có bản tiếng Anh. Danh sách mã giữ chỗ trong schema lấy từ chính các theme nhúng.
+
+## Không làm
+
+- Đổi cặp sáng/tối mà "Theo Windows" dùng: vẫn là Sáng và Tối, vì cần thêm cài đặt mới, chưa ai yêu cầu.
+- Đổi định dạng theme: 18 màu đã đủ.

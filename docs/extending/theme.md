@@ -2,6 +2,8 @@
 
 Theme là một file JSON gồm 18 màu. Không có CSS, không có ảnh, không có font.
 
+App có sẵn 8 theme trong thư mục `themes/` của repo; chép một file ra rồi đổi `id`, `name` và màu là cách bắt đầu nhanh nhất.
+
 ## Cài đặt
 
 Đặt file `.json` vào `%APPDATA%\SavvyFolder\themes\`. Quay lại cửa sổ app là thấy theme trong **Cài đặt → Giao diện**. Sửa file đang dùng rồi quay lại app, màu đổi ngay. File hỏng thì app giữ màu hiện tại và ghi lý do trong Cài đặt.
@@ -38,7 +40,7 @@ Schema: `theme.schema.json`. Ví dụ đầy đủ:
 }
 ```
 
-- `id`: chữ không dấu, số, `-`, `_`. Không được là `system`, `light`, `dark` hay trùng theme khác.
+- `id`: chữ không dấu, số, `-`, `_`. Không được là `system`, `light`, `dark`, mã của các theme có sẵn khác (`savvy-paper`, `savvy-sea`, `savvy-blossom`, `savvy-midnight`, `savvy-charcoal`, `savvy-violet`) hay trùng theme bạn đã cài.
 - `appearance`: `light` hoặc `dark`; quyết định màu của thanh cuộn và ô nhập.
 - Màu: `#rrggbb` hoặc `#rrggbbaa`. Đủ 18 token, không thừa token nào.
 
