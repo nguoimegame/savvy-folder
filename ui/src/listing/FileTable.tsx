@@ -59,7 +59,7 @@ interface FileTableProps {
   /** Xong đổi tên; `null` là bỏ. */
   onEdit?(row: Row, name: string | null, next?: Row): void;
   /** Các mục đã Cắt, vẽ mờ. */
-  cut?: Set<number>;
+  cut?: ReadonlySet<number>;
   /** Bấm phải vào vùng trống. */
   onBlankMenu?(at: { x: number; y: number }): void;
 }

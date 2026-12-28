@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { type Entry, Menu, type Point } from "../menu/Menu";
+import { type Command, type Entry, Menu, type Point } from "../menu/Menu";
 import type { NewType } from "../ipc";
 import type { FileOps } from "./useFileOps";
 
 /** Thanh lệnh có chữ; lệnh không dùng được thì mờ đi. */
-export function CommandBar({ ops, onRename, menus = [], types = [], zip = [] }: { ops: FileOps; onRename(): void; menus?: { label: string; entries: Entry[] }[]; types?: NewType[]; zip?: { label: string; run(): void }[] }) {
+export function CommandBar({ ops, onRename, menus = [], types = [], actions = [] }: { ops: FileOps; onRename(): void; menus?: { label: string; entries: Entry[] }[]; types?: NewType[]; actions?: Command[] }) {
   const [menu, setMenu] = useState<{ at: Point; label: string }>();
   const command = (label: string, enabled: boolean, run: () => void, keys: string) => (
     <button type="button" disabled={!enabled} title={`${label} (${keys})`} onClick={run}>
@@ -48,7 +48,7 @@ export function CommandBar({ ops, onRename, menus = [], types = [], zip = [] }: 
       {command("Dán", ops.can.paste, () => ops.paste(), "Ctrl V")}
       {command("Đổi tên", ops.can.rename, onRename, "F2")}
       {command("Xóa", ops.can.edit, () => ops.remove(), "Delete")}
-      {zip.map(({ label, run }) => (
+      {actions.map(({ label, run }) => (
         <button key={label} type="button" onClick={run}>
           {label}
         </button>

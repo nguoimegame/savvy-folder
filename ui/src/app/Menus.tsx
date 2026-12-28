@@ -1,0 +1,67 @@
+import { ItemMenu } from "../menu/ItemMenu";
+import { type Entry, Menu } from "../menu/Menu";
+import type { DropEffect } from "../ipc";
+import { BlankMenu } from "../ops/BlankMenu";
+import { itemEntries } from "./commands";
+import type { AppApi } from "./useApp";
+
+const DROPS: [DropEffect, string][] = [
+  ["copy", "Chép vào đây"],
+  ["move", "Di chuyển vào đây"],
+  ["link", "Tạo lối tắt ở đây"],
+];
+
+/** Các menu bật lên: của mục đang chọn, của chỗ trống, và sau khi thả bằng chuột phải. */
+export function Menus({ app }: { app: AppApi }) {
+  const { ipc, prefs, explorer, actions } = app;
+  const { rows, onMap, searching, itemMenu, setItemMenu, blankMenu, closeBlankMenu, setProblem, failed } = explorer;
+  const { ops, dropped, setDropped, shellCommand, newTypes } = actions;
+  const { session } = rows;
+  // Menu chỉ đúng khi bảng còn ở phiên lúc mở nó.
+  const item = !onMap && itemMenu?.session === session ? itemMenu : undefined;
+  return (
+    <>
+      {item && (
+        <ItemMenu
+          key={`${item.session} ${item.ids} ${item.at.x} ${item.at.y}`}
+          at={item.at}
+          commands={itemEntries(app, item.session, item.ids)}
+          hidden={prefs.menuHidden}
+          shell={{
+            load: () => ipc.menuLoad(item.session, item.ids),
+            release: (token) => ipc.menuRelease(token),
+            run: (token, chosen) => shellCommand(item.session, item.ids, ipc.menuRun(item.session, item.ids, token, chosen)),
+            properties: () => {
+              setProblem("");
+              ipc.fileProperties(item.session, item.ids).catch(failed);
+            },
+            full: () => shellCommand(item.session, item.ids, ipc.showContextMenu(item.session, item.ids)),
+          }}
+          onClose={() => setItemMenu(undefined)}
+        />
+      )}
+      {dropped && (
+        <Menu
+          at={dropped.at}
+          label="Thả vào đây"
+          entries={[
+            ...DROPS.map(([effect, label]): Entry => ({ label, run: () => ops.drop(dropped.paths, dropped.target, effect) })),
+            "-",
+            { label: "Hủy", run: () => {} },
+          ]}
+          onClose={() => setDropped(undefined)}
+        />
+      )}
+      {blankMenu && !onMap && !searching && (
+        <BlankMenu
+          at={blankMenu}
+          ops={ops}
+          types={newTypes}
+          hidden={prefs.menuHidden}
+          onClose={closeBlankMenu}
+          onWindows={() => session !== undefined && shellCommand(session, [], ipc.showFolderMenu(session))}
+        />
+      )}
+    </>
+  );
+}
