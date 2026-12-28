@@ -17,4 +17,5 @@ mod watch;
 pub mod groups;
 pub mod archive;
 pub mod recycle;
+pub mod office;
 pub(crate) mod win;

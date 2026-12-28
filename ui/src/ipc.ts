@@ -72,6 +72,12 @@ export interface WindowsFound {
   files: FoundFile[];
   complete: boolean;
 }
+export interface Props {
+  title: string;
+  tags: string;
+  stars: number;
+  comment: string;
+}
 export interface Details {
   dimensions: string;
   author: string;
@@ -293,6 +299,10 @@ export interface Ipc {
   /** Các mục của thư mục đang mở đã được Cắt. */
   cutIds(session: number): Promise<number[]>;
   binList(): Promise<Trashed[]>;
+  itemProps(session: number, id: number): Promise<Props | null>;
+  setItemProps(session: number, id: number, props: Props): Promise<void>;
+  /** Phần chữ của docx, xlsx, pptx. */
+  officeText(session: number, id: number): Promise<string>;
   /** Tìm bằng bộ tìm kiếm của Windows; `path` là `null` thì tìm cả máy. */
   findWindows(query: string, path: string | null): Promise<WindowsFound>;
   binRestore(ids: string[]): Promise<OpSummary>;
@@ -400,6 +410,9 @@ export const tauriIpc: Ipc = {
   spaceRename: (session, id, name) => invoke("space_rename", { session, id, name }),
   cutIds: (session) => invoke("cut_ids", { session }),
   binList: () => invoke("bin_list"),
+  itemProps: (session, id) => invoke("item_props", { session, id }),
+  setItemProps: (session, id, props) => invoke("set_item_props", { session, id, props }),
+  officeText: (session, id) => invoke("office_text", { session, id }),
   findWindows: (query, path) => invoke("find_windows", { query, path }),
   binRestore: (ids) => invoke("bin_restore", { ids }),
   binEmpty: () => invoke("bin_empty"),

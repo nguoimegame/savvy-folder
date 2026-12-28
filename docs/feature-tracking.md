@@ -86,11 +86,11 @@ Nén, giải nén, chia sẻ, Open with, Send to có thể đã hiện trong "�
 - [ ] **FIND-4** Lưu câu tìm, lịch sử tìm (đang làm: feat/search-filters)
 
 ## 7. Xem trước và chi tiết
-- [ ] **PREV-1** Xem PDF
-- [ ] **PREV-2** Xem Office
-- [ ] **PREV-3** Xem video, âm thanh
-- [ ] **PREV-4** Sửa thuộc tính, thẻ, xếp hạng
-- [ ] **PREV-5** Bật/tắt và kéo rộng khung chi tiết
+- [ ] **PREV-1** Xem PDF (đang làm: feat/preview)
+- [ ] **PREV-2** Xem Office (đang làm: feat/preview)
+- [ ] **PREV-3** Xem video, âm thanh (đang làm: feat/preview)
+- [ ] **PREV-4** Sửa thuộc tính, thẻ, xếp hạng (đang làm: feat/preview)
+- [ ] **PREV-5** Bật/tắt và kéo rộng khung chi tiết (đang làm: feat/preview)
 
 ## 8. Mạng và tích hợp hệ thống
 - [ ] **SYS-1** Duyệt máy trong mạng, gắn ổ mạng

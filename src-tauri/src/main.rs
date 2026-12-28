@@ -3,6 +3,7 @@
 mod commands;
 mod drag_out;
 mod ext_protocol;
+mod media;
 mod fileops;
 mod home;
 mod nav;
@@ -88,6 +89,9 @@ fn main() {
         commands::find_prefix,
         commands::size_of,
         commands::item_details,
+        commands::item_props,
+        commands::set_item_props,
+        commands::office_text,
         commands::find_ids,
         commands::ids_in,
         commands::visible_ids,
@@ -115,6 +119,21 @@ fn main() {
         .register_uri_scheme_protocol("sfe-ext", |ctx, request| {
             let store = ctx.app_handle().state::<Arc<ExtensionStore>>();
             ext_protocol::respond(&store, request.uri().path())
+        })
+        .register_asynchronous_uri_scheme_protocol("sfe-file", |ctx, request, responder| {
+            let app = ctx.app_handle().clone();
+            std::thread::spawn(move || {
+                let mut parts = request.uri().path().trim_start_matches('/').split('/').map(|p| p.parse::<u32>().ok());
+                let path = match (parts.next().flatten(), parts.next().flatten()) {
+                    (Some(session), Some(id)) => app.state::<commands::Sessions>().shell_paths(session, &[id]).ok().and_then(|mut p| p.pop()),
+                    _ => None,
+                };
+                let asked = request.headers().get("range").and_then(|v| v.to_str().ok());
+                responder.respond(match path {
+                    Some(path) => media::respond(&path, asked),
+                    None => media::respond(std::path::Path::new(""), None),
+                });
+            });
         })
         .manage(Arc::new(ShellHost::new(host_beside(&exe))))
         .manage(commands::Sessions::default())
