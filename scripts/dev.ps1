@@ -14,7 +14,7 @@ try {
     }
 
     # sfe-shell-host và sfe phải nằm cạnh app.
-    cargo build --workspace --exclude smart-file-explorer
+    cargo build --workspace --exclude savvyfolder
     if ($LASTEXITCODE) { throw 'cargo build lỗi' }
 
     # Cấu hình gốc chặn mọi kết nối mạng, kể cả tới Vite: bản dev này lấy nguyên cửa sổ gốc rồi bỏ phần chặn.
@@ -25,7 +25,7 @@ try {
         build = @{ devUrl = "http://localhost:$port" }
         app = @{ windows = @($window); security = @{ csp = $null } }
     } | ConvertTo-Json -Depth 5 -Compress
-    cargo run -p smart-file-explorer --no-default-features
+    cargo run -p savvyfolder --no-default-features
 }
 finally {
     $env:TAURI_CONFIG = $old

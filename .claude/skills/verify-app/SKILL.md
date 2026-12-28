@@ -1,6 +1,6 @@
 ---
 name: verify-app
-description: Use when building, testing, launching, measuring or packaging Smart File Explorer, before claiming a change works, or when the app shows an old UI, a gate script cannot connect ("Không nối được vào app"), or another copy of the app is open.
+description: Use when building, testing, launching, measuring or packaging SavvyFolder, before claiming a change works, or when the app shows an old UI, a gate script cannot connect ("Không nối được vào app"), or another copy of the app is open.
 ---
 
 # Build, test và chạy app
@@ -80,7 +80,7 @@ Chạy các cổng lần lượt, khi không có build hay test nào khác: ch�
 
 ## 5. Đóng gói
 
-Sau bước 1 và 2: `powershell -ExecutionPolicy Bypass -File scripts/package.ps1`, ra `target\package\SmartFileExplorer.zip`. `install.ps1` cài vào máy người dùng: chỉ chạy khi họ yêu cầu.
+Sau bước 1 và 2: `powershell -ExecutionPolicy Bypass -File scripts/package.ps1`, ra `target\package\SavvyFolder.zip`. `install.ps1` cài vào máy người dùng: chỉ chạy khi họ yêu cầu.
 
 ## Báo kết quả
 

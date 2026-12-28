@@ -1,14 +1,14 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Smart File Explorer",
+  "productName": "SavvyFolder",
   "version": "0.1.0",
-  "identifier": "app.smartfileexplorer",
+  "identifier": "app.savvyfolder",
   "build": { "frontendDist": "../ui/dist" },
   "app": {
     "windows": [
       {
         "label": "main",
-        "title": "Smart File Explorer",
+        "title": "SavvyFolder",
         "width": 1200,
         "height": 800,
         "decorations": false,

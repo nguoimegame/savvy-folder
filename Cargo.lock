@@ -2626,6 +2626,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "savvyfolder"
+version = "0.1.0"
+dependencies = [
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "sfe-core",
+ "sfe-shell",
+ "tauri",
+ "tauri-build",
+ "tempfile",
+ "ureq",
+]
+
+[[package]]
 name = "schemars"
 version = "0.8.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2988,21 +3003,6 @@ name = "smallvec"
 version = "1.16.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
-
-[[package]]
-name = "smart-file-explorer"
-version = "0.1.0"
-dependencies = [
- "percent-encoding",
- "serde",
- "serde_json",
- "sfe-core",
- "sfe-shell",
- "tauri",
- "tauri-build",
- "tempfile",
- "ureq",
-]
 
 [[package]]
 name = "socket2"

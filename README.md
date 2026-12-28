@@ -1,8 +1,8 @@
-# Smart File Explorer
+# SavvyFolder
 
 Trình duyệt file cho Windows 11, viết bằng Rust (Tauri 2) và React. Mục tiêu là dùng thay cửa sổ File Explorer hằng ngày: mở thư mục lớn nhanh, tìm file không cần gõ dấu, và hoàn tác được khi lỡ tay.
 
-![Smart File Explorer](docs/images/app.png)
+![SavvyFolder](docs/images/app.png)
 
 **Trạng thái:** bản 0.1.0, đang phát triển. Giao diện tiếng Việt. Chỉ chạy trên Windows.
 
@@ -104,9 +104,9 @@ cargo build --release --workspace
 powershell -ExecutionPolicy Bypass -File scripts/package.ps1
 ```
 
-Lệnh cuối tạo `target\package\SmartFileExplorer.zip`. Giải nén rồi chạy `install.ps1` trong đó. App được cài vào `%LOCALAPPDATA%\Programs\SmartFileExplorer`, không cần quyền quản trị.
+Lệnh cuối tạo `target\package\SavvyFolder.zip`. Giải nén rồi chạy `install.ps1` trong đó. App được cài vào `%LOCALAPPDATA%\Programs\SavvyFolder`, không cần quyền quản trị.
 
-- **Chạy thử, không cài:** mở `target\release\smart-file-explorer.exe`. Giữ `sfe-shell-host.exe` nằm cạnh, vì menu chuột phải và ảnh thu nhỏ cần nó.
+- **Chạy thử, không cài:** mở `target\release\savvyfolder.exe`. Giữ `sfe-shell-host.exe` nằm cạnh, vì menu chuột phải và ảnh thu nhỏ cần nó.
 - **Đặt làm mặc định:** bật trong Cài đặt của app. Ở đó cũng có nút trả lại File Explorer.
 - **Gỡ:** chạy `uninstall.ps1` trong thư mục đã cài.
 
@@ -135,7 +135,7 @@ Phần lớn phím của các lệnh chung đổi được trong Cài đặt, m�
 - **Lệnh của app khác chạy ở tiến trình riêng.** Một tiện ích chuột phải bị treo thì app vẫn dùng được.
 - **Trình xem file bên thứ ba bị cách ly:** không vào được mạng, chỉ đọc file đang xem.
 
-Cài đặt, theme và trình xem tự thêm nằm ở `%APPDATA%\SmartFileExplorer`.
+Cài đặt, theme và trình xem tự thêm nằm ở `%APPDATA%\SavvyFolder`.
 
 ## Mở rộng
 

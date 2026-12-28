@@ -24,9 +24,9 @@ struct Server {
 impl ServerHandler for Server {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_server_info(Implementation::new("smart-file-explorer", env!("CARGO_PKG_VERSION")))
+            .with_server_info(Implementation::new("savvyfolder", env!("CARGO_PKG_VERSION")))
             .with_instructions(
-                "Read-only access to folders the user chose in Smart File Explorer. Call list_roots first. \
+                "Read-only access to folders the user chose in SavvyFolder. Call list_roots first. \
                  Error messages are in Vietnamese; the `code` field tells you what happened.",
             )
     }

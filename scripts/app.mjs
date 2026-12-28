@@ -12,7 +12,7 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function launch(args, env = {}) {
   // Đổi cổng khi có một bản app khác đang được thử cùng lúc.
   const port = Number(process.env.SFE_DEBUG_PORT ?? 9333);
-  const child = spawn(join(targetDir, "release", "smart-file-explorer.exe"), args, {
+  const child = spawn(join(targetDir, "release", "savvyfolder.exe"), args, {
     env: { ...process.env, ...env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` },
     stdio: "ignore",
   });

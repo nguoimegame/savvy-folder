@@ -84,8 +84,8 @@ const line = "=".repeat(80);
 writeFileSync(
   out,
   [
-    "Smart File Explorer dùng các thư viện dưới đây. Mỗi thư viện giữ giấy phép riêng của nó.",
-    "Third-party software included in Smart File Explorer.",
+    "SavvyFolder dùng các thư viện dưới đây. Mỗi thư viện giữ giấy phép riêng của nó.",
+    "Third-party software included in SavvyFolder.",
     "",
     ...all.map((p) => [`- ${p.name} ${p.version}: ${p.license}`, p.by, String(p.url ?? "").replace(/^git\+/, "")].filter(Boolean).join(" | ")),
     ...[...texts].flatMap(([text, users]) => ["", line, `Dùng cho / Applies to: ${users.join(", ")}`, line, "", text]),
