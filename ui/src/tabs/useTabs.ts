@@ -14,6 +14,7 @@ export interface Kept {
   mode: Mode;
   mapFilter: string;
   layout: Layout;
+  group?: SortKey;
   /** Tên các mục đang chọn; `id` đổi sau mỗi lần đọc. */
   names: string[];
   top: number;

@@ -198,3 +198,34 @@ fn names_of_returns_lossy_names_and_skips_unknown() {
 
     assert_eq!(l.names_of(&[b, 999, bad, a]), vec!["b.txt", "a\u{FFFD}", "a.txt"]);
 }
+
+#[test]
+fn groups_keep_their_items_together_and_report_sizes() {
+    let d = tempdir().unwrap();
+    fs::create_dir(d.path().join("thu-muc")).unwrap();
+    for (name, len) in [("b.txt", 3), ("a.md", 0), ("c.md", 20_000), ("1.txt", 1)] {
+        fs::write(d.path().join(name), vec![0u8; len]).unwrap();
+    }
+    let l = open_wait(d.path(), View { group: Some(SortKey::Type), ..View::default() });
+    let groups = |l: &Listing| l.page(0, 500).groups.into_iter().map(|g| (g.label, g.count)).collect::<Vec<_>>();
+    assert_eq!(names(&l), ["thu-muc", "a.md", "c.md", "1.txt", "b.txt"]);
+    assert_eq!(groups(&l), [(String::new(), 1), ("md".into(), 2), ("txt".into(), 2)]);
+
+    l.set_view(View { group: Some(SortKey::Size), ..View::default() });
+    assert_eq!(names(&l), ["thu-muc", "a.md", "1.txt", "b.txt", "c.md"]);
+    let labels: Vec<String> = groups(&l).into_iter().map(|g| g.0).collect();
+    assert_eq!(labels, ["Thư mục", "Trống", "Rất nhỏ", "Nhỏ"]);
+
+    l.set_view(View { group: Some(SortKey::Name), ..View::default() });
+    let labels: Vec<String> = groups(&l).into_iter().map(|g| g.0).collect();
+    assert_eq!(labels, ["0 – 9", "A", "B", "C", "T"]);
+
+    // Đảo chiều theo đúng cột đang nhóm thì nhóm cũng đảo.
+    l.set_view(View { group: Some(SortKey::Name), desc: true, ..View::default() });
+    assert_eq!(groups(&l)[0].0, "T");
+
+    l.set_view(View { group: Some(SortKey::Modified), ..View::default() });
+    assert_eq!(groups(&l), [("Hôm nay".to_string(), 5)]);
+    l.set_view(View::default());
+    assert!(groups(&l).is_empty());
+}

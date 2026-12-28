@@ -21,6 +21,7 @@ import { useFileOps } from "./ops/useFileOps";
 import { SearchHints } from "./search/SearchHints";
 import { SearchStatus } from "./search/SearchStatus";
 import { useSearch } from "./search/useSearch";
+import { DEFAULT_VIEW, type FolderView, folderView, rememberView } from "./settings/folderViews";
 import { loadPrefs, type Prefs, savePrefs } from "./settings/prefs";
 import { SettingsPanel } from "./settings/SettingsPanel";
 import { SpaceMap } from "./space/SpaceMap";
@@ -56,8 +57,9 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
   const searching = !!history.search;
   const query = history.search?.query ?? "";
   const [view, setView] = useState<View>(() => {
-    const { key, desc, filter, showHidden } = tabs.kept;
-    return { key, desc, filter, showHidden };
+    const { key, desc, filter, showHidden, group } = tabs.kept;
+    const saved = folderView(path);
+    return { key: saved?.key ?? key, desc: saved?.desc ?? desc, filter, showHidden, group: saved ? saved.group : group };
   });
   const [selected, setSelected] = useState(new Set<number>());
   const [prefs, setPrefs] = useState(loadPrefs);
@@ -111,7 +113,24 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
 
   // Chỉ Bản đồ mới quét, nên app luôn mở ở Danh sách và không nhớ kiểu xem.
   const [mode, setMode] = useState<Mode>("list");
-  const [layout, setLayout] = useState<Layout>(tabs.kept.layout);
+  const [layout, setLayout] = useState<Layout>(() => folderView(path)?.layout ?? tabs.kept.layout);
+  // Sang thư mục khác trong cùng tab thì dùng kiểu xem thư mục đó đã nhớ; đổi tab thì `switchTo` lo.
+  const [shownAt, setShownAt] = useState({ tab: tabs.active, path });
+  if (shownAt.tab !== tabs.active || shownAt.path !== path) {
+    setShownAt({ tab: tabs.active, path });
+    if (shownAt.tab === tabs.active) {
+      const to = folderView(path) ?? DEFAULT_VIEW;
+      setLayout(to.layout);
+      setView((v) => ({ ...v, key: to.key, desc: to.desc, group: to.group }));
+    }
+  }
+  /** Người dùng đổi cách xem: áp dụng và nhớ cho thư mục này. */
+  const choose = (change: Partial<FolderView>) => {
+    const next: FolderView = { layout, key: view.key, desc: view.desc, group: view.group, ...change };
+    setLayout(next.layout);
+    setView((v) => ({ ...v, key: next.key, desc: next.desc, group: next.group }));
+    if (!history.search) rememberView(path, next);
+  };
   // Tìm kiếm phủ lên kiểu xem đang dùng: Bản đồ phải đóng, để hai màn không cùng giữ một cây.
   const onMap = mode === "map" && !searching && !atHome;
   // Mỗi kiểu xem một bộ lọc: cú pháp của Bản đồ không phải lọc theo tên.
@@ -331,12 +350,12 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       const { key, desc, showHidden, filter } = view;
       // Chưa đọc xong thì lựa chọn và chỗ cuộn của tab này còn nằm ở lần khôi phục đang chờ.
       const pending = !searching && !onMap && restore.current?.path === path ? restore.current : undefined;
-      const keep: Kept = { key, desc, showHidden, filter, mode, mapFilter, layout, names: pending?.names ?? names, top: pending?.top ?? scroller.current?.scrollTop ?? 0 };
+      const keep: Kept = { key, desc, showHidden, filter, group: view.group, mode, mapFilter, layout, names: pending?.names ?? names, top: pending?.top ?? scroller.current?.scrollTop ?? 0 };
       leave();
       tabs.activate(target.id, keep);
       if (drop !== undefined) tabs.remove(drop);
       const to = target.kept;
-      setView({ key: to.key, desc: to.desc, filter: to.filter, showHidden: to.showHidden });
+      setView({ key: to.key, desc: to.desc, filter: to.filter, showHidden: to.showHidden, group: to.group });
       setMode(to.mode);
       setLayout(to.layout);
       setMapFilter(to.mapFilter);
@@ -558,7 +577,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     setProblem("");
     ipc.startDrag(rows.session, ids).catch(failed);
   };
-  const sortBy = (key: SortKey) => setView((v) => ({ ...v, key, desc: v.key === key ? !v.desc : key !== "name" }));
+  const sortBy = (key: SortKey) => choose({ key, desc: view.key === key ? !view.desc : key !== "name" });
 
   /** Lệnh ứng với phím, nếu phím đó đang dành cho file. */
   const fileKey = (e: KeyboardEvent): (() => void) | undefined => {
@@ -596,7 +615,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     };
     const digit = ctrl && e.shiftKey ? /^Digit([1-9])$/.exec(e.code)?.[1] : undefined;
     const picked = digit && (Object.keys(LAYOUTS) as Layout[]).find((name) => LAYOUTS[name].digit === digit);
-    if (picked && !atHome) return run(() => setLayout(picked));
+    if (picked && !atHome) return run(() => choose({ layout: picked }));
     const onFile = fileKey(e);
     if (onFile) run(onFile);
     else if (ctrl && key === "t") run(() => newTab(path));
@@ -647,7 +666,7 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       label: LAYOUTS[name].label,
       checked: name === layout,
       keys: `Ctrl Shift ${LAYOUTS[name].digit}`,
-      run: () => setLayout(name),
+      run: () => choose({ layout: name }),
     })),
     // Kiểu không có hàng tiêu đề thì sắp xếp từ đây.
     ...(hasColumns(layout)
@@ -658,11 +677,22 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
             [
               ["name", "Tên"],
               ["modified", "Ngày sửa"],
+              ["created", "Ngày tạo"],
               ["type", "Loại"],
               ["size", "Dung lượng"],
             ] as const
           ).map(([key, label]) => ({ label: `Sắp theo ${label}`, checked: view.key === key, run: () => sortBy(key) })),
         ] as Entry[])),
+    "-",
+    ...(
+      [
+        [undefined, "Không nhóm"],
+        ["name", "Nhóm theo Tên"],
+        ["modified", "Nhóm theo Ngày sửa"],
+        ["type", "Nhóm theo Loại"],
+        ["size", "Nhóm theo Dung lượng"],
+      ] as const
+    ).map(([group, label]) => ({ label, checked: view.group === group, run: () => choose({ group }) })),
   ];
   const table = (
     <FileTable
@@ -694,6 +724,9 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       hideExt={prefs.hideExt}
       layout={layout}
       ipc={ipc}
+      columnSet={prefs.columns}
+      onColumns={(columns) => changePrefs({ ...prefs, columns })}
+      group={searching ? undefined : view.group}
       onReveal={searching ? openContaining : undefined}
     />
   );

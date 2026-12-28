@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
-import type { Ipc, Page, Row, SfeError } from "../ipc";
+import type { Group, Ipc, Page, Row, SfeError } from "../ipc";
 
 const BLOCK = 200;
 /** Số trang giữ lại, đủ cuộn qua lại mà RAM không tăng theo cỡ thư mục. */
@@ -13,6 +13,7 @@ export interface ListingApi {
   done: boolean;
   error?: SfeError;
   session?: number;
+  groups?: Group[];
   row(i: number): Row | undefined;
   /** Dòng có `id` này, nếu nó nằm trong các trang đang giữ. */
   find(id: number): Row | undefined;
@@ -42,6 +43,7 @@ interface Store<X, O> {
   version: number;
   done: boolean;
   error?: SfeError;
+  groups?: Group[];
   extra?: X;
   opened?: O;
   /** Lỗi của lần đổi cách hiện gần nhất. */
@@ -149,6 +151,7 @@ export function usePages<V, X, O>(ipc: Ipc, key: string | undefined, view: V, so
           if (page.version >= s.version) {
             adopt(s, page.version, source.keepRows);
             s.total = page.total;
+            s.groups = page.groups;
             s.blocks.set(block, page.rows);
             s.old.delete(block);
             // Map giữ thứ tự chèn, nên khóa đầu là trang lâu nhất chưa nhìn tới.
@@ -232,6 +235,7 @@ export function usePages<V, X, O>(ipc: Ipc, key: string | undefined, view: V, so
     done: s.done,
     error: s.error,
     session: s.session,
+    groups: s.groups,
     row(i) {
       const { blocks, old } = store.current;
       const block = Math.floor(i / BLOCK);

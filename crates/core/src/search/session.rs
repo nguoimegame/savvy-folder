@@ -388,7 +388,7 @@ impl Search {
         let state = self.space.lock();
         let ids = results.order.iter().skip(start as usize).take(len.min(PAGE_MAX) as usize);
         let rows = ids.map(|&id| row(&state.tree, self.scope, id)).collect();
-        Page { version, total: results.order.len() as u32, rows }
+        Page { version, total: results.order.len() as u32, rows, groups: Vec::new() }
     }
 
     pub fn ids_in(&self, start: u32, end: u32) -> Vec<u32> {
@@ -458,6 +458,7 @@ fn row(tree: &Tree, scope: u32, id: u32) -> Row {
         kind: if folder { Kind::Folder } else { Kind::File },
         size: (!folder).then(|| tree.full_size(id)),
         modified_ms: node.modified_ms,
+        created_ms: 0,
         cloud_only: node.flags & CLOUD != 0,
         folder: Some(folder_of(tree, scope, id)),
     }

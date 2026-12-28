@@ -39,11 +39,11 @@ Lập ngày 28/12/2026, bằng cách đọc code nhánh `main` (`9ff3bb2`) và s
 - [ ] **VIEW-3** Icon thật của file và chương trình (đang làm: feat/thumbs-views)
 - [ ] **VIEW-4** Kiểu xem Icons nhiều cỡ (đang làm: feat/thumbs-views)
 - [ ] **VIEW-5** Kiểu xem List, Tiles, Content, Compact (đang làm: feat/thumbs-views)
-- [ ] **VIEW-6** Nhóm theo ngày, loại...
+- [ ] **VIEW-6** Nhóm theo ngày, loại... (đang làm: feat/group-columns)
 - [ ] **VIEW-7** Sắp xếp theo Loại (hiện chỉ có Tên, Ngày sửa, Dung lượng) (đang làm: feat/list-data)
-- [ ] **VIEW-8** Chọn, kéo rộng, đổi thứ tự cột
-- [ ] **VIEW-9** Thêm cột: ngày tạo, tác giả, kích thước ảnh...
-- [ ] **VIEW-10** Nhớ kiểu xem cho từng thư mục
+- [ ] **VIEW-8** Chọn, kéo rộng, đổi thứ tự cột (đang làm: feat/group-columns)
+- [ ] **VIEW-9** Thêm cột: ngày tạo, tác giả, kích thước ảnh... (đang làm: feat/group-columns)
+- [ ] **VIEW-10** Nhớ kiểu xem cho từng thư mục (đang làm: feat/group-columns)
 - [ ] **VIEW-11** Tùy chọn ẩn đuôi file và hiện file hệ thống (đang làm: feat/list-data)
 - [ ] **VIEW-12** Trạng thái OneDrive trên từng dòng (đang làm: feat/list-data)
 

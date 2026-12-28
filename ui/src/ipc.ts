@@ -1,6 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 
-export type SortKey = "name" | "modified" | "size" | "type";
+export type SortKey = "name" | "modified" | "created" | "size" | "type";
 export interface View {
   key: SortKey;
   desc: boolean;
@@ -8,6 +8,7 @@ export interface View {
   showHidden: boolean;
   /** File hệ thống được bảo vệ; chỉ có tác dụng khi `showHidden`. */
   showSystem?: boolean;
+  group?: SortKey;
 }
 export interface Row {
   id: number;
@@ -16,6 +17,7 @@ export interface Row {
   kind: "folder" | "file";
   size: number | null;
   modifiedMs: number;
+  createdMs?: number;
   cloudOnly: boolean;
   /** Chỉ có với mục trong OneDrive. */
   sync?: "cloud" | "local" | "pinned" | null;
@@ -26,6 +28,16 @@ export interface Page {
   version: number;
   total: number;
   rows: Row[];
+  groups?: Group[];
+}
+export interface Group {
+  /** Nhóm theo loại thì là đuôi file; còn lại là chữ để hiện. */
+  label: string;
+  count: number;
+}
+export interface Details {
+  dimensions: string;
+  author: string;
 }
 export interface SfeError {
   code: string;
@@ -230,6 +242,7 @@ export interface Ipc {
   openPath(path: string): Promise<void>;
   /** Ảnh `data:` của một mục; `null` khi Windows không vẽ được. */
   thumbnail(session: number, id: number, size: number, iconOnly: boolean): Promise<string | null>;
+  itemDetails(session: number, id: number): Promise<Details | null>;
   /** Thư mục con khớp chữ đang gõ dở. */
   suggest(text: string, showHidden: boolean): Promise<Named[]>;
   subfolders(path: string, showHidden: boolean): Promise<Named[]>;
@@ -304,6 +317,7 @@ export const tauriIpc: Ipc = {
   unfavorite: (path) => invoke("unfavorite", { path }),
   openPath: (path) => invoke("open_path", { path }),
   thumbnail: (session, id, size, iconOnly) => invoke("thumbnail", { session, id, size, iconOnly }),
+  itemDetails: (session, id) => invoke("item_details", { session, id }),
   suggest: (text, showHidden) => invoke("suggest", { text, showHidden }),
   subfolders: (path, showHidden) => invoke("subfolders", { path, showHidden }),
   linkFolder: (session, id) => invoke("link_folder", { session, id }),

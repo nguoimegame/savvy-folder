@@ -15,7 +15,7 @@ use sfe_core::places::Drive;
 use sfe_core::search::Search;
 use sfe_core::settings::{AiSettings, broken_copy, data_dir, load_settings, update_settings};
 use sfe_core::theme::{Issue, Theme, load_themes};
-use sfe_shell::{LoadedMenu, MenuOutcome, ShellHost, ThumbHost};
+use sfe_shell::{LoadedMenu, MenuOutcome, ShellHost, ThumbHost, Details};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 
@@ -446,6 +446,19 @@ pub fn thumbnail(
     // Vẽ ảnh thu nhỏ của file chỉ có trên mây là tải nó về.
     let cloud = std::fs::symlink_metadata(&path).is_ok_and(|m| sfe_core::listing::is_cloud_only(m.file_attributes()));
     thumbs.image(&path, size.clamp(16, 256) as i32, icon_only || cloud)
+}
+
+/// Kích thước ảnh và tác giả; `None` với file chỉ có trên mây vì đọc là tải về.
+#[tauri::command(async)]
+pub fn item_details(
+    sessions: State<'_, Sessions>,
+    thumbs: State<'_, Arc<ThumbHost>>,
+    session: u32,
+    id: u32,
+) -> Option<Details> {
+    let path = sessions.shell_paths(session, &[id]).ok()?.pop()?;
+    let cloud = std::fs::symlink_metadata(&path).is_ok_and(|m| sfe_core::listing::is_cloud_only(m.file_attributes()));
+    (!cloud).then(|| thumbs.details(&path)).flatten()
 }
 
 #[tauri::command(async)]
