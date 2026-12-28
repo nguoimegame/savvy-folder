@@ -1,17 +1,69 @@
-// Vẽ biểu tượng thư mục đơn giản: src-tauri/icons/icon.ico và drag.png.
+// Vẽ biểu tượng thư mục ghép từ các ô dung lượng: src-tauri/icons/icon.ico (nhiều cỡ) và drag.png.
 import { writeFileSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
 
+// Hình vẽ trên khung 256 đơn vị. Mỗi màu là cặp trên/dưới của dải chuyển.
+const GREEN = [[0x3c, 0xc2, 0x99], [0x15, 0x85, 0x67]];
+const AMBER = [[0xf6, 0xc4, 0x62], [0xdf, 0x9f, 0x2e]];
+const MINT = [[0x8a, 0xe3, 0xc3], [0x8a, 0xe3, 0xc3]];
+const BLUE = [[0x5b, 0x93, 0xe0], [0x5b, 0x93, 0xe0]];
+const ROUND = 24;
+
+// Chữ nhật bo bốn góc.
+function rounded(x, y, x0, y0, x1, y1) {
+  if (x < x0 || x >= x1 || y < y0 || y >= y1) return false;
+  const dx = Math.max(x0 + ROUND - x, x - (x1 - ROUND), 0);
+  const dy = Math.max(y0 + ROUND - y, y - (y1 - ROUND), 0);
+  return dx * dx + dy * dy <= ROUND * ROUND;
+}
+
 function png(size) {
+  const unit = 256 / size;
+  // Khe và mép ô nằm đúng ranh giới điểm ảnh để cỡ nhỏ không bị nhòe.
+  const snap = (v) => Math.round(v / unit) * unit;
+  const TOP = snap(32), SHOULDER = snap(62), BOTTOM = snap(224), LEFT = snap(12), RIGHT = 256 - LEFT;
+  const gap = Math.max(1, Math.round(10 / unit)) * unit;
+  const column = snap(140), row = snap(146);
+  const right = column + gap, below = row + gap;
+  // Từ 24 điểm ảnh trở xuống, hai ô dưới gộp làm một.
+  const split = size > 24 ? snap((right + RIGHT - gap) / 2) : Infinity;
+
+  // Bóng thư mục: thân, cộng tai có cạnh phải vát.
+  function folder(x, y) {
+    if (rounded(x, y, LEFT, SHOULDER, RIGHT, BOTTOM)) return true;
+    if (y >= SHOULDER + ROUND) return false;
+    return rounded(x, y, LEFT, TOP, 130, BOTTOM) && x < 94 + (y - TOP);
+  }
+
+  function colorAt(x, y) {
+    if (!folder(x, y)) return null;
+    const block =
+      x < column ? [GREEN, TOP, BOTTOM]
+      : x < right ? null
+      : y < row ? [AMBER, SHOULDER, row]
+      : y < below ? null
+      : x < split ? [MINT, below, BOTTOM]
+      : x < split + gap ? null
+      : [BLUE, below, BOTTOM];
+    if (!block) return null;
+    const [[from, to], y0, y1] = block;
+    const t = (y - y0) / (y1 - y0);
+    return from.map((c, i) => c + (to[i] - c) * t);
+  }
+
+  const SAMPLES = 8;
   const raw = Buffer.alloc((size * 4 + 1) * size);
-  const u = size / 32;
-  const inside = (x, y, x0, y0, x1, y1) => x >= x0 * u && x < x1 * u && y >= y0 * u && y < y1 * u;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const body = inside(x, y, 3, 10, 29, 27);
-      const tab = inside(x, y, 3, 6, 15, 10);
-      const color = body ? [0x0f, 0x6b, 0x54, 255] : tab ? [0xd9, 0x9a, 0x2b, 255] : [0, 0, 0, 0];
-      raw.set(color, y * (size * 4 + 1) + 1 + x * 4);
+      const sum = [0, 0, 0];
+      let hits = 0;
+      for (let s = 0; s < SAMPLES * SAMPLES; s++) {
+        const color = colorAt((x + ((s % SAMPLES) + 0.5) / SAMPLES) * unit, (y + (Math.floor(s / SAMPLES) + 0.5) / SAMPLES) * unit);
+        if (!color) continue;
+        hits++;
+        color.forEach((c, i) => (sum[i] += c));
+      }
+      if (hits) raw.set([...sum.map((c) => Math.round(c / hits)), Math.round((hits / SAMPLES ** 2) * 255)], y * (size * 4 + 1) + 1 + x * 4);
     }
   }
   const chunk = (type, data) => {
@@ -29,13 +81,19 @@ function png(size) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", header), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
 }
 
-const big = png(256);
-const ico = Buffer.alloc(22);
-ico.writeUInt16LE(1, 2);
-ico.writeUInt16LE(1, 4);
-ico.writeUInt16LE(1, 10);
-ico.writeUInt16LE(32, 12);
-ico.writeUInt32LE(big.length, 14);
-ico.writeUInt32LE(22, 18);
-writeFileSync("src-tauri/icons/icon.ico", Buffer.concat([ico, big]));
+const images = [16, 20, 24, 32, 40, 48, 64, 128, 256].map((size) => ({ size, data: png(size) }));
+const head = Buffer.alloc(6 + 16 * images.length);
+head.writeUInt16LE(1, 2);
+head.writeUInt16LE(images.length, 4);
+let offset = head.length;
+images.forEach(({ size, data }, i) => {
+  const at = 6 + 16 * i;
+  head.set([size % 256, size % 256], at); // 0 nghĩa là 256
+  head.writeUInt16LE(1, at + 4);
+  head.writeUInt16LE(32, at + 6);
+  head.writeUInt32LE(data.length, at + 8);
+  head.writeUInt32LE(offset, at + 12);
+  offset += data.length;
+});
+writeFileSync("src-tauri/icons/icon.ico", Buffer.concat([head, ...images.map((image) => image.data)]));
 writeFileSync("src-tauri/icons/drag.png", png(64));
