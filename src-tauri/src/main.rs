@@ -26,6 +26,7 @@ fn main() {
         commands::initial_path,
         commands::close_window,
         commands::toggle_fullscreen,
+        commands::move_pin,
         system::drive_mask,
         commands::missing_dirs,
         commands::new_window,

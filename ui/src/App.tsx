@@ -573,7 +573,13 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       else again();
     },
   });
-  useDrop(ipc, onMap || atHome || searching ? undefined : rows.session, ops.drop);
+  useDrop(ipc, onMap || atHome || searching ? undefined : rows.session, ops.drop, (paths) => {
+    // Chỉ thư mục mới ghim được.
+    void ipc.missingDirs(paths).then(async (missing) => {
+      for (const at of paths.filter((p) => !missing.includes(p))) await ipc.pin(at);
+      pinned();
+    }).catch(failed);
+  });
   const startRename = () => {
     if (!ops.can.rename) return;
     // Bản đồ không có dòng để gõ tại chỗ, nên hỏi bằng hộp thoại.
@@ -947,7 +953,12 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
       onContextMenu={(e) => !(e.target as HTMLElement).closest("input, textarea") && e.preventDefault()}
     >
       <Backdrop />
-      <TabStrip tabs={tabs.tabs} active={tabs.active} onPick={switchTo} onClose={closeTab} onNew={() => newTab(path)} />
+      <TabStrip tabs={tabs.tabs} active={tabs.active} onPick={switchTo} onClose={closeTab} onNew={() => newTab(path)} onMove={tabs.move} onTear={(tab) => {
+        // Chỉ một tab thì cửa sổ này đã là cửa sổ của nó.
+        if (tabs.tabs.length < 2) return;
+        newWindow(tab.history.now.path);
+        closeTab(tab);
+      }} />
       <TopBar
         path={path}
         backList={history.backList}

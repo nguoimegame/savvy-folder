@@ -342,6 +342,23 @@ pub fn pin(sessions: State<'_, Sessions>, path: String) -> Result<(), SfeError> 
     update_settings(&data_dir(), |settings| add_pin(&mut settings.pins, path)).map(drop)
 }
 
+/// Đưa mục ghim `path` tới chỗ của `before`.
+pub(crate) fn move_pin_to(pins: &mut Vec<PathBuf>, path: &Path, before: &Path) {
+    let find = |pins: &[PathBuf], path: &Path| pins.iter().position(|p| same_place(p, path));
+    let (Some(from), Some(to)) = (find(pins, path), find(pins, before)) else { return };
+    let moved = pins.remove(from);
+    pins.insert(to, moved);
+}
+
+#[tauri::command(async)]
+pub fn move_pin(path: String, before: String) -> Result<(), SfeError> {
+    update_settings(&data_dir(), |settings| {
+        move_pin_to(&mut settings.pins, Path::new(&path), Path::new(&before));
+        Ok(())
+    })
+    .map(drop)
+}
+
 #[tauri::command(async)]
 pub fn unpin(path: String) -> Result<(), SfeError> {
     update_settings(&data_dir(), |settings| {
@@ -998,6 +1015,17 @@ mod tests {
         assert_eq!(second[0].file_name().unwrap(), "a.txt");
         assert_ne!(first, second);
         assert!(sessions.shell_paths(1, &[id]).is_err());
+    }
+
+    #[test]
+    fn pins_move_to_where_they_are_dropped() {
+        let mut pins: Vec<PathBuf> = ["C:\\a", "C:\\b", "C:\\c"].map(PathBuf::from).into();
+        move_pin_to(&mut pins, Path::new("C:\\c"), Path::new("C:\\a"));
+        assert_eq!(pins, ["C:\\c", "C:\\a", "C:\\b"].map(PathBuf::from));
+        move_pin_to(&mut pins, Path::new("C:\\c"), Path::new("C:\\b"));
+        assert_eq!(pins, ["C:\\a", "C:\\b", "C:\\c"].map(PathBuf::from));
+        move_pin_to(&mut pins, Path::new("C:\\x"), Path::new("C:\\b"));
+        assert_eq!(pins.len(), 3);
     }
 
     #[test]
