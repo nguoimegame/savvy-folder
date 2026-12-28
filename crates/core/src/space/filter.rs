@@ -7,13 +7,13 @@ use unicode_normalization::char::{decompose_canonical, is_combining_mark};
 use crate::error::{ErrorCode, SfeError};
 use crate::text::fold;
 
-const SECOND_MS: i64 = 1_000;
-const MINUTE_MS: i64 = 60 * SECOND_MS;
-const HOUR_MS: i64 = 60 * MINUTE_MS;
-const DAY_MS: i64 = 24 * HOUR_MS;
-const WEEK_MS: i64 = 7 * DAY_MS;
-const MONTH_MS: i64 = 30 * DAY_MS;
-const YEAR_MS: i64 = 365 * DAY_MS;
+const SECOND_MS: u64 = 1_000;
+const MINUTE_MS: u64 = 60 * SECOND_MS;
+const HOUR_MS: u64 = 60 * MINUTE_MS;
+const DAY_MS: u64 = 24 * HOUR_MS;
+const WEEK_MS: u64 = 7 * DAY_MS;
+const MONTH_MS: u64 = 30 * DAY_MS;
+const YEAR_MS: u64 = 365 * DAY_MS;
 
 const KB: u64 = 1_024;
 const MB: u64 = 1_024 * KB;
@@ -218,11 +218,11 @@ impl Filter {
         let (num, unit) = split_number_unit(rest).ok_or_else(|| invalid(token))?;
         match parse_unit(unit).ok_or_else(|| invalid(token))? {
             Unit::Size(factor) => {
-                let bytes = scale_u64(num, factor).ok_or_else(|| invalid(token))?;
+                let bytes = scale(num, factor).ok_or_else(|| invalid(token))?;
                 self.size_rules.push(SizeRule { op, bytes, negated });
             }
             Unit::Age(factor) => {
-                let duration_ms = scale_i64(num, factor).ok_or_else(|| invalid(token))?;
+                let duration_ms = scale(num, factor).and_then(|ms| i64::try_from(ms).ok()).ok_or_else(|| invalid(token))?;
                 let cutoff_ms = now_ms.saturating_sub(duration_ms);
                 self.age_rules.push(AgeRule { op, cutoff_ms, negated });
             }
@@ -233,7 +233,7 @@ impl Filter {
 
 enum Unit {
     Size(u64),
-    Age(i64),
+    Age(u64),
 }
 
 fn parse_unit(unit: &str) -> Option<Unit> {
@@ -273,7 +273,7 @@ fn split_number_unit(rest: &str) -> Option<(&str, &str)> {
     Some((num, unit))
 }
 
-fn scale_u64(num: &str, factor: u64) -> Option<u64> {
+fn scale(num: &str, factor: u64) -> Option<u64> {
     if !num.contains('.') {
         return num.parse::<u64>().ok()?.checked_mul(factor);
     }
@@ -283,18 +283,6 @@ fn scale_u64(num: &str, factor: u64) -> Option<u64> {
         return None;
     }
     Some(scaled as u64)
-}
-
-fn scale_i64(num: &str, factor: i64) -> Option<i64> {
-    if !num.contains('.') {
-        return num.parse::<i64>().ok()?.checked_mul(factor);
-    }
-    let value: f64 = num.parse().ok()?;
-    let scaled = (value * factor as f64).round();
-    if !scaled.is_finite() || scaled < 0.0 || scaled >= i64::MAX as f64 {
-        return None;
-    }
-    Some(scaled as i64)
 }
 
 fn invalid(token: &str) -> SfeError {

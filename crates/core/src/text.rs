@@ -1,6 +1,7 @@
 //! Sắp xếp theo kiểu Windows tiếng Việt và so khớp không dấu.
 
 use std::ffi::c_void;
+use std::path::Path;
 
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
@@ -63,6 +64,11 @@ pub(crate) fn push_sort_key(name: &[u16], out: &mut Vec<u8>) {
         size = call(out[start..].as_mut_ptr(), size).max(0);
     }
     out.truncate(start + size as usize);
+}
+
+/// Đuôi file viết thường, không có dấu chấm; rỗng khi không có.
+pub fn extension(name: impl AsRef<Path>) -> String {
+    name.as_ref().extension().map(|ext| ext.to_string_lossy().to_lowercase()).unwrap_or_default()
 }
 
 /// Bỏ dấu và hoa thường, để "hop dong" khớp "Hợp đồng".

@@ -10,10 +10,12 @@ use std::time::{Duration, UNIX_EPOCH};
 use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter};
 
+use crate::clock::unix_ms;
 use crate::error::{ErrorCode, SfeError};
 use crate::fileop::free_name;
 use crate::path::exact;
-use crate::win::{local_midnight_ms, local_parts, unix_ms};
+use crate::process::background;
+use crate::win::{local_midnight_ms, local_parts};
 
 /// Một mục ngay trong một thư mục của file ZIP.
 #[derive(Debug, Clone, PartialEq)]
@@ -280,7 +282,7 @@ fn weigh(path: &Path) -> u64 {
     if meta.is_file() {
         return meta.len();
     }
-    if !meta.is_dir() || crate::win::is_link(&meta) {
+    if !meta.is_dir() || crate::attributes::is_link(&meta) {
         return 0;
     }
     let Ok(inside) = std::fs::read_dir(exact(path)) else { return 0 };
@@ -296,7 +298,7 @@ fn fill(zip: &mut ZipWriter<File>, mut pending: Vec<(PathBuf, String)>, job: &Jo
     while let Some((path, name)) = pending.pop() {
         job.check()?;
         let meta = std::fs::symlink_metadata(exact(&path)).map_err(io)?;
-        if crate::win::is_link(&meta) {
+        if crate::attributes::is_link(&meta) {
             continue;
         }
         if meta.is_dir() {
@@ -368,17 +370,14 @@ pub fn is_other_archive(path: &Path) -> bool {
 
 /// Giải nén cả file bằng `tar.exe` (libarchive) vào `dest`. Nó tự từ chối đường dẫn thoát ra ngoài.
 pub fn extract_other(archive: &Path, dest: &Path, job: &Job) -> Result<(), SfeError> {
-    use std::os::windows::process::CommandExt;
     let windows = std::env::var_os("SystemRoot").ok_or_else(|| broken("không tìm thấy Windows"))?;
-    // Không hiện cửa sổ lệnh. Không hỏi mật khẩu: không có chỗ trả lời.
-    let mut tar = std::process::Command::new(Path::new(&windows).join(r"System32\tar.exe"))
+    // Không hỏi mật khẩu: không có chỗ trả lời.
+    let mut tar = background(Path::new(&windows).join(r"System32\tar.exe"))
         .arg("-xf")
         .arg(archive)
         .arg("-C")
         .arg(dest)
-        .stdin(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
-        .creation_flags(0x0800_0000)
         .spawn()
         .map_err(io)?;
     let status = loop {
@@ -407,7 +406,7 @@ fn mark(dir: &Path, zone: &[u8]) {
     for entry in inside.filter_map(Result::ok) {
         let path = dir.join(entry.file_name());
         let Ok(meta) = std::fs::symlink_metadata(exact(&path)) else { continue };
-        if crate::win::is_link(&meta) {
+        if crate::attributes::is_link(&meta) {
             continue;
         }
         if meta.is_dir() {

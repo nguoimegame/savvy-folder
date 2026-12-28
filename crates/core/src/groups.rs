@@ -1,6 +1,5 @@
 //! Nhóm các mục của một thư mục: theo tên, ngày sửa, loại hoặc dung lượng.
 
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
@@ -42,8 +41,7 @@ fn weekday(year: i32, month: u32, day: u32) -> i64 {
 }
 
 impl Grouper {
-    pub(crate) fn new(by: SortKey, now: SystemTime) -> Self {
-        let now = now.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
+    pub(crate) fn new(by: SortKey, now: i64) -> Self {
         let (year, month, day) = local_date(now);
         let midnight = |y, m, d| local_midnight_ms(y, m, d).unwrap_or(0);
         // Giữa trưa của ngày cần tới, để đổi giờ mùa hè không làm lệch sang ngày khác.

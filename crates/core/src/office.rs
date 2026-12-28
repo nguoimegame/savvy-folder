@@ -8,6 +8,7 @@ use zip::ZipArchive;
 
 use crate::error::{ErrorCode, SfeError};
 use crate::path::exact;
+use crate::text::extension;
 
 /// Mỗi phần bên trong chỉ đọc tới đây, để file nén bom không chiếm hết bộ nhớ.
 const PART: u64 = 4 << 20;
@@ -40,7 +41,7 @@ pub fn text(path: &Path) -> Result<String, SfeError> {
     let broken = |what: &dyn std::fmt::Display| SfeError::new(ErrorCode::Io, format!("Không đọc được tài liệu: {what}"));
     let file = File::open(exact(path)).map_err(|e| SfeError::from_io(&e))?;
     let mut zip = ZipArchive::new(file).map_err(|e| broken(&e))?;
-    let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let ext = extension(path);
     let (parts, tag, line): (Vec<String>, _, _) = match ext.as_str() {
         "docx" => (vec!["word/document.xml".into()], "w:t", "w:p"),
         "xlsx" => (vec!["xl/sharedStrings.xml".into()], "t", "si"),

@@ -3,9 +3,7 @@
 use std::ffi::c_void;
 use std::ptr::null;
 
-pub(crate) const ATTR_HIDDEN: u32 = 0x2;
-pub(crate) const ATTR_DIRECTORY: u32 = 0x10;
-pub(crate) const ATTR_REPARSE_POINT: u32 = 0x400;
+use crate::clock::unix_ms;
 
 #[link(name = "kernel32")]
 unsafe extern "system" {
@@ -44,22 +42,11 @@ pub fn drive_mask() -> u32 {
     unsafe { GetLogicalDrives() }
 }
 
-/// Junction hay symlink: đi theo là ra ngoài cây đang làm.
-pub(crate) fn is_link(meta: &std::fs::Metadata) -> bool {
-    use std::os::windows::fs::MetadataExt;
-    meta.file_type().is_symlink() || meta.is_dir() && meta.file_attributes() & ATTR_REPARSE_POINT != 0
-}
-
 /// Luồng chạy nền nhường CPU cho giao diện. Không hạ được thì thôi.
 pub(crate) fn lower_thread_priority() {
     unsafe {
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
     }
-}
-
-/// Đổi FILETIME (100 ns từ năm 1601) sang mili giây Unix.
-pub(crate) fn unix_ms(filetime: u64) -> i64 {
-    (filetime / 10_000) as i64 - 11_644_473_600_000
 }
 
 /// 0 giờ của ngày này theo giờ máy (mili giây Unix). `None` nếu không có ngày đó.
@@ -96,16 +83,4 @@ pub(crate) fn local_parts(ms: i64) -> [u16; 6] {
         SystemTimeToTzSpecificLocalTimeEx(null(), &utc, &mut local);
     }
     [local.year, local.month, local.day, local.clock[0], local.clock[1], local.clock[2]]
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn unix_ms_converts_filetime() {
-        assert_eq!(unix_ms(116_444_736_000_000_000), 0);
-        assert_eq!(unix_ms(0), -11_644_473_600_000);
-        assert_eq!(unix_ms(125_963_012_960_000_000), 951_827_696_000);
-    }
 }

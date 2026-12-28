@@ -10,12 +10,14 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
+use crate::attributes::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_PINNED, ATTR_SYSTEM, is_cloud_only};
+use crate::clock::{now_ms, unix_ms};
 use crate::error::{ErrorCode, SfeError};
 use crate::path::exact;
-use crate::text::{fold, sort_key};
+use crate::sync::lock;
+use crate::text::{extension, fold, sort_key};
 use crate::watch::Changes;
 use crate::groups::{Group, Grouper};
-use crate::win::{ATTR_DIRECTORY, ATTR_HIDDEN, unix_ms};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -131,9 +133,6 @@ pub enum ListEvent {
     Failed { error: SfeError },
 }
 
-const ATTR_RECALL_ON_DATA_ACCESS: u32 = 0x0040_0000;
-const ATTR_PINNED: u32 = 0x0008_0000;
-const ATTR_SYSTEM: u32 = 0x4;
 /// Gom các thay đổi đến liền nhau vào một lần đọc lại.
 const SETTLE: Duration = Duration::from_millis(300);
 /// Nhịp xem phiên đã đóng chưa trong lúc chờ thay đổi.
@@ -141,10 +140,6 @@ const POLL: Duration = Duration::from_millis(250);
 /// Số mục đã đọc khi phát kết quả tạm.
 const PROGRESS_AT: [usize; 3] = [256, 2_048, 16_384];
 pub(crate) const PAGE_MAX: u32 = 500;
-
-pub fn is_cloud_only(attributes: u32) -> bool {
-    attributes & ATTR_RECALL_ON_DATA_ACCESS != 0
-}
 
 struct Entry {
     name: OsString,
@@ -167,10 +162,7 @@ impl Entry {
     fn zipped(item: crate::archive::Item) -> Self {
         let name = OsString::from(&item.name);
         let wide: Vec<u16> = name.encode_wide().collect();
-        let ext = match Path::new(&name).extension() {
-            Some(ext) if !item.folder => ext.to_string_lossy().to_lowercase(),
-            _ => String::new(),
-        };
+        let ext = if item.folder { String::new() } else { extension(&name) };
         Self {
             ext,
             folded: fold(&item.name),
@@ -196,10 +188,7 @@ impl Entry {
         let name = found.file_name();
         let wide: Vec<u16> = name.encode_wide().collect();
         let ext = match kind {
-            Kind::File => Path::new(&name)
-                .extension()
-                .map(|e| e.to_string_lossy().to_lowercase())
-                .unwrap_or_default(),
+            Kind::File => extension(&name),
             Kind::Folder => String::new(),
         };
         Some(Self {
@@ -250,7 +239,7 @@ impl State {
             })
             .collect();
         // Khóa nhóm tính một lần cho mỗi mục; rỗng khi không nhóm.
-        let grouper = view.group.filter(|by| !by.is_property()).map(|by| Grouper::new(by, std::time::SystemTime::now()));
+        let grouper = view.group.filter(|by| !by.is_property()).map(|by| Grouper::new(by, now_ms()));
         let keys: Vec<(u64, &str)> = match &grouper {
             Some(grouper) => entries
                 .iter()
@@ -469,7 +458,7 @@ impl Listing {
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {
-        self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        lock(&self.state)
     }
 
     pub fn page(&self, start: u32, len: u32) -> Page {
@@ -615,7 +604,7 @@ mod tests {
     #[test]
     fn sync_state_follows_the_cloud_attributes() {
         assert_eq!(sync_state(ATTR_PINNED), SyncState::Pinned);
-        assert_eq!(sync_state(ATTR_RECALL_ON_DATA_ACCESS), SyncState::Cloud);
+        assert_eq!(sync_state(crate::attributes::ATTR_RECALL_ON_DATA_ACCESS), SyncState::Cloud);
         assert_eq!(sync_state(0), SyncState::Local);
     }
 }

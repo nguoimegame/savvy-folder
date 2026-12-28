@@ -8,17 +8,20 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering as Atomic};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, Weak};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
 use super::tree::{CLOUD, DIR, HIDDEN, LINK, ROOT, SpaceRow, Tree};
 use super::watch::Event;
+use crate::attributes::{ATTR_DIRECTORY, ATTR_HIDDEN, is_cloud_only};
+use crate::clock::{now_ms, unix_ms};
 use crate::error::{ErrorCode, SfeError};
-use crate::listing::{is_cloud_only, normalize};
+use crate::listing::normalize;
 use crate::path::{exact, plain};
 use crate::search::index::Index;
-use crate::win::{ATTR_DIRECTORY, ATTR_HIDDEN, lower_thread_priority, same_name_ignoring_case, unix_ms};
+use crate::sync::lock;
+use crate::win::{lower_thread_priority, same_name_ignoring_case};
 
 const PROGRESS_EVERY: Duration = Duration::from_millis(250);
 const MAX_THREADS: usize = 8;
@@ -180,10 +183,6 @@ pub struct Space {
     pub(super) signal: Event,
     /// Các nút cần đọc lại theo yêu cầu của `refresh`.
     pub(super) requests: Mutex<Vec<u32>>,
-}
-
-pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 /// Đường dẫn như người dùng thấy: dấu "\", không có `\\?\`.
@@ -452,7 +451,7 @@ impl Space {
     fn finish(&self) {
         self.end(|state| {
             state.phase = Phase::Done;
-            state.finished_ms = SystemTime::now().duration_since(UNIX_EPOCH).ok().map(|d| d.as_millis() as i64);
+            state.finished_ms = Some(now_ms());
             state.tree.shrink();
         });
     }

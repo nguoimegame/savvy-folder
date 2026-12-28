@@ -10,11 +10,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-use crate::listing::is_cloud_only;
+use crate::attributes::{is_cloud_only, is_hidden_or_system, is_link};
+use crate::clock::unix_ms;
 use crate::path::exact;
-use crate::win::{ATTR_HIDDEN, is_link, unix_ms};
 
-const ATTR_SYSTEM: u32 = 0x4;
 /// Số byte đầu dùng để băm lọc nhanh trước khi đọc cả file.
 const PARTIAL_BYTES: usize = 64 * 1024;
 /// Quét quá số file này thì dừng và đánh dấu kết quả chưa đầy đủ.
@@ -167,6 +166,7 @@ fn collect_by_size(root: &Path, stop: &AtomicBool, max_files: usize) -> (HashMap
             let Ok(entry) = entry else { continue };
             let Ok(meta) = entry.metadata() else { continue };
             let attrs = meta.file_attributes();
+            // Thư mục ẩn hoặc của hệ thống thì bỏ cả nội dung bên dưới.
             if is_link(&meta) || is_hidden_or_system(attrs) {
                 continue;
             }
@@ -195,11 +195,6 @@ fn collect_by_size(root: &Path, stop: &AtomicBool, max_files: usize) -> (HashMap
     }
 
     (by_size, complete)
-}
-
-/// Mục ẩn hoặc mục hệ thống thì bỏ qua (cùng toàn bộ nội dung bên dưới nếu là thư mục).
-fn is_hidden_or_system(attrs: u32) -> bool {
-    attrs & (ATTR_HIDDEN | ATTR_SYSTEM) != 0
 }
 
 /// Băm SHA-256 tối đa `buf.len()` byte đầu tiên của file.
@@ -289,15 +284,6 @@ fn first_path(group: &Group) -> Option<&Path> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn bo_qua_thuoc_tinh_an_he_thong_va_tren_may() {
-        assert!(!is_hidden_or_system(0));
-        assert!(is_hidden_or_system(ATTR_HIDDEN));
-        assert!(is_hidden_or_system(ATTR_SYSTEM));
-        assert!(!is_hidden_or_system(0x0040_0000));
-        assert!(is_cloud_only(0x0040_0000));
-    }
 
     #[test]
     fn vuot_gioi_han_so_file_thi_danh_dau_chua_day_du() {

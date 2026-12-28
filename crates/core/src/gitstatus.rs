@@ -2,15 +2,12 @@
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
-use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
 use serde::Serialize;
 
-use crate::path::plain;
-
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+use crate::path::{key as path_key, plain};
+use crate::process::background;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -109,13 +106,11 @@ pub fn status(dir: &Path) -> Option<GitStatus> {
 
 /// Chạy một lệnh con của Git tại `dir`, ẩn cửa sổ console và tắt khóa tùy chọn, fsmonitor, hooks.
 fn run_git(git: &Path, dir: &Path, args: &[&str]) -> Option<Vec<u8>> {
-    let output = Command::new(git)
+    let output = background(git)
         .current_dir(dir)
-        .creation_flags(CREATE_NO_WINDOW)
         .env("GIT_OPTIONAL_LOCKS", "0")
         .args(["-c", "core.fsmonitor=false", "-c", "core.hooksPath=NUL"])
         .args(args)
-        .stdin(Stdio::null())
         .output()
         .ok()?;
     output.status.success().then_some(output.stdout)
@@ -123,12 +118,12 @@ fn run_git(git: &Path, dir: &Path, args: &[&str]) -> Option<Vec<u8>> {
 
 /// Tìm `git.exe` từ các mục đường dẫn tuyệt đối trong `PATH`, không bao giờ chạy file nằm trong `dir`.
 fn find_git_in_path(path_var: &OsStr, dir: &Path) -> Option<PathBuf> {
-    let dir_key = normalize_dir_key(dir);
+    let dir_key = path_key(dir);
     for entry in std::env::split_paths(path_var) {
         if !entry.is_absolute() {
             continue;
         }
-        if !dir_key.is_empty() && normalize_dir_key(&entry) == dir_key {
+        if !dir_key.is_empty() && path_key(&entry) == dir_key {
             continue;
         }
         let candidate = entry.join("git.exe");
@@ -137,11 +132,6 @@ fn find_git_in_path(path_var: &OsStr, dir: &Path) -> Option<PathBuf> {
         }
     }
     None
-}
-
-fn normalize_dir_key(path: &Path) -> String {
-    let text = plain(path).to_string_lossy().replace('/', "\\");
-    text.trim_end_matches('\\').to_lowercase()
 }
 
 /// Tách tên nhánh từ dòng tiêu đề `## ...`.

@@ -10,12 +10,11 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::listing::is_cloud_only;
+use crate::attributes::{is_link, is_off_limits};
+use crate::clock::unix_ms;
 use crate::path::exact;
 use crate::text::sort_key;
-use crate::win::{ATTR_HIDDEN, is_link, unix_ms};
 
-const ATTR_SYSTEM: u32 = 0x4;
 const DAY_MS: i64 = 86_400_000;
 const INSTALLER_AGE_MS: i64 = 30 * DAY_MS;
 const LOOSE_FILE_AGE_MS: i64 = 90 * DAY_MS;
@@ -54,7 +53,7 @@ pub fn suggest(dir: &Path, now_ms: i64) -> io::Result<Vec<Suggestion>> {
         let Ok(found) = found else { continue };
         let Ok(meta) = found.metadata() else { continue };
         let attrs = meta.file_attributes();
-        if is_link(&meta) || should_skip_attrs(attrs) {
+        if is_link(&meta) || is_off_limits(attrs) {
             continue;
         }
         let is_dir = meta.is_dir();
@@ -92,11 +91,6 @@ pub fn suggest(dir: &Path, now_ms: i64) -> io::Result<Vec<Suggestion>> {
 
     ranked.sort_unstable_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)).then_with(|| a.2.cmp(&b.2)));
     Ok(ranked.into_iter().map(|(_, _, _, suggestion)| suggestion).collect())
-}
-
-/// Mục ẩn, mục hệ thống hoặc file chỉ có trên mây thì bỏ qua.
-fn should_skip_attrs(attrs: u32) -> bool {
-    attrs & (ATTR_HIDDEN | ATTR_SYSTEM) != 0 || is_cloud_only(attrs)
 }
 
 /// Áp dụng lần lượt 4 luật, khớp luật đầu tiên thì dừng.
@@ -290,14 +284,6 @@ fn can_move_into(dir: &Path, folder: &str, name: &OsStr) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn bo_qua_thuoc_tinh_an_he_thong_va_tren_may() {
-        assert!(!should_skip_attrs(0));
-        assert!(should_skip_attrs(ATTR_HIDDEN));
-        assert!(should_skip_attrs(ATTR_SYSTEM));
-        assert!(should_skip_attrs(0x0040_0000));
-    }
 
     #[test]
     fn tach_ten_file_goc_tu_ban_sao() {

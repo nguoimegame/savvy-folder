@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use serde::Serialize;
+use sfe_core::attributes::is_cloud_only_at;
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::extension::{ExtensionStore, Manifest};
 use sfe_core::listing::{ListEvent, Listing, Page, View, Properties};
@@ -428,7 +429,7 @@ pub fn set_view(sessions: State<'_, Sessions>, thumbs: State<'_, Arc<ThumbHost>>
     if view.key.is_property() {
         // Mỗi file một lần hỏi host, nên thư mục nhiều file thì lâu. File chỉ ở trên mây thì không tải về.
         listing.add_properties(listing.missing_properties().into_iter().map(|(name, at, path)| {
-            let cloud = std::fs::symlink_metadata(&path).is_ok_and(|m| sfe_core::listing::is_cloud_only(m.file_attributes()));
+            let cloud = is_cloud_only_at(&path);
             let read = (!cloud).then(|| thumbs.details(&path)).flatten().unwrap_or_default();
             (name, at, Properties { dimensions: read.dimensions, author: read.author })
         }));
@@ -677,7 +678,7 @@ pub fn thumbnail(
 ) -> Option<String> {
     let path = sessions.shell_paths(session, &[id]).ok()?.pop()?;
     // Vẽ ảnh thu nhỏ của file chỉ có trên mây là tải nó về.
-    let cloud = std::fs::symlink_metadata(&path).is_ok_and(|m| sfe_core::listing::is_cloud_only(m.file_attributes()));
+    let cloud = is_cloud_only_at(&path);
     thumbs.image(&path, size.clamp(16, 256) as i32, icon_only || cloud)
 }
 
@@ -690,14 +691,14 @@ pub fn item_details(
     id: u32,
 ) -> Option<Details> {
     let path = sessions.shell_paths(session, &[id]).ok()?.pop()?;
-    let cloud = std::fs::symlink_metadata(&path).is_ok_and(|m| sfe_core::listing::is_cloud_only(m.file_attributes()));
+    let cloud = is_cloud_only_at(&path);
     (!cloud).then(|| thumbs.details(&path)).flatten()
 }
 
 #[tauri::command(async)]
 pub fn item_props(sessions: State<'_, Sessions>, thumbs: State<'_, Arc<ThumbHost>>, session: u32, id: u32) -> Option<Props> {
     let path = sessions.shell_paths(session, &[id]).ok()?.pop()?;
-    let cloud = std::fs::symlink_metadata(&path).is_ok_and(|m| sfe_core::listing::is_cloud_only(m.file_attributes()));
+    let cloud = is_cloud_only_at(&path);
     (!cloud).then(|| thumbs.props(&path)).flatten()
 }
 

@@ -1,7 +1,7 @@
 //! Chép nhiều file lần lượt, tạm dừng và hủy được.
 
 use std::ffi::OsStr;
-use std::fs::{File, OpenOptions};
+use std::fs::{File, Metadata, OpenOptions};
 use std::io::{self, Read, Write};
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
@@ -9,10 +9,11 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
 
+use crate::attributes::{is_cloud_only, is_link};
 use crate::fileop::free_name;
-use crate::listing::{is_cloud_only, normalize};
+use crate::listing::normalize;
 use crate::path::{exact, plain};
-use crate::win::{is_link, same_name_ignoring_case};
+use crate::win::same_name_ignoring_case;
 
 const CHUNK_SIZE: usize = 1024 * 1024;
 const PAUSE_STEP: Duration = Duration::from_millis(100);
@@ -118,8 +119,8 @@ fn copy_with(
                 outcome.failed.push((src.clone(), "Đường dẫn nguồn không có tên thư mục.".into()));
                 continue;
             };
-            let target_dir = match create_top_level_dir(dest, name) {
-                Ok(dir) => dir,
+            let target_dir = match create_top_level(dest, name, true, std::fs::create_dir) {
+                Ok((dir, ())) => dir,
                 Err(e) => {
                     outcome.failed.push((src.clone(), format!("Không tạo được thư mục đích: {e}")));
                     continue;
@@ -134,34 +135,13 @@ fn copy_with(
                 set_dir_modified(&target_dir, mtime);
             }
         } else {
-            if is_cloud(src, meta.file_attributes()) {
-                outcome.failed.push((
-                    src.clone(),
-                    "File chỉ có trên mây, bỏ qua để không tự tải về.".into(),
-                ));
-                continue;
-            }
             let Some(name) = src.file_name() else {
                 outcome.failed.push((src.clone(), "Đường dẫn nguồn không có tên file.".into()));
                 continue;
             };
-            let mut reader = match File::open(exact(src)) {
-                Ok(file) => file,
-                Err(e) => {
-                    outcome.failed.push((src.clone(), format!("Không mở được file nguồn: {e}")));
-                    continue;
-                }
-            };
-            let modified = reader.metadata().ok().and_then(|m| m.modified().ok()).or_else(|| meta.modified().ok());
-            let (target, writer) = match create_top_level_file(dest, name) {
-                Ok(created) => created,
-                Err(e) => {
-                    outcome.failed.push((src.clone(), format!("Không tạo được file đích: {e}")));
-                    continue;
-                }
-            };
-            match copy_stream(&mut reader, writer, &target, modified, control, &mut buf) {
-                CopyResult::Copied => outcome.created.push(target),
+            let create = || create_top_level(dest, name, false, File::create_new);
+            match copy_file(src, &meta, create, control, &mut buf, &is_cloud) {
+                CopyResult::Copied(target) => outcome.created.push(target),
                 CopyResult::Cancelled => {
                     outcome.cancelled = true;
                     break;
@@ -269,6 +249,25 @@ fn is_same_or_inside(src: &Path, dest: &Path) -> bool {
     }
 }
 
+/// Tạo một mục ở cấp cao nhất của `dest`. Tên vừa bị ai đó lấy mất thì thử tên khác.
+fn create_top_level<T>(
+    dest: &Path,
+    name: &OsStr,
+    is_dir: bool,
+    create: impl Fn(PathBuf) -> io::Result<T>,
+) -> io::Result<(PathBuf, T)> {
+    for _ in 0..MAX_NAME_RETRIES {
+        let target = pick_top_level_target(dest, name, is_dir);
+        match create(exact(&target)) {
+            Ok(made) => return Ok((target, made)),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    let what = if is_dir { "thư mục" } else { "file" };
+    Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("Không tìm được tên {what} trống trong thư mục đích.")))
+}
+
 /// Chọn đường dẫn đích ở cấp cao nhất trong `dest`; nếu tên đã tồn tại thì dùng `free_name`.
 fn pick_top_level_target(dest: &Path, name: &OsStr, is_dir: bool) -> PathBuf {
     let direct = dest.join(name);
@@ -289,47 +288,40 @@ fn pick_top_level_target(dest: &Path, name: &OsStr, is_dir: bool) -> PathBuf {
     dest.join(free_name(dest, &base, &ext))
 }
 
-fn create_top_level_file(dest: &Path, name: &OsStr) -> io::Result<(PathBuf, File)> {
-    for _ in 0..MAX_NAME_RETRIES {
-        let target = pick_top_level_target(dest, name, false);
-        match File::create_new(exact(&target)) {
-            Ok(file) => return Ok((target, file)),
-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(e),
-        }
-    }
-    Err(io::Error::new(
-        io::ErrorKind::AlreadyExists,
-        "Không tìm được tên file trống trong thư mục đích.",
-    ))
-}
-
-fn create_top_level_dir(dest: &Path, name: &OsStr) -> io::Result<PathBuf> {
-    for _ in 0..MAX_NAME_RETRIES {
-        let target = pick_top_level_target(dest, name, true);
-        match std::fs::create_dir(exact(&target)) {
-            Ok(()) => return Ok(target),
-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(e),
-        }
-    }
-    Err(io::Error::new(
-        io::ErrorKind::AlreadyExists,
-        "Không tìm được tên thư mục trống trong thư mục đích.",
-    ))
-}
-
 enum CopyResult {
-    Copied,
+    Copied(PathBuf),
     Cancelled,
     Failed(String),
+}
+
+/// Chép một file sang chỗ mà `create` mở ra.
+fn copy_file(
+    src: &Path,
+    meta: &Metadata,
+    create: impl FnOnce() -> io::Result<(PathBuf, File)>,
+    control: &Control,
+    buf: &mut [u8],
+    is_cloud: &dyn Fn(&Path, u32) -> bool,
+) -> CopyResult {
+    if is_cloud(src, meta.file_attributes()) {
+        return CopyResult::Failed("File chỉ có trên mây, bỏ qua để không tự tải về.".into());
+    }
+    let mut reader = match File::open(exact(src)) {
+        Ok(file) => file,
+        Err(e) => return CopyResult::Failed(format!("Không mở được file nguồn: {e}")),
+    };
+    let modified = reader.metadata().ok().and_then(|m| m.modified().ok()).or_else(|| meta.modified().ok());
+    match create() {
+        Ok((target, writer)) => copy_stream(&mut reader, writer, target, modified, control, buf),
+        Err(e) => CopyResult::Failed(format!("Không tạo được file đích: {e}")),
+    }
 }
 
 /// Chép từng khúc 1 MiB, xóa file đang dở nếu bị hủy hoặc lỗi, rồi đặt lại giờ sửa đổi.
 fn copy_stream(
     reader: &mut File,
     mut writer: File,
-    dst: &Path,
+    dst: PathBuf,
     modified: Option<SystemTime>,
     control: &Control,
     buf: &mut [u8],
@@ -337,7 +329,7 @@ fn copy_stream(
     loop {
         if wait_or_cancelled(control) {
             drop(writer);
-            let _ = std::fs::remove_file(exact(dst));
+            let _ = std::fs::remove_file(exact(&dst));
             return CopyResult::Cancelled;
         }
         let read = match reader.read(buf) {
@@ -346,13 +338,13 @@ fn copy_stream(
             Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
             Err(e) => {
                 drop(writer);
-                let _ = std::fs::remove_file(exact(dst));
+                let _ = std::fs::remove_file(exact(&dst));
                 return CopyResult::Failed(format!("Không đọc được file nguồn: {e}"));
             }
         };
         if let Err(e) = writer.write_all(&buf[..read]) {
             drop(writer);
-            let _ = std::fs::remove_file(exact(dst));
+            let _ = std::fs::remove_file(exact(&dst));
             return CopyResult::Failed(format!("Không ghi được file đích: {e}"));
         }
         control.done_bytes.fetch_add(read as u64, Ordering::Relaxed);
@@ -361,7 +353,7 @@ fn copy_stream(
         // Đĩa không cho đặt giờ thì file vẫn dùng được.
         let _ = writer.set_modified(mtime);
     }
-    CopyResult::Copied
+    CopyResult::Copied(dst)
 }
 
 /// Chép đệ quy toàn bộ nội dung bên trong `src_dir` sang `dst_dir`. Trả về `true` nếu bị hủy.
@@ -420,30 +412,9 @@ fn copy_dir_contents(
                 set_dir_modified(&child_dst, mtime);
             }
         } else {
-            if is_cloud(&child_src, meta.file_attributes()) {
-                failed.push((
-                    child_src,
-                    "File chỉ có trên mây, bỏ qua để không tự tải về.".into(),
-                ));
-                continue;
-            }
-            let mut reader = match File::open(exact(&child_src)) {
-                Ok(file) => file,
-                Err(e) => {
-                    failed.push((child_src, format!("Không mở được file nguồn: {e}")));
-                    continue;
-                }
-            };
-            let modified = reader.metadata().ok().and_then(|m| m.modified().ok()).or_else(|| meta.modified().ok());
-            let writer = match File::create_new(exact(&child_dst)) {
-                Ok(file) => file,
-                Err(e) => {
-                    failed.push((child_src, format!("Không tạo được file đích: {e}")));
-                    continue;
-                }
-            };
-            match copy_stream(&mut reader, writer, &child_dst, modified, control, buf) {
-                CopyResult::Copied => {}
+            let create = || File::create_new(exact(&child_dst)).map(|file| (child_dst.clone(), file));
+            match copy_file(&child_src, &meta, create, control, buf, is_cloud) {
+                CopyResult::Copied(_) => {}
                 CopyResult::Cancelled => return true,
                 CopyResult::Failed(reason) => failed.push((child_src, reason)),
             }
@@ -474,12 +445,6 @@ mod tests {
         assert!(is_same_or_inside(Path::new(r"C:\Temp\A"), Path::new(r"C:\temp\a\con\sau")));
         assert!(!is_same_or_inside(Path::new(r"C:\Temp\A"), Path::new(r"C:\Temp\AB")));
         assert!(!is_same_or_inside(Path::new(r"C:\Temp\A\Con"), Path::new(r"C:\Temp\A")));
-    }
-
-    #[test]
-    fn kiem_tra_thuoc_tinh_file_tren_may() {
-        assert!(!is_cloud_only(0));
-        assert!(is_cloud_only(0x0040_0000));
     }
 
     #[test]

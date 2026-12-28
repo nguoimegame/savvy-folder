@@ -8,7 +8,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use sfe_core::error::{ErrorCode, SfeError};
-use sfe_core::listing::is_cloud_only;
+use sfe_core::attributes::is_off_limits;
 use sfe_core::path::exact;
 use sfe_core::settings::{ModelSettings, data_dir, load_settings, update_settings};
 use sfe_core::text::fold;
@@ -42,7 +42,7 @@ fn collect(root: &Path, wanted: &[&str], most: usize, deep: bool) -> (Vec<Doc>, 
             walked += 1;
             let Ok(meta) = entry.metadata() else { continue };
             // Ẩn (2), hệ thống (4): không phải thứ người dùng đi tìm.
-            if meta.file_type().is_symlink() || meta.file_attributes() & 6 != 0 || is_cloud_only(meta.file_attributes()) {
+            if meta.file_type().is_symlink() || is_off_limits(meta.file_attributes()) {
                 continue;
             }
             let path = dir.join(entry.file_name());

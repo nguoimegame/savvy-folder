@@ -1,9 +1,10 @@
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
 use crate::error::{ErrorCode, SfeError};
+use crate::sync::lock;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -101,10 +102,6 @@ pub fn broken_copy(dir: &Path) -> Option<PathBuf> {
 /// Một lần chỉ một nơi sửa file, để hai lần lưu không chen nhau.
 static WRITING: Mutex<()> = Mutex::new(());
 
-fn writing() -> MutexGuard<'static, ()> {
-    WRITING.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
 /// Đọc dưới khóa; file sai định dạng được chuyển sang tên chưa dùng rồi thay bằng mặc định.
 fn take(dir: &Path) -> Result<Settings, SfeError> {
     match read_settings(dir) {
@@ -119,7 +116,7 @@ fn take(dir: &Path) -> Result<Settings, SfeError> {
 
 /// Cài đặt để app dùng: hỏng hay không đọc được thì dùng mặc định, bản hỏng được giữ lại.
 pub fn load_settings(dir: &Path) -> Settings {
-    let _guard = writing();
+    let _guard = lock(&WRITING);
     take(dir).unwrap_or_default()
 }
 
@@ -128,7 +125,7 @@ pub fn update_settings(
     dir: &Path,
     change: impl FnOnce(&mut Settings) -> Result<(), SfeError>,
 ) -> Result<Settings, SfeError> {
-    let _guard = writing();
+    let _guard = lock(&WRITING);
     let mut settings = take(dir)?;
     change(&mut settings)?;
     save_settings(dir, &settings)?;

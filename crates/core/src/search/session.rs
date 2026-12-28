@@ -2,19 +2,22 @@
 
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
 use super::Query;
 use super::index::{Index, NameKeys, folder_of};
+use crate::clock::now_ms;
 use crate::error::{ErrorCode, SfeError};
 use crate::listing::{Kind, PAGE_MAX, Page, Row, SortKey};
-use crate::space::scan::{self, State, lock};
+use crate::space::scan::{self, State};
+use crate::sync::lock;
 use crate::space::tree::{CLOUD, DIR, Tree};
 use crate::space::{Space, SpaceEvent};
+use crate::text::extension;
 
 /// Số nút thêm vào chỉ mục mỗi lần giữ khóa của cây: khoảng vài mili giây.
 const STEP: usize = 16_384;
@@ -121,7 +124,7 @@ pub struct Search {
 }
 
 fn parse(text: &str) -> Result<Query, SfeError> {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
+    let now = now_ms();
     Query::parse(text, now)
 }
 
@@ -449,11 +452,11 @@ fn row(tree: &Tree, scope: u32, id: u32) -> Row {
     let node = tree.any_node(id);
     let folder = node.flags & DIR != 0;
     let name = OsString::from_wide(tree.name(id));
-    let ext = if folder { None } else { Path::new(&name).extension() };
+    let ext = if folder { String::new() } else { extension(&name) };
     Row {
         sync: None,
         id,
-        ext: ext.map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default(),
+        ext,
         name: name.to_string_lossy().into_owned(),
         kind: if folder { Kind::Folder } else { Kind::File },
         size: (!folder).then(|| tree.full_size(id)),

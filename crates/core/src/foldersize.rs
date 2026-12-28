@@ -3,7 +3,7 @@
 use std::os::windows::fs::MetadataExt;
 use std::path::Path;
 
-use crate::listing::is_cloud_only;
+use crate::attributes::is_cloud_only;
 use crate::path::exact;
 
 /// Cộng mọi file bên dưới `root`. Không đi theo junction, symlink; file chỉ có trên mây tính là 0;
