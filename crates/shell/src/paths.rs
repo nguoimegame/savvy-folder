@@ -61,6 +61,17 @@ fn read_link(link: &Path) -> Option<PathBuf> {
     }
 }
 
+/// Tạo lối tắt `link` trỏ tới `target`.
+pub fn create_shortcut(target: &Path, link: &Path) -> Result<(), SfeError> {
+    let (target, link) = (target.to_path_buf(), link.to_path_buf());
+    apartment(move || unsafe {
+        let shortcut: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+        shortcut.SetPath(PCWSTR(wide(&target).as_ptr()))?;
+        shortcut.cast::<IPersistFile>()?.Save(PCWSTR(wide(&link).as_ptr()), true)
+    })
+    .map_err(|e: windows::core::Error| SfeError::new(ErrorCode::Io, format!("Không tạo được lối tắt: {}", e.message())))
+}
+
 /// Tên các bản Linux đã cài trong WSL. Chỉ đọc registry, không khởi động bản nào.
 pub fn wsl_distros() -> Vec<String> {
     let lxss = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Lxss");

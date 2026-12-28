@@ -5,6 +5,7 @@ mod drag_out;
 mod ext_protocol;
 mod media;
 mod system;
+mod gallery;
 mod zips;
 mod fileops;
 mod home;
@@ -28,6 +29,9 @@ fn main() {
         commands::close_window,
         commands::toggle_fullscreen,
         commands::move_pin,
+        gallery::gallery,
+        gallery::photo_thumb,
+        fileops::right_held,
         zips::zip_password,
         zips::zip_progress,
         zips::zip_cancel,

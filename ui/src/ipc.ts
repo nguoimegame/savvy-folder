@@ -78,6 +78,14 @@ export interface Props {
   stars: number;
   comment: string;
 }
+export type DropEffect = "copy" | "move" | "link";
+
+export interface Photo {
+  name: string;
+  folder: string;
+  modifiedMs: number;
+}
+
 export interface ShellEntry {
   name: string;
   parsing: string;
@@ -330,7 +338,12 @@ export interface Ipc {
   zipCancel(): Promise<void>;
   /** Xóa vĩnh viễn; hỏi người dùng trước khi gọi. */
   fileDestroy(session: number, ids: number[]): Promise<OpSummary>;
-  fileDrop(paths: string[], target: DropTarget): Promise<OpSummary>;
+  fileDrop(paths: string[], target: DropTarget, effect?: DropEffect): Promise<OpSummary>;
+  /** Nút chuột phải đang được giữ: lần kéo này thả xuống thì phải hỏi. */
+  rightHeld(): Promise<boolean>;
+  /** Ảnh trong thư mục Ảnh, mới nhất trước. */
+  gallery(): Promise<Photo[]>;
+  photoThumb(path: string): Promise<string | null>;
   /** File đang được kéo qua cửa sổ (`over`) hay vừa thả. Trả về hàm thôi nghe. */
   onDrop(handler: (drop: Dropping) => void): Promise<() => void>;
   findPrefix(session: number, prefix: string, from: number): Promise<number | null>;
@@ -451,7 +464,10 @@ export const tauriIpc: Ipc = {
   zipProgress: () => invoke("zip_progress"),
   zipCancel: () => invoke("zip_cancel"),
   fileDestroy: (session, ids) => invoke("file_destroy", { session, ids }),
-  fileDrop: (paths, target) => invoke("file_drop", { paths, path: null, session: null, id: null, ...target }),
+  fileDrop: (paths, target, effect) => invoke("file_drop", { paths, path: null, session: null, id: null, effect, ...target }),
+  rightHeld: () => invoke("right_held"),
+  gallery: () => invoke("gallery"),
+  photoThumb: (path) => invoke("photo_thumb", { path }),
   onDrop: (handler) => {
     // Đường dẫn chỉ có lúc vào và lúc thả; lúc rê qua thì giữ lại của lúc vào.
     let paths: string[] = [];
