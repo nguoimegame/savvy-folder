@@ -163,6 +163,7 @@ fn main() {
         power::git_status,
         power::convert_images,
         system::open_terminal,
+        system::devices,
         system::shell_list,
         system::shell_open,
         system::shell_copy_to_downloads,

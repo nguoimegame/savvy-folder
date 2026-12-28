@@ -95,7 +95,7 @@ Nén, giải nén, chia sẻ, Open with, Send to có thể đã hiện trong "�
 ## 8. Mạng và tích hợp hệ thống
 - [x] **SYS-1** Duyệt máy trong mạng, gắn ổ mạng (https://github.com/nguoimegame/smart-file-explorer/pull/19)
 - [x] **SYS-2** FTP (https://github.com/nguoimegame/smart-file-explorer/pull/19)
-- [ ] **SYS-3** Điện thoại, máy ảnh (MTP) (làm ở https://github.com/nguoimegame/smart-file-explorer/pull/19, đã bỏ cùng mục Máy này)
+- [ ] **SYS-3** Điện thoại, máy ảnh (MTP) (làm ở https://github.com/nguoimegame/smart-file-explorer/pull/19, đã bỏ cùng mục Máy này; đang làm lại ở cột trái: feat/dien-thoai-may-anh)
 - [x] **SYS-4** Hiện dung lượng ổ mạng (https://github.com/nguoimegame/smart-file-explorer/pull/19)
 - [x] **SYS-5** Đặt làm trình duyệt file mặc định, Win E (https://github.com/nguoimegame/smart-file-explorer/pull/19)
 - [x] **SYS-6** Bộ cài đặt (`bundle.active` đang là `false`) (https://github.com/nguoimegame/smart-file-explorer/pull/19; bằng zip và script `scripts/package.ps1`, `bundle.active` vẫn tắt)

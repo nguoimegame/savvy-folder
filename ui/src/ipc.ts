@@ -375,6 +375,8 @@ export interface Ipc {
   cutIds(session: number): Promise<number[]>;
   binList(): Promise<Trashed[]>;
   /** `network`, hay tên Shell đọc được (`\\máy`, `ftp://…`). */
+  /** Điện thoại, máy ảnh đang cắm. */
+  devices(): Promise<ShellEntry[]>;
   shellList(place: string): Promise<ShellEntry[]>;
   shellOpen(parsing: string): Promise<void>;
   /** Trả về thư mục đích. */
@@ -550,6 +552,7 @@ export const tauriIpc: Ipc = {
   spaceRename: (session, id, name) => invoke("space_rename", { session, id, name }),
   cutIds: (session) => invoke("cut_ids", { session }),
   binList: () => invoke("bin_list"),
+  devices: () => invoke("devices"),
   shellList: (place) => invoke("shell_list", { place }),
   shellOpen: (parsing) => invoke("shell_open", { parsing }),
   shellCopyToDownloads: (items) => invoke("shell_copy_to_downloads", { items }),

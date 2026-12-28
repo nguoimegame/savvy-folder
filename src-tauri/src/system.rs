@@ -77,6 +77,15 @@ pub async fn shell_list(browsed: State<'_, Browsed>, place: String) -> Result<Ve
     Ok(found)
 }
 
+/// Điện thoại, máy ảnh đang cắm, cho cột trái.
+#[tauri::command]
+pub async fn devices(browsed: State<'_, Browsed>) -> Result<Vec<ShellEntry>, SfeError> {
+    let exe = host_exe()?;
+    let found = blocking(move || browse(&exe, &BrowseRequest::Devices, Duration::from_secs(10))).await?;
+    lock(&browsed.0).extend(found.iter().map(|e| e.parsing.clone()));
+    Ok(found)
+}
+
 #[tauri::command(async)]
 pub fn shell_open(browsed: State<'_, Browsed>, parsing: String) -> Result<(), SfeError> {
     browsed.allow(std::slice::from_ref(&parsing))?;

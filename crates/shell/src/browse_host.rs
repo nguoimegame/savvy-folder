@@ -14,6 +14,8 @@ pub const BROWSE: &str = "--browse";
 #[derive(Serialize, Deserialize)]
 pub enum BrowseRequest {
     Network,
+    /// Điện thoại, máy ảnh đang cắm.
+    Devices,
     /// Tên mà Shell đọc được: đường dẫn, `\\máy`, `ftp://…`, `::{…}`.
     Folder(String),
     Open(String),

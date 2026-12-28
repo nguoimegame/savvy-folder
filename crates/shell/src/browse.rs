@@ -7,7 +7,7 @@ use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree};
 use windows::Win32::System::Ole::OleInitialize;
 use windows::Win32::System::SystemServices::SFGAO_FOLDER;
 use windows::Win32::UI::Shell::{
-    BHID_EnumItems, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FOF_RENAMEONCOLLISION, FOLDERID_NetworkFolder,
+    BHID_EnumItems, FOLDERID_ComputerFolder, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FOF_RENAMEONCOLLISION, FOLDERID_NetworkFolder,
     FileOperation, IEnumShellItems, IFileOperation, ILFree, IShellItem, SEE_MASK_INVOKEIDLIST, SEE_MASK_NOASYNC,
     SHCreateItemFromParsingName, SHELLEXECUTEINFOW, SHGetIDListFromObject, SHGetKnownFolderItem,
     SIGDN, SIGDN_DESKTOPABSOLUTEPARSING, SIGDN_NORMALDISPLAY, ShellExecuteExW,
@@ -42,6 +42,7 @@ unsafe fn handle(request: BrowseRequest) -> windows::core::Result<()> {
     unsafe {
         OleInitialize(None).ok();
         match request {
+            BrowseRequest::Devices => devices(),
             BrowseRequest::Network => list(&SHGetKnownFolderItem(&FOLDERID_NetworkFolder, Default::default(), None)?),
             BrowseRequest::Folder(parsing) => list(&item(&parsing)?),
             BrowseRequest::Open(parsing) => {
@@ -79,7 +80,32 @@ unsafe fn handle(request: BrowseRequest) -> windows::core::Result<()> {
     }
 }
 
+/// Thiết bị cắm ngoài trong This PC mà không phải ổ đĩa: tên Shell của chúng trỏ tới bộ lái WPD.
+pub(crate) fn is_device(parsing: &str) -> bool {
+    let parsing = parsing.to_ascii_lowercase();
+    parsing.contains(r"\\?\usb#") || parsing.contains(r"\\?\swd#wpdbusenum")
+}
+
+unsafe fn devices() -> windows::core::Result<()> {
+    unsafe {
+        let computer: IShellItem = SHGetKnownFolderItem(&FOLDERID_ComputerFolder, Default::default(), None)?;
+        each(&computer, |entry| {
+            if is_device(&entry.parsing) {
+                stdio::reply(&entry).ok();
+            }
+        })
+    }
+}
+
 unsafe fn list(folder: &IShellItem) -> windows::core::Result<()> {
+    unsafe {
+        each(folder, |entry| {
+            stdio::reply(&entry).ok();
+        })
+    }
+}
+
+unsafe fn each(folder: &IShellItem, mut found: impl FnMut(ShellEntry)) -> windows::core::Result<()> {
     unsafe {
         let items: IEnumShellItems = folder.BindToHandler(None, &BHID_EnumItems)?;
         loop {
@@ -91,7 +117,19 @@ unsafe fn list(folder: &IShellItem) -> windows::core::Result<()> {
                 continue;
             };
             let folder = child.GetAttributes(SFGAO_FOLDER).is_ok_and(|a| a.contains(SFGAO_FOLDER));
-            stdio::reply(&ShellEntry { name: shown, parsing, folder }).ok();
+            found(ShellEntry { name: shown, parsing, folder });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_device;
+
+    #[test]
+    fn only_portable_devices_count() {
+        assert!(is_device(r"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}\\\?\usb#vid_04e8&pid_6860#r58#{6ac27878}"));
+        assert!(!is_device(r"C:\"));
+        assert!(!is_device("::{645FF040-5081-101B-9F08-00AA002F954E}"));
     }
 }
