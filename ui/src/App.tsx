@@ -50,6 +50,10 @@ interface Restore {
 /** Mở nhiều hơn thế này một lúc thường là bấm nhầm. */
 const OPEN_AT_ONCE = 15;
 
+/** Các kiểu xem từ nhỏ tới lớn. */
+const ZOOM_STEPS: Layout[] = ["content", "tiles", "compact", "details", "list", "medium", "large", "xlarge"];
+const WHEEL_NOTCH = 100;
+
 /** Phiên đóng trong lúc hỏi thì câu trả lời không còn cần nữa. */
 const ignore = () => {};
 
@@ -763,6 +767,8 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     else if (key === "f5" || (ctrl && key === "r")) run(reload);
     else if ((ctrl && (key === "f" || key === "e")) || key === "f3") run(searching ? search : () => setFilterRequest((n) => n + 1));
     else if (ctrl && key === "k") run(search);
+    else if (key === "f4" && !alt && !ctrl) run(() => setEditRequest((n) => n + 1));
+    else if (key === "f11") run(() => void ipc.toggleFullscreen().catch(failed));
     else if ((ctrl && key === "l") || (alt && key === "d")) run(() => setEditRequest((n) => n + 1));
     else if (alt && key === "arrowleft") run(back);
     else if (alt && key === "arrowright") run(forward);
@@ -780,6 +786,27 @@ export function App({ ipc, initialPath, saved, keepTabs }: { ipc: Ipc; initialPa
     // Bắt trước danh sách, để Esc đóng Cài đặt chứ không bỏ chọn.
     window.addEventListener("keydown", listen, true);
     return () => window.removeEventListener("keydown", listen, true);
+  }, []);
+
+  // Ctrl lăn chuột: đổi cỡ như File Explorer, và không để WebView2 phóng to cả trang.
+  const rolled = useRef(0);
+  const zoom = (e: WheelEvent) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    if (atHome || onMap || settingsOpen || asking) return;
+    // Bàn rê gửi nhiều nấc nhỏ: gom đủ một nấc chuột rồi mới đổi.
+    rolled.current += e.deltaY;
+    if (Math.abs(rolled.current) < WHEEL_NOTCH) return;
+    const to = ZOOM_STEPS[ZOOM_STEPS.indexOf(layout) - Math.sign(rolled.current)];
+    rolled.current = 0;
+    if (to) choose({ layout: to });
+  };
+  const latestZoom = useRef(zoom);
+  latestZoom.current = zoom;
+  useEffect(() => {
+    const listen = (e: WheelEvent) => latestZoom.current(e);
+    window.addEventListener("wheel", listen, { passive: false });
+    return () => window.removeEventListener("wheel", listen);
   }, []);
 
   useEffect(() => {

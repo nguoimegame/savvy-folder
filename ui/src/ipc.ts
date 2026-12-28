@@ -338,6 +338,9 @@ export interface Ipc {
   linkFolder(session: number, id: number): Promise<string | null>;
   /** Đóng cửa sổ này. */
   closeWindow(): Promise<void>;
+  toggleFullscreen(): Promise<void>;
+  /** Mỗi bit là một chữ ổ đĩa đang có. */
+  driveMask(): Promise<number>;
   openDir(path: string, view: View, onEvent: (e: ListEvent) => void): Promise<number>;
   rows(session: number, start: number, len: number): Promise<Page>;
   setView(session: number, view: View): Promise<number>;
@@ -455,6 +458,8 @@ export const tauriIpc: Ipc = {
   subfolders: (path, showHidden) => invoke("subfolders", { path, showHidden }),
   linkFolder: (session, id) => invoke("link_folder", { session, id }),
   closeWindow: () => invoke("close_window"),
+  toggleFullscreen: () => invoke("toggle_fullscreen"),
+  driveMask: () => invoke("drive_mask"),
   openDir(path, view, onEvent) {
     const channel = new Channel<ListEvent>();
     channel.onmessage = onEvent;

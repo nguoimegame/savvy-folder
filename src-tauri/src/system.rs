@@ -61,6 +61,11 @@ pub fn shell_copy_to_downloads(browsed: State<'_, Browsed>, items: Vec<String>) 
     Ok(dest)
 }
 
+#[tauri::command]
+pub fn drive_mask() -> u32 {
+    sfe_core::drive_mask()
+}
+
 #[tauri::command(async)]
 pub fn map_drive(connect: bool) -> Result<(), SfeError> {
     let request = if connect { BrowseRequest::MapDrive } else { BrowseRequest::UnmapDrive };
