@@ -33,6 +33,8 @@ export interface PageSource<V, X, O> {
   /** `again`: người dùng bấm đọc lại. */
   open(key: string, again: boolean, view: V, onNews: (news: News<X>) => void): Promise<{ session: number; opened: O; viewError?: SfeError | null }>;
   setView(session: number, view: V): Promise<number>;
+  /** Đọc xong rồi phải gửi lại cách hiện này (sắp theo thứ phải đọc từ từng file). */
+  resend?(view: V): boolean;
   /** Vẫn hiện các dòng đang có trong lúc chờ trang của thứ tự mới. */
   keepRows?: boolean;
 }
@@ -114,6 +116,7 @@ export function usePages<V, X, O>(ipc: Ipc, key: string | undefined, view: V, so
           adopt(s, news.version, source.keepRows);
           if (news.version === s.version) s.total = news.total;
           s.done = news.done;
+          if (news.done && source.resend?.(viewRef.current)) s.sentView = "";
           s.extra = news.extra;
         }
         redraw();
@@ -204,7 +207,8 @@ export function usePages<V, X, O>(ipc: Ipc, key: string | undefined, view: V, so
 
   const viewKey = JSON.stringify(view);
   const session = store.current.session;
-  useEffect(() => sendView(store.current), [viewKey, session, sendView]);
+  const stale = store.current.sentView === "";
+  useEffect(() => sendView(store.current), [viewKey, session, stale, sendView]);
 
   const ensure = useCallback(
     (start: number, end: number) => {

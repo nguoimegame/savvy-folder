@@ -94,6 +94,8 @@ impl Grouper {
                 let rank = self.since.iter().position(|&from| modified_ms >= from).unwrap_or(7);
                 (rank as u64, "")
             }
+            // Không gom nhóm theo thuộc tính (xem `Listing`).
+            SortKey::Dimensions | SortKey::Author => (0, ""),
         }
     }
 
@@ -114,6 +116,7 @@ impl Grouper {
                 SortKey::Type => text.to_string(),
                 SortKey::Size => SIZES[rank as usize].to_string(),
                 SortKey::Modified | SortKey::Created => DATES[rank as usize].to_string(),
+                SortKey::Dimensions | SortKey::Author => String::new(),
             };
             groups.push(Group { label, count: 1 });
         }
