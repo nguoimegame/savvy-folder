@@ -10,6 +10,7 @@ foreach ($exe in 'smart-file-explorer.exe', 'sfe-shell-host.exe', 'sfe.exe') {
     Copy-Item (Join-Path $root "target\release\$exe") $app
 }
 Copy-Item -Recurse (Join-Path $root 'extensions') $app
+Copy-Item (Join-Path $root 'LICENSE') $app
 Copy-Item (Join-Path $PSScriptRoot 'install.ps1') $app
 Copy-Item (Join-Path $PSScriptRoot 'uninstall.ps1') $app
 $zip = Join-Path $out 'SmartFileExplorer.zip'

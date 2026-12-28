@@ -3,6 +3,7 @@ name = "smart-file-explorer"
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [features]
 # Bật mặc định để `cargo build` nhúng giao diện đã build, không cần máy chủ dev.
