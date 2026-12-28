@@ -12,7 +12,7 @@ it("PDF, video, Office xem ngay trong khung chi tiết", async () => {
   render(<App ipc={ipc} initialPath={"C:\\x"} />);
   await screen.findByText("a.pdf");
   fireEvent.click(rowOf("a\\.pdf"));
-  expect(screen.getByTitle("Xem PDF").getAttribute("src")).toBe("http://sfe-file.localhost/1/0");
+  await waitFor(() => expect(screen.getByTitle("Xem PDF").getAttribute("src")).toBe("http://sfe-file.localhost/1/0"));
   fireEvent.click(rowOf("b\\.mp4"));
   expect(document.querySelector("video")?.getAttribute("src")).toBe("http://sfe-file.localhost/1/1");
   fireEvent.click(rowOf("c\\.docx"));
