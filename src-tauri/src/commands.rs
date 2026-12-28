@@ -33,6 +33,15 @@ pub(crate) fn inside_zip() -> SfeError {
     SfeError::new(ErrorCode::Unsupported, "Mục nằm trong file ZIP: giải nén trước đã.")
 }
 
+/// Một thư mục tạm mới để giải nén vào, mỗi lần một cái nên tên file được giữ nguyên.
+fn zip_staging() -> Result<PathBuf, SfeError> {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let run = std::env::temp_dir().join("sfe-zip").join(format!("{:x}", std::process::id()));
+    let dir = run.join(NEXT.fetch_add(1, Ordering::Relaxed).to_string());
+    std::fs::create_dir_all(&dir).map_err(|e| SfeError::from_io(&e))?;
+    Ok(dir)
+}
+
 /// Nơi bảng file lấy các dòng: một thư mục, hoặc kết quả tìm kiếm.
 #[derive(Clone)]
 pub enum Source {
@@ -192,6 +201,24 @@ impl Sessions {
         let paths = Self::collect_paths(&source, &source.visible(ids))?;
         refuse_ambiguous(&paths)?;
         Ok(paths)
+    }
+
+    /// Đang xem bên trong một file ZIP.
+    pub(crate) fn in_zip(&self, session: u32) -> bool {
+        matches!(self.get(session), Ok(Source::Folder(listing)) if listing.archive().is_some())
+    }
+
+    /// Đường dẫn thật của các mục, để chép và kéo đi. Mục nằm trong ZIP thì giải nén ra thư mục
+    /// tạm trước, rồi trả đường dẫn của bản đó.
+    pub(crate) fn real_paths(&self, session: u32, ids: &[u32]) -> Result<Vec<PathBuf>, SfeError> {
+        let source = self.get(session)?;
+        let Source::Folder(listing) = &source else { return self.shell_paths(session, ids) };
+        let Some((archive, inner)) = listing.archive() else { return self.shell_paths(session, ids) };
+        let names = listing.names_of(&source.visible(ids));
+        if names.is_empty() {
+            return Err(SfeError::new(ErrorCode::NotFound, "Không tìm thấy mục này."));
+        }
+        sfe_core::archive::extract(archive, inner, &names, &zip_staging()?)
     }
 
     /// Đường dẫn để mở menu của Windows: phải nằm chung một thư mục.
@@ -568,9 +595,7 @@ pub async fn open_item(
     if let Some((archive, inner, name)) = inside {
         // Mở file trong ZIP: giải nén ra thư mục tạm rồi mở bản đó.
         return blocking(move || {
-            let dir = std::env::temp_dir().join("sfe-zip").join(format!("{:x}", std::process::id()));
-            std::fs::create_dir_all(&dir).map_err(|e| SfeError::from_io(&e))?;
-            let made = sfe_core::archive::extract(&archive, &inner, &[name], &dir)?;
+            let made = sfe_core::archive::extract(&archive, &inner, &[name], &zip_staging()?)?;
             made.first().map_or(Ok(()), |path| shell.open(path))
         })
         .await;
@@ -732,7 +757,7 @@ pub fn start_drag(
     session: u32,
     ids: Vec<u32>,
 ) -> Result<&'static str, SfeError> {
-    drag_out::start(window, sessions.shell_paths(session, &ids)?)
+    drag_out::start(window, sessions.real_paths(session, &ids)?)
 }
 
 #[derive(Serialize)]
@@ -939,6 +964,33 @@ mod tests {
         assert_eq!(kept[0].file_name().unwrap(), "alpha.txt");
 
         assert!(sessions.paths(1, &[beta]).is_ok());
+    }
+
+    #[test]
+    fn items_inside_a_zip_are_copied_out_to_real_files() {
+        let d = tempfile::tempdir().unwrap();
+        let folder = d.path().join("thu");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(folder.join("a.txt"), "nội dung").unwrap();
+        let zip = d.path().join("g.zip");
+        sfe_core::archive::compress(&[folder], &zip).unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let listing = Listing::open(&zip.join("thu"), View::default(), move |e| {
+            let _ = tx.send(e);
+        });
+        while !matches!(rx.recv().unwrap(), ListEvent::Done { .. } | ListEvent::Failed { .. }) {}
+        let id = listing.page(0, 9).rows[0].id;
+        let sessions = Sessions::default();
+        lock(&sessions.open).insert(1, Open { source: Source::Folder(listing), order: 0 });
+
+        let first = sessions.real_paths(1, &[id]).unwrap();
+        assert_eq!(first[0].file_name().unwrap(), "a.txt");
+        assert_eq!(std::fs::read_to_string(&first[0]).unwrap(), "nội dung");
+        // Lần chép sau vẫn giữ đúng tên, không thành "a (2).txt".
+        let second = sessions.real_paths(1, &[id]).unwrap();
+        assert_eq!(second[0].file_name().unwrap(), "a.txt");
+        assert_ne!(first, second);
+        assert!(sessions.shell_paths(1, &[id]).is_err());
     }
 
     #[test]
