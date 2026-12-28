@@ -1,4 +1,4 @@
-import type { AiView, Ipc, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
+import type { AiView, Ipc, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, Named, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
 
 const folder: SpaceRow = { id: 0, name: "x", ext: "", kind: "folder", size: 0, files: 0, modifiedMs: 0, unreadable: false };
 
@@ -11,7 +11,7 @@ const SEARCHES = 1000;
 
 /** IPC giả: giữ danh sách trong bộ nhớ, có thể giữ lại câu trả lời của rows() để thử trang về muộn. */
 export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: string[] } = {}) {
-  const files: Row[] = names.map((name, id) => ({ id, name, ext: "txt", kind: opts.folders?.includes(name) ? "folder" : "file", size: 10, modifiedMs: 0, cloudOnly: false }));
+  const files: Row[] = names.map((name, id) => ({ id, name, ext: opts.folders?.includes(name) ? "" : name.split(".").pop()!, kind: opts.folders?.includes(name) ? "folder" : "file", size: 10, modifiedMs: 0, cloudOnly: false }));
   let order = files;
   let version = 1;
   let held: Array<() => void> = [];
@@ -45,6 +45,10 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     newWindow: async (_path: string) => {},
     pin: async (_path: string) => {},
     unpin: async (_path: string) => {},
+    resolveAddress: async (text: string) => text,
+    suggest: async (_text: string, _showHidden: boolean): Promise<Named[]> => [],
+    subfolders: async (_path: string, _showHidden: boolean): Promise<Named[]> => [],
+    linkFolder: async (_session: number, _id: number): Promise<string | null> => null,
     closeWindow: async () => {},
     async openDir(_path: string, _view: View, onEvent: (e: ListEvent) => void) {
       ipc.opened++;

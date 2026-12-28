@@ -66,6 +66,10 @@ export interface Folder {
   name: string;
   path: string;
 }
+export interface Named {
+  name: string;
+  path: string;
+}
 export interface Places {
   folders: Folder[];
   pinned: { name: string; path: string }[];
@@ -203,6 +207,13 @@ export interface Ipc {
   newWindow(path: string): Promise<void>;
   pin(path: string): Promise<void>;
   unpin(path: string): Promise<void>;
+  /** Đổi `%BIẾN%`, `shell:` trong chữ gõ ở thanh địa chỉ ra đường dẫn. */
+  resolveAddress(text: string): Promise<string>;
+  /** Thư mục con khớp chữ đang gõ dở. */
+  suggest(text: string, showHidden: boolean): Promise<Named[]>;
+  subfolders(path: string, showHidden: boolean): Promise<Named[]>;
+  /** Thư mục mà lối tắt trỏ tới; `null` thì mở như một file. */
+  linkFolder(session: number, id: number): Promise<string | null>;
   /** Đóng cửa sổ này. */
   closeWindow(): Promise<void>;
   openDir(path: string, view: View, onEvent: (e: ListEvent) => void): Promise<number>;
@@ -266,6 +277,10 @@ export const tauriIpc: Ipc = {
   newWindow: (path) => invoke("new_window", { path }),
   pin: (path) => invoke("pin", { path }),
   unpin: (path) => invoke("unpin", { path }),
+  resolveAddress: (text) => invoke("resolve_address", { text }),
+  suggest: (text, showHidden) => invoke("suggest", { text, showHidden }),
+  subfolders: (path, showHidden) => invoke("subfolders", { path, showHidden }),
+  linkFolder: (session, id) => invoke("link_folder", { session, id }),
   closeWindow: () => invoke("close_window"),
   openDir(path, view, onEvent) {
     const channel = new Channel<ListEvent>();

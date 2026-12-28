@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "../Icon";
+import type { Named } from "../ipc";
+import { type Entry, Menu, type Point } from "../menu/Menu";
 import { SearchBox, type SearchBoxProps } from "../search/SearchBox";
-import { crumbs, parentOf } from "./path";
+import { AddressInput } from "./AddressInput";
+import { crumbs, parentOf, samePath } from "./path";
+import type { Place } from "./useHistory";
+
+/** Số chỗ trong menu lịch sử của nút Quay lại, Tiến tới. */
+const LISTED = 15;
 
 /** Kiểu xem của thư mục đang mở. */
 export type Mode = "list" | "map";
@@ -13,8 +20,9 @@ const MODES: [Mode, IconName, string][] = [
 
 export interface TopBarProps {
   path: string;
-  canBack: boolean;
-  canForward: boolean;
+  /** Các chỗ đã qua và sắp tới, gần nhất đứng đầu. */
+  backList: Place[];
+  forwardList: Place[];
   filter: string;
   showHidden: boolean;
   /** Không có khi đang tìm. */
@@ -26,6 +34,12 @@ export interface TopBarProps {
   search?: Omit<SearchBoxProps, "folder">;
   onBack(): void;
   onForward(): void;
+  /** Nhảy nhiều bước trong lịch sử; số âm là về trước. */
+  onJump(by: number): void;
+  suggest(text: string): Promise<Named[]>;
+  subfolders(path: string): Promise<Named[]>;
+  /** Chữ người dùng gõ ở thanh địa chỉ, chưa đổi ra đường dẫn. */
+  onTyped(text: string): void;
   onUp(): void;
   onGo(path: string): void;
   onNewTab(path: string): void;
@@ -46,26 +60,71 @@ function Tool({ icon, label, ...rest }: { icon: IconName; label: string } & Reac
 }
 
 export function TopBar(p: TopBarProps) {
-  const [draft, setDraft] = useState<string>();
+  const [editing, setEditing] = useState(false);
+  const [menu, setMenu] = useState<{ at: Point; label: string; entries: Entry[] | string }>();
   const filterBox = useRef<HTMLInputElement>(null);
-  const edit = () => setDraft(p.path);
+  const edit = () => setEditing(true);
   useEffect(() => void (p.editRequest && edit()), [p.editRequest]);
   useEffect(() => void (p.filterRequest && filterBox.current?.select()), [p.filterRequest]);
-  useEffect(() => setDraft(undefined), [p.path]);
+  // Menu chỉ đúng cho chỗ đang đứng lúc mở nó.
+  useEffect(() => {
+    setEditing(false);
+    setMenu(undefined);
+  }, [p.path]);
+
+  const asked = useRef(0);
+  const below = (element: HTMLElement) => {
+    const { left, bottom } = element.getBoundingClientRect();
+    return { x: left, y: bottom + 2 };
+  };
+  const closeMenu = () => {
+    asked.current++;
+    setMenu(undefined);
+  };
+  const folders = (parent: { label: string; path: string }, child: string | undefined, button: HTMLElement) => {
+    const at = below(button);
+    const label = `Thư mục con của ${parent.label}`;
+    const turn = ++asked.current;
+    setMenu({ at, label, entries: "Đang đọc..." });
+    const show = (entries: Entry[] | string) => turn === asked.current && setMenu({ at, label, entries });
+    p.subfolders(parent.path).then(
+      (found) =>
+        show(
+          found.length
+            ? found.map((f) => ({ label: f.name, checked: !!child && samePath(f.path, child), run: () => p.onGo(f.path) }))
+            : "Không có thư mục con",
+        ),
+      () => show("Không đọc được"),
+    );
+  };
+  const history = (e: React.MouseEvent<HTMLElement>, places: Place[], way: 1 | -1) => {
+    e.preventDefault();
+    if (!places.length) return;
+    const name = (place: Place) => {
+      const at = crumbs(place.path).at(-1)?.label ?? place.path;
+      return place.search?.query ? `${at} · tìm “${place.search.query}”` : at;
+    };
+    asked.current++;
+    setMenu({
+      at: below(e.currentTarget),
+      label: way < 0 ? "Quay lại" : "Tiến tới",
+      entries: places.slice(0, LISTED).map((place, i) => ({ label: name(place), run: () => p.onJump(way * (i + 1)) })),
+    });
+  };
 
   const parts = crumbs(p.path);
   return (
     <div className="bar">
-      <Tool icon="back" label="Quay lại" disabled={!p.canBack} onClick={p.onBack} />
-      <Tool icon="forward" label="Tiến tới" disabled={!p.canForward} onClick={p.onForward} />
+      <Tool icon="back" label="Quay lại" disabled={!p.backList.length} onClick={p.onBack} onContextMenu={(e) => history(e, p.backList, -1)} />
+      <Tool icon="forward" label="Tiến tới" disabled={!p.forwardList.length} onClick={p.onForward} onContextMenu={(e) => history(e, p.forwardList, 1)} />
       <Tool icon="up" label="Lên thư mục cha" disabled={!parentOf(p.path)} onClick={p.onUp} />
-      {draft === undefined ? (
+      {!editing ? (
         <nav className="address" aria-label="Đường dẫn hiện tại">
           {parts.map((part, i) => (
             <span key={part.path} className="crumb">
-              {i > 0 && <span aria-hidden="true">›</span>}
               <button
                 type="button"
+                className="name"
                 aria-current={i === parts.length - 1 ? "page" : undefined}
                 onClick={() => p.onGo(part.path)}
                 onMouseDown={(e) => e.button === 1 && e.preventDefault()}
@@ -73,31 +132,32 @@ export function TopBar(p: TopBarProps) {
               >
                 {part.label}
               </button>
+              <button
+                type="button"
+                className="chevron"
+                aria-label={`Thư mục con của ${part.label}`}
+                aria-haspopup="menu"
+                onClick={(e) => folders(part, parts[i + 1]?.path, e.currentTarget)}
+              >
+                ›
+              </button>
             </span>
           ))}
           <button type="button" className="rest" aria-label="Gõ đường dẫn" title="Gõ đường dẫn (Ctrl L)" onClick={edit} />
         </nav>
       ) : (
-        <form
-          className="address editing"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setDraft(undefined);
-            if (draft.trim()) p.onGo(draft.trim());
+        <AddressInput
+          path={p.path}
+          suggest={p.suggest}
+          onGo={(text, typed) => {
+            setEditing(false);
+            if (typed) p.onTyped(text);
+            else p.onGo(text);
           }}
-        >
-          <input
-            aria-label="Đường dẫn"
-            autoFocus
-            onFocus={(e) => e.target.select()}
-            value={draft}
-            spellCheck={false}
-            onChange={(e) => setDraft(e.target.value)}
-            onBlur={() => setDraft(undefined)}
-            onKeyDown={(e) => e.key === "Escape" && setDraft(undefined)}
-          />
-        </form>
+          onClose={() => setEditing(false)}
+        />
       )}
+      {menu && <Menu {...menu} onClose={closeMenu} />}
       <div className="modes" role="group" aria-label="Kiểu xem">
         {MODES.map(([mode, icon, label]) => (
           <button key={mode} type="button" aria-label={label} title={label} aria-pressed={p.mode === mode} onClick={() => p.onMode(mode)}>
