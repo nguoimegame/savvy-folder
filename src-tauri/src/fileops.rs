@@ -587,11 +587,16 @@ pub fn new_shortcut(sessions: State<'_, Sessions>, session: u32) -> Result<(), S
     let dir = folder_of(&sessions, session)?;
     let path = dir.join(free_name(&dir, "Lối tắt mới", ".lnk"));
     std::fs::File::create_new(&path).map_err(|e| SfeError::from_io(&e))?;
-    std::process::Command::new("rundll32.exe")
-        .arg(format!("appwiz.cpl,NewLinkHere {}", path.display()))
-        .spawn()
-        .map_err(|e| SfeError::from_io(&e))?;
+    shortcut_wizard(&path).spawn().map_err(|e| SfeError::from_io(&e))?;
     Ok(())
+}
+
+fn shortcut_wizard(path: &Path) -> std::process::Command {
+    use std::os::windows::process::CommandExt;
+    let mut command = std::process::Command::new("rundll32.exe");
+    // Không đóng nháy: rundll32 lấy cả phần còn lại làm đường dẫn, có nháy thì nó thoát ngay.
+    command.raw_arg(format!("appwiz.cpl,NewLinkHere {}", path.display()));
+    command
 }
 
 /// Dán vào một thư mục theo đường dẫn: ô của Bản đồ, hay thư mục đang tìm.
@@ -781,6 +786,19 @@ mod tests {
     use sfe_core::fileop::Stamp;
 
     const STAMP: Stamp = Stamp { dir: false, size: 0, modified: 0, digest: 0 };
+
+    #[test]
+    #[ignore = "mở trình hướng dẫn thật trên màn hình: cargo test -- --ignored shortcut_wizard"]
+    fn shortcut_wizard_stays_open() {
+        let d = tempfile::tempdir().unwrap();
+        let link = d.path().join("Lối tắt mới.lnk");
+        std::fs::File::create_new(&link).unwrap();
+        let mut wizard = shortcut_wizard(&link).spawn().unwrap();
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        let exited = wizard.try_wait().unwrap();
+        let _ = wizard.kill();
+        assert!(exited.is_none(), "rundll32 thoát ngay: {exited:?}");
+    }
 
     fn copied(to: &str, replaced: bool) -> Done {
         Done::Copied { to: to.into(), stamp: STAMP, replaced }

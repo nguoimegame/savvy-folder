@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, UNIX_EPOCH};
 
 use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter};
@@ -10,7 +11,7 @@ use zip::{ZipArchive, ZipWriter};
 use crate::error::{ErrorCode, SfeError};
 use crate::fileop::free_name;
 use crate::path::exact;
-use crate::win::{ATTR_REPARSE_POINT, local_midnight_ms};
+use crate::win::{ATTR_REPARSE_POINT, local_midnight_ms, local_parts, unix_ms};
 
 /// Một mục ngay trong một thư mục của file ZIP.
 #[derive(Debug, Clone, PartialEq)]
@@ -60,6 +61,15 @@ fn modified_ms(time: Option<zip::DateTime>) -> i64 {
         Some(midnight + (i64::from(t.hour()) * 3600 + i64::from(t.minute()) * 60 + i64::from(t.second())) * 1000)
     })
     .unwrap_or(0)
+}
+
+/// Giờ sửa của một file theo dạng ZIP ghi; ngoài 1980–2107 thì để mặc định.
+fn stamped(options: SimpleFileOptions, meta: &std::fs::Metadata) -> SimpleFileOptions {
+    use std::os::windows::fs::MetadataExt;
+    let [year, month, day, hour, minute, second] = local_parts(unix_ms(meta.last_write_time()));
+    let part = |n: u16| n as u8;
+    zip::DateTime::from_date_and_time(year, part(month), part(day), part(hour), part(minute), part(second))
+        .map_or(options, |time| options.last_modified_time(time))
 }
 
 /// Các mục ngay trong `inner`. Thư mục không được ghi riêng trong ZIP vẫn hiện ra.
@@ -129,8 +139,13 @@ pub fn extract(archive: &Path, inner: &str, only: &[String], dest: &Path) -> Res
         if let Some(parent) = target.parent() {
             std::fs::create_dir_all(exact(parent)).map_err(io)?;
         }
+        let time = modified_ms(entry.last_modified());
         let mut out = File::create_new(exact(&target)).map_err(io)?;
         std::io::copy(&mut entry, &mut out).map_err(io)?;
+        if time > 0 {
+            // Đĩa không cho đặt giờ thì file vẫn dùng được.
+            let _ = out.set_modified(UNIX_EPOCH + Duration::from_millis(time as u64));
+        }
     }
     Ok(roots.into_values().collect())
 }
@@ -161,12 +176,12 @@ fn write(paths: &[PathBuf], out: File) -> Result<(), SfeError> {
             continue;
         }
         if meta.is_dir() {
-            zip.add_directory(format!("{name}/"), options).map_err(failed)?;
+            zip.add_directory(format!("{name}/"), stamped(options, &meta)).map_err(failed)?;
             let mut inside: Vec<_> = std::fs::read_dir(exact(&path)).map_err(io)?.collect::<Result<_, _>>().map_err(io)?;
             inside.sort_by_key(|e| std::cmp::Reverse(e.file_name()));
             pending.extend(inside.into_iter().map(|e| (path.join(e.file_name()), format!("{name}/{}", e.file_name().to_string_lossy()))));
         } else {
-            zip.start_file(name, options).map_err(failed)?;
+            zip.start_file(name, stamped(options, &meta)).map_err(failed)?;
             std::io::copy(&mut File::open(exact(&path)).map_err(io)?, &mut zip).map_err(io)?;
         }
     }

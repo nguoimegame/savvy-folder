@@ -71,13 +71,19 @@ pub(crate) fn local_midnight_ms(year: i32, month: u32, day: u32) -> Option<i64> 
 
 /// Năm, tháng, ngày theo giờ máy.
 pub(crate) fn local_date(ms: i64) -> (i32, u32, u32) {
+    let [year, month, day, ..] = local_parts(ms);
+    (i32::from(year), u32::from(month), u32::from(day))
+}
+
+/// Năm, tháng, ngày, giờ, phút, giây theo giờ máy.
+pub(crate) fn local_parts(ms: i64) -> [u16; 6] {
     let filetime = (ms.saturating_add(11_644_473_600_000).max(0) as u64).saturating_mul(10_000);
     let (mut utc, mut local) = (SystemTime::default(), SystemTime::default());
     unsafe {
         FileTimeToSystemTime(&filetime, &mut utc);
         SystemTimeToTzSpecificLocalTimeEx(null(), &utc, &mut local);
     }
-    (i32::from(local.year), u32::from(local.month), u32::from(local.day))
+    [local.year, local.month, local.day, local.clock[0], local.clock[1], local.clock[2]]
 }
 
 #[cfg(test)]

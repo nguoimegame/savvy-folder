@@ -1,5 +1,6 @@
 use std::fs;
 use std::io::Write;
+use std::time::{Duration, UNIX_EPOCH};
 
 use sfe_core::archive::{compress, extract, list, split};
 use zip::write::SimpleFileOptions;
@@ -35,6 +36,21 @@ fn compresses_lists_and_extracts_without_overwriting() {
     fs::create_dir(&out).unwrap();
     let made = extract(&zip, "Thư mục", &["báo cáo.txt".into()], &out).unwrap();
     assert_eq!(made, [out.join("báo cáo.txt")]);
+}
+
+#[test]
+fn modified_times_survive_compressing_and_extracting() {
+    // Số chẵn giây: ZIP chỉ ghi đến 2 giây.
+    let when = UNIX_EPOCH + Duration::from_secs(1_600_000_000);
+    let d = tempfile::tempdir().unwrap();
+    let file = d.path().join("a.txt");
+    fs::write(&file, "a").unwrap();
+    fs::File::options().write(true).open(&file).unwrap().set_modified(when).unwrap();
+    let zip = d.path().join("g.zip");
+    compress(std::slice::from_ref(&file), &zip).unwrap();
+    assert_eq!(list(&zip, "").unwrap()[0].modified_ms, 1_600_000_000_000);
+    let made = extract(&zip, "", &[], d.path()).unwrap();
+    assert_eq!(fs::metadata(&made[0]).unwrap().modified().unwrap(), when);
 }
 
 #[test]

@@ -22,7 +22,7 @@ export interface FileOps {
   remove(ids?: number[]): void;
   /** Xóa một ô của Bản đồ, từ menu. */
   removeTile(tile: { session: number; id: number }): void;
-  copy(cut: boolean): void;
+  copy(cut: boolean, chosen?: number[]): void;
   /** Chép hay cắt một ô của Bản đồ, từ menu. */
   copyTile(tile: { session: number; id: number }, cut: boolean): void;
   /** `into`: dán vào thư mục đang chọn thay vì thư mục đang mở. */
@@ -86,10 +86,10 @@ export function useFileOps(context: FileOpsContext): FileOps {
     removeTile(tile) {
       run(() => ipc.spaceDelete(tile.session, tile.id));
     },
-    copy(cut) {
+    copy(cut, chosen = ids) {
       if (!can.edit) return;
       latest.current.onError("");
-      const written = onMap ? ipc.spaceClipboard(space!.session, space!.id, cut) : ipc.fileClipboard(session!, ids, cut);
+      const written = onMap ? ipc.spaceClipboard(space!.session, space!.id, cut) : ipc.fileClipboard(session!, chosen, cut);
       void written.then(() => latest.current.clipboardChanged(), failed);
     },
     copyTile(tile, cut) {

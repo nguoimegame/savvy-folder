@@ -3,6 +3,7 @@ use std::time::Duration;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
+use std::ffi::OsString;
 use std::os::windows::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf, Prefix};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -233,9 +234,19 @@ pub(crate) fn refuse_ambiguous(paths: &[PathBuf]) -> Result<(), SfeError> {
     Ok(())
 }
 
+/// Đường dẫn sau `--open`. Lệnh trong registry là `--open "%1"`: với gốc ổ đĩa, `\"` cuối bị đọc
+/// thành dấu nháy, nên `C:\` đến đây là `C:"`.
+fn open_argument(args: impl Iterator<Item = OsString>) -> Option<PathBuf> {
+    let asked = args.skip_while(|a| a != "--open").nth(1)?;
+    match asked.to_str().and_then(|a| a.strip_suffix('"')) {
+        Some(root) => Some(PathBuf::from(format!("{root}\\"))),
+        None => Some(PathBuf::from(asked)),
+    }
+}
+
 #[tauri::command]
 pub fn initial_path(sessions: State<'_, Sessions>) -> Initial {
-    let asked = std::env::args_os().skip_while(|a| a != "--open").nth(1).map(PathBuf::from);
+    let asked = open_argument(std::env::args_os());
     let explicit = asked.is_some();
     let path = asked
         .or_else(|| std::env::var_os("USERPROFILE").map(|home| PathBuf::from(home).join("Downloads")))
@@ -868,6 +879,15 @@ mod tests {
     use super::*;
     use std::ffi::OsString;
     use std::os::windows::ffi::OsStringExt;
+
+    #[test]
+    fn drive_root_from_the_registry_command_is_repaired() {
+        let asked = |args: &[&str]| open_argument(args.iter().map(OsString::from));
+        // `"app.exe" --open "%1"` với `C:\` đến app thành `C:"`.
+        assert_eq!(asked(&["app", "--open", "C:\""]), Some(PathBuf::from("C:\\")));
+        assert_eq!(asked(&["app", "--open", "D:\\a b"]), Some(PathBuf::from("D:\\a b")));
+        assert_eq!(asked(&["app"]), None);
+    }
 
     #[test]
     fn folder_with_invalid_unicode_name_can_be_reopened() {
