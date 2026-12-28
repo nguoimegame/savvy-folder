@@ -1,6 +1,7 @@
-import { type MouseEvent, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Icon } from "../Icon";
 import type { Ipc, SfeError, ShellEntry } from "../ipc";
+import { useListPage } from "./useListPage";
 
 interface Props {
   ipc: Ipc;
@@ -8,17 +9,17 @@ interface Props {
   reload: number;
   /** Mục là thư mục thật trên đĩa thì sang Danh sách. */
   onGo(path: string): void;
+  onNewTab(path: string): void;
   onError(message: string): void;
 }
 
 const onDisk = (parsing: string) => /^([a-z]:\\|\\\\[^\\]+\\[^\\]+)/i.test(parsing);
 
 /** Máy này và Mạng: điện thoại, máy ảnh, máy trong mạng, FTP. */
-export function ShellBrowser({ ipc, root, reload, onGo, onError }: Props) {
+export function ShellBrowser({ ipc, root, reload, onGo, onNewTab, onError }: Props) {
   /** Đường đi từ gốc, không tính gốc. */
   const [trail, setTrail] = useState<{ name: string; parsing: string }[]>([]);
   const [items, setItems] = useState<ShellEntry[]>();
-  const [chosen, setChosen] = useState(new Set<string>());
   const [message, setMessage] = useState("");
   const [address, setAddress] = useState("");
   const fail = useCallback((e: SfeError) => onError(e.message), [onError]);
@@ -27,22 +28,33 @@ export function ShellBrowser({ ipc, root, reload, onGo, onError }: Props) {
   useEffect(() => {
     let stale = false;
     setItems(undefined);
-    setChosen(new Set());
+    list.clear();
     setMessage("");
     ipc.shellList(place).then(
-      (list) => !stale && setItems(list),
+      (found) => !stale && setItems(found),
       (e: SfeError) => !stale && (setItems([]), setMessage(e.message)),
     );
     return () => void (stale = true);
   }, [ipc, place, reload]);
 
-  const pick = (parsing: string, e: MouseEvent) =>
-    setChosen((old) => {
-      if (!e.ctrlKey) return new Set([parsing]);
-      const next = new Set(old);
-      if (!next.delete(parsing)) next.add(parsing);
-      return next;
-    });
+  const entry = (parsing: string) => items?.find((i) => i.parsing === parsing);
+  const copy = (parsing: string[]) => void ipc.shellCopyToDownloads(parsing).then((dest) => setMessage(`Đang chép vào ${dest}`), fail);
+  const list = useListPage({
+    keys: items?.map((i) => i.parsing) ?? [],
+    label: root === "computer" ? "Mục trên máy này" : "Mục trong mạng",
+    open: (chosen) => {
+      const item = entry(chosen[0]);
+      if (item) open(item);
+    },
+    entries: (chosen) => {
+      const one = chosen.length === 1 ? entry(chosen[0]) : undefined;
+      return [
+        ...(one ? [{ label: "Mở", icon: "open" as const, keys: "Enter", run: () => open(one) }] : []),
+        ...(one?.folder && onDisk(one.parsing) ? [{ label: "Mở trong tab mới", icon: "open" as const, run: () => onNewTab(one.parsing) }] : []),
+        { label: "Chép vào Tải xuống", icon: "copy", run: () => copy(chosen) },
+      ];
+    },
+  });
   const open = (item: ShellEntry) => {
     if (!item.folder) return void ipc.shellOpen(item.parsing).catch(fail);
     if (onDisk(item.parsing)) return onGo(item.parsing);
@@ -58,8 +70,8 @@ export function ShellBrowser({ ipc, root, reload, onGo, onError }: Props) {
         <button
           type="button"
           className="secondary"
-          disabled={!chosen.size}
-          onClick={() => void ipc.shellCopyToDownloads([...chosen]).then((dest) => setMessage(`Đang chép vào ${dest}`), fail)}
+          disabled={!list.chosen.length}
+          onClick={() => copy(list.chosen)}
         >
           Chép vào Tải xuống
         </button>
@@ -85,10 +97,10 @@ export function ShellBrowser({ ipc, root, reload, onGo, onError }: Props) {
         )}
         <span role="status">{message || (items ? trail.map((t) => t.name).join(" › ") : "Đang đọc…")}</span>
       </div>
-      <table>
+      <table {...list.table}>
         <tbody>
           {items?.map((item) => (
-            <tr key={item.parsing} aria-selected={chosen.has(item.parsing)} onClick={(e) => pick(item.parsing, e)} onDoubleClick={() => open(item)}>
+            <tr key={item.parsing} {...list.row(item.parsing)} onDoubleClick={() => open(item)}>
               <td>
                 <Icon name={item.folder ? "folder" : "doc"} /> {item.name}
               </td>
@@ -96,6 +108,7 @@ export function ShellBrowser({ ipc, root, reload, onGo, onError }: Props) {
           ))}
         </tbody>
       </table>
+      {list.menu}
     </section>
   );
 }

@@ -1,32 +1,33 @@
-import { type MouseEvent, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { formatDate, formatSize } from "../listing/format";
 import type { Ipc, SfeError, Trashed } from "../ipc";
 import { ConfirmDialog } from "../ops/ConfirmDialog";
+import { useListPage } from "./useListPage";
 
 /** Trang Thùng rác: xem, khôi phục, dọn sạch. */
 export function RecycleBin({ ipc, reload, onError }: { ipc: Ipc; reload: number; onError(message: string): void }) {
   const [items, setItems] = useState<Trashed[]>();
-  const [chosen, setChosen] = useState(new Set<string>());
   const [message, setMessage] = useState("");
   const [asking, setAsking] = useState(false);
   const fail = useCallback((e: SfeError) => onError(e.message), [onError]);
+  const list = useListPage({
+    keys: items?.map((i) => i.id) ?? [],
+    label: "Mục trong Thùng rác",
+    entries: (ids) => [
+      { label: "Khôi phục", run: () => restore(ids) },
+      { label: "Chọn tất cả", keys: "Ctrl A", run: () => list.selectAll() },
+    ],
+  });
   const load = useCallback(() => {
-    ipc.binList().then((list) => {
-      setItems(list);
-      setChosen(new Set());
+    ipc.binList().then((found) => {
+      setItems(found);
+      list.clear();
     }, fail);
   }, [ipc, fail]);
   useEffect(load, [load, reload]);
 
-  const pick = (id: string, e: MouseEvent) =>
-    setChosen((old) => {
-      if (!e.ctrlKey) return new Set([id]);
-      const next = new Set(old);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  const restore = () =>
-    void ipc.binRestore([...chosen]).then((summary) => {
+  const restore = (ids: string[]) =>
+    void ipc.binRestore(ids).then((summary) => {
       setMessage(summary.message);
       load();
     }, fail);
@@ -34,7 +35,7 @@ export function RecycleBin({ ipc, reload, onError }: { ipc: Ipc; reload: number;
   return (
     <section className="bin" aria-label="Thùng rác">
       <div className="bin-actions">
-        <button type="button" className="secondary" disabled={!chosen.size} onClick={restore}>
+        <button type="button" className="secondary" disabled={!list.chosen.length} onClick={() => restore(list.chosen)}>
           Khôi phục
         </button>
         <button type="button" className="secondary" disabled={!items?.length} onClick={() => setAsking(true)}>
@@ -45,7 +46,7 @@ export function RecycleBin({ ipc, reload, onError }: { ipc: Ipc; reload: number;
       {items && !items.length ? (
         <p>Thùng rác trống.</p>
       ) : (
-        <table>
+        <table {...list.table}>
           <thead>
             <tr>
               <th>Tên</th>
@@ -56,7 +57,7 @@ export function RecycleBin({ ipc, reload, onError }: { ipc: Ipc; reload: number;
           </thead>
           <tbody>
             {items?.map((item) => (
-              <tr key={item.id} aria-selected={chosen.has(item.id)} onClick={(e) => pick(item.id, e)}>
+              <tr key={item.id} {...list.row(item.id)}>
                 <td>{item.name}</td>
                 <td title={item.from}>{item.from}</td>
                 <td>{formatDate(item.deletedMs)}</td>
@@ -66,6 +67,7 @@ export function RecycleBin({ ipc, reload, onError }: { ipc: Ipc; reload: number;
           </tbody>
         </table>
       )}
+      {list.menu}
       {asking && (
         <ConfirmDialog
           title="Dọn sạch Thùng rác?"
