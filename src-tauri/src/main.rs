@@ -157,6 +157,7 @@ fn main() {
         power::user_commands,
         power::set_user_commands,
         power::run_user_command,
+        preferences::extension_commands,
         power::queue_state,
         power::queue_control,
         power::queue_paste,

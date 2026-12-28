@@ -4,6 +4,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::error::{ErrorCode, SfeError};
+use crate::settings::UserCommand;
 pub use crate::theme::Issue;
 
 #[derive(Debug, Clone, Serialize)]
@@ -16,6 +17,8 @@ pub struct Manifest {
     pub entry: String,
     pub extensions: Vec<String>,
     pub max_bytes: u64,
+    /// Lệnh đề xuất. App không tự chạy: người dùng xem rồi thêm vào lệnh của mình.
+    pub commands: Vec<UserCommand>,
 }
 
 pub struct Asset {
@@ -71,8 +74,11 @@ pub fn check_extension(dir: &Path) -> Result<Manifest, Vec<Issue>> {
     if version.is_empty() {
         issues.push(issue("version", "Cần số phiên bản, ví dụ \"1.0.0\"."));
     }
+    let commands = commands(&root["commands"], &mut issues);
+    // Extension chỉ đề xuất lệnh thì không cần trình xem.
+    let viewer = commands.is_empty() || ["entry", "extensions", "maxBytes"].iter().any(|key| !root[*key].is_null());
     let entry = root["entry"].as_str().unwrap_or_default();
-    if resolve(dir, entry).is_none() {
+    if viewer && resolve(dir, entry).is_none() {
         issues.push(issue("entry", "Cần tên một file HTML có trong thư mục extension."));
     }
     let extensions: Vec<String> = root["extensions"]
@@ -80,18 +86,36 @@ pub fn check_extension(dir: &Path) -> Result<Manifest, Vec<Issue>> {
         .map(|list| list.iter().filter_map(|v| Some(v.as_str()?.to_string())).collect())
         .unwrap_or_default();
     let listed = root["extensions"].as_array().map_or(0, Vec::len);
-    if listed == 0 || extensions.len() != listed || extensions.iter().any(|e| e.is_empty() || e.contains('.') || e.to_lowercase() != *e) {
+    if viewer && (listed == 0 || extensions.len() != listed || extensions.iter().any(|e| e.is_empty() || e.contains('.') || e.to_lowercase() != *e)) {
         issues.push(issue("extensions", "Cần danh sách đuôi file viết thường, không có dấu chấm, ví dụ [\"txt\"]."));
     }
     let max_bytes = root["maxBytes"].as_u64().unwrap_or(0);
-    if !(1..=MAX_BYTES).contains(&max_bytes) {
+    if viewer && !(1..=MAX_BYTES).contains(&max_bytes) {
         issues.push(issue("maxBytes", "Cần số từ 1 đến 536870912."));
     }
 
     if !issues.is_empty() {
         return Err(issues);
     }
-    Ok(Manifest { api: 1, id: id.into(), name: name.into(), version: version.into(), entry: entry.into(), extensions, max_bytes })
+    Ok(Manifest { api: 1, id: id.into(), name: name.into(), version: version.into(), entry: entry.into(), extensions, max_bytes, commands })
+}
+
+/// Mục `commands`: mỗi lệnh có `name`, `program` và `args` (không bắt buộc).
+fn commands(value: &Value, issues: &mut Vec<Issue>) -> Vec<UserCommand> {
+    if value.is_null() {
+        return Vec::new();
+    }
+    let text = |v: &Value| v.as_str().unwrap_or_default().trim().to_string();
+    let found: Vec<UserCommand> = value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|c| UserCommand { name: text(&c["name"]), program: text(&c["program"]), args: text(&c["args"]) })
+        .collect();
+    if found.is_empty() || found.iter().any(|c| c.name.is_empty() || c.program.is_empty()) {
+        issues.push(issue("commands", "Cần danh sách lệnh, mỗi lệnh có \"name\" và \"program\"."));
+    }
+    found
 }
 
 /// Thư mục extension có sẵn: cạnh file chạy, hoặc trong mã nguồn khi chạy bản build tại chỗ.
@@ -177,6 +201,14 @@ impl ExtensionStore {
         Ok(Asset { bytes, mime: mime(&path) })
     }
 
+    /// Lệnh do các extension đề xuất, tên kèm tên extension.
+    pub fn commands(&self) -> Vec<UserCommand> {
+        self.installed
+            .iter()
+            .flat_map(|i| i.manifest.commands.iter().map(|c| UserCommand { name: format!("{}: {}", i.manifest.name, c.name), ..c.clone() }))
+            .collect()
+    }
+
     pub fn problems(&self) -> &[(PathBuf, Vec<Issue>)] {
         &self.problems
     }
@@ -208,7 +240,8 @@ pub fn schema() -> Value {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "title": "SavvyFolder viewer manifest",
         "type": "object",
-        "required": ["api", "id", "name", "version", "entry", "extensions", "maxBytes"],
+        "required": ["api", "id", "name", "version"],
+        "anyOf": [{ "required": ["entry", "extensions", "maxBytes"] }, { "required": ["commands"] }],
         "properties": {
             "api": { "const": 1 },
             "id": { "type": "string", "pattern": "^[a-z0-9-]{2,40}$" },
@@ -216,7 +249,16 @@ pub fn schema() -> Value {
             "version": { "type": "string", "minLength": 1 },
             "entry": { "type": "string", "minLength": 1 },
             "extensions": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^[^.A-Z]+$" } },
-            "maxBytes": { "type": "integer", "minimum": 1, "maximum": MAX_BYTES }
+            "maxBytes": { "type": "integer", "minimum": 1, "maximum": MAX_BYTES },
+            "commands": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                    "type": "object",
+                    "required": ["name", "program"],
+                    "properties": { "name": { "type": "string", "minLength": 1 }, "program": { "type": "string", "minLength": 1 }, "args": { "type": "string" } }
+                }
+            }
         }
     })
 }

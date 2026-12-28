@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Ipc, SfeError, UserCommand } from "../ipc";
 import { Group } from "./parts";
 
@@ -8,6 +8,8 @@ const EMPTY: UserCommand = { name: "", program: "", args: "" };
 export function CommandsPage({ ipc, commands, onChange }: { ipc: Ipc; commands: UserCommand[]; onChange(commands: UserCommand[]): void }) {
   const [draft, setDraft] = useState(EMPTY);
   const [problem, setProblem] = useState("");
+  const [suggested, setSuggested] = useState<UserCommand[]>([]);
+  useEffect(() => void ipc.extensionCommands().then(setSuggested, () => {}), [ipc]);
   const save = (next: UserCommand[]) => {
     setProblem("");
     ipc.setUserCommands(next).then(() => onChange(next), (e: SfeError) => setProblem(e.message));
@@ -33,6 +35,21 @@ export function CommandsPage({ ipc, commands, onChange }: { ipc: Ipc; commands: 
           </button>
         </div>
       ))}
+      {suggested
+        .filter((s) => !commands.some((c) => c.name === s.name))
+        .map((command) => (
+          <div key={command.name} className="set-line">
+            <div>
+              <span>{command.name}</span>
+              <small>
+                Extension đề xuất chạy: {command.program} {command.args}
+              </small>
+            </div>
+            <button type="button" className="secondary" aria-label={`Thêm lệnh ${command.name}`} onClick={() => save([...commands, command])}>
+              Thêm
+            </button>
+          </div>
+        ))}
       <form
         onSubmit={(e) => {
           e.preventDefault();

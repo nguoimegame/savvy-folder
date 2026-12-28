@@ -146,3 +146,19 @@ sfe ext check <thư mục> [--json]
 ```
 
 Mã thoát 0 khi hợp lệ, 1 khi có lỗi. Với `--json`: `{ "ok": false, "issues": [{ "path": "id", "message": "..." }] }`.
+
+## Extension đề xuất lệnh
+
+`manifest.json` khai báo được `commands`. Extension chỉ có lệnh thì bỏ `entry`, `extensions`, `maxBytes`.
+
+```json
+{
+  "api": 1,
+  "id": "cong-cu",
+  "name": "Công cụ",
+  "version": "1.0.0",
+  "commands": [{ "name": "Mở bằng Notepad", "program": "notepad.exe", "args": "{path}" }]
+}
+```
+
+App **không tự chạy** lệnh nào của extension. Chúng hiện ở Cài đặt > Lệnh tự đặt cùng chương trình và tham số; người dùng bấm "Thêm" thì mới thành lệnh của mình. `{path}`, `{paths}`, `{dir}` như lệnh tự đặt.

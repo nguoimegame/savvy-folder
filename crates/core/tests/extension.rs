@@ -117,3 +117,19 @@ fn user_cannot_replace_a_builtin_id() {
     assert_eq!(store.asset("text", "index.html").unwrap().bytes, b"<p>text</p>");
     assert_eq!(store.problems().len(), 1);
 }
+
+#[test]
+fn an_extension_may_only_suggest_commands() {
+    let d = tempfile::tempdir().unwrap();
+    let dir = d.path().join("user").join("cong-cu");
+    fs::create_dir_all(&dir).unwrap();
+    let json = r#"{"api":1,"id":"cong-cu","name":"Công cụ","version":"1.0.0","commands":[{"name":"Mở bằng Notepad","program":"notepad.exe","args":"{path}"}]}"#;
+    fs::write(dir.join("manifest.json"), json).unwrap();
+    let store = sfe_core::extension::ExtensionStore::load(&d.path().join("builtin"), &d.path().join("user"));
+    assert!(store.problems().is_empty());
+    let commands = store.commands();
+    assert_eq!((commands[0].name.as_str(), commands[0].args.as_str()), ("Công cụ: Mở bằng Notepad", "{path}"));
+
+    fs::write(dir.join("manifest.json"), json.replace("notepad.exe", "")).unwrap();
+    assert!(sfe_core::extension::check_extension(&dir).is_err());
+}
