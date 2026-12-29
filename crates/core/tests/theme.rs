@@ -4,7 +4,20 @@ use sfe_core::theme::{load_themes, parse_theme};
 use tempfile::tempdir;
 
 const LIGHT: &str = include_str!("../../../themes/light.json");
-const DARK: &str = include_str!("../../../themes/dark.json");
+const BUILTIN: [&str; 12] = [
+    "light",
+    "dark",
+    "savvy-paper",
+    "savvy-sea",
+    "savvy-blossom",
+    "savvy-midnight",
+    "savvy-charcoal",
+    "savvy-violet",
+    "savvy-spring",
+    "savvy-summer",
+    "savvy-autumn",
+    "savvy-winter",
+];
 
 /// Theme sáng có sẵn, sửa một chỗ.
 fn edited(change: impl FnOnce(&mut serde_json::Value)) -> String {
@@ -15,10 +28,11 @@ fn edited(change: impl FnOnce(&mut serde_json::Value)) -> String {
 }
 
 #[test]
-fn builtin_themes_are_valid() {
-    for json in [LIGHT, DARK] {
-        assert_eq!(parse_theme(json).unwrap().tokens.len(), 18);
-    }
+fn every_builtin_theme_is_loaded_in_order() {
+    let set = load_themes(&tempdir().unwrap().path().join("không có"));
+    assert_eq!(set.themes.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), BUILTIN);
+    let files = fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../themes")).unwrap().count();
+    assert_eq!(files, BUILTIN.len(), "mỗi file trong themes/ phải được nhúng vào app");
 }
 
 #[test]
@@ -67,7 +81,7 @@ fn broken_user_theme_does_not_hide_others() {
     let d = tempdir().unwrap();
     fs::write(d.path().join("half.json"), "{ \"id\": ").unwrap();
     let set = load_themes(d.path());
-    assert_eq!((set.themes.len(), set.problems.len()), (2, 1));
+    assert_eq!((set.themes.len(), set.problems.len()), (BUILTIN.len(), 1));
 }
 
 #[test]
@@ -76,7 +90,8 @@ fn user_theme_is_added_and_duplicate_id_is_reported() {
     fs::write(d.path().join("a.json"), edited(|_| {})).unwrap();
     fs::write(d.path().join("b.json"), LIGHT).unwrap();
     let set = load_themes(d.path());
-    assert_eq!(set.themes.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), ["light", "dark", "mine"]);
+    assert_eq!(set.themes.len(), BUILTIN.len() + 1);
+    assert_eq!(set.themes.last().unwrap().id, "mine");
     assert_eq!(set.problems.len(), 1);
 }
 

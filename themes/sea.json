@@ -1,0 +1,25 @@
+{
+  "id": "savvy-sea",
+  "name": "Biển",
+  "appearance": "light",
+  "tokens": {
+    "bg": "#e6edf5",
+    "panel": "#f3f7fb",
+    "surface": "#ffffff",
+    "ink": "#17212e",
+    "mute": "#536172",
+    "line": "#d3dde9",
+    "hover": "#e8eff7",
+    "sel": "#cfe2f8",
+    "acc": "#1a5fb4",
+    "onacc": "#ffffff",
+    "folder": "#d99a2b",
+    "doc": "#2f66b5",
+    "img": "#8a4fa8",
+    "vid": "#b8472f",
+    "sheet": "#2c7a45",
+    "app": "#5b6878",
+    "mark": "#fbe6a8",
+    "shadow": "#14203a2e"
+  }
+}

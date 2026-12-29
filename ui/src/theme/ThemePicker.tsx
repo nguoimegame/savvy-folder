@@ -1,8 +1,25 @@
 import { useEffect, useState } from "react";
-import { t, tm } from "../i18n";
+import { msg, t, tm } from "../i18n";
+import { ThemeArt } from "../decor/Backdrop";
 import type { Ipc, Theme, ThemeList } from "../ipc";
 import { useWindowEvent } from "../lib/hooks";
 import { applyTheme } from "./applyTheme";
+
+/** Tên theme có sẵn, để dịch. Theme người dùng tự viết giữ nguyên tên. */
+const BUILTIN: Record<string, string> = {
+  light: msg("Sáng"),
+  dark: msg("Tối"),
+  "savvy-paper": msg("Giấy"),
+  "savvy-sea": msg("Biển"),
+  "savvy-blossom": msg("Hoa đào"),
+  "savvy-midnight": msg("Đêm xanh"),
+  "savvy-charcoal": msg("Than"),
+  "savvy-violet": msg("Tím khói"),
+  "savvy-spring": msg("Xuân"),
+  "savvy-summer": msg("Hạ"),
+  "savvy-autumn": msg("Thu"),
+  "savvy-winter": msg("Đông"),
+};
 
 /** Cửa sổ thu nhỏ vẽ bằng màu của theme. */
 function Preview({ theme }: { theme?: Theme }) {
@@ -17,6 +34,7 @@ function Preview({ theme }: { theme?: Theme }) {
         <i style={{ background: folder }} />
         <i style={{ background: mute }} />
         <i style={{ background: line }} />
+        {theme && <ThemeArt id={theme.id} className="theme-art" color={acc} />}
       </b>
     </span>
   );
@@ -71,7 +89,7 @@ export function ThemePicker({ ipc, onTheme }: { ipc: Ipc; onTheme?(theme: Theme)
     <div className="themes">
       <div className="theme-cards" role="radiogroup" aria-label={t("Giao diện")}>
         {card("system", t("Theo Windows"), ["light", "dark"].map((id) => list.themes.find((item) => item.id === id)))}
-        {list.themes.map((item) => card(item.id, item.id === "light" || item.id === "dark" ? t(item.name) : item.name, [item]))}
+        {list.themes.map((item) => card(item.id, Object.hasOwn(BUILTIN, item.id) ? t(BUILTIN[item.id]) : item.name, [item]))}
         {missing && card(list.selected, t("{0} (đang lỗi)", list.selected), [undefined])}
       </div>
       {list.problems.length > 0 && (

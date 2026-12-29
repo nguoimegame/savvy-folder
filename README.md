@@ -65,6 +65,7 @@ node scripts/bench-explorer.mjs
 | File nén | Duyệt trong ZIP như thư mục, thả file vào ZIP, ZIP có mật khẩu; giải nén RAR, 7z, TAR |
 | Xem trước | Phím Space để xem nhanh; ảnh, video, âm thanh, PDF, văn bản và mã nguồn, phần chữ của Word, Excel, PowerPoint; mã băm MD5, SHA-256 |
 | Nâng cao | Bảng lệnh, tự đổi phím tắt, lệnh tự đặt, trạng thái Git, nhãn màu, đổi định dạng ảnh hàng loạt, mở Terminal tại chỗ |
+| Giao diện | 12 theme có sẵn (6 sáng, 6 tối), tự theo Windows, hoặc tự viết theme; tiếng Việt và tiếng Anh |
 | Hệ thống | Menu chuột phải có lệnh của app khác, Thùng rác, ổ mạng, FTP, WSL, trạng thái OneDrive, đặt làm mặc định cho thư mục và Win E |
 
 ### Cú pháp tìm

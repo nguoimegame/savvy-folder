@@ -1,0 +1,25 @@
+{
+  "id": "savvy-charcoal",
+  "name": "Than",
+  "appearance": "dark",
+  "tokens": {
+    "bg": "#000000",
+    "panel": "#0d0d0d",
+    "surface": "#141414",
+    "ink": "#ededed",
+    "mute": "#a6a6a6",
+    "line": "#2e2e2e",
+    "hover": "#222222",
+    "sel": "#43361a",
+    "acc": "#f2b84b",
+    "onacc": "#241800",
+    "folder": "#e3ae4c",
+    "doc": "#7fb0f2",
+    "img": "#cb9be4",
+    "vid": "#f09078",
+    "sheet": "#7cc992",
+    "app": "#a6a6a6",
+    "mark": "#5d4a12",
+    "shadow": "#000000b3"
+  }
+}

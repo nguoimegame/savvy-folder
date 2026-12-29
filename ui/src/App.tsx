@@ -8,7 +8,6 @@ import { Menus } from "./app/Menus";
 import { StatusBar } from "./app/StatusBar";
 import { type AppApi, type AppProps, useApp } from "./app/useApp";
 import { useShortcuts } from "./app/useShortcuts";
-import { Backdrop } from "./decor/Backdrop";
 import { play, ripple } from "./decor/motion";
 import { Details } from "./details/Details";
 import { QuickLook } from "./details/QuickLook";
@@ -47,7 +46,6 @@ export function App(props: AppProps) {
       // Menu mặc định của WebView2 có "Tải lại", không dùng được ở đây.
       onContextMenu={(e) => !(e.target as HTMLElement).closest("input, textarea") && e.preventDefault()}
     >
-      <Backdrop />
       <Bars app={app} />
       <Panes app={app} />
       <Menus app={app} />
@@ -86,6 +84,7 @@ function Bars({ app }: { app: AppApi }) {
   return (
     <>
       <TabStrip
+        art={app.theme?.id}
         ipc={ipc}
         tabs={tabs.tabs}
         active={tabs.active}

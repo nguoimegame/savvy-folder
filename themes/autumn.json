@@ -1,0 +1,25 @@
+{
+  "id": "savvy-autumn",
+  "name": "Thu",
+  "appearance": "dark",
+  "tokens": {
+    "bg": "#1c120c",
+    "panel": "#251811",
+    "surface": "#2d1e16",
+    "ink": "#f6eae0",
+    "mute": "#c6ac9a",
+    "line": "#4a3427",
+    "hover": "#3a281d",
+    "sel": "#5c3218",
+    "acc": "#ff9d5c",
+    "onacc": "#2e1302",
+    "folder": "#e6b04a",
+    "doc": "#8fb6ee",
+    "img": "#d7a0d8",
+    "vid": "#ff9a86",
+    "sheet": "#96c47e",
+    "app": "#c6ac9a",
+    "mark": "#654c10",
+    "shadow": "#00000080"
+  }
+}

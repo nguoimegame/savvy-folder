@@ -12,7 +12,17 @@
         "enum": [
           "system",
           "light",
-          "dark"
+          "dark",
+          "savvy-paper",
+          "savvy-sea",
+          "savvy-blossom",
+          "savvy-midnight",
+          "savvy-charcoal",
+          "savvy-violet",
+          "savvy-spring",
+          "savvy-summer",
+          "savvy-autumn",
+          "savvy-winter"
         ]
       },
       "pattern": "^[A-Za-z0-9_-]+$",
