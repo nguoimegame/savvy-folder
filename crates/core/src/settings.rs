@@ -16,6 +16,7 @@ pub struct Settings {
     /// File đánh dấu Yêu thích, theo thứ tự thêm.
     pub favorites: Vec<PathBuf>,
     pub model: ModelSettings,
+    pub index: IndexSettings,
     /// Nhãn màu theo đường dẫn viết thường.
     pub labels: std::collections::BTreeMap<String, String>,
     /// Mã file của từng mục có nhãn, để nhãn theo file khi nó bị đổi tên ngoài app.
@@ -28,6 +29,14 @@ pub struct Settings {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AiSettings {
+    pub enabled: bool,
+    pub roots: Vec<PathBuf>,
+}
+
+/// Thư mục app đọc trước ở nền, để tìm chữ trong ảnh và tìm theo nghĩa có kết quả ngay.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct IndexSettings {
     pub enabled: bool,
     pub roots: Vec<PathBuf>,
 }
@@ -62,7 +71,7 @@ pub struct UserCommand {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { theme: "system".into(), ai: AiSettings::default(), pins: Vec::new(), favorites: Vec::new(), model: ModelSettings::default(), labels: Default::default(), label_ids: Default::default(), commands: Vec::new() }
+        Self { theme: "system".into(), ai: AiSettings::default(), pins: Vec::new(), favorites: Vec::new(), model: ModelSettings::default(), index: IndexSettings::default(), labels: Default::default(), label_ids: Default::default(), commands: Vec::new() }
     }
 }
 

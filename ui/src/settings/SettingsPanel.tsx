@@ -1,3 +1,4 @@
+import { IndexPage } from "./IndexPage";
 import { ModelPage } from "./ModelPage";
 import { ShortcutsPage } from "./ShortcutsPage";
 import { CommandsPage } from "./CommandsPage";
@@ -122,6 +123,7 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, expl
   if (prefs) pages.push({ id: "keys", title: t("Phím tắt"), icon: "list", body: <ShortcutsPage keys={prefs.keys ?? {}} onChange={(keys) => onPrefs?.({ ...prefs, keys })} /> });
   pages.push({ id: "commands", title: t("Lệnh tự đặt"), icon: "app", body: <CommandsPage ipc={ipc} commands={userCommands} onChange={(next) => onUserCommands?.(next)} /> });
   pages.push({ id: "model", title: t("Model trên máy"), icon: "app", body: <ModelPage ipc={ipc} /> });
+  pages.push({ id: "index", title: t("Chỉ mục"), icon: "list", body: <IndexPage ipc={ipc} currentFolder={currentFolder} open={open && shown === "index"} /> });
   pages.push(
     {
       id: "system",

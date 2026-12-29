@@ -58,7 +58,7 @@ node scripts/bench-explorer.mjs
 |---|---|
 | Điều hướng | Tab (kéo đổi chỗ, tách thành cửa sổ, mở lại tab vừa đóng), hai khung cạnh nhau, cột lồng nhau, ghim thư mục, cây thư mục, thanh địa chỉ có gợi ý và hiểu `%APPDATA%`, `shell:` |
 | Danh sách | 8 kiểu xem, ảnh thu nhỏ, sắp theo mọi cột, nhóm theo tên, ngày, loại hoặc dung lượng, dung lượng thư mục ngay trong danh sách, tự cập nhật khi app khác đổi file |
-| Tìm kiếm | Tìm trong mọi thư mục con, không cần gõ dấu; lọc theo đuôi, dung lượng, ngày; câu thường như "ảnh tuần trước"; tìm trong nội dung file và chữ trong ảnh |
+| Tìm kiếm | Tìm trong mọi thư mục con, không cần gõ dấu; lọc theo đuôi, dung lượng, ngày; câu thường như "ảnh tuần trước"; tìm trong nội dung file và chữ trong ảnh, PDF; đọc trước thư mục đã chọn khi máy rảnh |
 | Bản đồ dung lượng | Thấy ngay thư mục nào chiếm chỗ, rồi xóa hoặc chuyển ngay tại đó |
 | Thao tác file | Hoàn tác và làm lại, đổi tên hàng loạt có xem trước (tìm/thay, regex, số thứ tự, ngày), hàng đợi sao chép có Tạm dừng, giá tạm để gom file từ nhiều nơi |
 | Dọn dẹp | Giải phóng dung lượng ổ đĩa (file tạm, ảnh thu nhỏ, bộ đệm, Thùng rác), tìm file trùng, đề xuất dọn thư mục, so sánh hai thư mục. Chỉ thay đổi file khi bạn chọn và bấm xác nhận |

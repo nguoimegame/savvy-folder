@@ -133,6 +133,8 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     compareFolders: async (_left: string, _right: string): Promise<Comparison> => ({ diffs: [], complete: true }),
     syncFolders: async (_from: string, _to: string, _rels: string[]) => ({ message: "", names: [], undoable: false }),
     findInImages: async (_query: string, _path: string) => ({ files: [], complete: true }),
+    indexSettings: async () => ({ enabled: false, roots: [] as string[], progress: { images: 0, imagesTotal: 0, documents: 0, documentsTotal: 0 } }),
+    setIndexSettings: async (enabled: boolean, roots: string[]) => ({ enabled, roots, progress: { images: 0, imagesTotal: 0, documents: 0, documentsTotal: 0 } }),
     meaningSearch: async (_query: string, _path: string) => ({ files: [], complete: true }),
     summarize: async (_session: number, _id: number) => ({ lines: [] as string[], byModel: false }),
     related: async (_session: number, _id: number) => [],

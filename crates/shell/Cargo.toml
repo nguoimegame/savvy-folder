@@ -20,6 +20,7 @@ windows-core = "0.62"
 [dependencies.windows]
 version = "0.62"
 features = [
+    "Data_Pdf",
     "Foundation_Collections",
     "Globalization",
     "Graphics_Imaging",

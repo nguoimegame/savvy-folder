@@ -727,6 +727,14 @@ export const en: Record<string, string> = {
   "Windows không có chỗ nào tên như vậy.": "Windows has no such location.",
   "Chỗ này chưa xem được trong app.": "This location cannot be viewed in this app yet.",
   "Không ghi được thuộc tính.": "Could not write properties.",
+  "Chỉ mục": "Index",
+  "Chỉ mục nền": "Background index",
+  "App đọc trước ảnh, PDF và tài liệu khi máy rảnh. Chữ đọc được lưu trên máy này.": "The app reads images, PDFs and documents ahead of time while the PC is idle. The text it reads is stored on this PC.",
+  "Đọc trước các thư mục dưới đây": "Read the folders below ahead of time",
+  "Thư mục được đọc trước": "Folders read ahead",
+  "Đã đọc {0}/{1} ảnh và PDF.": "Read {0}/{1} images and PDFs.",
+  "Đã đọc {0}/{1} tài liệu.": "Read {0}/{1} documents.",
+  "Chỉ lập chỉ mục được thư mục có trên máy này.": "Only folders on this PC can be indexed.",
 };
 
 /** Câu của phần Rust có phần thay đổi: `(\d+)` hay `(.+)` thành `{0}`, `{1}`. */

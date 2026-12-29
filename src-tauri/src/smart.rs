@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::io::Read;
 use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -12,6 +13,7 @@ use sfe_core::clock::modified_ms;
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::path::exact;
 use sfe_core::settings::{ModelSettings, data_dir, load_settings};
+use sfe_core::sync::lock;
 use sfe_core::text::fold;
 use tauri::State;
 
@@ -23,19 +25,19 @@ use crate::support::{blocking, change_settings, host_exe};
 const IMAGES: usize = 500;
 const DOCUMENTS: usize = 300;
 /// Thư mục khổng lồ thì dừng duyệt ở đây.
-const WALKED: usize = 50_000;
+pub(crate) const WALKED: usize = 50_000;
 const TEXT_BYTES: u64 = 200_000;
 /// Phần đầu file đưa cho model là đủ biết nó nói về gì.
 const EMBED_CHARS: usize = 2000;
 
-struct Doc {
-    path: PathBuf,
+pub(crate) struct Doc {
+    pub(crate) path: PathBuf,
     size: u64,
     modified_ms: i64,
 }
 
 /// File bên dưới `root` có đuôi thuộc `wanted`, mới sửa nhất trước. `true`: còn file chưa được xét.
-fn collect(root: &Path, wanted: &[&str], most: usize, deep: bool) -> (Vec<Doc>, bool) {
+pub(crate) fn collect(root: &Path, wanted: &[&str], most: usize, deep: bool) -> (Vec<Doc>, bool) {
     let mut docs = Vec::new();
     let mut pending = vec![root.to_path_buf()];
     let mut walked = 0;
@@ -85,38 +87,115 @@ struct Cached<T> {
 }
 
 /// Kết quả đã tính, theo đường dẫn; file đổi cỡ hay ngày sửa thì tính lại.
-struct Cache<T> {
+pub(crate) struct Cache<T> {
     file: PathBuf,
     map: HashMap<String, Cached<T>>,
+    /// Khóa của những mục tính ở lần này, chưa ghi ra đĩa.
+    fresh: Vec<String>,
 }
 
+/// Tìm kiếm và chỉ mục nền cùng ghi một bộ nhớ đệm, nên ghi lần lượt.
+static SAVING: Mutex<()> = Mutex::new(());
+
 impl<T: Serialize + for<'de> Deserialize<'de> + Clone> Cache<T> {
-    fn open(name: &str) -> Self {
-        let file = data_dir().join(name);
-        let map = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-        Self { file, map }
+    pub(crate) fn open(name: &str) -> Self {
+        Self::at(data_dir().join(name))
     }
 
-    fn get(&self, doc: &Doc) -> Option<&T> {
+    fn at(file: PathBuf) -> Self {
+        let map = Self::read(&file);
+        Self { file, map, fresh: Vec::new() }
+    }
+
+    fn read(file: &Path) -> HashMap<String, Cached<T>> {
+        std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    }
+
+    pub(crate) fn get(&self, doc: &Doc) -> Option<&T> {
         let kept = self.map.get(doc.path.to_string_lossy().as_ref())?;
         (kept.size == doc.size && kept.modified_ms == doc.modified_ms).then_some(&kept.value)
     }
 
     fn put(&mut self, doc: &Doc, value: T) {
         let key = doc.path.to_string_lossy().into_owned();
+        self.fresh.push(key.clone());
         self.map.insert(key, Cached { size: doc.size, modified_ms: doc.modified_ms, value });
     }
 
+    /// Thêm các mục mới vào bản trên đĩa, để không xóa mất phần nơi khác vừa ghi.
     /// Ghi không được thì lần sau tính lại, không phải lỗi.
-    fn save(&self) {
-        let _ = std::fs::create_dir_all(data_dir());
-        if let Ok(bytes) = serde_json::to_vec(&self.map) {
-            let _ = std::fs::write(&self.file, bytes);
+    fn save(&mut self) {
+        if self.fresh.is_empty() {
+            return;
+        }
+        let _held = lock(&SAVING);
+        let mut all = Self::read(&self.file);
+        for key in self.fresh.drain(..) {
+            if let Some(kept) = self.map.get(&key) {
+                all.insert(key, kept.clone());
+            }
+        }
+        if let Some(dir) = self.file.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let temp = self.file.with_extension("tmp");
+        if serde_json::to_vec(&all).is_ok_and(|bytes| std::fs::write(&temp, bytes).is_ok()) {
+            let _ = std::fs::rename(&temp, &self.file);
         }
     }
 }
 
-const PICTURES: [&str; 7] = ["png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff"];
+/// Đọc chữ của tối đa `most` ảnh chưa có trong bộ nhớ đệm. Trả về số ảnh còn chưa đọc.
+pub(crate) fn read_images(exe: &Path, docs: &[Doc], cache: &mut Cache<String>, most: usize, patience: Duration) -> Result<usize, SfeError> {
+    let unread: Vec<&Doc> = docs.iter().filter(|d| cache.get(d).is_none()).collect();
+    let batch: Vec<PathBuf> = unread.iter().take(most).map(|d| d.path.clone()).collect();
+    if batch.is_empty() {
+        return Ok(0);
+    }
+    let by_path: HashMap<&Path, &Doc> = unread.iter().map(|d| (d.path.as_path(), *d)).collect();
+    sfe_shell::ocr(exe, &batch, patience, |path, text| {
+        if let Some(doc) = by_path.get(path.as_path()) {
+            cache.put(doc, text);
+        }
+    })?;
+    cache.save();
+    Ok(docs.iter().filter(|d| cache.get(d).is_none()).count())
+}
+
+/// Mỗi model cho một không gian vector riêng, nên bộ nhớ đệm cũng riêng.
+pub(crate) fn vectors(settings: &ModelSettings) -> Cache<Vec<f32>> {
+    Cache::open(&format!("embed-{}.json", settings.embed.replace(|c: char| !c.is_alphanumeric(), "_")))
+}
+
+/// Tính vector của tối đa `most` tài liệu chưa có, trong chừng `patience`. Trả về số còn chưa tính.
+pub(crate) fn embed_docs(settings: &ModelSettings, docs: &[Doc], cache: &mut Cache<Vec<f32>>, most: usize, patience: Duration) -> Result<usize, SfeError> {
+    let started = std::time::Instant::now();
+    let mut done = 0;
+    for doc in docs.iter() {
+        if done >= most || started.elapsed() > patience {
+            break;
+        }
+        if cache.get(doc).is_some() {
+            continue;
+        }
+        let name = doc.path.file_stem().unwrap_or_default().to_string_lossy();
+        let text: String = format!("{name}\n{}", read_text(&doc.path)).chars().take(EMBED_CHARS).collect();
+        match embed(settings.port, &settings.embed, &text) {
+            Ok(vector) => cache.put(doc, vector),
+            Err(e) => {
+                cache.save();
+                return Err(e);
+            }
+        }
+        done += 1;
+    }
+    cache.save();
+    Ok(docs.iter().filter(|d| cache.get(d).is_none()).count())
+}
+
+/// PDF thì đọc trang đầu: đủ để nhận ra tài liệu.
+pub(crate) const PICTURES: [&str; 8] = ["png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff", "pdf"];
+pub(crate) const OCR_CACHE: &str = "ocr.json";
 
 /// Mọi chữ đã gõ đều có trong chữ đọc được, không kể dấu và hoa thường.
 fn says(text: &str, query: &str) -> bool {
@@ -131,19 +210,11 @@ pub async fn find_in_images(sessions: State<'_, Sessions>, query: String, path: 
     let root = sessions.resolve(&path);
     let exe = host_exe()?;
     blocking(move || {
-        let (docs, cut) = collect(&root, &PICTURES, IMAGES, true);
-        let mut cache: Cache<String> = Cache::open("ocr.json");
-        let unread: Vec<PathBuf> = docs.iter().filter(|d| cache.get(d).is_none()).map(|d| d.path.clone()).collect();
-        let by_path: HashMap<&Path, &Doc> = docs.iter().map(|d| (d.path.as_path(), d)).collect();
-        let complete = unread.is_empty()
-            || sfe_shell::ocr(&exe, &unread, Duration::from_secs(60), |path, text| {
-                if let Some(doc) = by_path.get(path.as_path()) {
-                    cache.put(doc, text);
-                }
-            })?;
-        cache.save();
+        let (docs, cut) = collect(&root, &PICTURES, WALKED, true);
+        let mut cache: Cache<String> = Cache::open(OCR_CACHE);
+        let left = read_images(&exe, &docs, &mut cache, IMAGES, Duration::from_secs(60))?;
         let files = docs.iter().filter(|d| cache.get(d).is_some_and(|text| says(text, &query))).map(found).collect();
-        Ok(Found { files, complete: complete && !cut })
+        Ok(Found { files, complete: left == 0 && !cut })
     })
     .await
 }
@@ -193,7 +264,7 @@ fn cosine(a: &[f32], b: &[f32]) -> f32 {
     if by == 0.0 { 0.0 } else { dot / by }
 }
 
-const TEXTS: [&str; 11] = ["txt", "md", "csv", "log", "json", "html", "xml", "rtf", "docx", "xlsx", "pptx"];
+pub(crate) const TEXTS: [&str; 11] = ["txt", "md", "csv", "log", "json", "html", "xml", "rtf", "docx", "xlsx", "pptx"];
 
 /// Phần chữ của một tài liệu; file không đọc được thì rỗng.
 fn read_text(path: &Path) -> String {
@@ -209,7 +280,7 @@ fn read_text(path: &Path) -> String {
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
-fn model() -> ModelSettings {
+pub(crate) fn model() -> ModelSettings {
     load_settings(&data_dir()).model
 }
 
@@ -223,36 +294,13 @@ pub async fn meaning_search(sessions: State<'_, Sessions>, query: String, path: 
             return Err(no_model("tìm theo nghĩa"));
         }
         let question = embed(settings.port, &settings.embed, &query)?;
-        let (docs, cut) = collect(&root, &TEXTS, DOCUMENTS, true);
-        // Mỗi model cho một không gian vector riêng, nên bộ nhớ đệm cũng riêng.
-        let mut cache: Cache<Vec<f32>> = Cache::open(&format!("embed-{}.json", settings.embed.replace(|c: char| !c.is_alphanumeric(), "_")));
-        let started = std::time::Instant::now();
-        let mut complete = true;
-        let mut ranked = Vec::new();
-        for doc in &docs {
-            if cache.get(doc).is_none() {
-                if started.elapsed() > Duration::from_secs(90) {
-                    complete = false;
-                    continue;
-                }
-                let name = doc.path.file_stem().unwrap_or_default().to_string_lossy();
-                let text: String = format!("{name}\n{}", read_text(&doc.path)).chars().take(EMBED_CHARS).collect();
-                match embed(settings.port, &settings.embed, &text) {
-                    Ok(vector) => cache.put(doc, vector),
-                    Err(e) => {
-                        cache.save();
-                        return Err(e);
-                    }
-                }
-            }
-            if let Some(vector) = cache.get(doc) {
-                ranked.push((cosine(&question, vector), doc));
-            }
-        }
-        cache.save();
+        let (docs, cut) = collect(&root, &TEXTS, WALKED, true);
+        let mut cache = vectors(&settings);
+        let left = embed_docs(&settings, &docs, &mut cache, DOCUMENTS, Duration::from_secs(90))?;
+        let mut ranked: Vec<(f32, &Doc)> = docs.iter().filter_map(|doc| Some((cosine(&question, cache.get(doc)?), doc))).collect();
         ranked.sort_by(|a, b| b.0.total_cmp(&a.0));
         let files = ranked.into_iter().take(30).map(|(_, doc)| found(doc)).collect();
-        Ok(Found { files, complete: complete && !cut })
+        Ok(Found { files, complete: left == 0 && !cut })
     })
     .await
 }
@@ -379,6 +427,22 @@ mod tests {
         assert!(says("Hoa don THANG 3", "hóa đơn"));
         assert!(!says("Hoa don", "hợp đồng"));
         assert!(!says("gì cũng được", "  "));
+    }
+
+    #[test]
+    fn two_writers_keep_each_others_results() {
+        let dir = tempfile::tempdir().unwrap();
+        let doc = |name: &str| Doc { path: dir.path().join(name), size: 1, modified_ms: 2 };
+        let file = dir.path().join("ocr.json");
+        let mut search: Cache<String> = Cache::at(file.clone());
+        let mut background: Cache<String> = Cache::at(file.clone());
+        search.put(&doc("a.png"), "a".into());
+        background.put(&doc("b.png"), "b".into());
+        search.save();
+        background.save();
+        let now: Cache<String> = Cache::at(file);
+        assert_eq!(now.get(&doc("a.png")).map(String::as_str), Some("a"));
+        assert_eq!(now.get(&doc("b.png")).map(String::as_str), Some("b"));
     }
 
     #[test]
