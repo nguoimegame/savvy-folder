@@ -162,7 +162,7 @@ langs.addEventListener("keydown", (e) => {
   langs.querySelector("summary").focus();
 });
 
-// Trình duyệt dùng tiếng khác thì mời sang trang tiếng đó, không tự chuyển. Đã chọn hoặc đã đóng thì thôi.
+// Người xem không khai tiếng của trang trong trình duyệt thì mời sang trang tiếng của họ, không tự chuyển. Đã chọn hoặc đã đóng thì thôi.
 const CHOSE = "savvy-lang";
 const chose = () => { try { return localStorage.getItem(CHOSE); } catch { return null; } };
 const choose = () => { try { localStorage.setItem(CHOSE, "1"); } catch { /* trình duyệt chặn lưu thì lần sau mời lại */ } };
@@ -171,9 +171,9 @@ for (const a of langs.querySelectorAll("a")) a.addEventListener("click", choose)
 
 function offer() {
   const here = tongue(document.documentElement.lang);
-  const known = [here, ...WORDS.offers.map((o) => tongue(o.tag))];
-  const want = navigator.languages.map(tongue).find((t) => known.includes(t));
-  if (!want || want === here || chose()) return;
+  const reads = navigator.languages.map(tongue);
+  const want = reads.find((t) => WORDS.offers.some((o) => tongue(o.tag) === t));
+  if (!want || reads.includes(here) || chose()) return;
   const { tag, dir, href, text } = WORDS.offers.find((o) => tongue(o.tag) === want);
   const bar = Object.assign(document.createElement("div"), { className: "offer" });
   const link = Object.assign(document.createElement("a"), { href, lang: tag, hreflang: tag, dir, textContent: text });

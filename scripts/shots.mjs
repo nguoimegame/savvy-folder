@@ -1,8 +1,8 @@
 // Chụp lại ảnh app cho trang giới thiệu và README, bằng tiếng Anh, với file mẫu của trang.
-// Chạy sau khi build release: node scripts/shots.mjs. Đặt SFE_DATA_DIR, WEBVIEW2_USER_DATA_FOLDER, SFE_DEBUG_PORT
-// để tách khỏi app đang mở (xem .claude/skills/verify-app).
-import { existsSync, mkdirSync, readFileSync, rmSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
+// Chạy sau khi build release: node scripts/shots.mjs. App chạy với thiết lập tạm riêng, không đụng tới app của người dùng.
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { launch, sleep, targetDir } from "./app.mjs";
 import "./build-site.mjs";
@@ -20,6 +20,8 @@ if (existsSync(dir)) throw new Error(`${dir} đã có sẵn, không ghi đè`);
 
 const plan = "# Café plan for Q1\n\n- Agree on the scope\n- Build a first version\n- Invite people to try it\n\nDue: by end of March.\n";
 const shots = {};
+const temp = mkdtempSync(join(tmpdir(), "sfe-shots-"));
+process.env.SFE_DEBUG_PORT ??= "9444";
 let app;
 try {
   for (const [name, folder, size, days] of files) {
@@ -34,7 +36,7 @@ try {
 
   for (const folder of new Set(files.map((f) => f[1]))) if (folder !== project) utimesSync(join(dir, folder), new Date(Date.now() - 2 * 864e5), new Date(Date.now() - 2 * 864e5));
 
-  app = await launch(["--open", dir], {}, "en");
+  app = await launch(["--open", dir], { SFE_DATA_DIR: join(temp, "data"), WEBVIEW2_USER_DATA_FOLDER: join(temp, "webview") }, "en");
   const { page } = app;
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setDeviceMetricsOverride", VIEW);
@@ -59,6 +61,8 @@ try {
 } finally {
   await app?.close();
   rmSync(dir, { recursive: true, force: true });
+  // WebView2 nhả file chậm hơn app một chút.
+  rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
 }
 
 // Edge có sẵn trên Windows 11: dùng để thu nhỏ, nén WebP và chụp ảnh chia sẻ.
