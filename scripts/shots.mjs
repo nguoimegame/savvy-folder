@@ -61,8 +61,6 @@ try {
 } finally {
   await app?.close();
   rmSync(dir, { recursive: true, force: true });
-  // WebView2 nhả file chậm hơn app một chút.
-  rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
 }
 
 // Edge có sẵn trên Windows 11: dùng để thu nhỏ, nén WebP và chụp ảnh chia sẻ.
@@ -103,4 +101,9 @@ try {
   await page.screenshot({ path: join(IMAGES, "og.png") });
 } finally {
   await edge.close();
+}
+
+// WebView2 thoát chậm hơn app nên dọn sau cùng; còn vướng thì để Windows dọn thư mục tạm.
+for (let i = 0; i < 20 && existsSync(temp); i++) {
+  try { rmSync(temp, { recursive: true, force: true }); } catch { await sleep(250); }
 }
