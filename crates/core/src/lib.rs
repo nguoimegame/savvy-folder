@@ -20,6 +20,7 @@ pub mod gitstatus;
 pub mod groups;
 pub mod hashes;
 pub mod listing;
+pub mod naming;
 pub mod office;
 pub mod path;
 pub mod places;

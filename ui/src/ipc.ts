@@ -110,6 +110,11 @@ export interface SortRule {
   olderDays: number;
   dest: string;
 }
+export interface NameSuggestion {
+  id: number;
+  name: string;
+  suggested: string | null;
+}
 export interface CleanupItem {
   name: string;
   /** Thư mục con sẽ chuyển vào; null là đưa vào Thùng rác. */
@@ -431,6 +436,7 @@ export interface Ipc {
   syncFolders(from: string, to: string, rels: string[]): Promise<OpSummary>;
   cleanupSuggest(session: number): Promise<CleanupItem[]>;
   cleanupApply(session: number, names: string[]): Promise<OpSummary>;
+  suggestNames(session: number, ids: number[]): Promise<NameSuggestion[]>;
   sortRules(): Promise<SortRule[]>;
   setSortRules(rules: SortRule[]): Promise<void>;
   rulesPreview(session: number): Promise<CleanupItem[]>;
@@ -590,6 +596,7 @@ export const tauriIpc: Ipc = {
   findWindows: (query, path) => invoke("find_windows", { query, path }),
   cleanupSuggest: (session) => invoke("cleanup_suggest", { session }),
   cleanupApply: (session, names) => invoke("cleanup_apply", { session, names }),
+  suggestNames: (session, ids) => invoke("suggest_names", { session, ids }),
   sortRules: () => invoke("sort_rules"),
   setSortRules: (rules) => invoke("set_sort_rules", { rules }),
   rulesPreview: (session) => invoke("rules_preview", { session }),

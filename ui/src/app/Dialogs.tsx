@@ -6,6 +6,7 @@ import { ConfirmDialog, PromptDialog } from "../ops/ConfirmDialog";
 import { DuplicatesDialog } from "../ops/DuplicatesDialog";
 import { FreeSpaceDialog } from "../ops/FreeSpaceDialog";
 import { ImagesDialog } from "../ops/ImagesDialog";
+import { NamesDialog } from "../ops/NamesDialog";
 import { RenameDialog } from "../ops/RenameDialog";
 import { formatCount, formatSize } from "../listing/format";
 import { paletteCommands } from "./commands";
@@ -18,7 +19,7 @@ const freedText = ({ bytes, left, binError }: Freed) =>
 /** Mọi hộp thoại đang hỏi. Trả lời hay bỏ thì đóng trước, rồi mới làm việc. */
 export function Dialogs({ app }: { app: AppApi }) {
   const { ipc, dialogs, actions: { ops, report, pinned }, explorer: { setProblem, failed } } = app;
-  const { destroy, renameTile, password, cleanup, rules, renameMany, images, duplicates, freeSpace, compare, palette } = dialogs.shown;
+  const { destroy, renameTile, password, cleanup, names, rules, renameMany, images, duplicates, freeSpace, compare, palette } = dialogs.shown;
   return (
     <>
       {destroy && (
@@ -78,6 +79,18 @@ export function Dialogs({ app }: { app: AppApi }) {
           onApply={(names) => {
             dialogs.close("rules");
             ops.applyRules(rules.session, names);
+          }}
+        />
+      )}
+      {names && (
+        <NamesDialog
+          ipc={ipc}
+          session={names.session}
+          ids={names.ids}
+          onClose={() => dialogs.close("names")}
+          onApply={(ids, to) => {
+            dialogs.close("names");
+            ops.renameList(names.session, ids, to);
           }}
         />
       )}

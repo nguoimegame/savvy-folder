@@ -15,6 +15,8 @@ import type { Explorer } from "./useExplorer";
 
 /** Mở nhiều hơn thế này một lúc thường là bấm nhầm. */
 const OPEN_AT_ONCE = 15;
+/** Đuôi file app đọc được chữ bên trong. */
+export const READABLE = "txt md csv log json html xml rtf docx xlsx pptx png jpg jpeg bmp gif tif tiff pdf".split(" ");
 
 /** Các việc trên mục đang chọn hay thư mục đang mở. */
 export function useActions(ipc: Ipc, explorer: Explorer, dialogs: Dialogs, clipboardChanged: () => void) {
@@ -135,6 +137,14 @@ export function useActions(ipc: Ipc, explorer: Explorer, dialogs: Dialogs, clipb
     const what = ids.length === 1 ? `“${rows.find(ids[0])?.name ?? t("mục đang chọn")}”` : t("{0} mục", formatCount(ids.length));
     dialogs.ask("destroy", { session, ids, what });
   };
+  /** Gợi ý tên cho các file đọc được chữ trong `ids`. */
+  const askNames = (ids = [...selected]) => {
+    const session = rows.session;
+    if (session === undefined) return;
+    const files = ids.filter((id) => READABLE.includes(rows.find(id)?.ext.toLowerCase() ?? ""));
+    if (files.length) dialogs.ask("names", { session, ids: files });
+    else setProblem(t("Chọn tài liệu, ảnh hay PDF cần đặt tên trước."));
+  };
   const askConvert = () => {
     const session = rows.session;
     if (session === undefined) return;
@@ -220,7 +230,7 @@ export function useActions(ipc: Ipc, explorer: Explorer, dialogs: Dialogs, clipb
 
   return {
     ops, inZip, newTypes, sendTargets, userCommands, setUserCommands, pins, pinned, dropped, setDropped, queued,
-    canRenameMany, canTerminal, open, openFile, openSelected, withFolder, startRename, finishRename, askRenameMany, askDestroy, askConvert,
+    canRenameMany, canTerminal, open, openFile, openSelected, withFolder, startRename, finishRename, askRenameMany, askDestroy, askConvert, askNames,
     copyPaths, contextMenu, shellCommand, dragOut, terminal, runUserCommand, queuePaste, report,
   };
 }

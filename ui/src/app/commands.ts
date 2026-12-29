@@ -7,6 +7,7 @@ import type { Command, Entry } from "../menu/Menu";
 import { ACTIONS } from "../nav/hotkeys";
 import { BIN, GALLERY, HOME, NET, parentOf } from "../nav/path";
 import { LABELS } from "../ops/labels";
+import { READABLE } from "./useActions";
 import type { AppApi } from "./useApp";
 
 /** Tên các kiểu xem, để bảng lệnh ghi rõ chúng là kiểu xem. */
@@ -134,7 +135,7 @@ export function barMenus(app: AppApi): { label: string; entries: Entry[] }[] {
 
 /** Lệnh của app trong menu chuột phải của các mục `ids`. */
 export function itemEntries(app: AppApi, session: number, ids: number[]): Entry[] {
-  const { ipc, explorer: { rows, searching, tabFor, newWindow, setEditing, failed }, actions: { ops, inZip, open, withFolder, pinned } } = app;
+  const { ipc, explorer: { rows, searching, tabFor, newWindow, setEditing, failed }, actions: { ops, inZip, open, withFolder, pinned, askNames } } = app;
   const one = ids.length === 1 ? rows.find(ids[0]) : undefined;
   return [
     ...(one ? [{ id: "open", label: t("Mở"), icon: "open", keys: "Enter", run: () => open(one) } as const] : []),
@@ -154,6 +155,7 @@ export function itemEntries(app: AppApi, session: number, ids: number[]): Entry[
     ...(one?.kind === "folder" && !searching ? [{ id: "pasteInto", label: t("Dán vào thư mục này"), icon: "paste", run: () => ops.paste(one.id) } as const] : []),
     "-",
     ...(one ? [{ id: "rename", label: t("Đổi tên"), icon: "rename", keys: "F2", run: () => setEditing(one.id) } as const] : []),
+    ...(!searching && !inZip && ids.some((id) => READABLE.includes(rows.find(id)?.ext.toLowerCase() ?? "")) ? [{ id: "suggestName", label: t("Gợi ý tên theo nội dung…"), run: () => askNames(ids) } as const] : []),
     ...(searching
       ? []
       : ([
@@ -173,7 +175,7 @@ export function paletteCommands(app: AppApi): Command[] {
     path, atHome, onMap, searching, selected, view, history, canReopen,
     newTab, closeActiveTab, reopenTab, newWindow, up, back, forward, reload, request, go, search, show, toggleHidden, failed,
   } = explorer;
-  const { ops, userCommands, canRenameMany, canTerminal, startRename, askRenameMany, askConvert, copyPaths, queuePaste, runUserCommand, terminal } = actions;
+  const { ops, userCommands, canRenameMany, canTerminal, startRename, askRenameMany, askConvert, askNames, copyPaths, queuePaste, runUserCommand, terminal } = actions;
   // Trang không nằm trên ổ nào (Trang chủ, mạng) thì là ổ C.
   const drive = `${/^[a-z]:/i.exec(path)?.[0] ?? "C:"}\\`.toUpperCase();
   const files: Command[] = atHome
@@ -194,6 +196,7 @@ export function paletteCommands(app: AppApi): Command[] {
         ...LABELS.map(([color, name]) => ({ label: t("Nhãn: {0}", t(name)), disabled: onMap || !selected.size, run: () => labels.set(color) })),
         { label: t("Bỏ nhãn"), disabled: onMap || !selected.size, run: () => labels.set(null) },
         { label: t("Dán vào hàng đợi"), keys: "Ctrl Shift V", disabled: searching, run: queuePaste },
+        { label: t("Gợi ý tên theo nội dung…"), disabled: onMap || searching || !selected.size, run: () => askNames() },
         { label: t("Đổi định dạng và cỡ ảnh…"), disabled: onMap || !selected.size, run: askConvert },
         ...userCommands.map((c) => ({ label: t("Chạy: {0}", c.name), run: () => runUserCommand(c.name) })),
         { label: t(dual.open ? "Đóng khung thứ hai" : "Hai khung cạnh nhau"), keys: "Ctrl Shift D", run: dual.toggle },

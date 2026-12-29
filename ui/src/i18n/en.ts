@@ -759,6 +759,15 @@ export const en: Record<string, string> = {
   "Luật cần ít nhất một điều kiện.": "The rule needs at least one condition.",
   "Thư mục đích không hợp lệ.": "The destination folder is not valid.",
   "Không còn file nào để làm": "Nothing left to do",
+  "Gợi ý tên theo nội dung…": "Suggest names from content…",
+  "Gợi ý tên": "Suggested names",
+  "Gợi ý tên theo nội dung": "Suggest names from content",
+  "Đổi tên {0} file": "Rename {0} files",
+  "Đang đọc nội dung…": "Reading the content…",
+  "Tên gợi ý": "Suggested names",
+  "Tên mới cho {0}": "New name for {0}",
+  "Không đọc được chữ để đặt tên": "No readable text to name it from",
+  "Chọn tài liệu, ảnh hay PDF cần đặt tên trước.": "Select the documents, images or PDFs to name first.",
 };
 
 /** Câu của phần Rust có phần thay đổi: `(\d+)` hay `(.+)` thành `{0}`, `{1}`. */
