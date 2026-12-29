@@ -25,6 +25,7 @@ pub mod path;
 pub mod places;
 pub mod process;
 pub mod recycle;
+pub mod rules;
 pub mod search;
 pub mod settings;
 pub mod sftp;

@@ -24,7 +24,7 @@ fn broken_settings_are_kept_and_defaults_used() {
 fn settings_round_trip() {
     let d = tempdir().unwrap();
     let dir = d.path().join("chưa có");
-    let saved = Settings { label_ids: Default::default(), theme: "dark".into(), ai: AiSettings { enabled: true, roots: vec!["C:\\Ảnh".into()] }, pins: vec!["D:\\Ghim".into()], favorites: vec!["D:\\a.txt".into()], model: Default::default(), index: Default::default(), labels: Default::default(), commands: Vec::new() };
+    let saved = Settings { label_ids: Default::default(), theme: "dark".into(), ai: AiSettings { enabled: true, roots: vec!["C:\\Ảnh".into()] }, pins: vec!["D:\\Ghim".into()], favorites: vec!["D:\\a.txt".into()], model: Default::default(), index: Default::default(), rules: Vec::new(), labels: Default::default(), commands: Vec::new() };
     save_settings(&dir, &saved).unwrap();
     save_settings(&dir, &saved).unwrap();
     assert_eq!(load_settings(&dir), saved);

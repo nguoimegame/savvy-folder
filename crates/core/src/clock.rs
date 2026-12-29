@@ -18,6 +18,8 @@ pub fn modified_ms(meta: &Metadata) -> i64 {
     unix_ms(meta.last_write_time()).max(0)
 }
 
+pub use crate::win::local_date;
+
 #[cfg(test)]
 mod tests {
     use super::*;

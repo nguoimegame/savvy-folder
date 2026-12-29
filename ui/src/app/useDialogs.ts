@@ -10,6 +10,7 @@ interface Asked {
   /** Việc đang đợi mật khẩu của file nén. */
   password: { retry(): void };
   cleanup: { session: number };
+  rules: { session: number };
   renameMany: { session: number; items: RenameItem[] };
   images: { session: number; ids: number[] };
   duplicates: { path: string };
@@ -26,6 +27,7 @@ export function useDialogs(session: number | undefined, onMap: boolean) {
     ...asked,
     destroy: current(asked.destroy),
     cleanup: current(asked.cleanup),
+    rules: current(asked.rules),
     renameMany: current(asked.renameMany),
     images: current(asked.images),
     renameTile: onMap ? asked.renameTile : undefined,

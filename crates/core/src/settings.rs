@@ -4,6 +4,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{ErrorCode, SfeError};
+use crate::rules::SortRule;
 use crate::sync::lock;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -17,6 +18,8 @@ pub struct Settings {
     pub favorites: Vec<PathBuf>,
     pub model: ModelSettings,
     pub index: IndexSettings,
+    /// Luật tự sắp xếp, theo thứ tự ưu tiên.
+    pub rules: Vec<SortRule>,
     /// Nhãn màu theo đường dẫn viết thường.
     pub labels: std::collections::BTreeMap<String, String>,
     /// Mã file của từng mục có nhãn, để nhãn theo file khi nó bị đổi tên ngoài app.
@@ -71,7 +74,7 @@ pub struct UserCommand {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { theme: "system".into(), ai: AiSettings::default(), pins: Vec::new(), favorites: Vec::new(), model: ModelSettings::default(), index: IndexSettings::default(), labels: Default::default(), label_ids: Default::default(), commands: Vec::new() }
+        Self { theme: "system".into(), ai: AiSettings::default(), pins: Vec::new(), favorites: Vec::new(), model: ModelSettings::default(), index: IndexSettings::default(), rules: Vec::new(), labels: Default::default(), label_ids: Default::default(), commands: Vec::new() }
     }
 }
 
