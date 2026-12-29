@@ -111,6 +111,19 @@ export interface SortRule {
   olderDays: number;
   dest: string;
 }
+/** Một file có lẽ bỏ được, theo bảng tổng kết thư mục. */
+export interface RoundupItem {
+  name: string;
+  kind: "installer" | "duplicate" | "oldVersion" | "unused";
+  size: number;
+  modifiedMs: number;
+  /** Lần cuối thấy file được tải về, sửa hay mở. */
+  usedMs: number;
+  /** File được giữ lại thay cho file này. */
+  kept: string | null;
+  /** Chương trình đã cài có vẻ từ bộ cài này. */
+  program: string | null;
+}
 /** Loại file hay được chuyển từ thư mục đang mở tới cùng một chỗ. */
 export interface Habit {
   exts: string[];
@@ -476,6 +489,8 @@ export interface Ipc {
   sortRules(): Promise<SortRule[]>;
   setSortRules(rules: SortRule[]): Promise<void>;
   rulesPreview(session: number): Promise<CleanupItem[]>;
+  roundupLook(session: number): Promise<RoundupItem[]>;
+  roundupApply(session: number, names: string[]): Promise<OpSummary>;
   ruleHabits(session: number): Promise<Habit[]>;
   /** Tạo luật cho một thói quen. */
   acceptHabit(session: number, exts: string[], dest: string, name: string, nameHas: string): Promise<void>;
@@ -649,6 +664,8 @@ export const tauriIpc: Ipc = {
   sortRules: () => invoke("sort_rules"),
   setSortRules: (rules) => invoke("set_sort_rules", { rules }),
   rulesPreview: (session) => invoke("rules_preview", { session }),
+  roundupLook: (session) => invoke("roundup_look", { session }),
+  roundupApply: (session, names) => invoke("roundup_apply", { session, names }),
   ruleHabits: (session) => invoke("rule_habits", { session }),
   acceptHabit: (session, exts, dest, name, nameHas) => invoke("accept_habit", { session, exts, dest, name, nameHas }),
   declineHabit: (session, exts, dest) => invoke("decline_habit", { session, exts, dest }),

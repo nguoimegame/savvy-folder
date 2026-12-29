@@ -1,4 +1,4 @@
-import type { AiView, CleanupItem, GitStatus, Growth, Habit, NameSuggestion, SimilarFound, VersionsFound, DiffLine, QueueState, SortRule, UserCommand, Comparison, DuplicateFound, FreeSpace, Freed, Ipc, Junk, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
+import type { AiView, CleanupItem, GitStatus, Growth, Habit, NameSuggestion, SimilarFound, VersionsFound, DiffLine, QueueState, RoundupItem, SortRule, UserCommand, Comparison, DuplicateFound, FreeSpace, Freed, Ipc, Junk, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
 
 const folder: SpaceRow = { id: 0, name: "x", ext: "", kind: "folder", size: 0, files: 0, modifiedMs: 0, unreadable: false };
 
@@ -127,6 +127,8 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     sortRules: async (): Promise<SortRule[]> => [],
     setSortRules: async (_rules: SortRule[]) => {},
     rulesPreview: async (_session: number): Promise<CleanupItem[]> => [],
+    roundupLook: async (_session: number): Promise<RoundupItem[]> => [],
+    roundupApply: async (_session: number, _names: string[]) => ({ message: "", names: [], undoable: false }),
     ruleHabits: async (_session: number): Promise<Habit[]> => [],
     acceptHabit: async (_session: number, _exts: string[], _dest: string, _name: string, _nameHas: string) => {},
     declineHabit: async (_session: number, _exts: string[], _dest: string) => {},

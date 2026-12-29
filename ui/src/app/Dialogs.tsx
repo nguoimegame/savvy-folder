@@ -9,6 +9,7 @@ import { HabitsDialog } from "../ops/HabitsDialog";
 import { ImagesDialog } from "../ops/ImagesDialog";
 import { NamesDialog } from "../ops/NamesDialog";
 import { RenameDialog } from "../ops/RenameDialog";
+import { RoundupDialog } from "../ops/RoundupDialog";
 import { SimilarDialog } from "../ops/SimilarDialog";
 import { VersionsDialog } from "../ops/VersionsDialog";
 import { formatCount, formatSize } from "../listing/format";
@@ -22,7 +23,7 @@ const freedText = ({ bytes, left, binError }: Freed) =>
 /** Mọi hộp thoại đang hỏi. Trả lời hay bỏ thì đóng trước, rồi mới làm việc. */
 export function Dialogs({ app }: { app: AppApi }) {
   const { ipc, dialogs, actions: { ops, report, pinned }, explorer: { setProblem, failed } } = app;
-  const { destroy, renameTile, password, cleanup, names, rules, habits, renameMany, images, duplicates, similar, versions, freeSpace, compare, palette } = dialogs.shown;
+  const { destroy, renameTile, password, cleanup, names, rules, habits, roundup, renameMany, images, duplicates, similar, versions, freeSpace, compare, palette } = dialogs.shown;
   return (
     <>
       {destroy && (
@@ -86,6 +87,17 @@ export function Dialogs({ app }: { app: AppApi }) {
         />
       )}
       {habits && <HabitsDialog ipc={ipc} session={habits.session} onChange={app.rules.changed} onClose={() => dialogs.close("habits")} />}
+      {roundup && (
+        <RoundupDialog
+          ipc={ipc}
+          session={roundup.session}
+          onClose={() => dialogs.close("roundup")}
+          onApply={(names) => {
+            dialogs.close("roundup");
+            ops.roundup(roundup.session, names);
+          }}
+        />
+      )}
       {names && (
         <NamesDialog
           ipc={ipc}

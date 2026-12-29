@@ -257,8 +257,6 @@ pub async fn similar_thumb(thumbs: State<'_, std::sync::Arc<ThumbHost>>, duplica
     blocking(move || Ok(thumbs.image(&path, 128, false))).await
 }
 
-const DOCUMENTS: [&str; 17] = ["doc", "docx", "docm", "xls", "xlsx", "xlsm", "ppt", "pptx", "odt", "ods", "odp", "pdf", "txt", "md", "rtf", "csv", "psd"];
-
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VersionFile {
@@ -286,7 +284,7 @@ pub async fn find_versions(sessions: State<'_, Sessions>, duplicates: State<'_, 
     let order = duplicates.start();
     let root: PathBuf = plain(&sessions.resolve(&path)).components().collect();
     let found = blocking(move || {
-        let (mut docs, _) = smart::collect(&root, &DOCUMENTS, smart::WALKED, false);
+        let (mut docs, _) = smart::collect(&root, &versions::DOCUMENTS, smart::WALKED, false);
         docs.retain(|d| !is_ambiguous(&d.path));
         let names: Vec<(String, i64)> = docs.iter().map(|d| (d.path.file_name().unwrap_or_default().to_string_lossy().into_owned(), d.modified_ms)).collect();
         let listed: Vec<(&str, i64)> = names.iter().map(|(name, modified)| (name.as_str(), *modified)).collect();

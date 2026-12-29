@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Ipc, Theme } from "../ipc";
 import { loadPrefs, type Prefs, savePrefs } from "../settings/prefs";
 import { useDefaultExplorer } from "../settings/useDefaultExplorer";
@@ -52,6 +52,14 @@ export function useApp({ ipc, ...options }: AppProps) {
     changed: () => setRuleChanges((n) => n + 1),
   };
 
-  return { ipc, prefs, changePrefs, theme, setTheme, settingsOpen, setSettingsOpen, defaultExplorer, explorer, results, selection, dialogs, actions, dual, labels, shelf, git, rules };
+  const [downloads, setDownloads] = useState<string>();
+  useEffect(() => {
+    // Không biết Tải xuống ở đâu thì chỉ là không có nút Tổng kết; lệnh vẫn ở menu Kiểu xem.
+    ipc.places().then((all) => setDownloads(all.folders.find((f) => f.kind === "downloads")?.path), () => {});
+  }, [ipc]);
+  const plain = (path: string) => path.replace(/\\+$/, "").toLowerCase();
+  const inDownloads = !!downloads && plain(explorer.path) === plain(downloads);
+
+  return { ipc, prefs, changePrefs, theme, setTheme, settingsOpen, setSettingsOpen, defaultExplorer, explorer, results, selection, dialogs, actions, dual, labels, shelf, git, rules, inDownloads };
 }
 export type AppApi = ReturnType<typeof useApp>;

@@ -124,6 +124,8 @@ fn main() {
         fileops::rules::set_sort_rules,
         fileops::rules::rules_preview,
         fileops::rules::rules_apply,
+        fileops::roundup::roundup_look,
+        fileops::roundup::roundup_apply,
         fileops::rules::rule_habits,
         fileops::rules::accept_habit,
         fileops::rules::decline_habit,
@@ -217,6 +219,7 @@ fn main() {
         .manage(Arc::new(ThumbHost::new(host_beside(&exe))))
         .manage(fileops::Files::new(host_beside(&exe)))
         .manage(manage::Duplicates::default())
+        .manage(fileops::roundup::Roundup::default())
         .manage(power::Queue::default())
         .setup(|app| {
             let shell = app.state::<Arc<ShellHost>>().inner().clone();

@@ -817,6 +817,18 @@ export const en: Record<string, string> = {
   "Không còn gợi ý nào.": "No suggestions left.",
   "Đã tạo luật. Xem hoặc xóa trong Cài đặt, trang Luật sắp xếp.": "Rule created. See or delete it in Settings, Sorting rules.",
   "Sẽ không gợi ý việc này nữa.": "This will not be suggested again.",
+  "Tổng kết": "Round-up",
+  "Tổng kết thư mục": "Folder round-up",
+  "Tổng kết thư mục này…": "Round up this folder…",
+  "Bộ cài": "Installers",
+  "Phiên bản cũ": "Older versions",
+  "Lâu không dùng": "Not used for a long time",
+  "Đã cài {0}": "{0} is installed",
+  "Đã cũ hơn 30 ngày": "Older than 30 days",
+  "Giống hệt {0}": "Same as {0}",
+  "Có bản mới hơn: {0}": "Newer version: {0}",
+  "Dùng lần cuối {0}": "Last used {0}",
+  "{0}: {1} file, {2}": "{0}: {1} files, {2}",
 };
 
 /** Câu của phần Rust có phần thay đổi: `(\d+)` hay `(.+)` thành `{0}`, `{1}`. */
@@ -827,6 +839,7 @@ export const patterns: [RegExp, string][] = [
   [/^Đã chuyển (\d+) mục$/, "Moved {0} items"],
   [/^Đã khôi phục (\d+)\/(\d+) mục$/, "Restored {0}/{1} items"],
   [/^Đã dọn (\d+) mục$/, "Cleaned up {0} items"],
+  [/^(\d+) file đã đổi từ lúc xem nên để yên$/, "{0} files changed since you looked and were left alone"],
   [/^(\d+) mục chưa làm được$/, "{0} items could not be processed"],
   [/^Đã tạo (\d+) lối tắt$/, "Created {0} shortcuts"],
   [/^(\d+) mục đã ghi đè không khôi phục được$/, "{0} overwritten items cannot be recovered"],

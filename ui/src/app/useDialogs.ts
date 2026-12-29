@@ -13,6 +13,7 @@ interface Asked {
   names: { session: number; ids: number[] };
   rules: { session: number };
   habits: { session: number };
+  roundup: { session: number };
   renameMany: { session: number; items: RenameItem[] };
   images: { session: number; ids: number[] };
   duplicates: { path: string };
@@ -34,6 +35,7 @@ export function useDialogs(session: number | undefined, onMap: boolean) {
     names: current(asked.names),
     rules: current(asked.rules),
     habits: current(asked.habits),
+    roundup: current(asked.roundup),
     renameMany: current(asked.renameMany),
     images: current(asked.images),
     renameTile: onMap ? asked.renameTile : undefined,

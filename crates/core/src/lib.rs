@@ -28,6 +28,7 @@ pub mod path;
 pub mod places;
 pub mod process;
 pub mod recycle;
+pub mod roundup;
 pub mod rules;
 pub mod search;
 pub mod settings;
