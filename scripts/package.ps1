@@ -14,6 +14,11 @@ foreach ($exe in Get-ChildItem $app -Filter *.exe) {
     $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe.FullName))
     if ($text -match '(?i)(vcruntime|msvcp|concrt|vcomp)\d+[\w]*\.dll') { throw "$($exe.Name) còn cần $($Matches[0]). Xem build.rs của crates/shell và crates/cli." }
 }
+$version = [regex]::Match((Get-Content -Raw (Join-Path $root 'Cargo.toml')), '(?m)^version = "([\d.]+)"').Groups[1].Value
+foreach ($exe in Get-ChildItem $app -Filter *.exe) {
+    $info = $exe.VersionInfo
+    if ($info.ProductName -ne 'SavvyFolder' -or $info.ProductVersion -ne $version) { throw "$($exe.Name) ghi [$($info.ProductName)] [$($info.ProductVersion)], cần [SavvyFolder] [$version]. Build lại bản release." }
+}
 Copy-Item -Recurse (Join-Path $root 'extensions') $app
 Copy-Item (Join-Path $root 'LICENSE') $app
 node (Join-Path $PSScriptRoot 'licenses.mjs') (Join-Path $app 'THIRD-PARTY-LICENSES.txt') | Out-Host

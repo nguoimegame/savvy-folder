@@ -145,6 +145,13 @@ Most general shortcuts can be changed in Settings.
 
 Settings, themes and your own viewers are stored in `%APPDATA%\SavvyFolder`.
 
+### Code signing policy
+
+Releases are not code-signed yet, so Windows SmartScreen may warn you. Compare the SHA-256 on the release page with your download.
+
+- Committer, reviewer and release approver: [nguoimegame](https://github.com/nguoimegame).
+- Privacy: this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+
 ## Extending
 
 These guides are in Vietnamese.
