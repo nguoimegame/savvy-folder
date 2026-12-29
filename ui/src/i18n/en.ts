@@ -772,6 +772,16 @@ export const en: Record<string, string> = {
   "{0} chỗ phình ra": "{0} places grew",
   "Chỗ phình ra": "What grew",
   "Lớn lên từ {0}": "Grown since {0}",
+  "Tìm ảnh gần giống…": "Find similar pictures…",
+  "Ảnh gần giống": "Similar pictures",
+  "Ảnh gần giống trong thư mục này": "Similar pictures in this folder",
+  "Đang so ảnh…": "Comparing pictures…",
+  "Không thấy ảnh nào gần giống nhau.": "No similar pictures found.",
+  "{0} ảnh gần giống": "{0} similar pictures",
+  "Chọn mọi tấm trừ tấm nên giữ": "Select all but the one to keep",
+  "nên giữ": "keep this one",
+  "Không đọc được ảnh.": "Could not read the picture.",
+  "Đã có lần tìm mới hơn.": "A newer search has started.",
 };
 
 /** Câu của phần Rust có phần thay đổi: `(\d+)` hay `(.+)` thành `{0}`, `{1}`. */

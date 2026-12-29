@@ -31,6 +31,7 @@ pub mod rules;
 pub mod search;
 pub mod settings;
 pub mod sftp;
+pub mod similar;
 pub mod space;
 pub mod sync;
 pub mod text;

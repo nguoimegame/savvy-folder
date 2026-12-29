@@ -115,6 +115,11 @@ export interface Growth {
   sinceMs: number;
   items: { path: string; size: number; before: number }[];
 }
+/** Ảnh gần giống theo nhóm; tấm nên giữ đứng đầu. */
+export interface SimilarFound {
+  groups: { path: string; size: number; width: number; height: number }[][];
+  complete: boolean;
+}
 export interface NameSuggestion {
   id: number;
   name: string;
@@ -442,6 +447,8 @@ export interface Ipc {
   cleanupSuggest(session: number): Promise<CleanupItem[]>;
   cleanupApply(session: number, names: string[]): Promise<OpSummary>;
   suggestNames(session: number, ids: number[]): Promise<NameSuggestion[]>;
+  findSimilar(path: string): Promise<SimilarFound>;
+  similarThumb(group: number, index: number): Promise<string | null>;
   sortRules(): Promise<SortRule[]>;
   setSortRules(rules: SortRule[]): Promise<void>;
   rulesPreview(session: number): Promise<CleanupItem[]>;
@@ -603,6 +610,8 @@ export const tauriIpc: Ipc = {
   cleanupSuggest: (session) => invoke("cleanup_suggest", { session }),
   cleanupApply: (session, names) => invoke("cleanup_apply", { session, names }),
   suggestNames: (session, ids) => invoke("suggest_names", { session, ids }),
+  findSimilar: (path) => invoke("find_similar", { path }),
+  similarThumb: (group, index) => invoke("similar_thumb", { group, index }),
   sortRules: () => invoke("sort_rules"),
   setSortRules: (rules) => invoke("set_sort_rules", { rules }),
   rulesPreview: (session) => invoke("rules_preview", { session }),

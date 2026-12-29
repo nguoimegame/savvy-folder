@@ -8,6 +8,7 @@ import { FreeSpaceDialog } from "../ops/FreeSpaceDialog";
 import { ImagesDialog } from "../ops/ImagesDialog";
 import { NamesDialog } from "../ops/NamesDialog";
 import { RenameDialog } from "../ops/RenameDialog";
+import { SimilarDialog } from "../ops/SimilarDialog";
 import { formatCount, formatSize } from "../listing/format";
 import { paletteCommands } from "./commands";
 import type { Freed } from "../ipc";
@@ -19,7 +20,7 @@ const freedText = ({ bytes, left, binError }: Freed) =>
 /** Mọi hộp thoại đang hỏi. Trả lời hay bỏ thì đóng trước, rồi mới làm việc. */
 export function Dialogs({ app }: { app: AppApi }) {
   const { ipc, dialogs, actions: { ops, report, pinned }, explorer: { setProblem, failed } } = app;
-  const { destroy, renameTile, password, cleanup, names, rules, renameMany, images, duplicates, freeSpace, compare, palette } = dialogs.shown;
+  const { destroy, renameTile, password, cleanup, names, rules, renameMany, images, duplicates, similar, freeSpace, compare, palette } = dialogs.shown;
   return (
     <>
       {destroy && (
@@ -112,6 +113,17 @@ export function Dialogs({ app }: { app: AppApi }) {
           onClose={() => dialogs.close("duplicates")}
           onApply={(chosen) => {
             dialogs.close("duplicates");
+            report(ipc.deleteDuplicates(chosen).then((summary) => summary.message));
+          }}
+        />
+      )}
+      {similar && (
+        <SimilarDialog
+          ipc={ipc}
+          path={similar.path}
+          onClose={() => dialogs.close("similar")}
+          onApply={(chosen) => {
+            dialogs.close("similar");
             report(ipc.deleteDuplicates(chosen).then((summary) => summary.message));
           }}
         />

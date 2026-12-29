@@ -151,6 +151,8 @@ fn main() {
         manage::labelled,
         manage::file_hashes,
         manage::find_duplicates,
+        manage::find_similar,
+        manage::similar_thumb,
         manage::compare_folders,
         gallery::gallery,
         gallery::photo_thumb,

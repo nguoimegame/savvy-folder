@@ -9,6 +9,7 @@ mod holders;
 mod images_host;
 mod menu_host;
 mod ocr_host;
+mod phash_host;
 mod one_shot;
 mod op_host;
 pub mod paths;
@@ -30,6 +31,7 @@ pub use menu_host::{
     Action, DIRECT, LoadedMenu, MenuItem, MenuOutcome, Reply, Request, ShellHost, WinVerb, expired,
 };
 pub use ocr_host::{OCR, OcrText, ocr};
+pub use phash_host::{Hashed, PHASH, phash};
 pub use op_host::{OPS, OpRequest, run_op};
 pub use recycle::{empty_recycle_bin, open_disk_cleanup, recycle_bin_size};
 pub use templates::{Template, new_templates};

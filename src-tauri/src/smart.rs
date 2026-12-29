@@ -33,7 +33,7 @@ const EMBED_CHARS: usize = 2000;
 
 pub(crate) struct Doc {
     pub(crate) path: PathBuf,
-    size: u64,
+    pub(crate) size: u64,
     modified_ms: i64,
 }
 
@@ -129,7 +129,7 @@ impl<T: Serialize + for<'de> Deserialize<'de> + Clone> Cache<T> {
         (kept.size == doc.size && kept.modified_ms == doc.modified_ms).then_some(&kept.value)
     }
 
-    fn put(&mut self, doc: &Doc, value: T) {
+    pub(crate) fn put(&mut self, doc: &Doc, value: T) {
         let key = key(&doc.path);
         self.fresh.push(key.clone());
         self.map.insert(key, Cached { size: doc.size, modified_ms: doc.modified_ms, value });
@@ -137,7 +137,7 @@ impl<T: Serialize + for<'de> Deserialize<'de> + Clone> Cache<T> {
 
     /// Thêm các mục mới vào bản trên đĩa, để không xóa mất phần nơi khác vừa ghi.
     /// Ghi không được thì lần sau tính lại, không phải lỗi.
-    fn save(&mut self) {
+    pub(crate) fn save(&mut self) {
         if self.fresh.is_empty() {
             return;
         }
