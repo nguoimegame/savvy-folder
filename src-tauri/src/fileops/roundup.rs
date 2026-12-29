@@ -1,6 +1,7 @@
 //! Tổng kết thư mục đang mở và bỏ các file người dùng đã chọn từ đó.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 
 use sfe_core::clock::now_ms;
@@ -19,15 +20,32 @@ use crate::support::blocking;
 
 /// Lần tổng kết gần nhất: lệnh xóa chỉ được chỉ vào những file này.
 #[derive(Default)]
-pub struct Roundup(Arc<Mutex<(PathBuf, Vec<Item>)>>);
+struct Seen {
+    order: u64,
+    dir: PathBuf,
+    items: Vec<Item>,
+}
+
+impl Seen {
+    /// Lần xem cũ về muộn thì không ghi đè: người dùng đang chọn trên kết quả của lần mới.
+    fn keep(&mut self, newer: Seen) {
+        if newer.order > self.order {
+            *self = newer;
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct Roundup(Arc<Mutex<Seen>>, AtomicU64);
 
 #[tauri::command]
 pub async fn roundup_look(sessions: State<'_, Sessions>, last: State<'_, Roundup>, session: u32) -> Result<Vec<Item>, SfeError> {
     let dir = sessions.shell_dir(session)?;
+    let order = last.1.fetch_add(1, SeqCst) + 1;
     let last = last.0.clone();
     blocking(move || {
         let found = roundup::look(&dir, now_ms(), &installed_programs()).map_err(|e| SfeError::from_io(&e))?;
-        *lock(&last) = (dir, found.clone());
+        lock(&last).keep(Seen { order, dir, items: found.clone() });
         Ok(found)
     })
     .await
@@ -42,7 +60,7 @@ pub async fn roundup_apply(window: WebviewWindow, files: State<'_, Files>, sessi
     blocking(move || {
         let found: Vec<CleanupItem> = {
             let held = lock(&last);
-            let mine = if same_place(&held.0, &dir) { held.1.as_slice() } else { &[] };
+            let mine = if same_place(&held.dir, &dir) { held.items.as_slice() } else { &[] };
             mine.iter()
                 .filter(|item| names.contains(&item.name) && roundup::unchanged(&dir, item))
                 .map(|item| CleanupItem { name: item.name.clone(), folder: None, reason: String::new(), size: item.size })
@@ -54,4 +72,20 @@ pub async fn roundup_apply(window: WebviewWindow, files: State<'_, Files>, sessi
         Ok(summary)
     })
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_slow_older_look_does_not_replace_the_newer_one() {
+        let seen = |order, dir: &str| Seen { order, dir: dir.into(), items: Vec::new() };
+        let mut last = Seen::default();
+        last.keep(seen(2, r"C:\b"));
+        last.keep(seen(1, r"C:\a"));
+        assert_eq!(last.dir, PathBuf::from(r"C:\b"));
+        last.keep(seen(3, r"C:\c"));
+        assert_eq!(last.dir, PathBuf::from(r"C:\c"));
+    }
 }

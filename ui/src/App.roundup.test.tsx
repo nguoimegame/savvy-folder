@@ -21,7 +21,7 @@ function downloads(path: string) {
 }
 
 it("tổng kết Tải xuống: chọn sẵn bộ cài và bản trùng, bấm mới xóa", async () => {
-  const ipc = downloads("C:\\users\\x\\downloads");
+  const ipc = downloads("C:/users/x/downloads/");
   await screen.findByText("a.pdf");
   fireEvent.click(await screen.findByRole("button", { name: "Tổng kết" }));
   const dialog = await screen.findByRole("dialog", { name: "Tổng kết thư mục" });
