@@ -9,7 +9,7 @@ const OUT = join(SITE, "..", "target", "site");
 const HOME = "https://savvyfolder.com/";
 
 // Ra bản mới thì chỉ sửa ở đây.
-const RELEASE = { version: "0.1.0", mb: 8, sha: "6445ded81c27d0de08a624fab41a109f1f152cbf1cc89a74b61cf950e989f84d" };
+const RELEASE = { version: "0.1.1", mb: 8, sha: "785112f263256408ce1b1658d30b46e7125c44deb73f3fd3604e06727fed8bf4" };
 const MEASURED = new Date(Date.UTC(2026, 11, 29));
 
 // id là tên file chữ và tên thư mục trên trang; tiếng Việt nằm ở gốc.
