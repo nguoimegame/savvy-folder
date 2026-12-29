@@ -1,0 +1,25 @@
+{
+  "id": "savvy-summer",
+  "name": "Hạ",
+  "appearance": "light",
+  "tokens": {
+    "bg": "#fdeebf",
+    "panel": "#fff8e0",
+    "surface": "#fffdf5",
+    "ink": "#33230f",
+    "mute": "#6b583a",
+    "line": "#f0dfae",
+    "hover": "#fdf2cf",
+    "sel": "#ffdc9c",
+    "acc": "#b5380f",
+    "onacc": "#ffffff",
+    "folder": "#d6901a",
+    "doc": "#2a67a8",
+    "img": "#8d4a9c",
+    "vid": "#a83a1e",
+    "sheet": "#3f7434",
+    "app": "#6f604a",
+    "mark": "#ffe27a",
+    "shadow": "#3a24082e"
+  }
+}

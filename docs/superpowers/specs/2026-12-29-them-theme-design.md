@@ -22,7 +22,12 @@ Ngày 29/12/2026. Người dùng yêu cầu: "Thêm một số theme cho savvy f
 | Đêm xanh | `savvy-midnight` | Tối | Nền xanh đen, nhấn xanh da trời |
 | Than | `savvy-charcoal` | Tối | Nền đen hẳn cho màn hình OLED, nhấn vàng hổ phách |
 | Tím khói | `savvy-violet` | Tối | Nền tím than, nhấn tím nhạt |
+| Xuân | `savvy-spring` | Sáng | Nền xanh lộc non, nhấn xanh lá |
+| Hạ | `savvy-summer` | Sáng | Nền vàng nắng, nhấn đỏ cam |
+| Thu | `savvy-autumn` | Tối | Nền nâu gỗ, nhấn cam lá phong |
+| Đông | `savvy-winter` | Tối | Nền xám đá, nhấn xanh băng |
 
+- Bốn mùa thêm sau, theo yêu cầu: "Thêm 4 theme theo 4 mùa xuân hạ thu đông nữa". Hai sáng, hai tối để giữ cân bằng; Thu và Đông là tối vì bản sáng sẽ gần giống Giấy và Biển.
 - Tiền tố `savvy-` để không trùng theme người dùng đã viết.
 - Mọi theme qua bộ kiểm tra tương phản 4,5 của app. Chữ phụ trên dòng đang chọn (`mute`/`sel`) và cảnh báo (`vid`/`panel`) cũng giữ trên 4,5 dù bộ kiểm tra không bắt buộc.
 - Tên có bản tiếng Anh. Danh sách mã giữ chỗ trong schema lấy từ chính các theme nhúng.
@@ -41,6 +46,10 @@ Người dùng yêu cầu thêm: "Mỗi theme sẽ có 1 hình vector khác nhau
 | Đêm xanh | Trăng và chòm sao |
 | Than | Mạng tinh thể |
 | Tím khói | Làn khói |
+| Xuân | Cành liễu non và chim én |
+| Hạ | Mặt trời, mây và cánh diều |
+| Thu | Lá phong rơi theo gió |
+| Đông | Bông tuyết và rừng thông |
 
 - Hình SVG vẽ bằng mã trong `ui/src/decor/Backdrop.tsx`, tô bằng màu `acc`. Trước đây mọi theme chung một hình đường cong phủ cả cửa sổ, nhưng kính mờ che gần hết; hình mới nằm gọn ở dải tab, chỗ nhìn thấy được.
 - Thẻ chọn theme trong Cài đặt cũng hiện hình đó.

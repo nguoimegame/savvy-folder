@@ -4,8 +4,20 @@ use sfe_core::theme::{load_themes, parse_theme};
 use tempfile::tempdir;
 
 const LIGHT: &str = include_str!("../../../themes/light.json");
-const BUILTIN: [&str; 8] =
-    ["light", "dark", "savvy-paper", "savvy-sea", "savvy-blossom", "savvy-midnight", "savvy-charcoal", "savvy-violet"];
+const BUILTIN: [&str; 12] = [
+    "light",
+    "dark",
+    "savvy-paper",
+    "savvy-sea",
+    "savvy-blossom",
+    "savvy-midnight",
+    "savvy-charcoal",
+    "savvy-violet",
+    "savvy-spring",
+    "savvy-summer",
+    "savvy-autumn",
+    "savvy-winter",
+];
 
 /// Theme sáng có sẵn, sửa một chỗ.
 fn edited(change: impl FnOnce(&mut serde_json::Value)) -> String {

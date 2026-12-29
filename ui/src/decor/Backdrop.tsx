@@ -18,6 +18,32 @@ const flower = (x: number, y: number, r: number) =>
   many(5, (i) => circle(x + r * Math.sin((i * 2 * Math.PI) / 5), y - r * Math.cos((i * 2 * Math.PI) / 5), n(r * 0.62)));
 const petal = (x: number, y: number) => `M${x} ${y}q7 -6 11 1q-6 5 -11 -1Z`;
 
+/** Đường gấp khúc quanh điểm (x, y), phóng `size` lần và xoay `turn` độ. */
+const shape = (points: number[][], x: number, y: number, size: number, turn = 0) => {
+  const [sin, cos] = [Math.sin((turn * Math.PI) / 180) * size, Math.cos((turn * Math.PI) / 180) * size];
+  return points.map(([px, py], i) => `${i ? "L" : "M"}${n(x + px * cos - py * sin)} ${n(y + px * sin + py * cos)}`).join("");
+};
+/** Lá nhọn hai đầu, mọc từ (x, y) theo hướng `turn` độ (0 là sang phải). */
+const leaf = (x: number, y: number, length: number, turn: number) => {
+  const at = (along: number, side: number) => {
+    const a = (turn * Math.PI) / 180;
+    return `${n(x + length * (along * Math.cos(a) - side * Math.sin(a)))} ${n(y + length * (along * Math.sin(a) + side * Math.cos(a)))}`;
+  };
+  return `M${x} ${y}Q${at(0.45, 0.42)} ${at(1, 0)}Q${at(0.45, -0.42)} ${x} ${y}Z`;
+};
+const swallow = (x: number, y: number) => `M${x} ${y}q5 -3 8 -1q4 -9 14 -10q-7 5 -8 11l12 5l-9 -1l5 5l-11 -6q-3 6 -10 8q4 -5 4 -10q-3 0 -5 -1Z`;
+/** Nửa phải của lá phong, từ đỉnh xuống cuống; nửa trái là hình soi gương. */
+const HALF_MAPLE = [[0, -10], [2, -6], [4.5, -7.5], [4, -2.5], [9.5, -4.5], [7.5, -1], [10, 1], [4.5, 4.5], [5, 6.5], [0.5, 5.5]];
+const MAPLE = [...HALF_MAPLE, ...HALF_MAPLE.slice(1).reverse().map(([x, y]) => [-x, y])];
+/** Sáu nhánh tuyết, mỗi nhánh có hai gai. */
+const snowflake = (x: number, y: number, r: number) =>
+  many(6, (i) => shape([[0, 0], [0, -1]], x, y, r, i * 60) + shape([[-0.3, -0.85], [0, -0.55], [0.3, -0.85]], x, y, r, i * 60));
+const PINE = [[0, -10], [3.5, -5], [2, -5], [5.5, 0], [3, 0], [7, 6], [-7, 6], [-3, 0], [-5.5, 0], [-2, -5], [-3.5, -5]];
+
+const WILLOWS = [[448, 34], [424, 25], [398, 33], [372, 18]];
+const MAPLES = [[420, 15, 1.15, 20], [372, 26, 0.85, -35], [328, 11, 0.7, 60], [270, 27, 0.8, 15], [206, 12, 0.6, -50]];
+const SNOW = [[428, 14, 10], [376, 13, 7], [326, 20, 9], [270, 11, 6], [214, 25, 7]];
+
 const CURVES: Art = { line: many(13, (i) => `M${120 + i * 26} -6C${150 + i * 26} 14 ${200 + i * 26} 30 ${262 + i * 26} 46`) };
 
 const HEXAGONS = Array.from({ length: 39 }, (_, i) => {
@@ -64,6 +90,36 @@ export const ARTS: Record<string, Art> = {
     line:
       many(7, (i) => `M${90 + i * 12} 44C${170 + i * 8} ${-22 + i * 5} ${230 + i * 6} ${58 - i * 3} ${310 + i * 3} ${20 + i * 2}S${400 + i * 3} ${-14 + i * 5} ${436 - i * 2} ${8 + i * 2.5}`) +
       "M436 8C456 14 456 34 440 34S426 18 437 18S447 27 440 28",
+  },
+  // Cành liễu non và chim én
+  "savvy-spring": {
+    line: WILLOWS.map(([x, end]) => `M${x} -2Q${x + 3} ${n(end / 2)} ${x - 2} ${end}`).join(""),
+    fill:
+      WILLOWS.map(([x, end]) => many(Math.floor(end / 7), (i) => leaf(x + 1, 2 + i * 7, 10, 50) + leaf(x + 1, 5 + i * 7, 10, 130)) + leaf(x - 2, end - 1, 8, 95)).join("") +
+      swallow(316, 20) + swallow(262, 14) + swallow(206, 27),
+  },
+  // Mặt trời, mây và cánh diều
+  "savvy-summer": {
+    line:
+      many(12, (i) => shape([[0, -12.5], [0, i % 2 ? -15 : -17.5]], 412, 19, 1, i * 30)) + circle(412, 19, 9) +
+      "M340 33H376a5 5 0 0 0 0 -10a9 9 0 0 0 -17 -3a7 7 0 0 0 -11 4a4.5 4.5 0 0 0 -8 9ZM214 17H238a4 4 0 0 0 0 -8a7 7 0 0 0 -13 -1a5 5 0 0 0 -11 9Z" +
+      "M306 4L318 13L300 29L294 11ZM306 4L300 29M294 11L318 13",
+    dash: "M300 29C292 42 276 24 262 32S236 38 222 30",
+    fill: circle(412, 19, 9) + "M306 4L318 13L300 29Z",
+  },
+  // Lá phong rơi theo gió
+  "savvy-autumn": {
+    line:
+      MAPLES.map(([x, y, size, turn]) => shape([[0, 10.5], [0, -5]], x, y, size, turn) + shape([[-5, -1.5], [0, 3], [5, -1.5]], x, y, size, turn)).join("") +
+      "M140 22C190 38 226 34 246 22S300 8 312 26M336 34C362 44 384 38 398 30S436 26 452 34",
+    fill: MAPLES.map(([x, y, size, turn]) => shape(MAPLE, x, y, size, turn) + "Z").join(""),
+  },
+  // Bông tuyết và rừng thông
+  "savvy-winter": {
+    line: SNOW.map(([x, y, r]) => snowflake(x, y, r)).join(""),
+    fill:
+      [[458, 30, 1.7], [402, 34, 1.1], [390, 37, 0.8], [352, 35, 1], [340, 38, 0.7], [298, 36, 0.9], [244, 37, 0.8]].map(([x, y, size]) => shape(PINE, x, y, size) + "Z").join("") +
+      [[402, 8], [350, 7], [300, 9], [242, 20], [188, 10], [404, 20], [160, 28]].map(([x, y]) => circle(x, y, 1.3)).join(""),
   },
 };
 

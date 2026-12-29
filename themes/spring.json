@@ -1,0 +1,25 @@
+{
+  "id": "savvy-spring",
+  "name": "Xuân",
+  "appearance": "light",
+  "tokens": {
+    "bg": "#e9f0d9",
+    "panel": "#f5f9ec",
+    "surface": "#fefffa",
+    "ink": "#1f2714",
+    "mute": "#56614a",
+    "line": "#d7e2c0",
+    "hover": "#ecf3de",
+    "sel": "#d6e9b0",
+    "acc": "#4a6b12",
+    "onacc": "#ffffff",
+    "folder": "#d99a2b",
+    "doc": "#2f66b5",
+    "img": "#8a4fa8",
+    "vid": "#b0432b",
+    "sheet": "#2c7a45",
+    "app": "#5f6950",
+    "mark": "#fbe39a",
+    "shadow": "#1f27142e"
+  }
+}

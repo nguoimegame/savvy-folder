@@ -1,0 +1,25 @@
+{
+  "id": "savvy-winter",
+  "name": "Đông",
+  "appearance": "dark",
+  "tokens": {
+    "bg": "#1a222a",
+    "panel": "#212b34",
+    "surface": "#29343f",
+    "ink": "#edf4f8",
+    "mute": "#b4c2cd",
+    "line": "#40505e",
+    "hover": "#34424e",
+    "sel": "#2d5364",
+    "acc": "#a5e3f5",
+    "onacc": "#08222b",
+    "folder": "#e3b45c",
+    "doc": "#92bdf5",
+    "img": "#d3a8ea",
+    "vid": "#f7a593",
+    "sheet": "#8bd0a2",
+    "app": "#b4c2cd",
+    "mark": "#5f4e16",
+    "shadow": "#00000073"
+  }
+}

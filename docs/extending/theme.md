@@ -2,7 +2,7 @@
 
 Theme là một file JSON gồm 18 màu. Không có CSS, không có ảnh, không có font. Hình nét ở dải tab chỉ riêng cho theme có sẵn; theme bạn viết dùng hình đường cong, tô bằng màu `acc`.
 
-App có sẵn 8 theme trong thư mục `themes/` của repo; chép một file ra rồi đổi `id`, `name` và màu là cách bắt đầu nhanh nhất.
+App có sẵn 12 theme trong thư mục `themes/` của repo; chép một file ra rồi đổi `id`, `name` và màu là cách bắt đầu nhanh nhất.
 
 ## Cài đặt
 
@@ -40,7 +40,7 @@ Schema: `theme.schema.json`. Ví dụ đầy đủ:
 }
 ```
 
-- `id`: chữ không dấu, số, `-`, `_`. Không được là `system`, `light`, `dark`, mã của các theme có sẵn khác (`savvy-paper`, `savvy-sea`, `savvy-blossom`, `savvy-midnight`, `savvy-charcoal`, `savvy-violet`) hay trùng theme bạn đã cài.
+- `id`: chữ không dấu, số, `-`, `_`. Không được là `system`, `light`, `dark`, mã của các theme có sẵn khác (`savvy-paper`, `savvy-sea`, `savvy-blossom`, `savvy-midnight`, `savvy-charcoal`, `savvy-violet`, `savvy-spring`, `savvy-summer`, `savvy-autumn`, `savvy-winter`) hay trùng theme bạn đã cài.
 - `appearance`: `light` hoặc `dark`; quyết định màu của thanh cuộn và ô nhập.
 - Màu: `#rrggbb` hoặc `#rrggbbaa`. Đủ 18 token, không thừa token nào.
 

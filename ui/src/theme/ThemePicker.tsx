@@ -15,6 +15,10 @@ const BUILTIN: Record<string, string> = {
   "savvy-midnight": msg("Đêm xanh"),
   "savvy-charcoal": msg("Than"),
   "savvy-violet": msg("Tím khói"),
+  "savvy-spring": msg("Xuân"),
+  "savvy-summer": msg("Hạ"),
+  "savvy-autumn": msg("Thu"),
+  "savvy-winter": msg("Đông"),
 };
 
 /** Cửa sổ thu nhỏ vẽ bằng màu của theme. */

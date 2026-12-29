@@ -22,7 +22,7 @@ const PAIRS: [(&str, &str); 6] = [
 ];
 
 /// Theme có sẵn, theo thứ tự hiện trong Cài đặt. Mã mới có tiền tố `savvy-` để không trùng theme người dùng đã viết.
-const BUILTIN: [&str; 8] = [
+const BUILTIN: [&str; 12] = [
     include_str!("../../../themes/light.json"),
     include_str!("../../../themes/dark.json"),
     include_str!("../../../themes/paper.json"),
@@ -31,6 +31,10 @@ const BUILTIN: [&str; 8] = [
     include_str!("../../../themes/midnight.json"),
     include_str!("../../../themes/charcoal.json"),
     include_str!("../../../themes/violet.json"),
+    include_str!("../../../themes/spring.json"),
+    include_str!("../../../themes/summer.json"),
+    include_str!("../../../themes/autumn.json"),
+    include_str!("../../../themes/winter.json"),
 ];
 
 fn builtin() -> impl Iterator<Item = Theme> {
