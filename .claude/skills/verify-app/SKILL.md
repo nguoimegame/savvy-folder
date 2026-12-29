@@ -9,7 +9,7 @@ Chạy từ gốc repo, trong PowerShell.
 
 ## 1. Test (giống CI)
 
-CI chỉ chạy khi người dùng bấm tay, nên phải chạy đủ ở máy trước khi mở PR.
+CI tự chạy cho PR khi repo công khai; repo riêng tư thì chỉ chạy khi người dùng bấm tay. Vẫn phải chạy đủ ở máy trước khi mở PR.
 
 Build giao diện trước: Tauri nhúng `ui/dist` lúc biên dịch.
 

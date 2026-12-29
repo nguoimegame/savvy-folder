@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Lỗ hổng bảo mật / Security vulnerability
+    url: https://github.com/nguoimegame/savvy-folder/security/advisories/new
+    about: Báo riêng, đừng mở issue công khai. / Report privately, not in a public issue.

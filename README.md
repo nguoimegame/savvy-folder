@@ -1,10 +1,12 @@
 # SavvyFolder
 
+**Tiếng Việt** | [English](README.en.md) | [savvyfolder.com](https://savvyfolder.com)
+
 Trình duyệt file cho Windows 11, viết bằng Rust (Tauri 2) và React. Mục tiêu là dùng thay cửa sổ File Explorer hằng ngày: mở thư mục lớn nhanh, tìm file không cần gõ dấu, và hoàn tác được khi lỡ tay.
 
 ![SavvyFolder](docs/images/app.png)
 
-**Trạng thái:** bản 0.1.0, đang phát triển. Giao diện tiếng Việt. Chỉ chạy trên Windows.
+**Trạng thái:** bản 0.1.0, đang phát triển. Chỉ chạy trên Windows. Giao diện có 88 ngôn ngữ.
 
 - [So với File Explorer](#so-với-file-explorer)
 - [Tính năng](#tính-năng)
@@ -46,7 +48,7 @@ Tóm lại: app hơn rõ ở thư mục lớn, tìm kiếm và ZIP. Với thư m
 - File Explorer chạy bằng `/separate` để không lẫn với taskbar và các cửa sổ khác. RAM của nó thay đổi nhiều giữa các lượt đo.
 - File mẫu là file văn bản nhỏ. Chưa so ảnh thu nhỏ, sao chép, ổ mạng, hay máy yếu hơn.
 
-Đo lại trên máy bạn: build bản release như mục [Cài đặt](#cài-đặt), đóng app nếu đang mở, rồi chạy lệnh dưới. Mất khoảng 6 phút, có mở và đóng vài cửa sổ.
+Đo lại trên máy bạn: build bản release như mục [Tự build](#tự-build), đóng app nếu đang mở, rồi chạy lệnh dưới. Mất khoảng 6 phút, có mở và đóng vài cửa sổ.
 
 ```powershell
 node scripts/bench-explorer.mjs
@@ -81,7 +83,16 @@ node scripts/bench-explorer.mjs
 
 ## Cài đặt
 
-Chưa có bản tải sẵn, nên cần tự build. Máy cần:
+Tải file `setup.exe` ở trang [Releases](https://github.com/nguoimegame/savvy-folder/releases) rồi bấm đúp. Cần Windows 11, không cần quyền quản trị.
+
+File chưa được ký số, nên Windows SmartScreen có thể cảnh báo: bấm **More info > Run anyway**. Mỗi bản phát hành ghi mã SHA-256 để bạn đối chiếu.
+
+- **Đặt làm mặc định:** bật trong Cài đặt của app. Ở đó cũng có nút trả lại File Explorer.
+- **Gỡ:** Cài đặt Windows > Ứng dụng. Cài bằng zip thì chạy `uninstall.ps1` trong thư mục đã cài.
+
+### Tự build
+
+Máy cần:
 
 - Windows 11, có WebView2 (Windows 11 cài sẵn).
 - [Rust](https://rustup.rs) bản stable mới, kèm Visual Studio Build Tools (C++).
@@ -111,9 +122,7 @@ powershell -ExecutionPolicy Bypass -File scripts/setup.ps1
 
 Lệnh cuối tạo file cài `target\package\SavvyFolder-<bản>-setup.exe`, bấm đúp để cài. Lần đầu nó tải NSIS (2,4 MB) vào `target\tools`. Không muốn tải thì bỏ qua lệnh này: giải nén `target\package\SavvyFolder.zip` do lệnh trước tạo rồi chạy `install.ps1`. App được cài vào `%LOCALAPPDATA%\Programs\SavvyFolder`, không cần quyền quản trị.
 
-- **Chạy thử, không cài:** mở `target\release\savvyfolder.exe`. Giữ `sfe-shell-host.exe` nằm cạnh, vì menu chuột phải và ảnh thu nhỏ cần nó.
-- **Đặt làm mặc định:** bật trong Cài đặt của app. Ở đó cũng có nút trả lại File Explorer.
-- **Gỡ:** Cài đặt Windows > Ứng dụng. Cài bằng zip thì chạy `uninstall.ps1` trong thư mục đã cài.
+Chạy thử, không cài: mở `target\release\savvyfolder.exe`. Giữ `sfe-shell-host.exe` nằm cạnh, vì menu chuột phải và ảnh thu nhỏ cần nó.
 
 ## Phím tắt
 
@@ -183,7 +192,7 @@ npm --prefix ui test -- --run
 cargo test --workspace --locked
 ```
 
-Đọc thêm: [kiến trúc](docs/architecture.md), [danh sách tính năng](docs/feature-tracking.md), [số đo hiệu năng](docs/gates/performance.md).
+Muốn gửi thay đổi thì đọc [CONTRIBUTING.md](CONTRIBUTING.md). Đọc thêm: [kiến trúc](docs/architecture.md), [danh sách tính năng](docs/feature-tracking.md), [số đo hiệu năng](docs/gates/performance.md).
 
 ## Giới hạn đã biết
 
@@ -201,4 +210,4 @@ Copyright (C) 2026 nguoimegame
 
 Phát hành theo [GNU GPL phiên bản 3](LICENSE) (`GPL-3.0-only`). Bạn được dùng, sửa và chia sẻ; nếu phát hành app hay bản sửa thì phải kèm mã nguồn theo cùng giấy phép. App không có bảo hành.
 
-Gói cài kèm `THIRD-PARTY-LICENSES.txt`: giấy phép của các thư viện app dùng, do `scripts/licenses.mjs` tự gom mỗi lần đóng gói.
+Thư viện chép sẵn trong repo liệt kê ở [extensions/THIRD-PARTY.md](extensions/THIRD-PARTY.md). Gói cài kèm `THIRD-PARTY-LICENSES.txt`: giấy phép của các thư viện app dùng, do `scripts/licenses.mjs` tự gom mỗi lần đóng gói.

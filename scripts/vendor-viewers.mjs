@@ -21,6 +21,21 @@ for (const [from, to] of Object.entries(copies)) {
   writeFileSync(new URL(to, extensions), code);
 }
 
+/** Giấy phép nằm cạnh thư viện trong repo. Bảng nguồn ở extensions/THIRD-PARTY.md; `pako` nằm trong gói của `utif2`. */
+const licenses = {
+  "@highlightjs/cdn-assets/LICENSE": "savvy-code/vendor/highlight.LICENSE.txt",
+  "marked/LICENSE": "savvy-markdown/vendor/marked.LICENSE.txt",
+  "libheif-js/LICENSE": "savvy-photo/vendor/libheif.LICENSE.txt",
+  "utif2/LICENSE": "savvy-photo/vendor/utif.LICENSE.txt",
+  "pako/LICENSE": "savvy-photo/vendor/pako.LICENSE.txt",
+  "three/LICENSE": "savvy-3d/vendor/three.LICENSE.txt",
+  "sql.js/LICENSE": "savvy-sqlite/vendor/sql.LICENSE.txt",
+  "postal-mime/LICENSE.txt": "savvy-email/vendor/postal-mime.LICENSE.txt",
+};
+for (const [from, to] of Object.entries(licenses)) {
+  writeFileSync(new URL(to, extensions), readFileSync(new URL(from, modules), "utf8").replaceAll("\r\n", "\n"));
+}
+
 /** Nhiều file hoặc CommonJS: gói phần cần dùng thành một file. */
 const bundles = [
   {
