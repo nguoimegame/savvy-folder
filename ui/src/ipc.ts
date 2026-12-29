@@ -111,6 +111,14 @@ export interface SortRule {
   olderDays: number;
   dest: string;
 }
+/** Loại file hay được chuyển từ thư mục đang mở tới cùng một chỗ. */
+export interface Habit {
+  exts: string[];
+  dest: string;
+  files: number;
+  /** Số đợt chuyển. */
+  times: number;
+}
 /** Thư mục lớn lên từ lần quét lúc `sinceMs`. */
 export interface Growth {
   sinceMs: number;
@@ -468,6 +476,10 @@ export interface Ipc {
   sortRules(): Promise<SortRule[]>;
   setSortRules(rules: SortRule[]): Promise<void>;
   rulesPreview(session: number): Promise<CleanupItem[]>;
+  ruleHabits(session: number): Promise<Habit[]>;
+  /** Tạo luật cho một thói quen. */
+  acceptHabit(session: number, exts: string[], dest: string, name: string, nameHas: string): Promise<void>;
+  declineHabit(session: number, exts: string[], dest: string): Promise<void>;
   rulesApply(session: number, names: string[]): Promise<OpSummary>;
   meaningSearch(query: string, path: string): Promise<WindowsFound>;
   summarize(session: number, id: number): Promise<Summary>;
@@ -637,6 +649,9 @@ export const tauriIpc: Ipc = {
   sortRules: () => invoke("sort_rules"),
   setSortRules: (rules) => invoke("set_sort_rules", { rules }),
   rulesPreview: (session) => invoke("rules_preview", { session }),
+  ruleHabits: (session) => invoke("rule_habits", { session }),
+  acceptHabit: (session, exts, dest, name, nameHas) => invoke("accept_habit", { session, exts, dest, name, nameHas }),
+  declineHabit: (session, exts, dest) => invoke("decline_habit", { session, exts, dest }),
   rulesApply: (session, names) => invoke("rules_apply", { session, names }),
   userCommands: () => invoke("user_commands"),
   extensionCommands: () => invoke("extension_commands"),

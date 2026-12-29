@@ -4,10 +4,11 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use sfe_core::clock::now_ms;
+use sfe_core::destinations::{self, Habit};
 use sfe_core::error::SfeError;
 use sfe_core::path::same_place;
 use sfe_core::rules::{self, SortRule};
-use sfe_core::settings::{data_dir, load_settings};
+use sfe_core::settings::{data_dir, load_settings, update_settings};
 use tauri::{State, WebviewWindow};
 
 use super::cleanup::{CleanupItem, carry_out};
@@ -70,4 +71,53 @@ pub async fn rules_apply(window: WebviewWindow, files: State<'_, Files>, session
     let dir = sessions.shell_dir(session)?;
     let operator = files.operator(&window);
     blocking(move || carry_out(&operator, &dir, matching(&dir, &saved())?, &names, "Đã chuyển")).await
+}
+
+/// Việc hay làm ở thư mục đang mở mà chưa có luật nào lo.
+#[tauri::command]
+pub async fn rule_habits(sessions: State<'_, Sessions>, session: u32) -> Result<Vec<Habit>, SfeError> {
+    let Ok(dir) = sessions.shell_dir(session) else { return Ok(Vec::new()) };
+    blocking(move || {
+        let mut habits = destinations::habits(&data_dir(), &dir, now_ms());
+        if !habits.is_empty() {
+            let mine: Vec<SortRule> = saved().into_iter().filter(|r| same_place(&r.folder, &dir)).collect();
+            habits.iter_mut().for_each(|h| h.exts.retain(|ext| !mine.iter().any(|r| rules::names_ext(r, ext))));
+            habits.retain(|h| !h.exts.is_empty() && rules::check(&rule_for(&dir, h.exts.clone(), h.dest.clone(), "x".into(), String::new())).is_ok());
+        }
+        Ok(habits)
+    })
+    .await
+}
+
+fn rule_for(dir: &Path, exts: Vec<String>, dest: String, name: String, name_has: String) -> SortRule {
+    SortRule { name, folder: dir.to_path_buf(), ext: exts.join(";"), name_has, dest, ..Default::default() }
+}
+
+/// Tạo luật từ một thói quen, xếp sau các luật đã có.
+#[tauri::command]
+pub async fn accept_habit(sessions: State<'_, Sessions>, session: u32, exts: Vec<String>, dest: String, name: String, name_has: String) -> Result<(), SfeError> {
+    let dir = sessions.shell_dir(session)?;
+    blocking(move || {
+        let rule = rule_for(&dir, exts, dest, name.trim().into(), name_has.trim().into());
+        rules::check(&rule)?;
+        update_settings(&data_dir(), |all| {
+            // Cửa sổ khác có thể vừa tạo đúng luật này.
+            if !all.rules.contains(&rule) {
+                all.rules.push(rule);
+            }
+            Ok(())
+        })
+        .map(drop)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn decline_habit(sessions: State<'_, Sessions>, session: u32, exts: Vec<String>, dest: String) -> Result<(), SfeError> {
+    let dir = sessions.shell_dir(session)?;
+    blocking(move || {
+        destinations::decline(&data_dir(), &dir, Path::new(&dest), &exts);
+        Ok(())
+    })
+    .await
 }

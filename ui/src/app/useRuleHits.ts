@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
-import type { Ipc } from "../ipc";
 
-/** Số file trong thư mục đang mở khớp luật sắp xếp. `done` và `rules` đổi khi file hay luật vừa đổi. */
-export function useRuleHits(ipc: Ipc, session: number | undefined, done: unknown, rules: number): number {
+/** Số thứ `ask` tìm thấy trong thư mục đang mở. `done` và `rules` đổi khi file hay luật vừa đổi. */
+export function useRuleHits(ask: (session: number) => Promise<unknown[]>, session: number | undefined, done: unknown, rules: number): number {
   const [found, setFound] = useState<{ session: number; count: number }>();
   useEffect(() => {
     if (session === undefined) return;
     let wanted = true;
-    ipc.rulesPreview(session).then(
+    ask(session).then(
       (items) => wanted && setFound({ session, count: items.length }),
       // Không xem được thì chỉ là không hiện nút.
       () => wanted && setFound(undefined),
@@ -15,6 +14,6 @@ export function useRuleHits(ipc: Ipc, session: number | undefined, done: unknown
     return () => {
       wanted = false;
     };
-  }, [ipc, session, done, rules]);
+  }, [ask, session, done, rules]);
   return found && found.session === session ? found.count : 0;
 }

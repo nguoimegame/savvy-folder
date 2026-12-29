@@ -806,6 +806,17 @@ export const en: Record<string, string> = {
   "Tải từ trang": "Downloaded from site",
   "tải từ {0}": "from {0}",
   "Tên trang tải về không hợp lệ.": "The download site name is not valid.",
+  "Gợi ý luật": "Suggested rules",
+  "{0} đợt, {1} file {2} vào {3}": "{0} times, {1} {2} files to {3}",
+  "Chỉ khi tên file có chữ": "Only when the name contains",
+  "Để trống: mọi file loại này": "Empty: every file of this type",
+  "Tạo luật": "Create rule",
+  "Đừng gợi ý nữa": "Don't suggest again",
+  "Bạn hay chuyển các file này": "You often move these files",
+  "Đang xem…": "Looking…",
+  "Không còn gợi ý nào.": "No suggestions left.",
+  "Đã tạo luật. Xem hoặc xóa trong Cài đặt, trang Luật sắp xếp.": "Rule created. See or delete it in Settings, Sorting rules.",
+  "Sẽ không gợi ý việc này nữa.": "This will not be suggested again.",
 };
 
 /** Câu của phần Rust có phần thay đổi: `(\d+)` hay `(.+)` thành `{0}`, `{1}`. */

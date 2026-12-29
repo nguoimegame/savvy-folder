@@ -5,6 +5,7 @@ import { CompareDialog } from "../ops/CompareDialog";
 import { ConfirmDialog, PromptDialog } from "../ops/ConfirmDialog";
 import { DuplicatesDialog } from "../ops/DuplicatesDialog";
 import { FreeSpaceDialog } from "../ops/FreeSpaceDialog";
+import { HabitsDialog } from "../ops/HabitsDialog";
 import { ImagesDialog } from "../ops/ImagesDialog";
 import { NamesDialog } from "../ops/NamesDialog";
 import { RenameDialog } from "../ops/RenameDialog";
@@ -21,7 +22,7 @@ const freedText = ({ bytes, left, binError }: Freed) =>
 /** Mọi hộp thoại đang hỏi. Trả lời hay bỏ thì đóng trước, rồi mới làm việc. */
 export function Dialogs({ app }: { app: AppApi }) {
   const { ipc, dialogs, actions: { ops, report, pinned }, explorer: { setProblem, failed } } = app;
-  const { destroy, renameTile, password, cleanup, names, rules, renameMany, images, duplicates, similar, versions, freeSpace, compare, palette } = dialogs.shown;
+  const { destroy, renameTile, password, cleanup, names, rules, habits, renameMany, images, duplicates, similar, versions, freeSpace, compare, palette } = dialogs.shown;
   return (
     <>
       {destroy && (
@@ -84,6 +85,7 @@ export function Dialogs({ app }: { app: AppApi }) {
           }}
         />
       )}
+      {habits && <HabitsDialog ipc={ipc} session={habits.session} onChange={app.rules.changed} onClose={() => dialogs.close("habits")} />}
       {names && (
         <NamesDialog
           ipc={ipc}
