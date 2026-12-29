@@ -11,6 +11,7 @@ it("thư mục có file khớp luật hiện nút, chỉ chuyển sau khi bấm 
   ipc.rulesPreview = vi.fn(async () => hits);
   ipc.rulesApply = vi.fn(async () => ({ message: "Đã chuyển 1 mục", names: [], undoable: true }));
   render(<App ipc={ipc} initialPath="C:\x" />);
+  await screen.findByText("a.txt");
   fireEvent.click(await screen.findByRole("button", { name: "1 file khớp luật" }));
   const dialog = await screen.findByRole("dialog", { name: "Sắp xếp theo luật" });
   await within(dialog).findByRole("checkbox", { name: "a.txt" });
