@@ -105,11 +105,15 @@ cargo build --release --workspace
 powershell -ExecutionPolicy Bypass -File scripts/package.ps1
 ```
 
-Lệnh cuối tạo `target\package\SavvyFolder.zip`. Giải nén rồi chạy `install.ps1` trong đó. App được cài vào `%LOCALAPPDATA%\Programs\SavvyFolder`, không cần quyền quản trị.
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/setup.ps1
+```
+
+Lệnh cuối tạo file cài `target\package\SavvyFolder-<bản>-setup.exe`, bấm đúp để cài. Lần đầu nó tải NSIS (2,4 MB) vào `target\tools`. Không muốn tải thì bỏ qua lệnh này: giải nén `target\package\SavvyFolder.zip` do lệnh trước tạo rồi chạy `install.ps1`. App được cài vào `%LOCALAPPDATA%\Programs\SavvyFolder`, không cần quyền quản trị.
 
 - **Chạy thử, không cài:** mở `target\release\savvyfolder.exe`. Giữ `sfe-shell-host.exe` nằm cạnh, vì menu chuột phải và ảnh thu nhỏ cần nó.
 - **Đặt làm mặc định:** bật trong Cài đặt của app. Ở đó cũng có nút trả lại File Explorer.
-- **Gỡ:** chạy `uninstall.ps1` trong thư mục đã cài.
+- **Gỡ:** Cài đặt Windows > Ứng dụng. Cài bằng zip thì chạy `uninstall.ps1` trong thư mục đã cài.
 
 ## Phím tắt
 

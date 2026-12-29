@@ -80,7 +80,7 @@ Chạy các cổng lần lượt, khi không có build hay test nào khác: ch�
 
 ## 5. Đóng gói
 
-Sau bước 1 và 2: `powershell -ExecutionPolicy Bypass -File scripts/package.ps1`, ra `target\package\SavvyFolder.zip`. `install.ps1` cài vào máy người dùng: chỉ chạy khi họ yêu cầu.
+Sau bước 1 và 2: `powershell -ExecutionPolicy Bypass -File scripts/package.ps1`, ra `target\package\SavvyFolder.zip`; rồi `scripts/setup.ps1` ra `SavvyFolder-<bản>-setup.exe`. Thử trình cài bằng `setup.ps1 -App SavvyFolderThu` và chạy với `/S /D=<thư mục thử>`: tên, lối tắt, khóa registry riêng. `install.ps1` và file cài thật cài vào máy người dùng: chỉ chạy khi họ yêu cầu.
 
 ## Báo kết quả
 
