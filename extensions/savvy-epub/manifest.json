@@ -1,0 +1,11 @@
+{
+  "api": 1,
+  "id": "savvy-epub",
+  "name": "Ebook",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "extensions": [
+    "epub"
+  ],
+  "maxBytes": 536870912
+}

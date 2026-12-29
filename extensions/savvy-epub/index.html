@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; height: 100%; color: var(--sfe-ink); font: 15px/1.7 Cambria, "Times New Roman", serif; }
+  body { display: flex; flex-direction: column; }
+  nav { display: flex; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--sfe-line); font: 12px/1.5 "Segoe UI", sans-serif; }
+  select { flex: 1; min-width: 0; }
+  select, button { padding: 4px 8px; border: 1px solid var(--sfe-line); border-radius: 6px; background: var(--sfe-surface); color: inherit; font: inherit; }
+  button { cursor: pointer; }
+  button:hover:enabled { background: var(--sfe-hover); }
+  button:disabled { color: var(--sfe-mute); cursor: default; }
+  :focus-visible { outline: 2px solid var(--sfe-acc); outline-offset: 1px; }
+  main { flex: 1; min-height: 0; overflow-y: auto; overflow-wrap: anywhere; }
+  main:focus-visible { outline-offset: -2px; }
+  article { max-width: 640px; margin: 0 auto; padding: 12px 4px 32px; }
+  article img { display: block; max-width: 100%; margin: 0 auto; }
+  article a { color: var(--sfe-acc); }
+  article pre { white-space: pre-wrap; font-family: "Cascadia Mono", Consolas, monospace; font-size: .85em; }
+  article table { max-width: 100%; }
+  article h1, article h2, article h3 { line-height: 1.3; }
+</style>
+<nav>
+  <button type="button" id="back">‹</button>
+  <select></select>
+  <button type="button" id="next">›</button>
+</nav>
+<main tabindex="0"><article></article></main>
+<script type="module" src="main.js"></script>

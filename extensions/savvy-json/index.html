@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; color: var(--sfe-ink); font: 12px/1.6 "Cascadia Mono", Consolas, monospace; }
+  main { padding: 4px 8px; }
+  .children { padding-left: 16px; }
+  summary { cursor: pointer; border-radius: 2px; overflow-wrap: anywhere; }
+  summary:hover, .more:hover { background: var(--sfe-hover); }
+  summary:focus-visible, .more:focus-visible { outline: 2px solid var(--sfe-acc); outline-offset: -2px; }
+  .row { overflow-wrap: anywhere; }
+  .key { color: var(--sfe-doc); }
+  .string { color: var(--sfe-sheet); overflow-wrap: anywhere; }
+  .primitive { color: var(--sfe-vid); }
+  .count, .index { color: var(--sfe-mute); }
+  .more { margin: 2px 0; padding: 0 6px; border: 1px solid var(--sfe-line); border-radius: 3px; background: none; color: var(--sfe-mute); font: inherit; cursor: pointer; }
+  .error { margin: 0 0 8px; padding: 4px 8px; border-left: 2px solid var(--sfe-acc); background: var(--sfe-surface); }
+  pre { margin: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+<main></main>
+<script type="module" src="main.js"></script>

@@ -8,7 +8,7 @@ hljs.registerLanguage("powershell", powershell);
 
 /** Đuôi file mà highlight.js không tự nhận ra. */
 const languages = new Map(Object.entries({
-  json5: "json", jsonl: "json", xaml: "xml", vue: "xml", svelte: "xml", htm: "xml",
+  json5: "json", xaml: "xml", vue: "xml", svelte: "xml", htm: "xml",
   cfg: "ini", conf: "ini", properties: "ini", psm1: "powershell", psd1: "powershell",
 }));
 /** Dài hơn thế này thì để chữ thường: tô màu mất nhiều giây. */

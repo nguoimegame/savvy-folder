@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; height: 100%; color: var(--sfe-ink); font: 12px/1.5 "Segoe UI", sans-serif; }
+  body { display: flex; flex-direction: column; }
+  main { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  canvas { max-width: 100%; max-height: 100%; }
+  p { margin: 0; color: var(--sfe-mute); }
+  nav { display: flex; align-items: center; justify-content: center; gap: 8px; padding-top: 8px; }
+  nav[hidden] { display: none; }
+  button { padding: 3px 10px; border: 1px solid var(--sfe-line); border-radius: 6px; background: var(--sfe-surface); color: inherit; font: inherit; cursor: pointer; }
+  button:hover:enabled { background: var(--sfe-hover); }
+  button:disabled { color: var(--sfe-mute); cursor: default; }
+  button:focus-visible { outline: 2px solid var(--sfe-acc); outline-offset: 1px; }
+</style>
+<main><p role="status"></p></main>
+<nav hidden><button type="button" id="back">‹</button><span></span><button type="button" id="next">›</button></nav>
+<script type="module" src="main.js"></script>

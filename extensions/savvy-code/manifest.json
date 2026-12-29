@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "entry": "index.html",
   "extensions": [
-    "json", "jsonc", "json5", "jsonl", "xml", "xaml", "yaml", "yml", "toml", "ini", "cfg", "conf", "properties",
+    "jsonc", "json5", "xml", "xaml", "yaml", "yml", "toml", "ini", "cfg", "conf", "properties",
     "js", "mjs", "cjs", "jsx", "ts", "tsx", "vue", "svelte", "html", "htm", "css", "scss", "less",
     "py", "rs", "go", "c", "h", "cpp", "hpp", "cc", "cs", "vb", "java", "kt", "kts", "swift", "php", "rb", "lua", "pl", "r",
     "sql", "graphql", "ps1", "psm1", "psd1", "bat", "cmd", "sh", "bash", "diff", "patch"

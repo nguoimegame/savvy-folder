@@ -1,0 +1,13 @@
+{
+  "api": 1,
+  "id": "savvy-3d",
+  "name": "Mô hình 3D",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "extensions": [
+    "stl",
+    "obj",
+    "glb"
+  ],
+  "maxBytes": 67108864
+}

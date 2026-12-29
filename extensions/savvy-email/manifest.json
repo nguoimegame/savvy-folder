@@ -1,0 +1,11 @@
+{
+  "api": 1,
+  "id": "savvy-email",
+  "name": "Email",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "extensions": [
+    "eml"
+  ],
+  "maxBytes": 52428800
+}

@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; color: var(--sfe-ink); font: 13px/1.55 "Segoe UI", sans-serif; overflow-wrap: anywhere; }
+  h1 { margin: 0 0 8px; font-size: 17px; line-height: 1.35; font-weight: 600; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 0 0 12px; }
+  dt { color: var(--sfe-mute); }
+  dd { margin: 0; }
+  #files { margin: 0 0 12px; padding: 0; list-style: none; }
+  #files:empty { display: none; }
+  #files li { padding: 4px 0; border-top: 1px solid var(--sfe-line); }
+  #files span { color: var(--sfe-mute); }
+  main { padding-top: 12px; border-top: 1px solid var(--sfe-line); }
+  main.plain { white-space: pre-wrap; }
+  main img { max-width: 100%; height: auto; }
+  main table { max-width: 100%; }
+  main td, main th { text-align: left; vertical-align: top; }
+  main pre { white-space: pre-wrap; }
+  main a { color: var(--sfe-acc); text-decoration: underline; }
+  main blockquote { margin: 0 0 1em; padding-left: 1em; border-left: 1px solid var(--sfe-line); color: var(--sfe-mute); }
+  .picture { padding: 0 .4em; border: 1px dashed var(--sfe-mute); border-radius: 4px; color: var(--sfe-mute); }
+</style>
+<h1></h1>
+<dl></dl>
+<ul id="files"></ul>
+<main></main>
+<script type="module" src="main.js"></script>

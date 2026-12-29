@@ -1,0 +1,16 @@
+{
+  "api": 1,
+  "id": "savvy-photo",
+  "name": "Ảnh HEIC, TIFF, Photoshop",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "extensions": [
+    "heic",
+    "heif",
+    "tif",
+    "tiff",
+    "psd",
+    "psb"
+  ],
+  "maxBytes": 268435456
+}
