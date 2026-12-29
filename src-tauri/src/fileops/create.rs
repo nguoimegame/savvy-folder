@@ -20,14 +20,15 @@ pub async fn file_new(
     sessions: State<'_, Sessions>,
     session: u32,
     folder: bool,
+    name: String,
 ) -> Result<OpSummary, SfeError> {
     let dir = sessions.shell_dir(session)?;
     let operator = files.operator(&window);
     blocking(move || {
         let op = if folder {
-            FileOp::NewFolder { name: free_name(&dir, "Thư mục mới", ""), dir: dir.clone() }
+            FileOp::NewFolder { name: free_name(&dir, &name, ""), dir: dir.clone() }
         } else {
-            FileOp::NewFile { name: free_name(&dir, "Tệp mới", ".txt"), dir: dir.clone() }
+            FileOp::NewFile { name: free_name(&dir, &name, ".txt"), dir: dir.clone() }
         };
         operator.execute(vec![op], Verb::Create, Some(&dir))
     })
@@ -52,6 +53,7 @@ pub async fn file_new_from(
     sessions: State<'_, Sessions>,
     session: u32,
     ext: String,
+    name: String,
 ) -> Result<OpSummary, SfeError> {
     let dir = sessions.shell_dir(session)?;
     let operator = files.operator(&window);
@@ -60,7 +62,7 @@ pub async fn file_new_from(
             .into_iter()
             .find(|t| t.ext == ext)
             .ok_or_else(|| SfeError::new(ErrorCode::NotFound, "Máy không còn đăng ký loại file này."))?;
-        let name = free_name(&dir, &format!("{} mới", template.label), &format!(".{}", template.ext));
+        let name = free_name(&dir, &name, &format!(".{}", template.ext));
         let op = match template.source {
             Some(from) => FileOp::Template { from, dir: dir.clone(), name },
             None => FileOp::NewFile { dir: dir.clone(), name },
@@ -72,9 +74,9 @@ pub async fn file_new_from(
 
 /// Lối tắt mới bằng trình hướng dẫn của Windows: nó hỏi đích rồi ghi vào file rỗng này.
 #[tauri::command(async)]
-pub fn new_shortcut(sessions: State<'_, Sessions>, session: u32) -> Result<(), SfeError> {
+pub fn new_shortcut(sessions: State<'_, Sessions>, session: u32, name: String) -> Result<(), SfeError> {
     let dir = sessions.shell_dir(session)?;
-    let path = dir.join(free_name(&dir, "Lối tắt mới", ".lnk"));
+    let path = dir.join(free_name(&dir, &name, ".lnk"));
     std::fs::File::create_new(&path).map_err(|e| SfeError::from_io(&e))?;
     shortcut_wizard(&path).spawn().map_err(|e| SfeError::from_io(&e))?;
     Ok(())

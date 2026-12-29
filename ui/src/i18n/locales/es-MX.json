@@ -1,0 +1,33 @@
+{
+"Thêm": "Agregar",
+"{0} · tìm “{1}”": "{0} · buscar “{1}”",
+"Thêm vào Yêu thích": "Agregar a Favoritos",
+"Chưa có. Bấm phải vào một file rồi chọn “Thêm vào Yêu thích”.": "Aún no hay ninguno. Haz clic derecho en un archivo y elige “Agregar a Favoritos”.",
+"Video": "Videos",
+"Icon vừa": "Íconos medianos",
+"Icon lớn": "Íconos grandes",
+"Icon rất lớn": "Íconos muy grandes",
+"Video {0}": "Video {0}",
+"Thêm vào giá tạm": "Agregar al estante",
+"Không có mục nào khớp “{0}”": "No hay elementos que coincidan con “{0}”",
+"Chọn một ô để xem chi tiết": "Selecciona un ícono para ver los detalles",
+"Có thể đã cũ, F5 để đọc lại": "Puede estar desactualizado, presiona F5 para actualizar",
+"Đọc lúc {0}, F5 để đọc lại": "Leído a las {0}, presiona F5 para actualizar",
+"{0}. Có thể đã cũ, F5 để quét lại": "{0}. Puede estar desactualizado, presiona F5 para volver a analizar",
+"Có thể đã cũ, F5 để quét lại": "Puede estar desactualizado, presiona F5 para volver a analizar",
+"{0}, F5 để quét lại": "{0}, presiona F5 para volver a analizar",
+"Bấm vào ô rồi nhấn tổ hợp có Ctrl, Alt, hoặc phím F.": "Haz clic en un cuadro y presiona una combinación de teclas con Ctrl, Alt o una tecla F.",
+"Thêm lệnh {0}": "Agregar comando {0}",
+"Thêm lệnh": "Agregar comando",
+"Thêm thư mục đang mở": "Agregar carpeta actual",
+"Nhấn Win E để thử. Muốn trả lại cho File Explorer, vào Cài đặt, mục Hệ thống.": "Presiona Win+E para probarlo. Para volver al Explorador de archivos, ve a Configuración > Sistema.",
+"Không thêm file ZIP vào chính nó.": "No se puede agregar un archivo ZIP dentro de sí mismo.",
+"Máy chủ không nhận khóa SSH. App không dùng mật khẩu: hãy thêm khóa công khai của bạn lên máy chủ.": "El servidor rechazó la clave SSH. No se usa autenticación por contraseña: agrega tu clave pública al servidor.",
+"Menu này đã cũ. Bấm phải lại rồi chọn.": "Este menú expiró. Haz clic derecho de nuevo.",
+"Thêm luật": "Agregar regla",
+"Đã thêm {0} mục vào file ZIP": {
+"other": "Se han agregado {0} elementos al archivo ZIP",
+"one": "Se ha agregado {0} elemento al archivo ZIP",
+"many": "Se han agregado {0} de elementos al archivo ZIP"
+}
+}

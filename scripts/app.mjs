@@ -9,7 +9,18 @@ const { chromium } = require("playwright-core");
 export const targetDir = resolve(process.env.CARGO_TARGET_DIR ?? "target");
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function launch(args, env = {}) {
+/** Các script tìm nút theo chữ tiếng Việt, còn app thì theo ngôn ngữ Windows: đặt `lang` cho chắc. */
+async function speak(page, lang) {
+  await page.waitForSelector(".bar", { timeout: 30_000 });
+  const changed = await page.evaluate((code) => {
+    const before = localStorage.getItem("sfe.lang");
+    localStorage.setItem("sfe.lang", JSON.stringify(code));
+    return before !== JSON.stringify(code);
+  }, lang);
+  if (changed) await page.reload();
+}
+
+export async function launch(args, env = {}, lang = "vi") {
   // Đổi cổng khi có một bản app khác đang được thử cùng lúc.
   const port = Number(process.env.SFE_DEBUG_PORT ?? 9333);
   const child = spawn(join(targetDir, "release", "savvyfolder.exe"), args, {
@@ -21,6 +32,7 @@ export async function launch(args, env = {}) {
     try {
       const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
       const page = browser.contexts()[0]?.pages()[0];
+      if (page) await speak(page, lang);
       if (page) return { child, browser, page, close: async () => { await browser.close().catch(() => {}); child.kill(); } };
     } catch {
       // app chưa sẵn sàng

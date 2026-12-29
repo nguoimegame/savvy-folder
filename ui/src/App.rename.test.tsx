@@ -50,7 +50,7 @@ it("menu Mới có loại file của máy; mục đã Cắt bị làm mờ; Alt 
   press("Enter", { altKey: true });
   expect(ipc.fileProperties).toHaveBeenCalledWith(1, [0]);
   fireEvent.click(screen.getByRole("button", { name: "Tài liệu Word" }));
-  expect(ipc.fileNewFrom).toHaveBeenCalledWith(1, "docx");
+  expect(ipc.fileNewFrom).toHaveBeenCalledWith(1, "docx", "Tài liệu Word");
 });
 
 it("Ctrl Shift C chép đường dẫn trong ngoặc kép", async () => {

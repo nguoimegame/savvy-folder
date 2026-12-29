@@ -1,4 +1,5 @@
 import { decodeText, sfeViewer } from "/_sdk/sfe-viewer.js";
+import { loadWords } from "/_sdk/words.js";
 import { parseJson, parseLines } from "./parse.js";
 
 /** Số con tối đa vẽ mỗi lần khi mở một nút hoặc bấm "+N". */
@@ -139,13 +140,11 @@ function autoExpand(rootElement, containers) {
   }
 }
 
-function showError(main, text, error, lang) {
+async function showError(main, text, error, lang) {
+  const say = await loadWords("savvy-json", lang);
   const banner = document.createElement("p");
   banner.className = "error";
-  banner.textContent =
-    lang === "vi"
-      ? `Lỗi JSON ở dòng ${error.line}, cột ${error.column}.`
-      : `JSON error at line ${error.line}, column ${error.column}.`;
+  banner.textContent = say("bad", error.line, error.column);
   const raw = document.createElement("pre");
   raw.textContent = text;
   main.replaceChildren(banner, raw);
@@ -160,7 +159,7 @@ sfeViewer({
     const { value, error } = ext === "jsonl" || ext === "ndjson" ? parseLines(text, { cut }) : parseJson(text, { cut });
     const main = document.querySelector("main");
     if (error) {
-      showError(main, text, error, ctx.lang);
+      await showError(main, text, error, ctx.lang);
       return;
     }
     if (!value) return;

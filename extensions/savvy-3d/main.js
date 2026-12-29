@@ -1,4 +1,5 @@
 import { sfeViewer } from "/_sdk/sfe-viewer.js";
+import { loadWords } from "/_sdk/words.js";
 import {
   Box3, DirectionalLight, Group, GLTFLoader, HemisphereLight, Mesh, MeshStandardMaterial, OBJLoader, OrbitControls, PerspectiveCamera, Scene, STLLoader, Vector3, WebGLRenderer,
 } from "./vendor/three.js";
@@ -6,10 +7,6 @@ import {
 // Bộ đọc GLB dùng `fetch` để lấy ảnh nếu có hàm này, mà khung cách ly chặn `fetch`. Không có thì nó dùng <img>.
 globalThis.createImageBitmap = undefined;
 
-const words = {
-  vi: { info: (size, n) => `Kích thước ${size} · ${n} tam giác`, turn: "Mô hình 3D. Kéo để xoay, lăn chuột để phóng." },
-  en: { info: (size, n) => `Size ${size} · ${n} triangles`, turn: "3D model. Drag to rotate, scroll to zoom." },
-};
 const plain = new MeshStandardMaterial({ roughness: 0.75, metalness: 0.05, side: 2 });
 let redraw = () => {};
 
@@ -56,7 +53,7 @@ const accent = (theme) => plain.color.set(theme.tokens.acc ?? "#888888");
 
 sfeViewer({
   async open(file, ctx) {
-    const say = words[ctx.lang] ?? words.vi;
+    const say = await loadWords("savvy-3d", ctx.lang);
     const bytes = await ctx.readAll();
     if (bytes.length < file.size) throw new Error("Mô hình quá lớn để xem.");
     let model;
@@ -82,7 +79,7 @@ sfeViewer({
     const { domElement: canvas } = renderer;
     canvas.tabIndex = 0;
     canvas.role = "img";
-    canvas.ariaLabel = canvas.title = say.turn;
+    canvas.ariaLabel = canvas.title = say("turn");
     main.append(canvas);
 
     // Đưa tâm mô hình về gốc tọa độ, để nó xoay quanh chính nó.
@@ -126,7 +123,7 @@ sfeViewer({
     accent(ctx.theme);
     const number = (value) => value.toLocaleString(ctx.lang, { maximumSignificantDigits: 4 });
     const [x, y, z] = file.ext.toLowerCase() === "stl" ? [size.x, size.z, size.y] : [size.x, size.y, size.z];
-    note.textContent = say.info([x, y, z].map(number).join(" × "), count.toLocaleString(ctx.lang));
+    note.textContent = say("info", [x, y, z].map(number).join(" × "), count.toLocaleString(ctx.lang));
     // Ảnh bề mặt trong GLB có thể nạp xong sau lần vẽ đầu.
     for (const wait of [200, 1000]) setTimeout(redraw, wait);
   },

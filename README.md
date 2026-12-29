@@ -65,7 +65,7 @@ node scripts/bench-explorer.mjs
 | File nén | Duyệt trong ZIP như thư mục, thả file vào ZIP, ZIP có mật khẩu; giải nén RAR, 7z, TAR |
 | Xem trước | Phím Space để xem nhanh; khung chi tiết cho biết file tải về từ trang nào; ảnh, video, âm thanh, PDF, mã nguồn có tô màu, Markdown, CSV dạng bảng, JSON dạng cây, font, ảnh HEIC, TIFF và Photoshop, ebook EPUB, mô hình 3D, SQLite, email; phần chữ của Word, Excel, PowerPoint; mã băm MD5, SHA-256 |
 | Nâng cao | Bảng lệnh, tự đổi phím tắt, lệnh tự đặt, trạng thái Git, nhãn màu, đổi định dạng ảnh hàng loạt, mở Terminal tại chỗ |
-| Giao diện | 12 theme có sẵn (6 sáng, 6 tối), tự theo Windows, hoặc tự viết theme; tiếng Việt và tiếng Anh |
+| Giao diện | 12 theme có sẵn (6 sáng, 6 tối), tự theo Windows, hoặc tự viết theme; 88 ngôn ngữ, mặc định theo Windows |
 | Hệ thống | Menu chuột phải có lệnh của app khác, Thùng rác, ổ mạng, FTP, WSL, trạng thái OneDrive, đặt làm mặc định cho thư mục và Win E |
 
 ### Cú pháp tìm
@@ -183,7 +183,7 @@ cargo test --workspace --locked
 
 ## Giới hạn đã biết
 
-- Giao diện tiếng Anh chọn ở Cài đặt > Giao diện. Câu tìm kiếm tự nhiên chỉ hiểu tiếng Việt, và tên mục mới do app tạo vẫn là tiếng Việt.
+- Giao diện mặc định theo ngôn ngữ Windows, đổi ở Cài đặt > Giao diện. Trừ tiếng Việt và tiếng Anh, bản dịch do máy làm và chưa có người bản ngữ đọc lại; sửa ở `ui/src/i18n/locales/<mã>.json`. Câu tìm kiếm tự nhiên chỉ hiểu tiếng Việt.
 - Chưa thay hộp thoại Open/Save, desktop và taskbar của Windows. Việc này nằm ngoài mục tiêu.
 - Điện thoại, máy ảnh cắm USB (MTP) hiện ở cột trái: mở, chép về Tải xuống, dán file vào. Chưa xóa hay đổi tên trên thiết bị.
 - Cắt file trong ZIP: mục chỉ rời khỏi ZIP khi dán trong app (không hoàn tác được); dán ở app khác thì ZIP giữ nguyên. RAR có mật khẩu cần máy đã cài 7-Zip hoặc WinRAR; mật khẩu RAR có dấu có thể không nhận.

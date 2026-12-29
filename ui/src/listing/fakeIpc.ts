@@ -55,7 +55,7 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     fileRedo: (_session: number) => summary(),
     fileRenameMany: (_session: number, _ids: number[], _first: number, _name: string) => summary(),
     newTypes: async (): Promise<{ ext: string; label: string }[]> => [],
-    fileNewFrom: (_session: number, _ext: string) => summary(),
+    fileNewFrom: (_session: number, _ext: string, _label: string) => summary(),
     newShortcut: async (_session: number) => {},
     filePasteAt: (_path: string) => summary(),
     spaceRename: (_session: number, _id: number, _name: string) => summary(),

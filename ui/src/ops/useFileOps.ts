@@ -31,7 +31,7 @@ export interface FileOps {
   /** `into`: dán vào thư mục đang chọn thay vì thư mục đang mở. */
   paste(into?: number): void;
   create(folder: boolean): void;
-  createFrom(ext: string): void;
+  createFrom(ext: string, label: string): void;
   createShortcut(): void;
   rename(id: number, name: string): void;
   renameList(session: number, ids: number[], names: string[]): void;
@@ -133,8 +133,8 @@ export function useFileOps(context: FileOpsContext): FileOps {
     create(folder) {
       if (can.create) run(() => ipc.fileNew(session!, folder), true);
     },
-    createFrom(ext) {
-      if (can.create) run(() => ipc.fileNewFrom(session!, ext), true);
+    createFrom(ext, label) {
+      if (can.create) run(() => ipc.fileNewFrom(session!, ext, label), true);
     },
     createShortcut() {
       if (can.create) void ipc.newShortcut(session!).catch(failed);

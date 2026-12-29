@@ -4,7 +4,7 @@ import { RulesPage } from "./RulesPage";
 import { ShortcutsPage } from "./ShortcutsPage";
 import { CommandsPage } from "./CommandsPage";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { type Lang, lang, LANGS, setLang, t, tm } from "../i18n";
+import { chosenLang, type Lang, LANGS, setLang, systemLang, t, tm } from "../i18n";
 import { Icon, type IconName } from "../Icon";
 import type { AiView, Ipc, SfeError, Theme, ThemeList, UserCommand } from "../ipc";
 import { ThemePicker } from "../theme/ThemePicker";
@@ -81,9 +81,10 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, expl
           <ThemePicker ipc={ipc} onTheme={onTheme} />
           <Group title={t("Ngôn ngữ")}>
             <Line title={t("Ngôn ngữ giao diện")} note={t("Đổi ngôn ngữ sẽ tải lại cửa sổ.")}>
-              <select aria-label={t("Ngôn ngữ")} value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+              <select aria-label={t("Ngôn ngữ")} value={chosenLang} onChange={(e) => setLang(e.target.value as Lang | "system")}>
+                <option value="system">{t("Theo Windows ({0})", LANGS.find(([code]) => code === systemLang)![1])}</option>
                 {LANGS.map(([code, label]) => (
-                  <option key={code} value={code}>
+                  <option key={code} value={code} lang={code}>
                     {label}
                   </option>
                 ))}

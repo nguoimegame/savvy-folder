@@ -1,3 +1,4 @@
+import { fileName } from "./i18n";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import type { RenameItem } from "./ops/renamePlan";
 import { Channel, invoke } from "@tauri-apps/api/core";
@@ -429,7 +430,8 @@ export interface Ipc {
   /** `names[i]` là tên mới của `ids[i]`. */
   fileRenameList(session: number, ids: number[], names: string[]): Promise<OpSummary>;
   newTypes(): Promise<NewType[]>;
-  fileNewFrom(session: number, ext: string): Promise<OpSummary>;
+  /** `label` là tên loại file đã dịch, để đặt tên cho file mới. */
+  fileNewFrom(session: number, ext: string, label: string): Promise<OpSummary>;
   newShortcut(session: number): Promise<void>;
   filePasteAt(path: string): Promise<OpSummary>;
   spaceRename(session: number, id: number, name: string): Promise<OpSummary>;
@@ -609,7 +611,7 @@ export const tauriIpc: Ipc = {
   fileDelete: (session, ids) => invoke("file_delete", { session, ids }),
   fileClipboard: (session, ids, cut) => invoke("file_clipboard", { session, ids, cut }),
   fileRename: (session, id, name) => invoke("file_rename", { session, id, name }),
-  fileNew: (session, folder) => invoke("file_new", { session, folder }),
+  fileNew: (session, folder) => invoke("file_new", { session, folder, name: fileName(folder ? "Thư mục mới" : "Tệp mới") }),
   filePaste: (session) => invoke("file_paste", { session }),
   filePasteInto: (session, id) => invoke("file_paste_into", { session, id }),
   fileUndo: (session) => invoke("file_undo", { session }),
@@ -632,8 +634,8 @@ export const tauriIpc: Ipc = {
   renameItems: (session, ids) => invoke("rename_items", { session, ids }),
   fileRenameList: (session, ids, names) => invoke("file_rename_list", { session, ids, names }),
   newTypes: () => invoke("new_types"),
-  fileNewFrom: (session, ext) => invoke("file_new_from", { session, ext }),
-  newShortcut: (session) => invoke("new_shortcut", { session }),
+  fileNewFrom: (session, ext, label) => invoke("file_new_from", { session, ext, name: fileName("{0} mới", label) }),
+  newShortcut: (session) => invoke("new_shortcut", { session, name: fileName("Lối tắt mới") }),
   filePasteAt: (path) => invoke("file_paste_at", { path }),
   spaceRename: (session, id, name) => invoke("space_rename", { session, id, name }),
   cutIds: (session) => invoke("cut_ids", { session }),
@@ -703,7 +705,7 @@ export const tauriIpc: Ipc = {
   zipProgress: () => invoke("zip_progress"),
   zipCancel: () => invoke("zip_cancel"),
   fileDestroy: (session, ids) => invoke("file_destroy", { session, ids }),
-  fileDrop: (paths, target, effect) => invoke("file_drop", { paths, path: null, session: null, id: null, effect, ...target }),
+  fileDrop: (paths, target, effect) => invoke("file_drop", { paths, path: null, session: null, id: null, effect, linkName: fileName("{0} - Lối tắt"), ...target }),
   rightHeld: () => invoke("right_held"),
   gallery: () => invoke("gallery"),
   photoThumb: (path) => invoke("photo_thumb", { path }),

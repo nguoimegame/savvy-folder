@@ -35,7 +35,7 @@ export function CommandBar({ ops, onRename, menus = [], types = [], actions = []
               onClick={(e) => {
                 e.currentTarget.closest("details")!.open = false;
                 if (ext === "lnk") ops.createShortcut();
-                else ops.createFrom(ext);
+                else ops.createFrom(ext, label);
               }}
             >
               {label}

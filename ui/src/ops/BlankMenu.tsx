@@ -17,7 +17,7 @@ export function BlankMenu({ at, ops, types = [], hidden = [], onWindows, onClose
         "-",
         { id: "newFolder", label: t("Thư mục mới"), icon: "folder", keys: "Ctrl Shift N", disabled, run: () => ops.create(true) },
         { id: "newText", label: t("Tệp văn bản mới"), icon: "doc", disabled, run: () => ops.create(false) },
-        ...types.map(({ ext, label }) => ({ id: "newTypes" as const, label: t(label), icon: "doc" as const, disabled, run: () => ops.createFrom(ext) })),
+        ...types.map(({ ext, label }) => ({ id: "newTypes" as const, label: t(label), icon: "doc" as const, disabled, run: () => ops.createFrom(ext, t(label)) })),
         { id: "shortcut", label: t("Lối tắt…"), disabled, run: () => ops.createShortcut() },
         "-",
         { label: t("Menu Windows đầy đủ…"), disabled, run: onWindows },
