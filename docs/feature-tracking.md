@@ -205,7 +205,7 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 ## Tính năng thông minh, đợt ba
 [Thiết kế](superpowers/specs/2026-12-29-thoi-quen-va-tong-ket-design.md)
 
-- [ ] **OPS-26** Gợi ý luật từ thói quen chuyển file (đang làm: feat/goi-y-luat)
+- [ ] **OPS-26** Gợi ý luật từ thói quen chuyển file ([PR #75](https://github.com/nguoimegame/savvy-folder/pull/75))
 - [ ] **OPS-27** Tổng kết thư mục: bộ cài, file trùng, bản cũ, file lâu không dùng (đang làm: feat/tong-ket-thu-muc)
 
 ## Không làm
