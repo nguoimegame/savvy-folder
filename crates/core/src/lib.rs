@@ -17,6 +17,7 @@ pub mod fileid;
 pub mod fileop;
 pub mod foldersize;
 pub mod gitstatus;
+pub mod growth;
 pub mod groups;
 pub mod hashes;
 pub mod listing;

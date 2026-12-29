@@ -1,4 +1,4 @@
-import type { AiView, CleanupItem, GitStatus, NameSuggestion, QueueState, SortRule, UserCommand, Comparison, DuplicateFound, FreeSpace, Freed, Ipc, Junk, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
+import type { AiView, CleanupItem, GitStatus, Growth, NameSuggestion, QueueState, SortRule, UserCommand, Comparison, DuplicateFound, FreeSpace, Freed, Ipc, Junk, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
 
 const folder: SpaceRow = { id: 0, name: "x", ext: "", kind: "folder", size: 0, files: 0, modifiedMs: 0, unreadable: false };
 
@@ -227,6 +227,7 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     spaceProperties: async (_session: number, _id: number) => {},
     spaceOpenItem: async (_session: number, _id: number) => {},
     spaceStop: async (_session: number) => {},
+    spaceGrowth: async (_session: number): Promise<Growth | null> => null,
     spaceClose: async () => {},
   };
   return ipc satisfies Ipc;

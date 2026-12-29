@@ -137,6 +137,7 @@ fn main() {
         search::search_stop,
         space::space_tiles,
         space::space_row,
+        space::space_growth,
         space::space_path,
         space::space_menu,
         space::space_menu_load,

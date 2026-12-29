@@ -110,6 +110,11 @@ export interface SortRule {
   olderDays: number;
   dest: string;
 }
+/** Thư mục lớn lên từ lần quét lúc `sinceMs`. */
+export interface Growth {
+  sinceMs: number;
+  items: { path: string; size: number; before: number }[];
+}
 export interface NameSuggestion {
   id: number;
   name: string;
@@ -546,6 +551,7 @@ export interface Ipc {
   spaceProperties(session: number, id: number): Promise<void>;
   spaceOpenItem(session: number, id: number): Promise<void>;
   spaceStop(session: number): Promise<void>;
+  spaceGrowth(session: number): Promise<Growth | null>;
   spaceClose(): Promise<void>;
 }
 
@@ -723,5 +729,6 @@ export const tauriIpc: Ipc = {
   spaceProperties: (session, id) => invoke("space_properties", { session, id }),
   spaceOpenItem: (session, id) => invoke("space_open_item", { session, id }),
   spaceStop: (session) => invoke("space_stop", { session }),
+  spaceGrowth: (session) => invoke("space_growth", { session }),
   spaceClose: () => invoke("space_close"),
 };

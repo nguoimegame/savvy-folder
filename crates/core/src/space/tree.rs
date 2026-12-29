@@ -1,7 +1,7 @@
 //! Cây dung lượng: mọi nút nằm chung một mảng, tên UTF-16 nằm chung một bộ đệm,
 //! để một triệu file tốn dưới khoảng 120 MB.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ffi::OsString;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
@@ -313,6 +313,22 @@ impl Tree {
         self.children(parent)
             .find(|&id| self.name(id) == name)
             .or_else(|| self.children(parent).find(|&id| same_name_ignoring_case(self.name(id), name)))
+    }
+
+    /// Cỡ của gốc và mọi thư mục từ `least` byte trở lên, theo đường dẫn tính từ gốc.
+    pub(crate) fn folder_sizes(&self, least: u64) -> BTreeMap<String, u64> {
+        let mut found = BTreeMap::from([(String::new(), self.nodes[ROOT as usize].size)]);
+        let mut pending = vec![(ROOT, String::new())];
+        while let Some((id, path)) = pending.pop() {
+            // Thư mục con không thể lớn hơn thư mục chứa nó, nên nhánh nhỏ thì bỏ cả nhánh.
+            for child in self.children(id).filter(|&c| self.is_folder(c) && self.nodes[c as usize].size >= least) {
+                let name = String::from_utf16_lossy(self.name(child));
+                let below = if path.is_empty() { name } else { format!("{path}\\{name}") };
+                found.insert(below.clone(), self.nodes[child as usize].size);
+                pending.push((child, below));
+            }
+        }
+        found
     }
 
     pub(crate) fn row(&self, id: u32) -> Option<SpaceRow> {
