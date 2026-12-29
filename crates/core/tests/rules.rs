@@ -54,11 +54,20 @@ fn rules_of_other_folders_do_nothing_and_content_is_read_only_when_needed() {
 }
 
 #[test]
+fn text_split_over_lines_still_matches() {
+    let d = tempdir().unwrap();
+    fs::write(d.path().join("a.txt"), "HỢP ĐỒNG\n   THUÊ NHÀ").unwrap();
+    let mut r = rule(d.path(), "Nhà");
+    r.text_has = "hợp đồng  thuê".into();
+    assert_eq!(names(d.path(), &[r], FAR), ["a.txt"]);
+}
+
+#[test]
 fn unsafe_or_empty_rules_are_refused() {
     let d = tempdir().unwrap();
     assert!(check(&rule(d.path(), "Đích")).is_ok());
     assert!(check(&rule(d.path(), r"D:\Kho")).is_ok());
-    for dest in ["", "  ", r"..\ngoài", r"a\..\..\b", ".", r"\gốc", "C:tương đối"] {
+    for dest in ["", "  ", r"..\ngoài", r"a\..\..\b", ".", r"\gốc", "C:tương đối", "Hóa đơn: 2026", "Điện?", r"D:\Kho|1"] {
         assert!(check(&rule(d.path(), dest)).is_err(), "{dest}");
     }
     let mut everything = rule(d.path(), "X");

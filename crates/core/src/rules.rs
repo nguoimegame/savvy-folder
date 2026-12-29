@@ -62,16 +62,25 @@ pub fn check(rule: &SortRule) -> Result<(), SfeError> {
         return bad("Luật cần ít nhất một điều kiện.");
     }
     let dest = Path::new(rule.dest.trim());
-    // `\x` và `C:x` phụ thuộc ổ hay thư mục hiện hành.
     // Tên như `a.` hay `CON`: Windows tạo ra thư mục khó xóa, hoặc hiểu thành chỗ khác.
     if is_ambiguous(&rule.folder) || is_ambiguous(&target(rule, 2000, 1)) {
         return bad("Thư mục đích không hợp lệ.");
     }
+    // Ký tự Windows không cho đặt tên: báo ngay lúc lưu, đừng để tới lúc chuyển mới hỏng.
+    if dest.components().any(|c| matches!(c, Component::Normal(name) if name.to_string_lossy().contains(['<', '>', ':', '"', '|', '?', '*']))) {
+        return bad("Thư mục đích không hợp lệ.");
+    }
+    // `\x` và `C:x` phụ thuộc ổ hay thư mục hiện hành.
     let half = !dest.is_absolute() && dest.components().any(|c| matches!(c, Component::RootDir | Component::Prefix(_)));
     if rule.dest.trim().is_empty() || half || dest.components().any(|c| matches!(c, Component::ParentDir | Component::CurDir)) || same_place(&target(rule, 2000, 1), &rule.folder) {
         return bad("Thư mục đích không hợp lệ.");
     }
     Ok(())
+}
+
+/// Để tìm một cụm từ dù nó bị ngắt qua hai dòng.
+fn one_line(text: &str) -> String {
+    fold(text).split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Các file ngay trong `dir` khớp một luật của thư mục ấy; luật đứng trước được ưu tiên.
@@ -103,7 +112,7 @@ pub fn plan(dir: &Path, rules: &[SortRule], now_ms: i64, mut text: impl FnMut(&P
             (wanted.is_empty() || wanted.iter().any(|w| w.to_lowercase() == ext))
                 && (r.name_has.trim().is_empty() || folded.contains(&fold(r.name_has.trim())))
                 && (r.older_days == 0 || now_ms - modified >= i64::from(r.older_days) * DAY_MS)
-                && (r.text_has.trim().is_empty() || read.get_or_insert_with(|| fold(&text(&path))).contains(&fold(r.text_has.trim())))
+                && (r.text_has.trim().is_empty() || read.get_or_insert_with(|| one_line(&text(&path))).contains(&one_line(&r.text_has)))
         });
         if let Some(rule) = found {
             let (year, month, _) = local_date(modified);
