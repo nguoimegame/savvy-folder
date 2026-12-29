@@ -3,18 +3,22 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
+use std::time::Duration;
 
 use serde::Serialize;
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::path::{key, long, plain};
 use sfe_core::fileid;
 use sfe_core::settings::{Settings, data_dir, load_settings};
+use sfe_core::similar::{self, Print};
+use sfe_shell::ThumbHost;
 use sfe_core::sync::lock;
 use tauri::State;
 
 use crate::found::{Found, FoundFile};
 use crate::sessions::Sessions;
-use crate::support::{blocking, change_settings};
+use crate::smart::{self, Cache};
+use crate::support::{blocking, change_settings, host_exe};
 
 const COLORS: [&str; 6] = ["red", "orange", "yellow", "green", "blue", "purple"];
 
@@ -157,6 +161,68 @@ pub async fn find_duplicates(sessions: State<'_, Sessions>, duplicates: State<'_
         groups: found.groups.iter().map(|g| DuplicateGroup { size: g.size, files: g.files.iter().map(|f| shown(&f.path)).collect() }).collect(),
         complete: found.complete,
     })
+}
+
+/// Nhiều hơn thế này thì một lần chờ quá lâu; lần sau đọc tiếp nhờ bộ nhớ đệm.
+const HASHED_AT_ONCE: usize = 2000;
+
+#[derive(Serialize)]
+pub struct SimilarFile {
+    path: String,
+    size: u64,
+    width: u32,
+    height: u32,
+}
+
+#[derive(Serialize)]
+pub struct SimilarFound {
+    /// Tấm nên giữ đứng đầu mỗi nhóm.
+    groups: Vec<Vec<SimilarFile>>,
+    complete: bool,
+}
+
+#[tauri::command]
+pub async fn find_similar(sessions: State<'_, Sessions>, duplicates: State<'_, Duplicates>, path: String) -> Result<SimilarFound, SfeError> {
+    let root = sessions.resolve(&path);
+    let exe = host_exe()?;
+    let (found, complete) = blocking({
+        let root = root.clone();
+        move || {
+            let pictures: Vec<&str> = smart::PICTURES.iter().copied().filter(|e| *e != "pdf").collect();
+            let (docs, cut) = smart::collect(&root, &pictures, smart::WALKED, true);
+            let mut cache: Cache<Option<Print>> = Cache::open("phash.json");
+            let unread: Vec<PathBuf> = docs.iter().filter(|d| cache.get(d).is_none()).take(HASHED_AT_ONCE).map(|d| d.path.clone()).collect();
+            if !unread.is_empty() {
+                let by_path: std::collections::HashMap<&Path, &smart::Doc> = docs.iter().map(|d| (d.path.as_path(), d)).collect();
+                let read = sfe_shell::phash(&exe, &unread, Duration::from_secs(90), |path, print| {
+                    if let Some(doc) = by_path.get(path.as_path()) {
+                        cache.put(doc, print);
+                    }
+                });
+                cache.save();
+                read?;
+            }
+            let prints: Vec<(&smart::Doc, Print)> = docs.iter().filter_map(|d| Some((d, (*cache.get(d)?)?))).collect();
+            let complete = !cut && docs.iter().all(|d| cache.get(d).is_some());
+            let items: Vec<(Print, u64)> = prints.iter().map(|(doc, print)| (*print, doc.size)).collect();
+            let found: Vec<Vec<(PathBuf, u64, Print)>> = similar::group(&items).into_iter().map(|g| g.into_iter().map(|i| (prints[i].0.path.clone(), prints[i].0.size, prints[i].1)).collect()).collect();
+            Ok((found, complete))
+        }
+    })
+    .await?;
+    // Xóa đi qua cùng đường với file trùng: chỉ xóa được file đã đề xuất, mỗi nhóm giữ ít nhất một.
+    *lock(&duplicates.0) = found.iter().map(|g| g.iter().map(|f| f.0.clone()).collect()).collect();
+    let shown = |p: &Path| p.strip_prefix(&root).unwrap_or(p).to_string_lossy().into_owned();
+    let groups = found.iter().map(|g| g.iter().map(|(path, size, print)| SimilarFile { path: shown(path), size: *size, width: print.width, height: print.height }).collect()).collect();
+    Ok(SimilarFound { groups, complete })
+}
+
+/// Ảnh nhỏ của một file trong kết quả vừa tìm.
+#[tauri::command]
+pub async fn similar_thumb(thumbs: State<'_, std::sync::Arc<ThumbHost>>, duplicates: State<'_, Duplicates>, group: usize, index: usize) -> Result<Option<String>, SfeError> {
+    let Some(path) = lock(&duplicates.0).get(group).and_then(|g| g.get(index)).cloned() else { return Ok(None) };
+    let thumbs = thumbs.inner().clone();
+    blocking(move || Ok(thumbs.image(&path, 128, false))).await
 }
 
 /// Các file được chọn để xóa. Nhóm nào bị chọn hết thì bản đầu được giữ lại.

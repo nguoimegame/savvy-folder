@@ -7,6 +7,7 @@ mod images;
 mod menu;
 mod ocr;
 mod ops;
+mod phash;
 mod props;
 mod stdio;
 mod thumbs;
@@ -18,6 +19,7 @@ fn main() {
         Some(sfe_shell::THUMBS) => thumbs::run(),
         Some(sfe_shell::IMAGES) => images::run(),
         Some(sfe_shell::OCR) => ocr::run(),
+        Some(sfe_shell::PHASH) => phash::run(),
         Some(sfe_shell::FIND) => find::run(),
         Some(sfe_shell::BROWSE) => browse::run(),
         mode => menu::run(mode != Some(sfe_shell::DIRECT)),
