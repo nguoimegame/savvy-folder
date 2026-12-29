@@ -179,6 +179,7 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 - [x] **VIEW-21** Nhãn màu theo file khi đổi tên ngoài app (https://github.com/nguoimegame/savvy-folder/pull/54)
 - [x] **SYS-13** Giao diện tiếng Anh (https://github.com/nguoimegame/savvy-folder/pull/58)
 - [x] **SYS-14** Thêm 10 theme có sẵn, trong đó có bốn mùa; mỗi theme có hình vector riêng (https://github.com/nguoimegame/savvy-folder/pull/60)
+- [ ] **SYS-15** Giao diện theo mọi ngôn ngữ của Windows 11 ([thiết kế](superpowers/specs/2026-12-29-da-ngon-ngu-design.md)) (đang làm: feat/da-ngon-ngu)
 - [x] **PREV-9** Trình xem mã nguồn: tô màu cú pháp, số dòng (https://github.com/nguoimegame/savvy-folder/pull/62)
 - [x] **PREV-10** Trình xem Markdown có định dạng (https://github.com/nguoimegame/savvy-folder/pull/62)
 - [x] **PREV-11** Trình xem CSV dạng bảng, sắp xếp theo cột (https://github.com/nguoimegame/savvy-folder/pull/62)
