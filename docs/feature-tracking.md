@@ -206,7 +206,7 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 [Thiết kế](superpowers/specs/2026-12-29-thoi-quen-va-tong-ket-design.md)
 
 - [ ] **OPS-26** Gợi ý luật từ thói quen chuyển file ([PR #75](https://github.com/nguoimegame/savvy-folder/pull/75))
-- [ ] **OPS-27** Tổng kết thư mục: bộ cài, file trùng, bản cũ, file lâu không dùng (đang làm: feat/tong-ket-thu-muc)
+- [ ] **OPS-27** Tổng kết thư mục: bộ cài, file trùng, bản cũ, file lâu không dùng ([PR #76](https://github.com/nguoimegame/savvy-folder/pull/76))
 
 ## Không làm
 - Thay hộp thoại Open/Save, desktop, taskbar của Windows: đã loại trong [bản thiết kế gốc](superpowers/specs/2026-12-25-smart-file-explorer-design.md), mục 2.
