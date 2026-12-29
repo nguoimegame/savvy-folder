@@ -795,10 +795,11 @@ export const en: Record<string, string> = {
   "So {0} với bản mới nhất": "Compare {0} with the newest",
   "So với bản mới nhất": "Compare with newest",
   "Từ {0} đến bản mới nhất": "From {0} to the newest",
-  "Phần chữ giống nhau.": "The text is the same.",
   "File dài, mới so phần đầu.": "Long file: only the beginning was compared.",
   "Không so được chữ của loại file này.": "Cannot compare the text of this kind of file.",
   "Không đọc được chữ trong file.": "Could not read the text in the file.",
+  "Hai file giống hệt nhau.": "The two files are identical.",
+  "Không thấy chữ nào khác trong phần đã so, nhưng hai file vẫn khác nhau (định dạng, hình ảnh hay phần sau).": "No text differences in the compared part, but the files still differ (formatting, pictures or later content).",
 };
 
 /** Câu của phần Rust có phần thay đổi: `(\d+)` hay `(.+)` thành `{0}`, `{1}`. */

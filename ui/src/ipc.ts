@@ -461,7 +461,7 @@ export interface Ipc {
   moveTargets(session: number, ids: number[]): Promise<string[]>;
   moveTo(session: number, ids: number[], dest: string): Promise<OpSummary>;
   findVersions(path: string): Promise<VersionsFound>;
-  diffVersions(group: number, older: number, newer: number): Promise<{ lines: DiffLine[]; cut: boolean }>;
+  diffVersions(group: number, older: number, newer: number): Promise<{ lines: DiffLine[]; cut: boolean; identical: boolean }>;
   sortRules(): Promise<SortRule[]>;
   setSortRules(rules: SortRule[]): Promise<void>;
   rulesPreview(session: number): Promise<CleanupItem[]>;

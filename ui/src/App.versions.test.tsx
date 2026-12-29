@@ -8,7 +8,7 @@ it("so bản cũ với bản mới nhất rồi bỏ bản đã chọn", async (
   ipc.findVersions = vi.fn(async () => ({
     groups: [[{ name: "a v2.docx", size: 9, modifiedMs: 2 }, { name: "a.docx", size: 5, modifiedMs: 1 }]],
   }));
-  ipc.diffVersions = vi.fn(async () => ({ lines: [{ mark: "+", text: "dòng mới" }], cut: false }));
+  ipc.diffVersions = vi.fn(async () => ({ lines: [{ mark: "+", text: "dòng mới" }], cut: false, identical: false }));
   ipc.deleteDuplicates = vi.fn(async () => ({ message: "Đã xóa 1 mục", names: [], undoable: true }));
   render(<App ipc={ipc} initialPath="C:\x" />);
   await screen.findByText("a.docx");

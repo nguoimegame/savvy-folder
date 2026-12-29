@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use serde::Serialize;
 use sfe_core::error::{ErrorCode, SfeError};
-use sfe_core::path::{is_ambiguous, key, long, plain};
+use sfe_core::path::{exact, is_ambiguous, key, long, plain};
 use sfe_core::fileid;
 use sfe_core::settings::{Settings, data_dir, load_settings};
 use sfe_core::similar::{self, Print};
@@ -276,6 +276,8 @@ pub struct VersionsFound {
 pub struct VersionDiff {
     lines: Vec<versions::Line>,
     cut: bool,
+    /// Hai file giống nhau từng byte. Chữ giống nhau thì chưa chắc: còn định dạng, ảnh, phần chưa so.
+    identical: bool,
 }
 
 #[tauri::command]
@@ -298,23 +300,31 @@ pub async fn find_versions(sessions: State<'_, Sessions>, duplicates: State<'_, 
     Ok(VersionsFound { groups: found.into_iter().map(|g| g.into_iter().map(|f| f.1).collect()).collect() })
 }
 
+/// File quá lớn thì không đọc để so: coi như chưa biết có giống không.
+fn same_bytes(a: &Path, b: &Path) -> bool {
+    let size = |p: &Path| std::fs::metadata(exact(p)).map(|m| m.len()).ok();
+    size(a).is_some_and(|n| n <= 50 << 20 && size(b) == Some(n)) && matches!((std::fs::read(exact(a)), std::fs::read(exact(b))), (Ok(a), Ok(b)) if a == b)
+}
+
 /// So phần chữ của hai file trong kết quả vừa tìm, từ `older` sang `newer`.
 #[tauri::command]
 pub async fn diff_versions(duplicates: State<'_, Duplicates>, group: usize, older: usize, newer: usize) -> Result<VersionDiff, SfeError> {
     let pair = lock(&duplicates.0).get(group).and_then(|g| Some((g.get(older)?.clone(), g.get(newer)?.clone())));
     let Some((old, new)) = pair else { return Err(SfeError::new(ErrorCode::NotFound, "Không tìm thấy mục này.")) };
     blocking(move || {
-        let readable = |p: &Path| p.extension().is_some_and(|e| smart::TEXTS.iter().any(|t| e.eq_ignore_ascii_case(t)));
+        // Excel: chỉ đọc được chữ, không đọc số trong ô, nên so sẽ báo giống nhau trong khi số đã đổi.
+        let readable = |p: &Path| p.extension().is_some_and(|e| !e.eq_ignore_ascii_case("xlsx") && smart::TEXTS.iter().any(|t| e.eq_ignore_ascii_case(t)));
         if !readable(&old) {
             return Err(SfeError::new(ErrorCode::Invalid, "Không so được chữ của loại file này."));
         }
-        let (old, new) = (smart::read_text(&old), smart::read_text(&new));
+        let (old_text, new_text) = (smart::read_text(&old), smart::read_text(&new));
         // Không đọc được mà báo "giống nhau" thì người dùng xóa nhầm.
-        if old.is_empty() || new.is_empty() {
+        if old_text.is_empty() || new_text.is_empty() {
             return Err(SfeError::new(ErrorCode::Io, "Không đọc được chữ trong file."));
         }
-        let (lines, cut) = versions::diff_lines(&old, &new);
-        Ok(VersionDiff { lines, cut })
+        let (lines, cut) = versions::diff_lines(&old_text, &new_text);
+        let identical = lines.is_empty() && same_bytes(&old, &new);
+        Ok(VersionDiff { lines, cut, identical })
     })
     .await
 }

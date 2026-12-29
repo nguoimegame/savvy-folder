@@ -49,11 +49,15 @@ fn tail(tokens: &[&str]) -> usize {
 pub fn stem(name: &str) -> String {
     let mut name = name.trim().to_lowercase();
     // `(2)` do Windows thêm khi trùng tên.
-    while let Some(open) = name.strip_suffix(')').and_then(|rest| rest.rfind('(').filter(|&at| digits(&rest[at + 1..]))) {
+    while let Some(open) = name.strip_suffix(')').and_then(|rest| rest.rfind('(').filter(|&at| digits(&rest[at + 1..]) && !rest[..at].trim().is_empty())) {
         name.truncate(open);
         name.truncate(name.trim_end().len());
     }
     let mut tokens: Vec<&str> = name.split(|c: char| " _-.[]".contains(c)).filter(|t| !t.is_empty()).collect();
+    // Tên chỉ toàn dấu ngăn thì không gom với nhau.
+    if tokens.is_empty() {
+        return name;
+    }
     loop {
         let cut = tail(&tokens);
         // Cắt hết thì tên chỉ toàn dấu phiên bản (`final.docx`): giữ nguyên.

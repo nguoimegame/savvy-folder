@@ -11,13 +11,13 @@ export function VersionsDialog({ ipc, path, onApply, onClose }: { ipc: Ipc; path
   const search = useLoaded(() => ipc.findVersions(path), [ipc, path]);
   const found = search.value;
   const [picked, setPicked] = useState(new Set<string>());
-  const [diff, setDiff] = useState<{ title: string; lines?: DiffLine[]; cut?: boolean; problem?: string }>();
+  const [diff, setDiff] = useState<{ title: string; lines?: DiffLine[]; cut?: boolean; identical?: boolean; problem?: string }>();
   const chosen = [...picked].map((key) => key.split(":").map(Number) as [number, number]);
   const compare = (group: number, older: number, title: string) => {
     setDiff({ title });
     ipc.diffVersions(group, older, 0).then(
       // Câu trả lời của lần bấm trước thì bỏ.
-      ({ lines, cut }) => setDiff((now) => (now?.title === title ? { title, lines, cut } : now)),
+      (got) => setDiff((now) => (now?.title === title ? { title, ...got } : now)),
       (e: SfeError) => setDiff((now) => (now?.title === title ? { title, problem: e.message } : now)),
     );
   };
@@ -67,7 +67,9 @@ export function VersionsDialog({ ipc, path, onApply, onClose }: { ipc: Ipc; path
         <section aria-label={t("Khác biệt")}>
           <h3>{t("Từ {0} đến bản mới nhất", diff.title)}</h3>
           {diff.problem && <p className="mute">{tm(diff.problem)}</p>}
-          {diff.lines && !diff.lines.length && <p className="mute">{t("Phần chữ giống nhau.")}</p>}
+          {diff.lines && !diff.lines.length && (
+            <p className="mute">{t(diff.identical ? "Hai file giống hệt nhau." : "Không thấy chữ nào khác trong phần đã so, nhưng hai file vẫn khác nhau (định dạng, hình ảnh hay phần sau).")}</p>
+          )}
           {!!diff.lines?.length && <pre>{diff.lines.map((line) => `${line.mark} ${line.text}`).join("\n")}</pre>}
           {diff.cut && <p className="mute">{t("File dài, mới so phần đầu.")}</p>}
         </section>

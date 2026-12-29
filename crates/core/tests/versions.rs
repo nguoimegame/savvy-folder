@@ -9,6 +9,8 @@ fn version_suffixes_are_cut_but_the_name_itself_is_kept() {
     assert_eq!(stem("final"), "final");
     assert_eq!(stem("Kế hoạch 2024"), "kế hoạch 2024");
     assert_eq!(stem("video"), "video");
+    assert_eq!(stem("(1)"), "(1)");
+    assert_eq!(stem("---"), "---");
 }
 
 #[test]
