@@ -92,12 +92,20 @@ pub struct Line {
     pub text: String,
 }
 
+/// Các dòng đem so, và còn dòng nào phía sau không. Dòng cuối của phần chữ bị cắt có thể chỉ là nửa dòng.
+fn head((text, more): (&str, bool)) -> (Vec<&str>, bool) {
+    let mut lines: Vec<&str> = text.lines().take(LINES + 1).collect();
+    let long = lines.len() > LINES;
+    if long || (more && lines.len() > 1) {
+        lines.pop();
+    }
+    (lines, more || long)
+}
+
 /// Khác biệt theo dòng từ `old` sang `new`, chỉ kèm vài dòng quanh chỗ khác. Rỗng khi giống nhau.
-/// `true`: file dài quá, mới so phần đầu.
-pub fn diff_lines(old: &str, new: &str) -> (Vec<Line>, bool) {
-    let cut = old.lines().count() > LINES || new.lines().count() > LINES;
-    let a: Vec<&str> = old.lines().take(LINES).collect();
-    let b: Vec<&str> = new.lines().take(LINES).collect();
+/// Mỗi bên là phần chữ đọc được và file còn phần sau hay không. `true`: mới so phần đầu.
+pub fn diff_lines(old: (&str, bool), new: (&str, bool)) -> (Vec<Line>, bool) {
+    let ((a, a_more), (b, b_more)) = (head(old), head(new));
     // `rest[i][j]`: số dòng chung dài nhất của `a[i..]` và `b[j..]`.
     let mut rest = vec![vec![0u16; b.len() + 1]; a.len() + 1];
     for i in (0..a.len()).rev() {
@@ -119,6 +127,11 @@ pub fn diff_lines(old: &str, new: &str) -> (Vec<Line>, bool) {
             j += 1;
         }
     }
+    // Một bên hết phần đọc được trước: các dòng cuối của bên kia có thể vẫn còn ở phần chưa đọc.
+    let tail = all.iter().rposition(|line| line.0 == ' ').map_or(0, |at| at + 1);
+    if tail > 0 && ((b_more && all[tail..].iter().all(|line| line.0 == '-')) || (a_more && all[tail..].iter().all(|line| line.0 == '+'))) {
+        all.truncate(tail);
+    }
     let changed: Vec<usize> = (0..all.len()).filter(|&at| all[at].0 != ' ').collect();
     let mut lines: Vec<Line> = Vec::new();
     let mut next = 0;
@@ -137,5 +150,5 @@ pub fn diff_lines(old: &str, new: &str) -> (Vec<Line>, bool) {
     if !changed.is_empty() && next < all.len() {
         lines.push(Line { mark: '…', text: String::new() });
     }
-    (lines, cut)
+    (lines, a_more || b_more)
 }

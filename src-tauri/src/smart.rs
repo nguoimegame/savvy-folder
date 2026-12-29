@@ -293,19 +293,28 @@ pub(crate) fn is_picture(path: &Path) -> bool {
 
 /// Phần chữ của một tài liệu; file không đọc được, hay chỉ có trên mây, thì rỗng.
 pub(crate) fn read_text(path: &Path) -> String {
+    read_part(path).0
+}
+
+/// Như `read_text`; `true` khi file còn phần sau chưa đọc.
+pub(crate) fn read_part(path: &Path) -> (String, bool) {
+    let nothing = (String::new(), false);
     if sfe_core::attributes::is_cloud_only_at(path) {
-        return String::new();
+        return nothing;
     }
     let office = path.extension().is_some_and(|e| ["docx", "xlsx", "pptx"].iter().any(|o| e.eq_ignore_ascii_case(o)));
     if office {
-        return sfe_core::office::text(path).unwrap_or_default();
+        let text = sfe_core::office::text(path).unwrap_or_default();
+        // Chữ được cắt ở ranh giới ký tự, nên có thể hụt vài byte.
+        let more = text.len() + 4 > sfe_core::office::MOST;
+        return (text, more);
     }
     let mut bytes = Vec::new();
-    let Ok(file) = std::fs::File::open(exact(path)) else { return String::new() };
+    let Ok(file) = std::fs::File::open(exact(path)) else { return nothing };
     if file.take(TEXT_BYTES).read_to_end(&mut bytes).is_err() || bytes.iter().take(4096).any(|&b| b == 0) {
-        return String::new();
+        return nothing;
     }
-    String::from_utf8_lossy(&bytes).into_owned()
+    (String::from_utf8_lossy(&bytes).into_owned(), bytes.len() as u64 == TEXT_BYTES)
 }
 
 pub(crate) fn model() -> ModelSettings {

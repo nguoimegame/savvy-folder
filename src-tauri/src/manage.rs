@@ -317,12 +317,12 @@ pub async fn diff_versions(duplicates: State<'_, Duplicates>, group: usize, olde
         if !readable(&old) {
             return Err(SfeError::new(ErrorCode::Invalid, "Không so được chữ của loại file này."));
         }
-        let (old_text, new_text) = (smart::read_text(&old), smart::read_text(&new));
+        let (old_text, new_text) = (smart::read_part(&old), smart::read_part(&new));
         // Không đọc được mà báo "giống nhau" thì người dùng xóa nhầm.
-        if old_text.is_empty() || new_text.is_empty() {
+        if old_text.0.is_empty() || new_text.0.is_empty() {
             return Err(SfeError::new(ErrorCode::Io, "Không đọc được chữ trong file."));
         }
-        let (lines, cut) = versions::diff_lines(&old_text, &new_text);
+        let (lines, cut) = versions::diff_lines((&old_text.0, old_text.1), (&new_text.0, new_text.1));
         let identical = lines.is_empty() && same_bytes(&old, &new);
         Ok(VersionDiff { lines, cut, identical })
     })
