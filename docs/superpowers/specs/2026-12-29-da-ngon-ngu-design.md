@@ -29,12 +29,12 @@ Ngày 29/12/2026. Người dùng yêu cầu: "Thêm tính năng đa ngôn ngữ.
 
 ## Tiến độ bản dịch
 
-Ngày 29/12/2026 có 40 trên 88 ngôn ngữ. `ui/src/i18n/langs.ts` liệt kê đủ 88; Cài đặt chỉ hiện ngôn ngữ đã có file trong `locales/`, nên thêm file là xong. Ngôn ngữ chưa có thì app dùng ngôn ngữ kế tiếp trong Windows của người dùng, cuối cùng là tiếng Anh.
+Ngày 29/12/2026 có 52 trên 88 ngôn ngữ. `ui/src/i18n/langs.ts` liệt kê đủ 88; Cài đặt chỉ hiện ngôn ngữ đã có file trong `locales/`, nên thêm file là xong. Ngôn ngữ chưa có thì app dùng ngôn ngữ kế tiếp trong Windows của người dùng, cuối cùng là tiếng Anh.
 
 Còn thiếu:
 
-- Gói ngôn ngữ: `es-MX`, `fr-CA`, `pt-PT`, `ro`, `sk`, `sl`, `sr-Latn`, `sv`, `th`, `tr`, `uk`, `zh-CN`, `zh-TW`.
-- LIP: `az`, `be`, `bn`, `bs`, `ca-valencia`, `fa`, `fil`, `ga`, `gd`, `gu`, `hi`, `is`, `ka`, `kk`, `kn`, `kok`, `lb`, `lo`, `mi`, `mk`, `ml`, `mr`, `ms`, `mt`, `ne`, `nn`, `or`, `pa`, `quz`, `sr-Cyrl`, `sr-Cyrl-BA`, `ta`, `te`, `tt`, `ur`.
+- Gói ngôn ngữ: `es-MX`, `fr-CA`.
+- LIP: `az`, `be`, `bn`, `bs`, `ca-valencia`, `fa`, `fil`, `ga`, `gd`, `gu`, `hi`, `is`, `ka`, `kk`, `kn`, `kok`, `lb`, `lo`, `mi`, `mk`, `ml`, `mr`, `ms`, `mt`, `ne`, `nn`, `or`, `pa`, `quz`, `sr-Cyrl-BA`, `ta`, `te`, `tt`, `ur`.
 
 ## Không làm
 
