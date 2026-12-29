@@ -14,9 +14,12 @@ pub struct Print {
     pub height: u32,
 }
 
+/// Chênh sáng từ mức này trở xuống coi như bằng nhau: trên vùng phẳng, nén hay đổi cỡ làm bit nhảy ngẫu nhiên.
+const FLAT: u8 = 2;
+
 /// Dấu vân từ ảnh thu còn 9x8 điểm xám: mỗi bit là điểm bên trái có sáng hơn điểm kế bên không.
 pub fn dhash(gray: &[u8; 72]) -> u64 {
-    gray.chunks(9).flat_map(|row| row.windows(2)).fold(0, |hash, pair| hash << 1 | u64::from(pair[0] > pair[1]))
+    gray.chunks(9).flat_map(|row| row.windows(2)).fold(0, |hash, pair| hash << 1 | u64::from(pair[0] > pair[1].saturating_add(FLAT)))
 }
 
 /// Cùng cảnh thì cũng cùng tỉ lệ khung (sai 5% do làm tròn khi đổi cỡ).

@@ -33,4 +33,7 @@ fn the_print_reads_brightness_steps_row_by_row() {
     gray[0] = 200;
     assert_eq!(dhash(&gray), 1 << 63);
     assert_eq!(dhash(&[7; 72]), 0);
+    let mut noisy = [100u8; 72];
+    noisy[0] = 102;
+    assert_eq!(dhash(&noisy), 0);
 }
