@@ -48,7 +48,7 @@ fn extensions(rule: &SortRule) -> impl Iterator<Item = &str> {
 
 /// Luật này đã nói rõ phải làm gì với file đuôi `ext`.
 pub fn names_ext(rule: &SortRule, ext: &str) -> bool {
-    extensions(rule).any(|e| e.eq_ignore_ascii_case(ext))
+    extensions(rule).any(|e| e.to_lowercase() == ext.to_lowercase())
 }
 
 /// Thư mục đích của một file sửa vào tháng `month` năm `year`.

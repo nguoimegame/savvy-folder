@@ -78,12 +78,9 @@ pub async fn rules_apply(window: WebviewWindow, files: State<'_, Files>, session
 pub async fn rule_habits(sessions: State<'_, Sessions>, session: u32) -> Result<Vec<Habit>, SfeError> {
     let Ok(dir) = sessions.shell_dir(session) else { return Ok(Vec::new()) };
     blocking(move || {
-        let mut habits = destinations::habits(&data_dir(), &dir, now_ms());
-        if !habits.is_empty() {
-            let mine: Vec<SortRule> = saved().into_iter().filter(|r| same_place(&r.folder, &dir)).collect();
-            habits.iter_mut().for_each(|h| h.exts.retain(|ext| !mine.iter().any(|r| rules::names_ext(r, ext))));
-            habits.retain(|h| !h.exts.is_empty() && rules::check(&rule_for(&dir, h.exts.clone(), h.dest.clone(), "x".into(), String::new())).is_ok());
-        }
+        let mine: Vec<SortRule> = saved().into_iter().filter(|r| same_place(&r.folder, &dir)).collect();
+        let mut habits = destinations::habits(&data_dir(), &dir, now_ms(), |ext| mine.iter().any(|r| rules::names_ext(r, ext)));
+        habits.retain(|h| rules::check(&rule_for(&dir, h.exts.clone(), h.dest.clone(), "x".into(), String::new())).is_ok());
         Ok(habits)
     })
     .await
