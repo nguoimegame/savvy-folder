@@ -181,7 +181,7 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 - [x] **SYS-14** Thêm 10 theme có sẵn, trong đó có bốn mùa; mỗi theme có hình vector riêng (https://github.com/nguoimegame/savvy-folder/pull/60)
 - [x] **SYS-16** File cài `.exe` bấm đúp, gỡ được từ Cài đặt của Windows ([thiết kế](superpowers/specs/2026-12-29-trinh-cai-exe-design.md)) ([PR 81](https://github.com/nguoimegame/savvy-folder/pull/81))
 - [x] **SYS-15** Giao diện theo mọi ngôn ngữ của Windows 11 ([thiết kế](superpowers/specs/2026-12-29-da-ngon-ngu-design.md)) ([PR 79](https://github.com/nguoimegame/savvy-folder/pull/79))
-- [ ] **SYS-17** Trang giới thiệu: nút tải file cài, thử 12 theme ngay trên trang ([thiết kế](superpowers/specs/2026-12-29-trang-gioi-thieu-theme-design.md)) (đang làm: feat/trang-gioi-thieu-theme)
+- [ ] **SYS-17** Trang giới thiệu: nút tải file cài, thử 12 theme ngay trên trang ([thiết kế](superpowers/specs/2026-12-29-trang-gioi-thieu-theme-design.md)) ([PR 83](https://github.com/nguoimegame/savvy-folder/pull/83))
 - [x] **PREV-9** Trình xem mã nguồn: tô màu cú pháp, số dòng (https://github.com/nguoimegame/savvy-folder/pull/62)
 - [x] **PREV-10** Trình xem Markdown có định dạng (https://github.com/nguoimegame/savvy-folder/pull/62)
 - [x] **PREV-11** Trình xem CSV dạng bảng, sắp xếp theo cột (https://github.com/nguoimegame/savvy-folder/pull/62)
