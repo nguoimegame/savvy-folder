@@ -183,12 +183,12 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 - [x] **PREV-10** Trình xem Markdown có định dạng (https://github.com/nguoimegame/savvy-folder/pull/62)
 - [x] **PREV-11** Trình xem CSV dạng bảng, sắp xếp theo cột (https://github.com/nguoimegame/savvy-folder/pull/62)
 - [x] **PREV-12** Trình xem font, báo chữ tiếng Việt còn thiếu (https://github.com/nguoimegame/savvy-folder/pull/62)
-- [ ] **PREV-13** Trình xem JSON dạng cây (đang làm: feat/sau-trinh-xem)
-- [ ] **PREV-14** Trình xem ảnh HEIC, TIFF, Photoshop (đang làm: feat/sau-trinh-xem)
-- [ ] **PREV-15** Trình xem ebook EPUB (đang làm: feat/sau-trinh-xem)
-- [ ] **PREV-16** Trình xem mô hình 3D: STL, OBJ, GLB (đang làm: feat/sau-trinh-xem)
-- [ ] **PREV-17** Trình xem cơ sở dữ liệu SQLite (đang làm: feat/sau-trinh-xem)
-- [ ] **PREV-18** Trình xem email EML (đang làm: feat/sau-trinh-xem)
+- [ ] **PREV-13** Trình xem JSON dạng cây ([PR 64](https://github.com/nguoimegame/savvy-folder/pull/64))
+- [ ] **PREV-14** Trình xem ảnh HEIC, TIFF, Photoshop ([PR 64](https://github.com/nguoimegame/savvy-folder/pull/64))
+- [ ] **PREV-15** Trình xem ebook EPUB ([PR 64](https://github.com/nguoimegame/savvy-folder/pull/64))
+- [ ] **PREV-16** Trình xem mô hình 3D: STL, OBJ, GLB ([PR 64](https://github.com/nguoimegame/savvy-folder/pull/64))
+- [ ] **PREV-17** Trình xem cơ sở dữ liệu SQLite ([PR 64](https://github.com/nguoimegame/savvy-folder/pull/64))
+- [ ] **PREV-18** Trình xem email EML ([PR 64](https://github.com/nguoimegame/savvy-folder/pull/64))
 
 ## Không làm
 - Thay hộp thoại Open/Save, desktop, taskbar của Windows: đã loại trong [bản thiết kế gốc](superpowers/specs/2026-12-25-smart-file-explorer-design.md), mục 2.
