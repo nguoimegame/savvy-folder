@@ -3,7 +3,7 @@ import { t, tm } from "../i18n";
 import type { Ipc, SfeError, SortRule } from "../ipc";
 import { Group } from "./parts";
 
-const EMPTY: SortRule = { name: "", folder: "", ext: "", nameHas: "", textHas: "", olderDays: 0, dest: "" };
+const EMPTY: SortRule = { name: "", folder: "", ext: "", nameHas: "", textHas: "", fromSite: "", olderDays: 0, dest: "" };
 
 /** Luật tự sắp xếp. App chỉ đề xuất; file được chuyển khi người dùng bấm Áp dụng. */
 export function RulesPage({ ipc, currentFolder, open, onChange }: { ipc: Ipc; currentFolder: string; open: boolean; onChange(): void }) {
@@ -43,9 +43,9 @@ export function RulesPage({ ipc, currentFolder, open, onChange }: { ipc: Ipc; cu
       <input aria-label={label} placeholder={hint} value={value} onChange={(e) => change(e.target.value)} />
     </label>
   );
-  const field = (label: string, key: "name" | "ext" | "nameHas" | "textHas" | "dest", hint: string) => input(label, hint, draft[key], (value) => setDraft({ ...draft, [key]: value }));
+  const field = (label: string, key: "name" | "ext" | "nameHas" | "textHas" | "fromSite" | "dest", hint: string) => input(label, hint, draft[key], (value) => setDraft({ ...draft, [key]: value }));
   const said = (rule: SortRule) =>
-    [rule.ext, rule.nameHas && t("tên có “{0}”", rule.nameHas), rule.textHas && t("nội dung có “{0}”", rule.textHas), rule.olderDays > 0 && t("cũ hơn {0} ngày", rule.olderDays)]
+    [rule.ext, rule.nameHas && t("tên có “{0}”", rule.nameHas), rule.textHas && t("nội dung có “{0}”", rule.textHas), rule.fromSite && t("tải từ {0}", rule.fromSite), rule.olderDays > 0 && t("cũ hơn {0} ngày", rule.olderDays)]
       .filter(Boolean)
       .join(", ");
   return (
@@ -78,6 +78,7 @@ export function RulesPage({ ipc, currentFolder, open, onChange }: { ipc: Ipc; cu
         {field(t("Đuôi file"), "ext", "pdf;jpg")}
         {field(t("Tên có chữ"), "nameHas", "")}
         {field(t("Nội dung có chữ"), "textHas", t("hóa đơn"))}
+        {field(t("Tải từ trang"), "fromSite", "github.com")}
         <label className="set-line">
           <span>{t("Cũ hơn (ngày)")}</span>
           <input aria-label={t("Cũ hơn (ngày)")} type="number" min={0} value={draft.olderDays} onChange={(e) => setDraft({ ...draft, olderDays: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} />

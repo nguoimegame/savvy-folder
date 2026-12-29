@@ -12,6 +12,7 @@ use sfe_core::fileid;
 use sfe_core::settings::{Settings, data_dir, load_settings};
 use sfe_core::similar::{self, Print};
 use sfe_core::versions;
+use sfe_core::zone;
 use sfe_shell::ThumbHost;
 use sfe_core::sync::lock;
 use tauri::State;
@@ -325,6 +326,55 @@ pub async fn diff_versions(duplicates: State<'_, Duplicates>, group: usize, olde
         let (lines, cut) = versions::diff_lines((&old_text.0, old_text.1), (&new_text.0, new_text.1));
         let identical = lines.is_empty() && same_bytes(&old, &new);
         Ok(VersionDiff { lines, cut, identical })
+    })
+    .await
+}
+
+#[derive(Serialize)]
+pub struct FileSource {
+    url: String,
+    site: String,
+}
+
+/// Địa chỉ file được tải về, hay trang đã dẫn tới nó.
+#[tauri::command]
+pub async fn file_source(sessions: State<'_, Sessions>, session: u32, id: u32) -> Result<Option<FileSource>, SfeError> {
+    let Ok(path) = sessions.shell_path(session, id) else { return Ok(None) };
+    blocking(move || {
+        Ok(zone::source_of(&path).and_then(|found| {
+            let url = if found.url.is_empty() { found.referrer } else { found.url };
+            Some(FileSource { site: zone::site(&url)?, url })
+        }))
+    })
+    .await
+}
+
+#[derive(Serialize)]
+pub struct SameSource {
+    name: String,
+    folder: String,
+}
+
+/// Các file khác trong cùng thư mục tải từ cùng một trang.
+#[tauri::command]
+pub async fn same_source(sessions: State<'_, Sessions>, session: u32, id: u32) -> Result<Vec<SameSource>, SfeError> {
+    let path = sessions.shell_path(session, id)?;
+    blocking(move || {
+        let Some(mine) = zone::source_of(&path) else { return Ok(Vec::new()) };
+        let Some(site) = zone::site(if mine.url.is_empty() { &mine.referrer } else { &mine.url }) else { return Ok(Vec::new()) };
+        let Some(dir) = path.parent() else { return Ok(Vec::new()) };
+        let folder = plain(dir).to_string_lossy().into_owned();
+        let mut found: Vec<SameSource> = std::fs::read_dir(exact(dir))
+            .map_err(|e| SfeError::from_io(&e))?
+            .flatten()
+            .take(smart::WALKED)
+            .filter(|entry| entry.file_type().is_ok_and(|t| t.is_file()) && Some(entry.file_name().as_os_str()) != path.file_name())
+            .filter(|entry| zone::source_of(&dir.join(entry.file_name())).is_some_and(|theirs| zone::comes_from(&theirs, &site)))
+            .map(|entry| SameSource { name: entry.file_name().to_string_lossy().into_owned(), folder: folder.clone() })
+            .take(50)
+            .collect();
+        found.sort_by_key(|f| f.name.to_lowercase());
+        Ok(found)
     })
     .await
 }

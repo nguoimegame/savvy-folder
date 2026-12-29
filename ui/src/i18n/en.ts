@@ -800,6 +800,12 @@ export const en: Record<string, string> = {
   "Không đọc được chữ trong file.": "Could not read the text in the file.",
   "Hai file giống hệt nhau.": "The two files are identical.",
   "Không thấy chữ nào khác trong phần đã so, nhưng hai file vẫn khác nhau (định dạng, hình ảnh hay phần sau).": "No text differences in the compared part, but the files still differ (formatting, pictures or later content).",
+  "Tải từ {0}": "Downloaded from {0}",
+  "File cùng nguồn": "Files from the same site",
+  "Không có file nào khác trong thư mục này tải từ đó.": "No other file in this folder came from there.",
+  "Tải từ trang": "Downloaded from site",
+  "tải từ {0}": "from {0}",
+  "Tên trang tải về không hợp lệ.": "The download site name is not valid.",
 };
 
 /** Câu của phần Rust có phần thay đổi: `(\d+)` hay `(.+)` thành `{0}`, `{1}`. */

@@ -122,6 +122,8 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     moveTo: async (_session: number, _ids: number[], _dest: string): Promise<OpSummary> => ({ message: "Đã chuyển 1 mục", names: [], undoable: true }),
     findVersions: async (_path: string): Promise<VersionsFound> => ({ groups: [] }),
     diffVersions: async (_group: number, _older: number, _newer: number): Promise<{ lines: DiffLine[]; cut: boolean; identical: boolean }> => ({ lines: [], cut: false, identical: false }),
+    fileSource: async (_session: number, _id: number): Promise<{ url: string; site: string } | null> => null,
+    sameSource: async (_session: number, _id: number): Promise<{ name: string; folder: string }[]> => [],
     sortRules: async (): Promise<SortRule[]> => [],
     setSortRules: async (_rules: SortRule[]) => {},
     rulesPreview: async (_session: number): Promise<CleanupItem[]> => [],

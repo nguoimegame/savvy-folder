@@ -200,7 +200,7 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 - [ ] **FIND-10** Tìm ảnh gần giống ([PR 70](https://github.com/nguoimegame/savvy-folder/pull/70))
 - [ ] **OPS-25** Gợi ý nơi chuyển đến ([PR 71](https://github.com/nguoimegame/savvy-folder/pull/71))
 - [ ] **FIND-11** Nhận ra các phiên bản của một tài liệu ([PR 72](https://github.com/nguoimegame/savvy-folder/pull/72))
-- [ ] **PREV-19** File này tải từ đâu
+- [ ] **PREV-19** File này tải từ đâu ([PR 73](https://github.com/nguoimegame/savvy-folder/pull/73))
 
 ## Không làm
 - Thay hộp thoại Open/Save, desktop, taskbar của Windows: đã loại trong [bản thiết kế gốc](superpowers/specs/2026-12-25-smart-file-explorer-design.md), mục 2.

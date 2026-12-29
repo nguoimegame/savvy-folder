@@ -8,6 +8,7 @@ import { iconOf, typeName } from "../listing/kinds";
 import { ViewerHost } from "../viewer/ViewerHost";
 import { EditProps } from "./EditProps";
 import { Insight } from "./Insight";
+import { Source } from "./Source";
 import { Hashes } from "./Hashes";
 import { LABELS } from "../ops/labels";
 import { builtIn, Media } from "./Media";
@@ -122,6 +123,7 @@ export function Details({ width, onResize, ipc, theme, one, count, space, map, f
         </div>
       )}
       {row.kind === "file" && !row.cloudOnly && <Hashes key={`h:${session}:${row.id}`} ipc={ipc} session={session} id={row.id} />}
+      {row.kind === "file" && !row.cloudOnly && <Source key={`s:${session}:${row.id}`} ipc={ipc} session={session} id={row.id} />}
       {row.kind === "file" && !row.cloudOnly && <Insight key={`i:${session}:${row.id}`} ipc={ipc} session={session} id={row.id} ext={row.ext} />}
       {row.kind === "file" &&
         (builtIn(row.ext) ? (

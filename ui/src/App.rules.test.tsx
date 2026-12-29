@@ -31,5 +31,5 @@ it("thêm luật trong Cài đặt lấy thư mục đang mở làm nguồn", as
   fireEvent.change(screen.getByRole("textbox", { name: "Đuôi file" }), { target: { value: "pdf" } });
   fireEvent.change(screen.getByRole("textbox", { name: "Chuyển vào" }), { target: { value: "Hóa đơn" } });
   fireEvent.click(screen.getByRole("button", { name: "Thêm luật" }));
-  await waitFor(() => expect(ipc.setSortRules).toHaveBeenCalledWith([{ name: "Điện", folder: "C:\\x", ext: "pdf", nameHas: "", textHas: "", olderDays: 0, dest: "Hóa đơn" }]));
+  await waitFor(() => expect(ipc.setSortRules).toHaveBeenCalledWith([{ name: "Điện", folder: "C:\\x", ext: "pdf", nameHas: "", textHas: "", fromSite: "", olderDays: 0, dest: "Hóa đơn" }]));
 });
