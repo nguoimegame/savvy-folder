@@ -385,3 +385,20 @@ it("Bản đồ chưa chọn ô nào thì khung chi tiết mời chọn ô", asy
   await toMap();
   expect(pane()).toBe("Chọn một ô để xem chi tiết");
 });
+
+it("quét xong mà có chỗ phình ra thì hiện nút, bấm một dòng để tới đó", async () => {
+  const ipc = fakeIpc(["a.txt"]);
+  ipc.spaceOpen = vi.fn(async (_path: string, _force: boolean, onEvent: (e: SpaceEvent) => void) => {
+    queueMicrotask(() => onEvent({ type: "done", version: 1, files: 1, bytes: 1, unreadable: 0 }));
+    return { session: 7, focus: 0, scannedMs: null, gap: false };
+  });
+  ipc.spaceGrowth = vi.fn(async () => ({ sinceMs: 0, items: [{ path: "C:\\x\\tải về", size: 900 * 1024 * 1024, before: 100 * 1024 * 1024 }] }));
+  render(<App ipc={ipc} initialPath="C:\x" />);
+  await screen.findByText("a.txt");
+  fireEvent.click(screen.getByRole("button", { name: "Bản đồ" }));
+  fireEvent.click(await screen.findByRole("button", { name: "1 chỗ phình ra" }));
+  expect(screen.getByText("+800 MB")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "C:\\x\\tải về" }));
+  await waitFor(() => expect(ipc.spaceOpen).toHaveBeenCalledWith("C:\\x\\tải về", false, expect.any(Function)));
+  expect(ipc.spaceGrowth).toHaveBeenCalledWith(7);
+});

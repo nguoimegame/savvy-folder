@@ -327,6 +327,17 @@ impl Space {
         Some(exact(&path))
     }
 
+    /// Thư mục gốc của cây.
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// Cỡ các thư mục để đem so lần sau; chỉ khi đã quét hết, vì cỡ dở dang làm so sai.
+    pub fn folder_sizes(&self, least: u64) -> Option<std::collections::BTreeMap<String, u64>> {
+        let state = self.lock();
+        matches!(state.phase, Phase::Done).then(|| state.tree.folder_sizes(least))
+    }
+
     /// Đã quét hết, không bị dừng hay lỗi.
     pub fn is_complete(&self) -> bool {
         matches!(self.lock().phase, Phase::Done)

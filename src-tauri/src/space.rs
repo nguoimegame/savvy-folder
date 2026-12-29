@@ -10,7 +10,11 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::Serialize;
+use sfe_core::clock::now_ms;
 use sfe_core::error::{ErrorCode, SfeError};
+use sfe_core::growth::{self, Growth, Snapshot};
+use sfe_core::settings::data_dir;
+use sfe_core::path::exact;
 use sfe_core::space::{Space, SpaceEvent, SpaceRow, TileMap, TileRequest};
 use sfe_shell::{LoadedMenu, MenuOutcome, ShellHost};
 use sfe_core::sync::lock;
@@ -254,6 +258,27 @@ pub fn space_path(
 ) -> Result<String, SfeError> {
     let path = spaces.get(session)?.path_of(id).ok_or_else(not_found)?;
     Ok(sessions.remember(path))
+}
+
+/// Thư mục nào lớn lên từ lần quét trước, và nhớ lần này. `None`: chưa quét xong hay chưa có gì để so.
+#[tauri::command]
+pub async fn space_growth(spaces: State<'_, Arc<Spaces>>, sessions: State<'_, Sessions>, session: u32) -> Result<Option<Growth>, SfeError> {
+    let space = spaces.get(session)?;
+    let root = space.root().to_path_buf();
+    let found = blocking(move || {
+        let Some(dirs) = space.folder_sizes(growth::REMEMBERED) else { return Ok(None) };
+        let now = Snapshot { taken_ms: now_ms(), dirs };
+        Ok(growth::record(&data_dir(), space.root(), now))
+    })
+    .await?;
+    // Cây có thể rộng hơn thư mục đang xem, nên trả đường dẫn đầy đủ.
+    Ok(found.map(|mut growth| {
+        for item in &mut growth.items {
+            let full = if item.path.is_empty() { root.clone() } else { root.join(&item.path) };
+            item.path = sessions.remember(exact(&full));
+        }
+        growth
+    }))
 }
 
 /// Menu chuột phải của Windows. Người dùng đã chọn một lệnh thì đọc lại ô này.

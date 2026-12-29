@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { Art } from "../decor/Art";
 import { t, tm } from "../i18n";
-import type { Ipc, MenuOutcome, SfeError, SpaceRow, Theme, Tile } from "../ipc";
+import type { Growth, Ipc, MenuOutcome, SfeError, SpaceRow, Theme, Tile } from "../ipc";
 import { useWindowEvent } from "../lib/hooks";
 import { taken } from "../listing/FileTable";
 import { formatCount, formatSize } from "../listing/format";
@@ -9,6 +9,7 @@ import { ItemMenu } from "../menu/ItemMenu";
 import type { MenuCommand } from "../menu/commands";
 import type { Point } from "../menu/Menu";
 import { draw } from "./draw";
+import { GrowthDialog } from "./GrowthDialog";
 import { hit, isItem, keyOf, neighbour, type Arrow } from "./tiles";
 import { useSpace, type Opening } from "./useSpace";
 
@@ -223,6 +224,24 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, 
   };
   useWindowEvent("keydown", keys);
 
+  const [growth, setGrowth] = useState<{ session: number; found: Growth }>();
+  const [listing, setListing] = useState(false);
+  // Quét xong thì so với lần trước và nhớ lần này. Cây quét lại có phiên mới.
+  useEffect(() => {
+    setListing(false);
+    if (at.phase !== "done" || session === undefined) return;
+    let stale = false;
+    ipc.spaceGrowth(session).then(
+      (found) => !stale && setGrowth(found?.items.length ? { session, found } : undefined),
+      // Không so được thì chỉ là không hiện nút.
+      () => {},
+    );
+    return () => {
+      stale = true;
+    };
+  }, [ipc, session, at.phase]);
+  const grown = growth?.session === session ? growth?.found : undefined;
+
   const empty = emptiness(at);
   const old = age(at);
   return (
@@ -238,6 +257,11 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, 
             )}
             {old && <p className="mute">{old}</p>}
           </>
+        )}
+        {grown && (
+          <button type="button" className="secondary" onClick={() => setListing(true)}>
+            {t("{0} chỗ phình ra", grown.items.length)}
+          </button>
         )}
         <p className="space-picked" aria-live="polite">
           {tile && describe(tile)}
@@ -307,6 +331,7 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, 
         )}
       </div>
       {opened && isCurrent(opened.from) && menuOf(opened)}
+      {listing && grown && <GrowthDialog growth={grown} onClose={() => setListing(false)} onGo={onGo} />}
     </section>
   );
 }
