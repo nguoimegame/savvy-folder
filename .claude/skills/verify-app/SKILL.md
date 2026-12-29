@@ -9,7 +9,7 @@ Chạy từ gốc repo, trong PowerShell.
 
 ## 1. Test (giống CI)
 
-CI tự chạy cho PR khi repo công khai; repo riêng tư thì chỉ chạy khi người dùng bấm tay. Vẫn phải chạy đủ ở máy trước khi mở PR.
+CI tự chạy cho PR khi repo công khai; repo riêng tư thì chỉ chạy khi người dùng bấm tay. Vẫn phải chạy đủ ở máy trước khi mở PR. PR chỉ sửa tài liệu (danh sách ở `.github/workflows/test.yml`) thì CI bỏ qua build và test, ở máy cũng không cần chạy.
 
 Build giao diện trước: Tauri nhúng `ui/dist` lúc biên dịch.
 

@@ -22,14 +22,39 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      # PR chỉ sửa tài liệu thì bỏ qua build và test. Job vẫn phải chạy và báo xanh, vì `main` bắt buộc có nó.
+      # Chỉ liệt kê file mà không test nào đọc: `docs/extending/*.json` và `extensions/` có test riêng nên không nằm đây.
+      # Không chắc thì chạy đủ.
+      - name: Xem PR sửa những gì
+        id: scope
+        shell: bash
+        run: |
+          docs='^([^/]+\.md|docs/.+\.md|docs/images/.+|site/.+|\.claude/.+|\.github/ISSUE_TEMPLATE/.+|\.github/pull_request_template\.md)$'
+          docs_only=false
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+            echo "$files"
+            if [ -n "$files" ] && ! grep -qvE "$docs" <<< "$files"; then docs_only=true; fi
+          fi
+          echo "docs_only=$docs_only" | tee -a "$GITHUB_OUTPUT"
+      - name: Dựng thử trang giới thiệu
+        if: steps.scope.outputs.docs_only == 'true'
+        run: node scripts/build-site.mjs
+
       - uses: actions/setup-node@v7
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: ui/package-lock.json
       - name: Rust
+        if: steps.scope.outputs.docs_only != 'true'
         run: rustup default stable
       - uses: actions/cache@v6
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           path: |
             ~/.cargo/registry
@@ -40,14 +65,18 @@ jobs:
 
       # Giao diện build trước: phần Tauri nhúng ui/dist lúc biên dịch.
       - name: Cài gói giao diện
+        if: steps.scope.outputs.docs_only != 'true'
         run: npm ci
         working-directory: ui
       - name: Kiểm kiểu và build giao diện
+        if: steps.scope.outputs.docs_only != 'true'
         run: npm run build
         working-directory: ui
       - name: Test giao diện
+        if: steps.scope.outputs.docs_only != 'true'
         run: npx vitest --run
         working-directory: ui
 
       - name: Test Rust
+        if: steps.scope.outputs.docs_only != 'true'
         run: cargo test --workspace --locked
