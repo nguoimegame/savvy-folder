@@ -135,7 +135,7 @@ export function barMenus(app: AppApi): { label: string; entries: Entry[] }[] {
 }
 
 /** Lệnh của app trong menu chuột phải của các mục `ids`. */
-export function itemEntries(app: AppApi, session: number, ids: number[], targets: string[] = []): Entry[] {
+export function itemEntries(app: AppApi, session: number, ids: number[], targets?: string[]): Entry[] {
   const { ipc, explorer: { rows, searching, tabFor, newWindow, setEditing, failed }, actions: { ops, inZip, open, withFolder, pinned, askNames } } = app;
   const one = ids.length === 1 ? rows.find(ids[0]) : undefined;
   return [
@@ -154,8 +154,15 @@ export function itemEntries(app: AppApi, session: number, ids: number[], targets
     { id: "cut", label: t("Cắt"), icon: "cut", keys: "Ctrl X", run: () => ops.copy(true, ids) },
     { id: "copy", label: t("Sao chép"), icon: "copy", keys: "Ctrl C", run: () => ops.copy(false, ids) },
     ...(one?.kind === "folder" && !searching ? [{ id: "pasteInto", label: t("Dán vào thư mục này"), icon: "paste", run: () => ops.paste(one.id) } as const] : []),
-    ...(targets.length && !searching && !inZip
-      ? [{ id: "moveTo", label: t("Chuyển đến"), items: targets.map((dest) => ({ label: dest, run: () => ops.moveTo(session, ids, dest) })) } as const]
+    // Luôn có mục này từ đầu: thêm vào sau khi nạp xong thì các mục bên dưới nhảy chỗ dưới con trỏ.
+    ...(!searching && !inZip
+      ? [
+          {
+            id: "moveTo",
+            label: t("Chuyển đến"),
+            items: !targets ? t("Đang tải…") : targets.length ? targets.map((dest) => ({ label: dest, run: () => ops.moveTo(session, ids, dest) })) : t("Chưa có nơi nào để gợi ý"),
+          } as const,
+        ]
       : []),
     "-",
     ...(one ? [{ id: "rename", label: t("Đổi tên"), icon: "rename", keys: "F2", run: () => setEditing(one.id) } as const] : []),

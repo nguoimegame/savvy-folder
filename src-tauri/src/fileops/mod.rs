@@ -19,7 +19,7 @@ use sfe_core::clock::now_ms;
 use sfe_core::destinations;
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::fileop::{Done, FileOp, Journal, Report};
-use sfe_core::path::plain;
+use sfe_core::path::{key, plain};
 use sfe_core::settings::data_dir;
 use sfe_shell::{OpRequest, run_op};
 use tauri::{State, WebviewWindow};
@@ -77,11 +77,20 @@ impl Operator {
     /// Như `run`, và nhớ các file được chuyển đi đâu. Hoàn tác không qua đây, nên không học ngược.
     fn run_learning(&self, request: &OpRequest) -> Result<Report, SfeError> {
         let report = self.run(request)?;
+        // Chuyển cả thư mục thì Windows còn báo từng file bên trong: đó không phải lựa chọn của người dùng.
+        let folders: Vec<&PathBuf> = report
+            .done
+            .iter()
+            .filter_map(|done| match done {
+                Done::Moved { to, stamp, .. } if stamp.dir => Some(to),
+                _ => None,
+            })
+            .collect();
         let moved: Vec<(PathBuf, PathBuf)> = report
             .done
             .iter()
             .filter_map(|done| match done {
-                Done::Moved { from, to, stamp, .. } if !stamp.dir => Some((plain(from), plain(to))),
+                Done::Moved { from, to, stamp, .. } if !stamp.dir && !folders.iter().any(|folder| to.starts_with(folder)) => Some((plain(from), plain(to))),
                 _ => None,
             })
             .collect();
@@ -168,13 +177,26 @@ pub async fn space_delete(
     .await
 }
 
+/// `dest` là một trong `paths` hoặc nằm trong đó.
+fn inside(dest: &Path, paths: &[PathBuf]) -> bool {
+    let dest = key(dest);
+    paths.iter().any(|path| {
+        let path = key(path);
+        dest == path || dest.strip_prefix(&path).is_some_and(|rest| rest.starts_with('\\'))
+    })
+}
+
 /// Vài thư mục hay nhận những file cùng loại với các mục đang chọn.
 #[tauri::command]
 pub async fn move_targets(sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>) -> Result<Vec<String>, SfeError> {
     let (Ok(here), Ok(paths)) = (sessions.shell_dir(session), sessions.shell_paths(session, &ids)) else { return Ok(Vec::new()) };
     let found = blocking(move || {
-        let files: Vec<PathBuf> = paths.into_iter().filter(|p| p.is_file()).collect();
-        Ok(destinations::suggest(&data_dir(), &files, &here, now_ms()))
+        // Thư mục không được chuyển vào chính nó. Vài trăm mục đầu đủ để biết loại file, chọn cả ổ cũng không chờ.
+        let chosen: Vec<PathBuf> = paths.into_iter().take(200).collect();
+        let (folders, files): (Vec<PathBuf>, Vec<PathBuf>) = chosen.into_iter().partition(|p| p.is_dir());
+        let mut found = destinations::suggest(&data_dir(), &files, &here, now_ms());
+        found.retain(|dest| !inside(dest, &folders));
+        Ok(found)
     })
     .await?;
     Ok(found.into_iter().map(|folder| sessions.remember(folder)).collect())
@@ -192,7 +214,12 @@ pub async fn move_to(window: WebviewWindow, files: State<'_, Files>, sessions: S
         if !dest.is_dir() {
             return Err(SfeError::new(ErrorCode::NotFound, "Không còn thư mục đích."));
         }
-        let summary = operator.paste(Some((paths, true)), &dest)?.0;
+        if inside(&dest, &paths) {
+            return Err(SfeError::new(ErrorCode::Invalid, "Không chuyển được thư mục vào chính nó."));
+        }
+        let mut summary = operator.paste(Some((paths, true)), &dest)?.0;
+        // Tên này nằm ở thư mục đích, không phải thư mục đang xem: đừng chọn lại theo chúng.
+        summary.names.clear();
         source.refresh(&ids);
         Ok(summary)
     })

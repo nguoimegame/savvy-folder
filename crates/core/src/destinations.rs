@@ -1,11 +1,13 @@
 //! Nhớ file loại nào hay được chuyển đi đâu, để đề xuất nơi chuyển.
 
-use std::path::{Path, PathBuf};
+use std::collections::HashSet;
+use std::path::{Component, Path, PathBuf, Prefix};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
-use crate::path::{key, same_place};
+use crate::path::{key, long, same_place};
+use crate::places;
 use crate::sync::lock;
 
 /// Nhiều hơn thế này thì bỏ cặp lâu không dùng nhất.
@@ -28,8 +30,18 @@ fn file_of(data: &Path) -> PathBuf {
     data.join("moves.json")
 }
 
-fn read(data: &Path) -> Vec<Learned> {
-    std::fs::read(file_of(data)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+/// `None`: có file mà đọc không được (đang bị giữ), đừng ghi đè lịch sử.
+fn read(data: &Path) -> Option<Vec<Learned>> {
+    match std::fs::read(file_of(data)) {
+        Ok(bytes) => Some(serde_json::from_slice(&bytes).unwrap_or_default()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(Vec::new()),
+        Err(_) => None,
+    }
+}
+
+/// Ổ mạng, kể cả ổ mạng gắn chữ cái, không nhớ và không hỏi: máy chủ mất thì menu phải chờ.
+fn local(folder: &Path) -> bool {
+    matches!(folder.components().next(), Some(Component::Prefix(p)) if matches!(p.kind(), Prefix::Disk(letter) | Prefix::VerbatimDisk(letter) if places::is_local(letter)))
 }
 
 fn ext_of(path: &Path) -> String {
@@ -43,8 +55,9 @@ pub fn record(data: &Path, moved: &[(PathBuf, PathBuf)], now_ms: i64) {
         .iter()
         .filter_map(|(from, to)| {
             let folder = to.parent()?;
-            let network = folder.as_os_str().to_string_lossy().starts_with(r"\\");
-            (!network && from.parent().is_some_and(|parent| !same_place(parent, folder))).then(|| (ext_of(from), folder))
+            let ext = ext_of(from);
+            // File không đuôi không nói được gì về loại của nó.
+            (!ext.is_empty() && local(folder) && from.parent().is_some_and(|parent| !same_place(parent, folder))).then_some((ext, folder))
         })
         .collect();
     // Không có APPDATA thì `data` là đường dẫn tương đối: đừng ghi vào thư mục đang đứng.
@@ -52,7 +65,7 @@ pub fn record(data: &Path, moved: &[(PathBuf, PathBuf)], now_ms: i64) {
         return;
     }
     let _saving = lock(&SAVING);
-    let mut all = read(data);
+    let Some(mut all) = read(data) else { return };
     for (ext, folder) in found {
         match all.iter_mut().find(|l| l.ext == ext && key(Path::new(&l.folder)) == key(folder)) {
             Some(known) => {
@@ -74,9 +87,12 @@ pub fn record(data: &Path, moved: &[(PathBuf, PathBuf)], now_ms: i64) {
 
 /// Các thư mục hay nhận những file cùng loại với `files`, trừ `here`, chỉ lấy thư mục còn đó.
 pub fn suggest(data: &Path, files: &[PathBuf], here: &Path, now_ms: i64) -> Vec<PathBuf> {
-    let exts: Vec<String> = files.iter().map(|f| ext_of(f)).collect();
+    if !data.is_absolute() {
+        return Vec::new();
+    }
+    let exts: HashSet<String> = files.iter().map(|f| ext_of(f)).filter(|e| !e.is_empty()).collect();
     let mut scores: Vec<(String, PathBuf, f64)> = Vec::new();
-    for learned in read(data).into_iter().filter(|l| exts.contains(&l.ext)) {
+    for learned in read(data).unwrap_or_default().into_iter().filter(|l| exts.contains(&l.ext)) {
         let folder = PathBuf::from(&learned.folder);
         let score = f64::from(learned.count) / (1.0 + (now_ms - learned.last_ms).max(0) as f64 / HALF_MS);
         let id = key(&folder);
@@ -86,5 +102,8 @@ pub fn suggest(data: &Path, files: &[PathBuf], here: &Path, now_ms: i64) -> Vec<
         }
     }
     scores.sort_by(|a, b| b.2.total_cmp(&a.2));
-    scores.into_iter().map(|s| s.1).filter(|folder| !same_place(folder, here) && folder.is_dir()).take(SHOWN).collect()
+    // Mở rộng tên ngắn kiểu `PROGRA~1` để không đề xuất chính thư mục đang đứng.
+    let full = |p: &Path| long(p).unwrap_or_else(|| p.to_path_buf());
+    let here = full(here);
+    scores.into_iter().map(|s| s.1).filter(|folder| local(folder) && folder.is_dir() && !same_place(&full(folder), &here)).take(SHOWN).collect()
 }

@@ -25,11 +25,13 @@ export function Menus({ app }: { app: AppApi }) {
   const wanted = item && !prefs.menuHidden.includes("moveTo") ? item : undefined;
   useEffect(() => {
     if (!wanted) return;
-    ipc.moveTargets(wanted.session, wanted.ids).then(
-      (folders) => setTargets({ of: wanted, folders }),
-      // Không hỏi được thì menu chỉ thiếu mục đề xuất.
-      () => {},
-    );
+    let stale = false;
+    const got = (folders: string[]) => !stale && setTargets({ of: wanted, folders });
+    // Không hỏi được thì coi như không có nơi nào.
+    ipc.moveTargets(wanted.session, wanted.ids).then(got, () => got([]));
+    return () => {
+      stale = true;
+    };
   }, [ipc, wanted]);
   return (
     <>
@@ -37,7 +39,7 @@ export function Menus({ app }: { app: AppApi }) {
         <ItemMenu
           key={`${item.session} ${item.ids} ${item.at.x} ${item.at.y}`}
           at={item.at}
-          commands={itemEntries(app, item.session, item.ids, targets?.of === item ? targets?.folders : [])}
+          commands={itemEntries(app, item.session, item.ids, targets?.of === item ? targets?.folders : undefined)}
           hidden={prefs.menuHidden}
           shell={{
             load: () => ipc.menuLoad(item.session, item.ids),

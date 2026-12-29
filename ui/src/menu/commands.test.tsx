@@ -45,7 +45,7 @@ it("tắt lệnh trong Cài đặt thì menu của file bỏ lệnh đó, và nh
   fireEvent.click(items.getByRole("checkbox", { name: "Thêm vào Yêu thích" }));
   fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
   rightClick("f1");
-  expect(labels()).toEqual(["Mở", "Cắt", "Sao chép", "Đổi tên", "Xóa", "Thuộc tính", "Ứng dụng khác", "Menu Windows đầy đủ…"]);
+  expect(labels()).toEqual(["Mở", "Cắt", "Sao chép", "Chuyển đến", "Đổi tên", "Xóa", "Thuộc tính", "Ứng dụng khác", "Menu Windows đầy đủ…"]);
   expect(loadPrefs().menuHidden).toEqual(["compress", "favorite"]);
 });
 
