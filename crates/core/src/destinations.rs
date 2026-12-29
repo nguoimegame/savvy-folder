@@ -80,6 +80,11 @@ fn ext_of(path: &Path) -> String {
     path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
 }
 
+/// Mở rộng tên ngắn kiểu `PROGRA~1`: lịch sử ghi tên dài, còn thư mục đang đứng có thể viết ngắn.
+fn full(path: &Path) -> PathBuf {
+    long(path).unwrap_or_else(|| path.to_path_buf())
+}
+
 /// Ghi các file vừa chuyển, mỗi mục là đường dẫn cũ và mới. Đổi tên tại chỗ không tính; ổ mạng
 /// không nhớ, vì kiểm tra nó còn đó không có thể đứng chờ.
 pub fn record(data: &Path, moved: &[(PathBuf, PathBuf)], now_ms: i64) {
@@ -93,7 +98,7 @@ pub fn record(data: &Path, moved: &[(PathBuf, PathBuf)], now_ms: i64) {
         if ext.is_empty() || !local(folder) || same_place(source, folder) {
             continue;
         }
-        let source = if local(source) { text(source) } else { String::new() };
+        let source = if local(source) { text(&full(source)) } else { String::new() };
         found.entry((ext, key(Path::new(&source)), key(folder))).or_insert_with(|| (source, text(folder), 0)).2 += 1;
     }
     // Không có APPDATA thì `data` là đường dẫn tương đối: đừng ghi vào thư mục đang đứng.
@@ -134,21 +139,24 @@ pub fn suggest(data: &Path, files: &[PathBuf], here: &Path, now_ms: i64) -> Vec<
         }
     }
     scores.sort_by(|a, b| b.2.total_cmp(&a.2));
-    // Mở rộng tên ngắn kiểu `PROGRA~1` để không đề xuất chính thư mục đang đứng.
-    let full = |p: &Path| long(p).unwrap_or_else(|| p.to_path_buf());
     let here = full(here);
     scores.into_iter().map(|s| s.1).filter(|folder| local(folder) && folder.is_dir() && !same_place(&full(folder), &here)).take(SHOWN).collect()
 }
 
 /// Những việc chuyển file từ `here` đã lặp lại đủ để đáng có một luật, chỗ hay dùng nhất trước.
-pub fn habits(data: &Path, here: &Path, now_ms: i64) -> Vec<Habit> {
+/// `covered`: đuôi file đã có luật lo.
+pub fn habits(data: &Path, here: &Path, now_ms: i64, covered: impl Fn(&str) -> bool) -> Vec<Habit> {
     if !data.is_absolute() {
         return Vec::new();
     }
-    let here = key(here);
+    let here = key(&full(here));
     let mine: Vec<Learned> = read(data).unwrap_or_default().into_iter().filter(|l| !l.from.is_empty() && key(Path::new(&l.from)) == here).collect();
     let mut found: Vec<Habit> = Vec::new();
     for learned in mine.iter().filter(|l| !l.declined && l.times >= HABIT_TIMES && now_ms - l.last_ms <= HABIT_AGE_MS) {
+        // Luật ngăn các đuôi bằng dấu cách, phẩy: `a.pdf cũ` sẽ thành luật cho mọi file PDF.
+        if !learned.ext.chars().all(char::is_alphanumeric) || covered(&learned.ext) {
+            continue;
+        }
         // Cùng loại mà đi nhiều nơi thì đuôi file không nói lên được nó nên ở đâu.
         let all: u32 = mine.iter().filter(|l| l.ext == learned.ext).map(|l| l.count).sum();
         let folder = Path::new(&learned.folder);
@@ -176,7 +184,8 @@ pub fn decline(data: &Path, here: &Path, dest: &Path, exts: &[String]) {
     }
     let _saving = lock(&SAVING);
     let Some(mut all) = read(data) else { return };
-    for learned in all.iter_mut().filter(|l| exts.contains(&l.ext) && same_place(Path::new(&l.from), here) && same_place(Path::new(&l.folder), dest)) {
+    let here = full(here);
+    for learned in all.iter_mut().filter(|l| exts.contains(&l.ext) && same_place(Path::new(&l.from), &here) && same_place(Path::new(&l.folder), dest)) {
         learned.declined = true;
     }
     write(data, &all);

@@ -36,23 +36,23 @@ fn moves_repeated_on_several_occasions_become_a_habit() {
     // Mười file một lần chưa phải thói quen.
     let many: Vec<_> = (0..10).map(|n| moved(&bills, &format!("{n}.pdf"))).collect();
     record(&data, &many, 0);
-    assert!(habits(&data, &from, 0).is_empty());
+    assert!(habits(&data, &from, 0, |_| false).is_empty());
     record(&data, &[moved(&bills, "a.PDF"), moved(&bills, "a.jpg")], DAY);
     record(&data, &[moved(&bills, "b.pdf")], 2 * DAY);
     let one = Habit { exts: vec!["pdf".into()], dest: bills.to_string_lossy().into_owned(), files: 12, times: 3 };
-    assert_eq!(habits(&data, &from, 2 * DAY), [one]);
-    assert!(habits(&data, &bills, 2 * DAY).is_empty());
-    assert!(habits(&data, &from, 200 * DAY).is_empty());
+    assert_eq!(habits(&data, &from, 2 * DAY, |_| false), [one]);
+    assert!(habits(&data, &bills, 2 * DAY, |_| false).is_empty());
+    assert!(habits(&data, &from, 200 * DAY, |_| false).is_empty());
     // Hai loại về cùng một chỗ là một gợi ý.
     record(&data, &[moved(&bills, "c.jpg")], 3 * DAY);
     record(&data, &[moved(&bills, "d.jpg")], 4 * DAY);
-    assert_eq!(habits(&data, &from, 4 * DAY)[0].exts, ["jpg", "pdf"]);
+    assert_eq!(habits(&data, &from, 4 * DAY, |_| false)[0].exts, ["jpg", "pdf"]);
     // PDF bắt đầu đi nhiều nơi thì đuôi file không còn quyết định được.
     let read: Vec<_> = (0..9).map(|n| moved(&books, &format!("s{n}.pdf"))).collect();
     record(&data, &read, 5 * DAY);
-    assert_eq!(habits(&data, &from, 5 * DAY)[0].exts, ["jpg"]);
+    assert_eq!(habits(&data, &from, 5 * DAY, |_| false)[0].exts, ["jpg"]);
     decline(&data, &from, &bills, &["jpg".into()]);
-    assert!(habits(&data, &from, 5 * DAY).is_empty());
+    assert!(habits(&data, &from, 5 * DAY, |_| false).is_empty());
     // Từ chối luật không ảnh hưởng "Chuyển đến".
     assert_eq!(suggest(&data, &[from.join("e.jpg")], &from, 5 * DAY), [bills]);
 }
@@ -70,5 +70,23 @@ fn history_written_by_the_previous_version_is_kept() {
     assert_eq!(suggest(&data, &[from.join("a.pdf")], &from, 0), [to.clone()]);
     record(&data, &[(from.join("a.pdf"), to.join("a.pdf"))], 0);
     assert_eq!(suggest(&data, &[from.join("a.pdf")], &from, 0), [to]);
-    assert!(habits(&data, &from, 0).is_empty());
+    assert!(habits(&data, &from, 0, |_| false).is_empty());
+}
+
+#[test]
+fn a_habit_only_covers_plain_extensions_that_have_no_rule_yet() {
+    let d = tempdir().unwrap();
+    let data = d.path().join("data");
+    let [from, to] = ["tải", "đích"].map(|n| d.path().join(n));
+    for dir in [&from, &to] {
+        std::fs::create_dir(dir).unwrap();
+    }
+    let moved = |name: &str| (from.join(name), to.join(name));
+    for day in 0..3 {
+        // `pdf cũ` mà thành luật thì khớp nhầm mọi file PDF.
+        record(&data, &[moved("a.pdf cũ"), moved("a.jpg"), moved("b.jpg"), moved("a.png")], day * DAY);
+    }
+    let found = habits(&data, &from, 2 * DAY, |ext| ext == "jpg");
+    // Số đếm chỉ của loại còn lại, không kể loại đã có luật.
+    assert_eq!(found, [Habit { exts: vec!["png".into()], dest: to.to_string_lossy().into_owned(), files: 3, times: 3 }]);
 }
