@@ -1,8 +1,11 @@
 name: test
 
-# Tạm tắt chạy tự động để tiết kiệm phút Actions (runner Windows tính gấp đôi).
-# Chạy tay: tab Actions > test > Run workflow.
+# Tự chạy cho mọi PR và mỗi lần vào main khi repo công khai (Actions miễn phí).
+# Repo còn riêng tư thì bỏ qua để tiết kiệm phút, chỉ chạy tay: tab Actions > test > Run workflow.
 on:
+  pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -14,6 +17,7 @@ concurrency:
 
 jobs:
   windows:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     runs-on: windows-latest
     timeout-minutes: 40
     steps:

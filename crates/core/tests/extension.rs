@@ -140,7 +140,7 @@ fn shipped_viewers_load_and_never_claim_the_same_format() {
     let store = ExtensionStore::load(&shipped, Path::new("khong-co"));
     assert!(store.problems().is_empty(), "{:?}", store.problems());
     let mut formats = Vec::new();
-    for dir in fs::read_dir(&shipped).unwrap().map(|e| e.unwrap().path()).filter(|p| !p.ends_with("_sdk")) {
+    for dir in fs::read_dir(&shipped).unwrap().map(|e| e.unwrap().path()).filter(|p| p.is_dir() && !p.ends_with("_sdk")) {
         formats.extend(check_extension(&dir).unwrap().extensions);
     }
     let all = formats.len();
