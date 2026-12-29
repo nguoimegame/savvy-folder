@@ -1,4 +1,4 @@
-import type { AiView, CleanupItem, GitStatus, Growth, NameSuggestion, SimilarFound, QueueState, SortRule, UserCommand, Comparison, DuplicateFound, FreeSpace, Freed, Ipc, Junk, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
+import type { AiView, CleanupItem, GitStatus, Growth, NameSuggestion, SimilarFound, VersionsFound, DiffLine, QueueState, SortRule, UserCommand, Comparison, DuplicateFound, FreeSpace, Freed, Ipc, Junk, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
 
 const folder: SpaceRow = { id: 0, name: "x", ext: "", kind: "folder", size: 0, files: 0, modifiedMs: 0, unreadable: false };
 
@@ -120,6 +120,8 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     similarThumb: async (_group: number, _index: number): Promise<string | null> => null,
     moveTargets: async (_session: number, _ids: number[]): Promise<string[]> => [],
     moveTo: async (_session: number, _ids: number[], _dest: string): Promise<OpSummary> => ({ message: "Đã chuyển 1 mục", names: [], undoable: true }),
+    findVersions: async (_path: string): Promise<VersionsFound> => ({ groups: [] }),
+    diffVersions: async (_group: number, _older: number, _newer: number): Promise<{ lines: DiffLine[]; cut: boolean }> => ({ lines: [], cut: false }),
     sortRules: async (): Promise<SortRule[]> => [],
     setSortRules: async (_rules: SortRule[]) => {},
     rulesPreview: async (_session: number): Promise<CleanupItem[]> => [],

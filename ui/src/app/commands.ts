@@ -95,6 +95,7 @@ function viewEntries(app: AppApi): Entry[] {
     { label: t("Dọn thư mục này…"), disabled: !ops.can.create, run: () => dialogs.ask("cleanup", { session: rows.session! }) },
     { label: t("Tìm file trùng…"), disabled: atHome, run: () => dialogs.ask("duplicates", { path }) },
     { label: t("Tìm ảnh gần giống…"), disabled: atHome, run: () => dialogs.ask("similar", { path }) },
+    { label: t("Tìm phiên bản tài liệu…"), disabled: atHome, run: () => dialogs.ask("versions", { path }) },
     { label: t("Xem phẳng cả thư mục con"), disabled: atHome, run: results.flatten },
     { label: t("Mục có nhãn trong thư mục này"), disabled: atHome, run: results.showLabelled },
     { label: t("So sánh hai khung…"), disabled: !dual.shown, run: compare },

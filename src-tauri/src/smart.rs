@@ -34,7 +34,7 @@ const EMBED_CHARS: usize = 2000;
 pub(crate) struct Doc {
     pub(crate) path: PathBuf,
     pub(crate) size: u64,
-    modified_ms: i64,
+    pub(crate) modified_ms: i64,
 }
 
 /// File bên dưới `root` có đuôi thuộc `wanted`, mới sửa nhất trước. `true`: còn file chưa được xét.

@@ -154,6 +154,8 @@ fn main() {
         manage::file_hashes,
         manage::find_duplicates,
         manage::find_similar,
+        manage::find_versions,
+        manage::diff_versions,
         manage::similar_thumb,
         manage::compare_folders,
         gallery::gallery,
