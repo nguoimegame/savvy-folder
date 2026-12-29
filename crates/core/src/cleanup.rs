@@ -13,7 +13,7 @@ use serde::Serialize;
 use crate::attributes::{is_link, is_off_limits};
 use crate::clock::unix_ms;
 use crate::path::exact;
-use crate::text::sort_key;
+use crate::text::{fold, sort_key};
 
 const DAY_MS: i64 = 86_400_000;
 pub(crate) const INSTALLER_AGE_MS: i64 = 30 * DAY_MS;
@@ -117,9 +117,9 @@ fn classify(
         Path::new(&entry.name).extension().and_then(|e| e.to_str())
     };
     let age_ms = now_ms.saturating_sub(entry.modified_ms);
-    if let Some(ext) = ext
-        && is_installer_ext(ext)
+    if !entry.is_dir
         && age_ms > INSTALLER_AGE_MS
+        && is_installer(&entry.name.to_string_lossy(), false)
     {
         return Some((Action::Delete, "Bộ cài đã cũ hơn 30 ngày".into()));
     }
@@ -242,10 +242,19 @@ fn same_contents(a: &Path, b: &Path) -> io::Result<bool> {
     }
 }
 
-pub(crate) fn is_installer_ext(ext: &str) -> bool {
-    ext.eq_ignore_ascii_case("exe")
-        || ext.eq_ignore_ascii_case("msi")
-        || ext.eq_ignore_ascii_case("msix")
+/// File có phải bộ cài không. Nhiều `.exe` là chương trình chạy thẳng, xóa đi là mất chương trình: chỉ
+/// nhận khi tên nói là bộ cài, hoặc `installed` (mang tên một chương trình đã cài) kèm số phiên bản.
+pub(crate) fn is_installer(name: &str, installed: bool) -> bool {
+    let (stem, ext) = split_stem_ext(name);
+    if ext.eq_ignore_ascii_case(".msi") || ext.eq_ignore_ascii_case(".msix") {
+        return true;
+    }
+    let stem = fold(stem);
+    if !ext.eq_ignore_ascii_case(".exe") || stem.contains("unins") {
+        return false;
+    }
+    let version = |word: &str| word.trim_start_matches('v').starts_with(|c: char| c.is_ascii_digit());
+    stem.contains("setup") || stem.contains("install") || (installed && stem.split(|c: char| !c.is_alphanumeric()).any(version))
 }
 
 /// Thư mục hoàn toàn không có mục nào bên trong (kể cả file ẩn). Không đọc được thì coi là không trống.
