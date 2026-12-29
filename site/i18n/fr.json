@@ -22,7 +22,7 @@
   "shot.light": "La fenêtre de SavvyFolder en thème clair : arborescence des dossiers à gauche, liste des fichiers au milieu, contenu du fichier sélectionné à droite.",
   "shot.dark": "La même fenêtre en thème sombre.",
   "shot.range": "Glissez pour comparer les thèmes clair et sombre",
-  "shot.caption": "Glissez le trait pour passer du clair au sombre. L’application suit Windows ou le thème de votre choix. La capture montre la version vietnamienne ; l’application existe en 88 langues.",
+  "shot.caption": "Glissez le trait pour passer du clair au sombre. L’application suit Windows ou le thème de votre choix. L’application existe en 88 langues.",
   "find.h": "Tapez « cafe », trouvez « Café »",
   "find.p1": "SavvyFolder cherche dans tous les sous-dossiers et ignore les accents. Ajoutez une extension, une taille ou une date directement dans le champ de recherche.",
   "find.p2": "L’application peut aussi chercher dans le contenu des fichiers et lire le texte dans les images.",

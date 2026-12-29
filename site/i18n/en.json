@@ -22,7 +22,7 @@
   "shot.light": "The SavvyFolder window in the light theme: folder tree on the left, file list in the middle, contents of the selected file on the right.",
   "shot.dark": "The same window in the dark theme.",
   "shot.range": "Drag to compare the light and dark themes",
-  "shot.caption": "Drag the line to switch between light and dark. The app follows Windows, or the theme you pick. The screenshot shows the Vietnamese version; the app comes in 88 languages.",
+  "shot.caption": "Drag the line to switch between light and dark. The app follows Windows, or the theme you pick. The app comes in 88 languages.",
   "find.h": "Type “cafe”, find “Café”",
   "find.p1": "SavvyFolder searches every subfolder and ignores accents. Add a file extension, a size or a date right in the search box.",
   "find.p2": "The app can also search inside files and read the text in images.",

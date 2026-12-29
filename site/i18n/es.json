@@ -22,7 +22,7 @@
   "shot.light": "La ventana de SavvyFolder en tema claro: árbol de carpetas a la izquierda, lista de archivos al centro y contenido del archivo seleccionado a la derecha.",
   "shot.dark": "La misma ventana en tema oscuro.",
   "shot.range": "Arrastra para comparar el tema claro y el oscuro",
-  "shot.caption": "Arrastra la línea para alternar entre claro y oscuro. La app sigue el tema de Windows o el que elijas. La captura muestra la versión en vietnamita; la app está disponible en 88 idiomas.",
+  "shot.caption": "Arrastra la línea para alternar entre claro y oscuro. La app sigue el tema de Windows o el que elijas. La app está disponible en 88 idiomas.",
   "find.h": "Escribe «cafe», encuentra «Café»",
   "find.p1": "SavvyFolder busca en todas las subcarpetas e ignora las tildes. Añade una extensión, un tamaño o una fecha directamente en el cuadro de búsqueda.",
   "find.p2": "La app también puede buscar dentro de los archivos y leer el texto de las imágenes.",

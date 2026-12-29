@@ -23,12 +23,13 @@ Ngày 29/12/2026. Người dùng yêu cầu: "thêm multi language cho static pa
 | Trình duyệt dùng tiếng khác | Một dòng mời ở trên cùng, bằng tiếng của người xem. Bấm hoặc đóng thì không mời lại |
 | Ô tìm thử | File mẫu dịch theo tiếng. Tiếng có dấu thì cho thấy tìm không cần dấu (`отчет` ra `Отчёт`); tiếng không có dấu thì cho thấy tìm bằng hai chữ trong tên |
 | Phải sang trái | Tiếng Ả Rập: `dir="rtl"`, CSS dùng thuộc tính logic; lệnh, phím và ảnh so sánh vẫn trái sang phải |
+| Ảnh | `node scripts/shots.mjs` mở bản release ở tiếng Anh với file mẫu của trang tiếng Anh, rồi chụp lại mọi ảnh trong `site/images` và `docs/images/app.png` |
 | Ra bản mới | Chỉ sửa `RELEASE` ở đầu `scripts/build-site.mjs` |
 
 ## Không làm
 
 - Tự chuyển trang theo ngôn ngữ trình duyệt: Google đọc trang bằng tiếng Anh nên trang tiếng Việt ở gốc có thể mất khỏi kết quả tìm kiếm, và người xem không quay lại được trang vừa mở.
-- Chụp lại ảnh app bằng 12 ngôn ngữ: chú thích ảnh nói rõ đây là bản tiếng Việt.
+- Chụp ảnh app riêng cho từng ngôn ngữ: mọi trang và README dùng chung một bộ ảnh tiếng Anh.
 - Dịch README và tài liệu trên GitHub: link từ trang vẫn dẫn tới bản tiếng Việt.
 
 ## Giới hạn
