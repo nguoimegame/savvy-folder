@@ -31,7 +31,7 @@ Cùng máy, bản release của `main` (`5aa073f`), chạy lần lượt.
 
 ## So với File Explorer (29/12/2026)
 
-`node scripts/bench-explorer.mjs`, 7 lần. Cách đo và cách đọc số: [README](../../README.md#so-với-file-explorer).
+`node scripts/bench-explorer.mjs`, 7 lần. Cách đo và cách đọc số: [README](../../README.md#compared-with-file-explorer).
 
 | Việc | App này | File Explorer | Kết quả |
 |---|---|---|---|
