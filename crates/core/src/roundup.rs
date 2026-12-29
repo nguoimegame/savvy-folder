@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use crate::attributes::{is_link, is_off_limits};
-use crate::cleanup::{INSTALLER_AGE_MS, is_installer_ext};
+use crate::cleanup::{INSTALLER_AGE_MS, is_installer};
 use crate::clock::unix_ms;
 use crate::duplicates::{self, DupFile};
 use crate::path::{exact, is_ambiguous};
@@ -78,17 +78,6 @@ fn program_of<'a>(stem: &str, programs: &'a [String]) -> Option<&'a String> {
     })
 }
 
-/// `.exe` có phải bộ cài không. Nhiều `.exe` là chương trình chạy thẳng, xóa đi là mất chương trình:
-/// chỉ nhận khi tên nói là bộ cài, hoặc mang tên một chương trình đã cài kèm số phiên bản.
-fn installs(stem: &str, program: Option<&String>) -> bool {
-    let name = fold(stem);
-    if name.contains("unins") {
-        return false;
-    }
-    let version = |word: &String| word.trim_start_matches('v').starts_with(|c: char| c.is_ascii_digit());
-    name.contains("setup") || name.contains("install") || (program.is_some() && words(stem).iter().any(version))
-}
-
 /// Xét các file nằm ngay trong `dir`. Mỗi file chỉ thuộc nhóm đầu tiên hợp với nó, và file được giữ lại
 /// thay cho file khác thì không bị kể là lâu không dùng, nên bỏ hết danh sách vẫn còn một bản.
 pub fn look(dir: &Path, now_ms: i64, programs: &[String]) -> std::io::Result<Vec<Item>> {
@@ -109,12 +98,8 @@ pub fn look(dir: &Path, now_ms: i64, programs: &[String]) -> std::io::Result<Vec
 
     left.retain_mut(|item| {
         let path = Path::new(&item.name);
-        if !path.extension().is_some_and(|e| is_installer_ext(&e.to_string_lossy())) {
-            return true;
-        }
-        let stem = path.file_stem().unwrap_or_default().to_string_lossy();
-        let program = program_of(&stem, programs);
-        if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe")) && !installs(&stem, program) {
+        let program = program_of(&path.file_stem().unwrap_or_default().to_string_lossy(), programs);
+        if !is_installer(&item.name, program.is_some()) {
             return true;
         }
         let age = now_ms - item.got_ms;

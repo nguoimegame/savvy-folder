@@ -107,18 +107,18 @@ fn xoa_bo_cai_cu_hon_30_ngay() {
     let d = tempdir().unwrap();
     let (now, now_ms) = moc_hien_tai();
 
-    ghi_file_cu(&d.path().join("a.exe"), b"exe", now, Duration::from_secs(31 * NGAY_GIAY));
+    ghi_file_cu(&d.path().join("a_setup.exe"), b"exe", now, Duration::from_secs(31 * NGAY_GIAY));
     ghi_file_cu(&d.path().join("b.MSI"), b"msi", now, Duration::from_secs(40 * NGAY_GIAY));
     ghi_file_cu(&d.path().join("c.Msix"), b"msix", now, Duration::from_secs(30 * NGAY_GIAY + 1));
     // Đúng tròn 30 ngày hoặc mới hơn thì giữ lại.
-    ghi_file_cu(&d.path().join("vua_du.exe"), b"30d", now, Duration::from_secs(30 * NGAY_GIAY));
+    ghi_file_cu(&d.path().join("vua_du_setup.exe"), b"30d", now, Duration::from_secs(30 * NGAY_GIAY));
     ghi_file_cu(&d.path().join("moi.msi"), b"new", now, Duration::from_secs(5 * NGAY_GIAY));
     // Thư mục có đuôi .exe nhưng không rỗng thì không phải bộ cài.
     fs::create_dir(d.path().join("thu_muc.exe")).unwrap();
     fs::write(d.path().join("thu_muc.exe").join("x"), b"1").unwrap();
 
     let list = suggest(d.path(), now_ms).unwrap();
-    assert_eq!(ten_cac_de_xuat(&list), ["a.exe", "b.MSI", "c.Msix"]);
+    assert_eq!(ten_cac_de_xuat(&list), ["a_setup.exe", "b.MSI", "c.Msix"]);
     assert!(list.iter().all(|s| s.action == Action::Delete));
 }
 
@@ -218,11 +218,11 @@ fn uu_tien_luat_dau_tien_va_moi_muc_toi_da_mot_de_xuat() {
     ghi_file_cu(&d.path().join("anh (1).jpg"), b"giong", now, cu_100);
 
     // Khớp cả luật 1 (bản sao) và luật 2 (bộ cài cũ > 30 ngày): mỗi mục chỉ có 1 đề xuất.
-    ghi_file_cu(&d.path().join("cai.exe"), b"bo cai", now, cu_40);
-    ghi_file_cu(&d.path().join("cai (1).exe"), b"bo cai", now, cu_40);
+    ghi_file_cu(&d.path().join("setup.exe"), b"bo cai", now, cu_40);
+    ghi_file_cu(&d.path().join("setup (1).exe"), b"bo cai", now, cu_40);
 
     let list = suggest(d.path(), now_ms).unwrap();
-    assert_eq!(ten_cac_de_xuat(&list), ["anh (1).jpg", "cai (1).exe", "cai.exe", "anh.jpg"]);
+    assert_eq!(ten_cac_de_xuat(&list), ["anh (1).jpg", "setup (1).exe", "setup.exe", "anh.jpg"]);
     assert_eq!(list[0].action, Action::Delete);
     assert_eq!(list[1].action, Action::Delete);
     assert!(list[1].reason.contains("Bản sao"), "{}", list[1].reason);
@@ -240,7 +240,7 @@ fn bo_qua_file_an_he_thong_lien_ket_va_muc_con_sau() {
     let cu = Duration::from_secs(100 * NGAY_GIAY);
 
     // File ẩn và file hệ thống cũ.
-    for (ten, attr) in [("an.exe", ATTR_HIDDEN), ("he_thong.exe", ATTR_SYSTEM)] {
+    for (ten, attr) in [("an_setup.exe", ATTR_HIDDEN), ("he_thong_setup.exe", ATTR_SYSTEM)] {
         let mut o = OpenOptions::new();
         o.write(true).create(true).attributes(attr);
         let file: File = o.open(d.path().join(ten)).unwrap();
@@ -275,7 +275,7 @@ fn bo_qua_file_an_he_thong_lien_ket_va_muc_con_sau() {
 
     // Chỉ xét mục con trực tiếp, không đi vào thư mục con.
     fs::create_dir_all(d.path().join("con").join("rong_ben_trong")).unwrap();
-    ghi_file_cu(&d.path().join("con").join("bo_cai.exe"), b"exe", now, cu);
+    ghi_file_cu(&d.path().join("con").join("bo_cai_setup.exe"), b"exe", now, cu);
     fs::write(d.path().join("con").join("a.txt"), b"x").unwrap();
     fs::write(d.path().join("con").join("a (1).txt"), b"x").unwrap();
 
@@ -293,7 +293,7 @@ fn sap_xep_xoa_truoc_chuyen_sau_roi_theo_ten() {
     let cu = Duration::from_secs(100 * NGAY_GIAY);
 
     fs::create_dir(d.path().join("z_rong")).unwrap();
-    ghi_file_cu(&d.path().join("b_cu.exe"), b"exe", now, cu);
+    ghi_file_cu(&d.path().join("b_setup.exe"), b"exe", now, cu);
     fs::write(d.path().join("a.txt"), b"giong").unwrap();
     fs::write(d.path().join("a (1).txt"), b"giong").unwrap();
 
@@ -304,7 +304,7 @@ fn sap_xep_xoa_truoc_chuyen_sau_roi_theo_ten() {
     let list = suggest(d.path(), now_ms).unwrap();
     assert_eq!(
         ten_cac_de_xuat(&list),
-        ["a (1).txt", "b_cu.exe", "z_rong", "a_tai_lieu.pdf", "m_nhac.mp3", "z_anh.jpg"]
+        ["a (1).txt", "b_setup.exe", "z_rong", "a_tai_lieu.pdf", "m_nhac.mp3", "z_anh.jpg"]
     );
     assert!(list[..3].iter().all(|s| s.action == Action::Delete));
     assert!(list[3..].iter().all(|s| matches!(s.action, Action::MoveTo(_))));
@@ -351,4 +351,15 @@ fn thu_muc_khong_ton_tai_tra_ve_loi() {
     let (_, now_ms) = moc_hien_tai();
     let err = suggest(&d.path().join("khong_ton_tai"), now_ms).unwrap_err();
     assert_eq!(err.kind(), ErrorKind::NotFound);
+}
+
+#[test]
+fn chuong_trinh_chay_thang_khong_phai_bo_cai() {
+    let d = tempdir().unwrap();
+    let (now, now_ms) = moc_hien_tai();
+    for ten in ["rufus-4.5.exe", "chrome.exe", "uninstall.exe", "unins000.exe", "npp.8.6.Installer.exe", "ZoomSETUP.EXE"] {
+        ghi_file_cu(&d.path().join(ten), ten.as_bytes(), now, Duration::from_secs(60 * NGAY_GIAY));
+    }
+    let list = suggest(d.path(), now_ms).unwrap();
+    assert_eq!(ten_cac_de_xuat(&list), ["npp.8.6.Installer.exe", "ZoomSETUP.EXE"]);
 }
