@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use sfe_core::attributes::is_off_limits;
 use sfe_core::clock::modified_ms;
 use sfe_core::error::{ErrorCode, SfeError};
-use sfe_core::path::exact;
+use sfe_core::path::{exact, key};
 use sfe_core::settings::{ModelSettings, data_dir, load_settings};
 use sfe_core::sync::lock;
 use sfe_core::text::fold;
@@ -103,21 +103,25 @@ impl<T: Serialize + for<'de> Deserialize<'de> + Clone> Cache<T> {
     }
 
     fn at(file: PathBuf) -> Self {
-        let map = Self::read(&file);
+        let map = Self::read(&file).unwrap_or_default();
         Self { file, map, fresh: Vec::new() }
     }
 
-    fn read(file: &Path) -> HashMap<String, Cached<T>> {
-        std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    /// `None`: có file mà không đọc được, đừng ghi đè lên nó. File sai định dạng thì tính lại.
+    fn read(file: &Path) -> Option<HashMap<String, Cached<T>>> {
+        match std::fs::read(file) {
+            Ok(bytes) => Some(serde_json::from_slice(&bytes).unwrap_or_default()),
+            Err(e) => (e.kind() == std::io::ErrorKind::NotFound).then(HashMap::new),
+        }
     }
 
     pub(crate) fn get(&self, doc: &Doc) -> Option<&T> {
-        let kept = self.map.get(doc.path.to_string_lossy().as_ref())?;
+        let kept = self.map.get(&key(&doc.path))?;
         (kept.size == doc.size && kept.modified_ms == doc.modified_ms).then_some(&kept.value)
     }
 
     fn put(&mut self, doc: &Doc, value: T) {
-        let key = doc.path.to_string_lossy().into_owned();
+        let key = key(&doc.path);
         self.fresh.push(key.clone());
         self.map.insert(key, Cached { size: doc.size, modified_ms: doc.modified_ms, value });
     }
@@ -129,18 +133,19 @@ impl<T: Serialize + for<'de> Deserialize<'de> + Clone> Cache<T> {
             return;
         }
         let _held = lock(&SAVING);
-        let mut all = Self::read(&self.file);
-        for key in self.fresh.drain(..) {
-            if let Some(kept) = self.map.get(&key) {
-                all.insert(key, kept.clone());
+        let Some(mut all) = Self::read(&self.file) else { return };
+        for key in &self.fresh {
+            if let Some(kept) = self.map.get(key) {
+                all.insert(key.clone(), kept.clone());
             }
         }
         if let Some(dir) = self.file.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-        let temp = self.file.with_extension("tmp");
-        if serde_json::to_vec(&all).is_ok_and(|bytes| std::fs::write(&temp, bytes).is_ok()) {
-            let _ = std::fs::rename(&temp, &self.file);
+        // Mỗi cửa sổ là một tiến trình, nên file tạm mang số tiến trình.
+        let temp = self.file.with_extension(format!("{}.tmp", std::process::id()));
+        if serde_json::to_vec(&all).is_ok_and(|bytes| std::fs::write(&temp, bytes).is_ok()) && std::fs::rename(&temp, &self.file).is_ok() {
+            self.fresh.clear();
         }
     }
 }
@@ -150,15 +155,22 @@ pub(crate) fn read_images(exe: &Path, docs: &[Doc], cache: &mut Cache<String>, m
     let unread: Vec<&Doc> = docs.iter().filter(|d| cache.get(d).is_none()).collect();
     let batch: Vec<PathBuf> = unread.iter().take(most).map(|d| d.path.clone()).collect();
     if batch.is_empty() {
-        return Ok(0);
+        return Ok(unread.len());
     }
     let by_path: HashMap<&Path, &Doc> = unread.iter().map(|d| (d.path.as_path(), *d)).collect();
-    sfe_shell::ocr(exe, &batch, patience, |path, text| {
+    let mut got = 0;
+    let in_time = sfe_shell::ocr(exe, &batch, patience, |path, text| {
         if let Some(doc) = by_path.get(path.as_path()) {
             cache.put(doc, text);
+            got += 1;
         }
-    })?;
+    });
+    // Hết giờ mà chưa xong ảnh nào: ảnh đầu quá nặng, bỏ qua nó để không thử lại mãi.
+    if matches!(in_time, Ok(false)) && got == 0 {
+        cache.put(unread[0], String::new());
+    }
     cache.save();
+    in_time?;
     Ok(docs.iter().filter(|d| cache.get(d).is_none()).count())
 }
 

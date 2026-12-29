@@ -8,7 +8,9 @@ import { Group, Switch } from "./parts";
 export function IndexPage({ ipc, currentFolder, open }: { ipc: Ipc; currentFolder: string; open: boolean }) {
   const [index, setIndex] = useState<IndexView>();
   const [problem, setProblem] = useState("");
-  useEffect(() => void ipc.indexSettings().then(setIndex, (e: SfeError) => setProblem(e.message)), [ipc, open]);
+  useEffect(() => {
+    if (open) void ipc.indexSettings().then(setIndex, (e: SfeError) => setProblem(e.message));
+  }, [ipc, open]);
   if (!index) return problem ? <p className="warn">{tm(problem)}</p> : null;
   const change = (enabled: boolean, roots: string[]) => {
     setProblem("");
@@ -32,7 +34,7 @@ export function IndexPage({ ipc, currentFolder, open }: { ipc: Ipc; currentFolde
           ))}
         </ul>
         {/* Home, Thùng rác... là trang ảo, không phải thư mục. */}
-        <button type="button" className="secondary" disabled={currentFolder.startsWith("sfe:") || index.roots.includes(currentFolder)} onClick={() => change(index.enabled, [...index.roots, currentFolder])}>
+        <button type="button" className="secondary" disabled={currentFolder.startsWith("sfe:") || index.roots.some((r) => r.toLowerCase() === currentFolder.toLowerCase())} onClick={() => change(index.enabled, [...index.roots, currentFolder])}>
           {t("Thêm thư mục đang mở")}
         </button>
         {imagesTotal > 0 && <p className="mute">{t("Đã đọc {0}/{1} ảnh và PDF.", formatCount(images), formatCount(imagesTotal))}</p>}
