@@ -1,0 +1,83 @@
+name: release
+
+# Build file cài từ mã nguồn, trên máy của GitHub. Đẩy tag `savvyfolder-<bản>` thì tạo bản phát hành ở dạng nháp;
+# chạy tay thì chỉ ra file để thử. Người giữ repo xem lại rồi mới bấm phát hành.
+on:
+  push:
+    tags: ["savvyfolder-*"]
+  workflow_dispatch:
+  # Sửa phần đóng gói thì build thử ngay trong PR.
+  pull_request:
+    paths: [.github/workflows/release.yml, scripts/package.ps1, scripts/setup.ps1, scripts/setup.nsi, crates/*/build.rs]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag phải khớp phiên bản
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          version=$(sed -nE 's/^version = "([0-9.]+)"/\1/p' Cargo.toml | head -1)
+          [ "$GITHUB_REF_NAME" = "savvyfolder-$version" ] || { echo "Tag $GITHUB_REF_NAME, còn Cargo.toml ghi $version"; exit 1; }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # Không dùng cache: file phát hành phải ra từ đúng mã nguồn này.
+      - run: rustup default stable
+      - run: npm ci
+        working-directory: ui
+      - run: npm run build
+        working-directory: ui
+      - run: cargo build --release --workspace --locked
+      - run: ./scripts/package.ps1
+        shell: powershell
+      - run: ./scripts/setup.ps1
+        shell: powershell
+      - name: Mã SHA-256
+        shell: bash
+        working-directory: target/package
+        run: sha256sum SavvyFolder-*-setup.exe | tee SHA256SUMS.txt "$GITHUB_STEP_SUMMARY"
+      # Ai tải file về cũng kiểm được nó ra từ repo này: gh attestation verify <file> -R nguoimegame/savvy-folder
+      - uses: actions/attest-build-provenance@v4
+        if: github.event_name != 'pull_request'
+        with:
+          subject-path: target/package/SavvyFolder-*-setup.exe
+      - uses: actions/upload-artifact@v7
+        with:
+          name: setup
+          path: |
+            target/package/SavvyFolder-*-setup.exe
+            target/package/SHA256SUMS.txt
+          if-no-files-found: error
+
+  draft:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: setup
+      - name: Tạo bản phát hành nháp
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          { echo "SHA-256:"; echo '```'; cat SHA256SUMS.txt; echo '```'; } > notes.md
+          gh release create "$TAG" SavvyFolder-*-setup.exe -R "$GITHUB_REPOSITORY" --verify-tag --draft --title "SavvyFolder ${TAG#savvyfolder-}" --notes-file notes.md
