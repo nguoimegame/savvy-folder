@@ -12,13 +12,13 @@ const ID = "nguoimegame.SavvyFolder";
 const REPO = "https://github.com/nguoimegame/savvy-folder";
 const TAG = `savvyfolder-${version}`;
 
-const file = (type, body) => `# yaml-language-server: $schema=https://aka.ms/winget-manifest.${type}.1.10.0.schema.json
+const file = (type, body) => `# yaml-language-server: $schema=https://aka.ms/winget-manifest.${type}.1.28.0.schema.json
 
 PackageIdentifier: ${ID}
 PackageVersion: ${version}
 ${body.trim()}
 ManifestType: ${type}
-ManifestVersion: 1.10.0
+ManifestVersion: 1.28.0
 `;
 
 const files = {
