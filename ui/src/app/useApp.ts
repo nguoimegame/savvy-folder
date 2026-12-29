@@ -10,6 +10,7 @@ import { useExplorer } from "./useExplorer";
 import { useGitStatus } from "./useGitStatus";
 import { useLabels } from "./useLabels";
 import { useResults } from "./useResults";
+import { useRuleHits } from "./useRuleHits";
 import { useSelection } from "./useSelection";
 import { useShelf } from "./useShelf";
 
@@ -43,7 +44,9 @@ export function useApp({ ipc, ...options }: AppProps) {
   const labels = useLabels(ipc, explorer);
   const shelf = useShelf(ipc, explorer);
   const git = useGitStatus(ipc, explorer, !!prefs.git);
+  const [ruleChanges, setRuleChanges] = useState(0);
+  const rules = { hits: useRuleHits(ipc, explorer.rows.session, actions.ops.status, ruleChanges), changed: () => setRuleChanges((n) => n + 1) };
 
-  return { ipc, prefs, changePrefs, theme, setTheme, settingsOpen, setSettingsOpen, defaultExplorer, explorer, results, selection, dialogs, actions, dual, labels, shelf, git };
+  return { ipc, prefs, changePrefs, theme, setTheme, settingsOpen, setSettingsOpen, defaultExplorer, explorer, results, selection, dialogs, actions, dual, labels, shelf, git, rules };
 }
 export type AppApi = ReturnType<typeof useApp>;

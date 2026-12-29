@@ -7,15 +7,15 @@ import type { Ipc } from "../ipc";
 import { Dialog, Pending } from "./Dialog";
 
 /** Duyệt đề xuất dọn thư mục. Không có gì chạy cho tới khi bấm Áp dụng. */
-export function CleanupDialog({ ipc, session, onApply, onClose }: { ipc: Ipc; session: number; onApply(names: string[]): void; onClose(): void }) {
-  const found = useLoaded(() => ipc.cleanupSuggest(session), [ipc, session]);
+export function CleanupDialog({ ipc, session, rules = false, onApply, onClose }: { ipc: Ipc; session: number; /** Đề xuất theo luật sắp xếp thay vì luật dọn. */ rules?: boolean; onApply(names: string[]): void; onClose(): void }) {
+  const found = useLoaded(() => (rules ? ipc.rulesPreview(session) : ipc.cleanupSuggest(session)), [ipc, session, rules]);
   const items = found.value;
   const [dropped, setDropped] = useState(new Set<string>());
   const chosen = (items ?? []).filter((i) => !dropped.has(i.name));
   return (
     <Dialog
-      label={t("Dọn thư mục")}
-      title={t("Dọn thư mục này")}
+      label={rules ? t("Sắp xếp theo luật") : t("Dọn thư mục")}
+      title={rules ? t("Sắp xếp theo luật") : t("Dọn thư mục này")}
       onClose={onClose}
       actions={
         <button type="button" className="primary" disabled={!chosen.length} onClick={() => onApply(chosen.map((i) => i.name))}>
@@ -24,7 +24,7 @@ export function CleanupDialog({ ipc, session, onApply, onClose }: { ipc: Ipc; se
       }
     >
       <Pending of={found} text={t("Đang xem thư mục…")} />
-      {items && !items.length && <p className="mute">{t("Không thấy gì cần dọn.")}</p>}
+      {items && !items.length && <p className="mute">{rules ? t("Không còn file nào khớp luật.") : t("Không thấy gì cần dọn.")}</p>}
       {!!items?.length && (
         <table aria-label={t("Đề xuất")}>
           <tbody>

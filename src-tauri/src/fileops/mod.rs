@@ -7,6 +7,7 @@ pub mod create;
 pub mod drop;
 mod engine;
 pub mod rename;
+pub mod rules;
 pub mod zip;
 
 use std::path::{Path, PathBuf};

@@ -279,7 +279,7 @@ fn cosine(a: &[f32], b: &[f32]) -> f32 {
 pub(crate) const TEXTS: [&str; 11] = ["txt", "md", "csv", "log", "json", "html", "xml", "rtf", "docx", "xlsx", "pptx"];
 
 /// Phần chữ của một tài liệu; file không đọc được thì rỗng.
-fn read_text(path: &Path) -> String {
+pub(crate) fn read_text(path: &Path) -> String {
     let office = path.extension().is_some_and(|e| ["docx", "xlsx", "pptx"].iter().any(|o| e.eq_ignore_ascii_case(o)));
     if office {
         return sfe_core::office::text(path).unwrap_or_default();

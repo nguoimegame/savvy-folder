@@ -103,8 +103,9 @@ function viewEntries(app: AppApi): Entry[] {
 
 /** Các nút của thanh lệnh sau những nút có sẵn. */
 export function barEntries(app: AppApi): Command[] {
-  const { prefs, changePrefs, dual, explorer: { searching, onMap, selected }, actions } = app;
+  const { prefs, changePrefs, dual, dialogs, rules, explorer: { searching, onMap, selected, rows }, actions } = app;
   return [
+    ...(rules.hits && !searching && !onMap ? [{ label: t("{0} file khớp luật", rules.hits), run: () => dialogs.ask("rules", { session: rows.session! }) }] : []),
     ...archiveEntries(app),
     ...shareEntries(app),
     ...(actions.canRenameMany ? [{ label: t("Đổi tên nhiều…"), run: actions.askRenameMany }] : []),

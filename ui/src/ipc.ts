@@ -100,6 +100,16 @@ export interface Freed {
   left: number;
   binError: string | null;
 }
+/** Luật tự sắp xếp: file trong `folder` khớp mọi điều kiện thì đề xuất chuyển vào `dest`. */
+export interface SortRule {
+  name: string;
+  folder: string;
+  ext: string;
+  nameHas: string;
+  textHas: string;
+  olderDays: number;
+  dest: string;
+}
 export interface CleanupItem {
   name: string;
   /** Thư mục con sẽ chuyển vào; null là đưa vào Thùng rác. */
@@ -421,6 +431,10 @@ export interface Ipc {
   syncFolders(from: string, to: string, rels: string[]): Promise<OpSummary>;
   cleanupSuggest(session: number): Promise<CleanupItem[]>;
   cleanupApply(session: number, names: string[]): Promise<OpSummary>;
+  sortRules(): Promise<SortRule[]>;
+  setSortRules(rules: SortRule[]): Promise<void>;
+  rulesPreview(session: number): Promise<CleanupItem[]>;
+  rulesApply(session: number, names: string[]): Promise<OpSummary>;
   meaningSearch(query: string, path: string): Promise<WindowsFound>;
   summarize(session: number, id: number): Promise<Summary>;
   related(session: number, id: number): Promise<FoundFile[]>;
@@ -576,6 +590,10 @@ export const tauriIpc: Ipc = {
   findWindows: (query, path) => invoke("find_windows", { query, path }),
   cleanupSuggest: (session) => invoke("cleanup_suggest", { session }),
   cleanupApply: (session, names) => invoke("cleanup_apply", { session, names }),
+  sortRules: () => invoke("sort_rules"),
+  setSortRules: (rules) => invoke("set_sort_rules", { rules }),
+  rulesPreview: (session) => invoke("rules_preview", { session }),
+  rulesApply: (session, names) => invoke("rules_apply", { session, names }),
   userCommands: () => invoke("user_commands"),
   extensionCommands: () => invoke("extension_commands"),
   setUserCommands: (commands) => invoke("set_user_commands", { commands }),

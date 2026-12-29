@@ -18,7 +18,7 @@ const freedText = ({ bytes, left, binError }: Freed) =>
 /** Mọi hộp thoại đang hỏi. Trả lời hay bỏ thì đóng trước, rồi mới làm việc. */
 export function Dialogs({ app }: { app: AppApi }) {
   const { ipc, dialogs, actions: { ops, report, pinned }, explorer: { setProblem, failed } } = app;
-  const { destroy, renameTile, password, cleanup, renameMany, images, duplicates, freeSpace, compare, palette } = dialogs.shown;
+  const { destroy, renameTile, password, cleanup, rules, renameMany, images, duplicates, freeSpace, compare, palette } = dialogs.shown;
   return (
     <>
       {destroy && (
@@ -66,6 +66,18 @@ export function Dialogs({ app }: { app: AppApi }) {
           onApply={(names) => {
             dialogs.close("cleanup");
             ops.cleanup(cleanup.session, names);
+          }}
+        />
+      )}
+      {rules && (
+        <CleanupDialog
+          rules
+          ipc={ipc}
+          session={rules.session}
+          onClose={() => dialogs.close("rules")}
+          onApply={(names) => {
+            dialogs.close("rules");
+            ops.applyRules(rules.session, names);
           }}
         />
       )}

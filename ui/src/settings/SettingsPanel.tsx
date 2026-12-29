@@ -1,5 +1,6 @@
 import { IndexPage } from "./IndexPage";
 import { ModelPage } from "./ModelPage";
+import { RulesPage } from "./RulesPage";
 import { ShortcutsPage } from "./ShortcutsPage";
 import { CommandsPage } from "./CommandsPage";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
@@ -21,6 +22,7 @@ interface Props {
   onTheme?(theme: Theme): void;
   userCommands?: UserCommand[];
   onUserCommands?(commands: UserCommand[]): void;
+  onRules?(): void;
   explorer?: DefaultExplorer;
   prefs?: Prefs;
   onPrefs?(prefs: Prefs): void;
@@ -36,7 +38,7 @@ interface Page {
 }
 
 /** Luôn nằm trong trang (chỉ ẩn đi), vì bộ chọn giao diện bên trong áp theme ngay khi mở app. */
-export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, explorer, prefs, onPrefs, userCommands = [], onUserCommands }: Props) {
+export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, explorer, prefs, onPrefs, userCommands = [], onUserCommands, onRules }: Props) {
   const [ai, setAi] = useState<AiView>();
   const [typed, setTyped] = useState("");
   const [viewers, setViewers] = useState<ThemeList["problems"]>([]);
@@ -122,6 +124,7 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, expl
   }
   if (prefs) pages.push({ id: "keys", title: t("Phím tắt"), icon: "list", body: <ShortcutsPage keys={prefs.keys ?? {}} onChange={(keys) => onPrefs?.({ ...prefs, keys })} /> });
   pages.push({ id: "commands", title: t("Lệnh tự đặt"), icon: "app", body: <CommandsPage ipc={ipc} commands={userCommands} onChange={(next) => onUserCommands?.(next)} /> });
+  pages.push({ id: "rules", title: t("Luật sắp xếp"), icon: "list", body: <RulesPage ipc={ipc} currentFolder={currentFolder} open={open && shown === "rules"} onChange={() => onRules?.()} /> });
   pages.push({ id: "model", title: t("Model trên máy"), icon: "app", body: <ModelPage ipc={ipc} /> });
   pages.push({ id: "index", title: t("Chỉ mục"), icon: "list", body: <IndexPage ipc={ipc} currentFolder={currentFolder} open={open && shown === "index"} /> });
   pages.push(

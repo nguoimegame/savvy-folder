@@ -69,7 +69,7 @@ pub(crate) fn local_midnight_ms(year: i32, month: u32, day: u32) -> Option<i64> 
 }
 
 /// Năm, tháng, ngày theo giờ máy.
-pub(crate) fn local_date(ms: i64) -> (i32, u32, u32) {
+pub fn local_date(ms: i64) -> (i32, u32, u32) {
     let [year, month, day, ..] = local_parts(ms);
     (i32::from(year), u32::from(month), u32::from(day))
 }

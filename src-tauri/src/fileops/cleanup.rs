@@ -20,11 +20,11 @@ use crate::support::blocking;
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CleanupItem {
-    name: String,
-    /// Thư mục con sẽ chuyển vào; `None` là đưa vào Thùng rác.
-    folder: Option<String>,
-    reason: String,
-    size: u64,
+    pub(super) name: String,
+    /// Thư mục sẽ chuyển vào, đầy đủ hoặc tính từ thư mục đang dọn; `None` là đưa vào Thùng rác.
+    pub(super) folder: Option<String>,
+    pub(super) reason: String,
+    pub(super) size: u64,
 }
 
 fn suggestions(dir: &Path) -> Result<Vec<CleanupItem>, SfeError> {
@@ -45,9 +45,9 @@ fn suggestions(dir: &Path) -> Result<Vec<CleanupItem>, SfeError> {
 
 /// Làm đúng những đề xuất người dùng đã chọn. Đề xuất được tính lại, nên không thể bị xúi làm việc
 /// ngoài danh sách; xóa đi qua Thùng rác, và cả đợt hoàn tác bằng một lần Ctrl Z.
-fn clean(operator: &Operator, dir: &Path, names: &[String]) -> Result<OpSummary, SfeError> {
+pub(super) fn carry_out(operator: &Operator, dir: &Path, found: Vec<CleanupItem>, names: &[String], done: &str) -> Result<OpSummary, SfeError> {
     let (mut moves, mut deletes) = (Vec::new(), Vec::new());
-    for item in suggestions(dir)?.into_iter().filter(|i| names.contains(&i.name)) {
+    for item in found.into_iter().filter(|i| names.contains(&i.name)) {
         let from = dir.join(&item.name);
         match item.folder {
             Some(folder) => {
@@ -60,7 +60,7 @@ fn clean(operator: &Operator, dir: &Path, names: &[String]) -> Result<OpSummary,
     }
     let count = moves.len() + deletes.len();
     if count == 0 {
-        return Ok(OpSummary::only("Không còn gì để dọn"));
+        return Ok(OpSummary::only("Không còn file nào để làm"));
     }
     let mut ops = Vec::new();
     if !moves.is_empty() {
@@ -75,7 +75,7 @@ fn clean(operator: &Operator, dir: &Path, names: &[String]) -> Result<OpSummary,
         left = missing(&ops, &report.done);
         Ok(report)
     })?;
-    summary.message = sentence(&[(left, format!("{left} mục chưa dọn được"))], format!("Đã dọn {} mục", count - left as usize));
+    summary.message = sentence(&[(left, format!("{left} mục chưa làm được"))], format!("{done} {} mục", count - left as usize));
     Ok(summary)
 }
 
@@ -89,7 +89,7 @@ pub async fn cleanup_suggest(sessions: State<'_, Sessions>, session: u32) -> Res
 pub async fn cleanup_apply(window: WebviewWindow, files: State<'_, Files>, sessions: State<'_, Sessions>, session: u32, names: Vec<String>) -> Result<OpSummary, SfeError> {
     let dir = sessions.shell_dir(session)?;
     let operator = files.operator(&window);
-    blocking(move || clean(&operator, &dir, &names)).await
+    blocking(move || carry_out(&operator, &dir, suggestions(&dir)?, &names, "Đã dọn")).await
 }
 
 /// Đưa các bản trùng đã chọn vào Thùng rác.

@@ -1,4 +1,4 @@
-import type { AiView, CleanupItem, GitStatus, QueueState, UserCommand, Comparison, DuplicateFound, FreeSpace, Freed, Ipc, Junk, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
+import type { AiView, CleanupItem, GitStatus, QueueState, SortRule, UserCommand, Comparison, DuplicateFound, FreeSpace, Freed, Ipc, Junk, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
 
 const folder: SpaceRow = { id: 0, name: "x", ext: "", kind: "folder", size: 0, files: 0, modifiedMs: 0, unreadable: false };
 
@@ -115,6 +115,10 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     fileRenameList: async (_session: number, _ids: number[], _names: string[]) => ({ message: "", names: [] as string[], undoable: true }),
     cleanupSuggest: async (_session: number): Promise<CleanupItem[]> => [],
     cleanupApply: async (_session: number, _names: string[]) => ({ message: "", names: [], undoable: false }),
+    sortRules: async (): Promise<SortRule[]> => [],
+    setSortRules: async (_rules: SortRule[]) => {},
+    rulesPreview: async (_session: number): Promise<CleanupItem[]> => [],
+    rulesApply: async (_session: number, _names: string[]) => ({ message: "", names: [], undoable: false }),
     extensionCommands: async (): Promise<UserCommand[]> => [],
     userCommands: async (): Promise<UserCommand[]> => [],
     setUserCommands: async (_commands: UserCommand[]) => {},

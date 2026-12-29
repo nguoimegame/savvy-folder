@@ -59,6 +59,7 @@ export function App(props: AppProps) {
         open={settingsOpen}
         userCommands={actions.userCommands}
         onUserCommands={actions.setUserCommands}
+        onRules={app.rules.changed}
         currentFolder={path}
         onClose={() => setSettingsOpen(false)}
         onTheme={app.setTheme}
