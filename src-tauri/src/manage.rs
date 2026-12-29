@@ -7,10 +7,11 @@ use std::time::Duration;
 
 use serde::Serialize;
 use sfe_core::error::{ErrorCode, SfeError};
-use sfe_core::path::{is_ambiguous, key, long, plain};
+use sfe_core::path::{exact, is_ambiguous, key, long, plain};
 use sfe_core::fileid;
 use sfe_core::settings::{Settings, data_dir, load_settings};
 use sfe_core::similar::{self, Print};
+use sfe_core::versions;
 use sfe_shell::ThumbHost;
 use sfe_core::sync::lock;
 use tauri::State;
@@ -253,6 +254,79 @@ pub async fn similar_thumb(thumbs: State<'_, std::sync::Arc<ThumbHost>>, duplica
     let Some(path) = lock(&duplicates.0).get(group).and_then(|g| g.get(index)).cloned() else { return Ok(None) };
     let thumbs = thumbs.inner().clone();
     blocking(move || Ok(thumbs.image(&path, 128, false))).await
+}
+
+const DOCUMENTS: [&str; 17] = ["doc", "docx", "docm", "xls", "xlsx", "xlsm", "ppt", "pptx", "odt", "ods", "odp", "pdf", "txt", "md", "rtf", "csv", "psd"];
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VersionFile {
+    name: String,
+    size: u64,
+    modified_ms: i64,
+}
+
+#[derive(Serialize)]
+pub struct VersionsFound {
+    /// Bản mới sửa nhất đứng đầu mỗi nhóm.
+    groups: Vec<Vec<VersionFile>>,
+}
+
+#[derive(Serialize)]
+pub struct VersionDiff {
+    lines: Vec<versions::Line>,
+    cut: bool,
+    /// Hai file giống nhau từng byte. Chữ giống nhau thì chưa chắc: còn định dạng, ảnh, phần chưa so.
+    identical: bool,
+}
+
+#[tauri::command]
+pub async fn find_versions(sessions: State<'_, Sessions>, duplicates: State<'_, Duplicates>, path: String) -> Result<VersionsFound, SfeError> {
+    let order = duplicates.start();
+    let root: PathBuf = plain(&sessions.resolve(&path)).components().collect();
+    let found = blocking(move || {
+        let (mut docs, _) = smart::collect(&root, &DOCUMENTS, smart::WALKED, false);
+        docs.retain(|d| !is_ambiguous(&d.path));
+        let names: Vec<(String, i64)> = docs.iter().map(|d| (d.path.file_name().unwrap_or_default().to_string_lossy().into_owned(), d.modified_ms)).collect();
+        let listed: Vec<(&str, i64)> = names.iter().map(|(name, modified)| (name.as_str(), *modified)).collect();
+        Ok(versions::group(&listed)
+            .into_iter()
+            .map(|g| g.into_iter().map(|i| (docs[i].path.clone(), VersionFile { name: names[i].0.clone(), size: docs[i].size, modified_ms: names[i].1 })).collect::<Vec<_>>())
+            .collect::<Vec<_>>())
+    })
+    .await?;
+    // Xóa đi qua cùng đường với file trùng: chỉ xóa được file đã liệt kê, mỗi nhóm giữ ít nhất một.
+    duplicates.keep(order, found.iter().map(|g| g.iter().map(|f| f.0.clone()).collect()).collect())?;
+    Ok(VersionsFound { groups: found.into_iter().map(|g| g.into_iter().map(|f| f.1).collect()).collect() })
+}
+
+/// File quá lớn thì không đọc để so: coi như chưa biết có giống không.
+fn same_bytes(a: &Path, b: &Path) -> bool {
+    let size = |p: &Path| std::fs::metadata(exact(p)).map(|m| m.len()).ok();
+    size(a).is_some_and(|n| n <= 50 << 20 && size(b) == Some(n)) && matches!((std::fs::read(exact(a)), std::fs::read(exact(b))), (Ok(a), Ok(b)) if a == b)
+}
+
+/// So phần chữ của hai file trong kết quả vừa tìm, từ `older` sang `newer`.
+#[tauri::command]
+pub async fn diff_versions(duplicates: State<'_, Duplicates>, group: usize, older: usize, newer: usize) -> Result<VersionDiff, SfeError> {
+    let pair = lock(&duplicates.0).get(group).and_then(|g| Some((g.get(older)?.clone(), g.get(newer)?.clone())));
+    let Some((old, new)) = pair else { return Err(SfeError::new(ErrorCode::NotFound, "Không tìm thấy mục này.")) };
+    blocking(move || {
+        // Excel: chỉ đọc được chữ, không đọc số trong ô, nên so sẽ báo giống nhau trong khi số đã đổi.
+        let readable = |p: &Path| p.extension().is_some_and(|e| !e.eq_ignore_ascii_case("xlsx") && smart::TEXTS.iter().any(|t| e.eq_ignore_ascii_case(t)));
+        if !readable(&old) {
+            return Err(SfeError::new(ErrorCode::Invalid, "Không so được chữ của loại file này."));
+        }
+        let (old_text, new_text) = (smart::read_part(&old), smart::read_part(&new));
+        // Không đọc được mà báo "giống nhau" thì người dùng xóa nhầm.
+        if old_text.0.is_empty() || new_text.0.is_empty() {
+            return Err(SfeError::new(ErrorCode::Io, "Không đọc được chữ trong file."));
+        }
+        let (lines, cut) = versions::diff_lines((&old_text.0, old_text.1), (&new_text.0, new_text.1));
+        let identical = lines.is_empty() && same_bytes(&old, &new);
+        Ok(VersionDiff { lines, cut, identical })
+    })
+    .await
 }
 
 /// Các file được chọn để xóa. Nhóm nào bị chọn hết thì bản đầu được giữ lại.

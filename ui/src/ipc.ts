@@ -120,6 +120,15 @@ export interface SimilarFound {
   groups: { path: string; size: number; width: number; height: number }[][];
   complete: boolean;
 }
+/** Các phiên bản của từng tài liệu; bản mới nhất đứng đầu. */
+export interface VersionsFound {
+  groups: { name: string; size: number; modifiedMs: number }[][];
+}
+/** `+` thêm, `-` bỏ, `…` đoạn được lược. */
+export interface DiffLine {
+  mark: string;
+  text: string;
+}
 export interface NameSuggestion {
   id: number;
   name: string;
@@ -451,6 +460,8 @@ export interface Ipc {
   similarThumb(group: number, index: number): Promise<string | null>;
   moveTargets(session: number, ids: number[]): Promise<string[]>;
   moveTo(session: number, ids: number[], dest: string): Promise<OpSummary>;
+  findVersions(path: string): Promise<VersionsFound>;
+  diffVersions(group: number, older: number, newer: number): Promise<{ lines: DiffLine[]; cut: boolean; identical: boolean }>;
   sortRules(): Promise<SortRule[]>;
   setSortRules(rules: SortRule[]): Promise<void>;
   rulesPreview(session: number): Promise<CleanupItem[]>;
@@ -616,6 +627,8 @@ export const tauriIpc: Ipc = {
   similarThumb: (group, index) => invoke("similar_thumb", { group, index }),
   moveTargets: (session, ids) => invoke("move_targets", { session, ids }),
   moveTo: (session, ids, dest) => invoke("move_to", { session, ids, dest }),
+  findVersions: (path) => invoke("find_versions", { path }),
+  diffVersions: (group, older, newer) => invoke("diff_versions", { group, older, newer }),
   sortRules: () => invoke("sort_rules"),
   setSortRules: (rules) => invoke("set_sort_rules", { rules }),
   rulesPreview: (session) => invoke("rules_preview", { session }),

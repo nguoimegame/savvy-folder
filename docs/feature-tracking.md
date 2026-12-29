@@ -199,7 +199,7 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 - [ ] **VIEW-22** Thư mục nào vừa phình ra ([PR 69](https://github.com/nguoimegame/savvy-folder/pull/69))
 - [ ] **FIND-10** Tìm ảnh gần giống ([PR 70](https://github.com/nguoimegame/savvy-folder/pull/70))
 - [ ] **OPS-25** Gợi ý nơi chuyển đến ([PR 71](https://github.com/nguoimegame/savvy-folder/pull/71))
-- [ ] **FIND-11** Nhận ra các phiên bản của một tài liệu
+- [ ] **FIND-11** Nhận ra các phiên bản của một tài liệu ([PR 72](https://github.com/nguoimegame/savvy-folder/pull/72))
 - [ ] **PREV-19** File này tải từ đâu
 
 ## Không làm
