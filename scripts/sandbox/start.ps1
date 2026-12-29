@@ -27,8 +27,6 @@ if ($Setup) {
 }
 $expect | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $in 'expect.json')
 
-# Cửa sổ tên "Thu" có khóa riêng trong HKCU\Console: phông mặc định của Sandbox có thể thiếu chữ tiếng Việt.
-$logon = 'cmd.exe /c reg add HKCU\Console\Thu /v FaceName /d Consolas /f & reg add HKCU\Console\Thu /v CodePage /t REG_DWORD /d 65001 /f & start "Thu" powershell.exe -NoExit -ExecutionPolicy Bypass -File C:\thu\in\check.ps1'
 $esc = { param($s) [Security.SecurityElement]::Escape($s) }
 $wsb = Join-Path $root 'target\sandbox\savvyfolder.wsb'
 @"
@@ -38,7 +36,7 @@ $wsb = Join-Path $root 'target\sandbox\savvyfolder.wsb'
     <MappedFolder><HostFolder>$(& $esc $in)</HostFolder><SandboxFolder>C:\thu\in</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
     <MappedFolder><HostFolder>$(& $esc $out)</HostFolder><SandboxFolder>C:\thu\out</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>
   </MappedFolders>
-  <LogonCommand><Command>$(& $esc $logon)</Command></LogonCommand>
+  <LogonCommand><Command>cmd.exe /c start powershell.exe -NoExit -ExecutionPolicy Bypass -File C:\thu\in\check.ps1</Command></LogonCommand>
 </Configuration>
 "@ | Set-Content -Encoding UTF8 $wsb
 Write-Output "Cấu hình: $wsb"

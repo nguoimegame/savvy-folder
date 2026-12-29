@@ -49,9 +49,12 @@ Sandbox mở lên kèm một cửa sổ PowerShell dẫn từng bước. Làm th
 
 ## Kết quả
 
-Chưa có lượt nào đi hết kịch bản.
+Chưa có lượt nào tự làm tay hết kịch bản.
 
 | Ngày | Bản | Kết quả |
 |---|---|---|
 | 30/12/2026 | 0.1.0 | Hỏng: `sfe-shell-host.exe` báo thiếu `VCRUNTIME140.dll`. Sửa ở 0.1.1 ([PR 97](https://github.com/nguoimegame/savvy-folder/pull/97)) |
 | 30/12/2026 | Bản sửa trước khi ra 0.1.1 | Hết hộp lỗi. Chưa thử đặt mặc định và gỡ |
+| 30/12/2026 | 0.1.1 | Cài, mở, dùng, đặt mặc định: đạt. Gỡ im lặng (`uninstall.exe /S`, do Claude chạy): app đang mở thì không gỡ, đóng app thì gỡ sạch và thư mục mở lại bằng File Explorer. Không có lần sập nào |
+
+Chưa biết từ lượt 0.1.1: trình gỡ có cửa sổ nhắc đóng app (câu trả lời là có, nhưng lúc đó app chưa hề đóng), mở lại từ Start, ngôn ngữ ở lần mở đầu, cảnh báo SmartScreen và hộp xin quyền (Sandbox tắt UAC).

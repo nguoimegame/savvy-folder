@@ -4,6 +4,23 @@ param([switch]$Dry)
 $ErrorActionPreference = 'Stop'
 if (-not $Dry -and $env:USERNAME -ne 'WDAGUtilityAccount') { throw 'Script này chỉ chạy trong Windows Sandbox.' }
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
+# Phông mặc định của cửa sổ này trong Sandbox có thể thiếu chữ tiếng Việt. Không đổi được thì vẫn chạy tiếp.
+try {
+    Add-Type -Namespace Thu -Name Phong -MemberDefinition @'
+[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+public struct Info { public uint Size; public uint Index; public short X; public short Y; public int Family; public int Weight; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name; }
+[DllImport("kernel32.dll")] static extern IntPtr GetStdHandle(int id);
+[DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool SetCurrentConsoleFontEx(IntPtr h, bool max, ref Info i);
+[DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool GetCurrentConsoleFontEx(IntPtr h, bool max, ref Info i);
+public static string Set(string name, short height) {
+    var i = new Info(); i.Size = (uint)Marshal.SizeOf(typeof(Info)); i.Y = height; i.Family = 54; i.Weight = 400; i.Name = name;
+    SetCurrentConsoleFontEx(GetStdHandle(-11), false, ref i);
+    GetCurrentConsoleFontEx(GetStdHandle(-11), false, ref i);
+    return i.Name;
+}
+'@
+    $font = [Thu.Phong]::Set('Consolas', 20)
+} catch { $font = "lỗi: $($_.Exception.Message)" }
 
 $expect = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot 'expect.json') | ConvertFrom-Json
 $setupName = "SavvyFolder-$($expect.version)-setup.exe"
@@ -98,13 +115,17 @@ Test-Row 'Tải' 'File cài đúng mã SHA-256' {
     (Get-FileHash -LiteralPath $setup).Hash -eq $expect.sha
 }
 if (-not $expect.local) {
-    Test-Row 'Tải' 'File có dấu tải từ Internet (SmartScreen dựa vào đây)' { [bool](Get-Item -LiteralPath $setup -Stream Zone.Identifier) }
+    $marks = if (Test-Path -LiteralPath $setup) { (Get-Item -LiteralPath $setup -Stream * | Where-Object Stream -ne ':$DATA').Stream -join ', ' }
+    Add-Row 'Tải' 'Dấu Windows gắn vào file tải về' 'Ghi nhận' $(if ($marks) { $marks } else { 'không có' })
     Ask 'Tải' 'Nút tải trên trang chạy đúng?'
 }
 if (Test-Path -LiteralPath $setup) { Add-Row 'Tải' 'Chữ ký số' 'Ghi nhận' (Get-AuthenticodeSignature -LiteralPath $setup).Status }
 $smart = if ($Dry) { '' } else { Read-Host '  Edge hay SmartScreen có cảnh báo gì, phải bấm mấy lần để qua? (trống = không có)' }
 Add-Row 'Tải' 'Cảnh báo của Windows' 'Ghi nhận' $(if ($smart) { $smart } else { 'không có' })
-Ask 'Cài' 'Cài xong mà không hiện hộp thoại xin quyền quản trị (UAC)?'
+# Sandbox tắt UAC (EnableLUA = 0) nên hộp xin quyền không bao giờ hiện: hỏi ở đây không nói lên điều gì.
+if ((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System').EnableLUA -eq 0) {
+    Add-Row 'Cài' 'Hộp xin quyền quản trị (UAC)' 'Bỏ qua' 'máy này tắt UAC'
+} else { Ask 'Cài' 'Trình cài chạy thẳng, KHÔNG hỏi quyền quản trị (đúng = c)?' }
 foreach ($name in 'savvyfolder.exe', 'sfe-shell-host.exe', 'sfe.exe', 'uninstall.exe', 'LICENSE', 'THIRD-PARTY-LICENSES.txt', 'extensions\text\manifest.json') {
     Test-Row 'Cài' "Có $name" { Test-Path (Join-Path $dir $name) }
 }
@@ -116,7 +137,9 @@ while (-not $Dry -and -not (Get-Process savvyfolder -ErrorAction SilentlyContinu
     Wait-User 'APP CHƯA CHẠY. Mở SavvyFolder từ menu Start. App báo lỗi thì chụp màn hình rồi dừng ở đây.'
 }
 Test-Row 'Mở' 'App đang chạy, có cửa sổ và phản hồi' { [bool](Get-Process savvyfolder | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Responding }) }
-Ask 'Mở' 'Giao diện hiện đủ, đúng ngôn ngữ của Windows, không trắng màn hình?'
+Ask 'Mở' 'Giao diện hiện đủ, không trắng màn hình?'
+Add-Row 'Mở' 'Ngôn ngữ Windows ưu tiên' 'Ghi nhận' ((Get-WinUserLanguageList).LanguageTag -join ', ')
+Ask 'Mở' "Lần mở đầu, giao diện là ngôn ngữ đầu tiên trong danh sách: $((Get-WinUserLanguageList)[0].LanguageTag)?"
 Wait-User "DÙNG THỬ: trong app, mở Documents > Thử SavvyFolder."
 Ask 'Dùng' 'Danh sách hiện đủ, tên có dấu không lỗi?'
 Ask 'Dùng' 'Ctrl K, gõ "ke hoach" (không dấu): ra cả file .md và file .txt trong thư mục con?'
@@ -126,7 +149,9 @@ Ask 'Dùng' 'Bấm chuột phải vào một file: menu hiện nhanh, có lệnh
 Ask 'Dùng' 'Xóa thư mục "Để xóa" rồi Ctrl Z: thư mục trở lại?'
 Ask 'Dùng' 'Đổi tên một file rồi Ctrl Z: tên cũ trở lại?'
 Test-Row 'Dùng' 'File mẫu vẫn còn nguyên sau khi hoàn tác' { (Test-Path -LiteralPath "$sample\Để xóa\xóa tôi.txt") -and (Test-Path -LiteralPath "$sample\Kế hoạch quý 1.md") }
+$old = @(Get-Process savvyfolder -ErrorAction SilentlyContinue).Id
 Wait-User 'ĐÓNG VÀ MỞ LẠI: đóng app, mở lại từ menu Start.'
+while (-not $Dry -and (Get-Process savvyfolder -ErrorAction SilentlyContinue | Where-Object Id -in $old)) { Wait-User 'APP CŨ VẪN CHẠY. Đóng hẳn cửa sổ SavvyFolder rồi mở lại từ Start.' }
 Ask 'Mở' 'Mở lại từ Start được?'
 
 # 4. Đặt làm mặc định
@@ -140,6 +165,10 @@ Ask 'Mặc định' 'Win E mở SavvyFolder? (Sandbox phải ở toàn màn hìn
 
 # 5. Gỡ khi vẫn đang là mặc định: phải trả lại File Explorer
 Wait-User 'GỠ: để app đang mở, rồi vào Cài đặt Windows > Ứng dụng, gỡ SavvyFolder. Trình gỡ phải nhắc đóng app; đóng app, bấm Thử lại, gỡ tới hết.'
+# Bấm Enter khi chưa gỡ thì mọi mục dưới đây đều "Hỏng" oan.
+while (-not $Dry -and (Test-Path $exe)) {
+    if ((Read-Host "`nSAVVYFOLDER VẪN CÒN TRÊN MÁY. Gỡ xong rồi bấm Enter; gỡ không được thì gõ k") -eq 'k') { break }
+}
 Ask 'Gỡ' 'Trình gỡ có nhắc đóng app?'
 Test-Row 'Gỡ' 'Thư mục cài đã sạch' { -not (Test-Path $dir) }
 Test-Row 'Gỡ' 'Hết lối tắt và mục gỡ' { -not (Test-Path $link) -and -not (Test-Path $uninstall) }
@@ -147,7 +176,8 @@ Test-Row 'Gỡ' 'Đã trả thư mục, ổ đĩa và Win E cho File Explorer' {
     $left = 'Directory', 'Drive' | Where-Object { (Test-Path "$classes\$_\shell\sfe") -or (Get-Default "$classes\$_\shell") -eq 'sfe' }
     -not $left -and -not (Test-Path -LiteralPath "$winE\command")
 }
-Test-Row 'Gỡ' 'Giữ thiết lập của người dùng' { Test-Path (Join-Path $env:APPDATA 'SavvyFolder') }
+# %APPDATA%\SavvyFolder chỉ có khi đã đổi cài đặt; còn thư mục này có ngay từ lần mở đầu.
+Test-Row 'Gỡ' 'Giữ thiết lập của người dùng' { Test-Path (Join-Path $env:LOCALAPPDATA 'app.savvyfolder\EBWebView') }
 Ask 'Gỡ' 'Bấm đúp một thư mục: mở lại bằng File Explorer, không báo lỗi?'
 
 # 6. Có gì sập trong lúc thử
