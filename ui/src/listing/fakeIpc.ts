@@ -118,6 +118,8 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     suggestNames: async (_session: number, _ids: number[]): Promise<NameSuggestion[]> => [],
     findSimilar: async (_path: string): Promise<SimilarFound> => ({ groups: [], complete: true }),
     similarThumb: async (_group: number, _index: number): Promise<string | null> => null,
+    moveTargets: async (_session: number, _ids: number[]): Promise<string[]> => [],
+    moveTo: async (_session: number, _ids: number[], _dest: string): Promise<OpSummary> => ({ message: "Đã chuyển 1 mục", names: [], undoable: true }),
     sortRules: async (): Promise<SortRule[]> => [],
     setSortRules: async (_rules: SortRule[]) => {},
     rulesPreview: async (_session: number): Promise<CleanupItem[]> => [],

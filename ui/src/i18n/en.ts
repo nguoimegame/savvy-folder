@@ -782,6 +782,10 @@ export const en: Record<string, string> = {
   "nên giữ": "keep this one",
   "Không đọc được ảnh.": "Could not read the picture.",
   "Đã có lần tìm mới hơn.": "A newer search has started.",
+  "Chuyển đến": "Move to",
+  "Không còn thư mục đích.": "The destination folder is gone.",
+  "Chưa có nơi nào để gợi ý": "No suggestions yet",
+  "Không chuyển được thư mục vào chính nó.": "Cannot move a folder into itself.",
 };
 
 /** Câu của phần Rust có phần thay đổi: `(\d+)` hay `(.+)` thành `{0}`, `{1}`. */

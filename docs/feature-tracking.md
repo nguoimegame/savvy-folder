@@ -198,7 +198,7 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 - [ ] **OPS-24** Gợi ý tên theo nội dung ([PR 68](https://github.com/nguoimegame/savvy-folder/pull/68))
 - [ ] **VIEW-22** Thư mục nào vừa phình ra ([PR 69](https://github.com/nguoimegame/savvy-folder/pull/69))
 - [ ] **FIND-10** Tìm ảnh gần giống ([PR 70](https://github.com/nguoimegame/savvy-folder/pull/70))
-- [ ] **OPS-25** Gợi ý nơi chuyển đến
+- [ ] **OPS-25** Gợi ý nơi chuyển đến ([PR 71](https://github.com/nguoimegame/savvy-folder/pull/71))
 - [ ] **FIND-11** Nhận ra các phiên bản của một tài liệu
 - [ ] **PREV-19** File này tải từ đâu
 

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { msg, t } from "../i18n";
 import { ItemMenu } from "../menu/ItemMenu";
 import { type Entry, Menu } from "../menu/Menu";
@@ -20,13 +21,25 @@ export function Menus({ app }: { app: AppApi }) {
   const { session } = rows;
   // Menu chỉ đúng khi bảng còn ở phiên lúc mở nó.
   const item = !onMap && itemMenu?.session === session ? itemMenu : undefined;
+  const [targets, setTargets] = useState<{ of: typeof item; folders: string[] }>();
+  const wanted = item && !prefs.menuHidden.includes("moveTo") ? item : undefined;
+  useEffect(() => {
+    if (!wanted) return;
+    let stale = false;
+    const got = (folders: string[]) => !stale && setTargets({ of: wanted, folders });
+    // Không hỏi được thì coi như không có nơi nào.
+    ipc.moveTargets(wanted.session, wanted.ids).then(got, () => got([]));
+    return () => {
+      stale = true;
+    };
+  }, [ipc, wanted]);
   return (
     <>
       {item && (
         <ItemMenu
           key={`${item.session} ${item.ids} ${item.at.x} ${item.at.y}`}
           at={item.at}
-          commands={itemEntries(app, item.session, item.ids)}
+          commands={itemEntries(app, item.session, item.ids, targets?.of === item ? targets?.folders : undefined)}
           hidden={prefs.menuHidden}
           shell={{
             load: () => ipc.menuLoad(item.session, item.ids),

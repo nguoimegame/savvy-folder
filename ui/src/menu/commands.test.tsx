@@ -45,7 +45,7 @@ it("tắt lệnh trong Cài đặt thì menu của file bỏ lệnh đó, và nh
   fireEvent.click(items.getByRole("checkbox", { name: "Thêm vào Yêu thích" }));
   fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
   rightClick("f1");
-  expect(labels()).toEqual(["Mở", "Cắt", "Sao chép", "Đổi tên", "Xóa", "Thuộc tính", "Ứng dụng khác", "Menu Windows đầy đủ…"]);
+  expect(labels()).toEqual(["Mở", "Cắt", "Sao chép", "Chuyển đến", "Đổi tên", "Xóa", "Thuộc tính", "Ứng dụng khác", "Menu Windows đầy đủ…"]);
   expect(loadPrefs().menuHidden).toEqual(["compress", "favorite"]);
 });
 
@@ -71,7 +71,7 @@ it("ẩn Ứng dụng khác thì không hỏi lệnh của app khác", async () 
 });
 
 it("ẩn hết thì vẫn còn Menu Windows đầy đủ, ở cả vùng trống", async () => {
-  hide("open", "newTab", "newWindow", "pin", "favorite", "cut", "copy", "pasteInto", "rename", "suggestName", "compress", "extract", "delete", "properties", "others", "paste", "newFolder", "newText", "newTypes", "shortcut");
+  hide("open", "newTab", "newWindow", "pin", "favorite", "cut", "copy", "pasteInto", "moveTo", "rename", "suggestName", "compress", "extract", "delete", "properties", "others", "paste", "newFolder", "newText", "newTypes", "shortcut");
   await start();
   rightClick("f1");
   expect(labels()).toEqual(["Menu Windows đầy đủ…"]);

@@ -100,6 +100,8 @@ fn main() {
         fileops::file_undo,
         fileops::file_redo,
         fileops::file_clipboard,
+        fileops::move_targets,
+        fileops::move_to,
         fileops::space_clipboard,
         fileops::cut_ids,
         fileops::file_paste,
