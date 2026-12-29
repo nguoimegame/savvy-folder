@@ -157,6 +157,7 @@ fn main() {
         smart::meaning_search,
         smart::summarize_item,
         smart::related_items,
+        smart::suggest_names,
         smart::model_settings,
         smart::set_model_settings,
         index::index_settings,

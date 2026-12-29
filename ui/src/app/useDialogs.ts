@@ -10,6 +10,7 @@ interface Asked {
   /** Việc đang đợi mật khẩu của file nén. */
   password: { retry(): void };
   cleanup: { session: number };
+  names: { session: number; ids: number[] };
   rules: { session: number };
   renameMany: { session: number; items: RenameItem[] };
   images: { session: number; ids: number[] };
@@ -27,6 +28,7 @@ export function useDialogs(session: number | undefined, onMap: boolean) {
     ...asked,
     destroy: current(asked.destroy),
     cleanup: current(asked.cleanup),
+    names: current(asked.names),
     rules: current(asked.rules),
     renameMany: current(asked.renameMany),
     images: current(asked.images),
