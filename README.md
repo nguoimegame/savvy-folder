@@ -52,7 +52,7 @@ node scripts/bench-explorer.mjs
 |---|---|
 | Navigation | Tabs (reorder, detach into a window, reopen closed ones), dual pane, nested columns, pinned folders, folder tree, address bar with suggestions that understands `%APPDATA%` and `shell:` |
 | File list | 8 views, thumbnails, sorting by any column, grouping by name, date, type or size, folder sizes in the list, automatic refresh when other apps change files |
-| Search | All subfolders, accent-insensitive; filters for extension, size and date; file contents and text inside images and PDFs; plain-language queries (Vietnamese only) |
+| Search | All subfolders, accent-insensitive; filters for extension, size and date; file contents and text inside images and PDFs; plain-language queries in English or Vietnamese, such as `docs under 1gb` |
 | Space map | See which folder takes up space, then delete or move it right there; shows which folders grew since the last scan |
 | File operations | Undo and redo, suggested destination folders, batch rename with preview, rules that sort folders after you approve, file name suggestions based on content, a copy queue with pause, a shelf for collecting files from several places |
 | Cleanup | Free up disk space, find duplicates and similar photos, group versions of a document and compare their text, review Downloads, compare two folders. Files change only after you choose and confirm |
@@ -192,7 +192,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#contributing-in-english) to send a change.
 
 ## Known limits
 
-- All interface languages except Vietnamese and English are machine-translated and have not been reviewed by native speakers; fix them in `ui/src/i18n/locales/<code>.json`. Plain-language search understands Vietnamese only.
+- All interface languages except Vietnamese and English are machine-translated and have not been reviewed by native speakers; fix them in `ui/src/i18n/locales/<code>.json`. Plain-language search understands only English and Vietnamese.
 - The Windows Open/Save dialogs, desktop and taskbar are not replaced. That is out of scope.
 - Phones and cameras over USB (MTP): you can open them, copy files to Downloads and paste files in, but not delete or rename on the device.
 - Cutting files from a ZIP removes them only when you paste inside the app, and that cannot be undone. Password-protected RAR needs 7-Zip or WinRAR installed; RAR passwords with accented characters may fail.
