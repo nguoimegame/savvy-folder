@@ -31,3 +31,16 @@ it("menu chuột phải chỉ có lệnh gợi ý tên với file đọc đượ
   await screen.findByRole("menuitem", { name: "Đổi tên" });
   expect(screen.queryByRole("menuitem", { name: "Gợi ý tên theo nội dung…" })).toBeNull();
 });
+
+it("nói rõ khi mới đọc được một phần các file đã chọn", async () => {
+  const ipc = fakeIpc(["a.pdf", "b.pdf"]);
+  ipc.suggestNames = async (_session: number, ids: number[]) => [{ id: ids[0], name: "a.pdf", suggested: null }];
+  render(<App ipc={ipc} initialPath="C:\x" />);
+  fireEvent.click(await screen.findByText("a.pdf"));
+  fireEvent.click(screen.getByText("b.pdf"), { ctrlKey: true });
+  fireEvent.keyDown(document.body, { key: "p", ctrlKey: true, shiftKey: true });
+  const box = await screen.findByRole("combobox");
+  fireEvent.change(box, { target: { value: "goi y ten" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect(await screen.findByText("Mới đọc 1 trong 2 file đã chọn.")).toBeTruthy();
+});

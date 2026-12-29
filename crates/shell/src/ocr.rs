@@ -22,7 +22,10 @@ fn read(engine: &OcrEngine, path: &[u16]) -> windows::core::Result<String> {
         return Ok(String::new());
     }
     let bitmap = decoder.GetSoftwareBitmapAsync()?.join()?;
-    Ok(engine.RecognizeAsync(&bitmap)?.join()?.Text()?.to_string_lossy())
+    // `Text()` nối mọi dòng thành một; gợi ý tên cần biết dòng nào là tiêu đề.
+    let lines = engine.RecognizeAsync(&bitmap)?.join()?.Lines()?;
+    let lines: Vec<String> = lines.into_iter().filter_map(|line| Some(line.Text().ok()?.to_string_lossy())).collect();
+    Ok(lines.join("\n"))
 }
 
 /// Trang đầu của PDF vẽ thành ảnh, đủ nét để đọc chữ.

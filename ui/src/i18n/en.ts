@@ -768,6 +768,7 @@ export const en: Record<string, string> = {
   "Tên mới cho {0}": "New name for {0}",
   "Không đọc được chữ để đặt tên": "No readable text to name it from",
   "Chọn tài liệu, ảnh hay PDF cần đặt tên trước.": "Select the documents, images or PDFs to name first.",
+  "Mới đọc {0} trong {1} file đã chọn.": "Read {0} of the {1} selected files.",
 };
 
 /** Câu của phần Rust có phần thay đổi: `(\d+)` hay `(.+)` thành `{0}`, `{1}`. */

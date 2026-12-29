@@ -24,6 +24,7 @@ export function NamesDialog({ ipc, session, ids, onApply, onClose }: { ipc: Ipc;
       }
     >
       <Pending of={found} text={t("Đang đọc nội dung…")} />
+      {found.value && items.length < ids.length && <p className="mute">{t("Mới đọc {0} trong {1} file đã chọn.", items.length, ids.length)}</p>}
       {found.value && (
         <table aria-label={t("Tên gợi ý")}>
           <tbody>
