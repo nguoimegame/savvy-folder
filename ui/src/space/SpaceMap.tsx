@@ -228,12 +228,17 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, 
   const [listing, setListing] = useState(false);
   // Quét xong thì so với lần trước và nhớ lần này. Cây quét lại có phiên mới.
   useEffect(() => {
+    setListing(false);
     if (at.phase !== "done" || session === undefined) return;
+    let stale = false;
     ipc.spaceGrowth(session).then(
-      (found) => setGrowth(found?.items.length ? { session, found } : undefined),
+      (found) => !stale && setGrowth(found?.items.length ? { session, found } : undefined),
       // Không so được thì chỉ là không hiện nút.
       () => {},
     );
+    return () => {
+      stale = true;
+    };
   }, [ipc, session, at.phase]);
   const grown = growth?.session === session ? growth?.found : undefined;
 

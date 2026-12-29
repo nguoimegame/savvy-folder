@@ -14,6 +14,7 @@ use sfe_core::clock::now_ms;
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::growth::{self, Growth, Snapshot};
 use sfe_core::settings::data_dir;
+use sfe_core::path::exact;
 use sfe_core::space::{Space, SpaceEvent, SpaceRow, TileMap, TileRequest};
 use sfe_shell::{LoadedMenu, MenuOutcome, ShellHost};
 use sfe_core::sync::lock;
@@ -274,7 +275,7 @@ pub async fn space_growth(spaces: State<'_, Arc<Spaces>>, sessions: State<'_, Se
     Ok(found.map(|mut growth| {
         for item in &mut growth.items {
             let full = if item.path.is_empty() { root.clone() } else { root.join(&item.path) };
-            item.path = sessions.remember(full);
+            item.path = sessions.remember(exact(&full));
         }
         growth
     }))

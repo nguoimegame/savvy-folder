@@ -322,7 +322,8 @@ impl Tree {
         while let Some((id, path)) = pending.pop() {
             // Thư mục con không thể lớn hơn thư mục chứa nó, nên nhánh nhỏ thì bỏ cả nhánh.
             for child in self.children(id).filter(|&c| self.is_folder(c) && self.nodes[c as usize].size >= least) {
-                let name = String::from_utf16_lossy(self.name(child));
+                // Tên không viết được thành chuỗi thì không mở lại được từ đó: bỏ cả nhánh.
+                let Ok(name) = String::from_utf16(self.name(child)) else { continue };
                 let below = if path.is_empty() { name } else { format!("{path}\\{name}") };
                 found.insert(below.clone(), self.nodes[child as usize].size);
                 pending.push((child, below));
