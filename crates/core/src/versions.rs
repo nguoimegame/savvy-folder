@@ -4,6 +4,8 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
+/// Loại file người ta hay lưu thành nhiều phiên bản.
+pub const DOCUMENTS: [&str; 17] = ["doc", "docx", "docm", "xls", "xlsx", "xlsm", "ppt", "pptx", "odt", "ods", "odp", "pdf", "txt", "md", "rtf", "csv", "psd"];
 const WORDS: [&str; 9] = ["final", "draft", "copy", "cuoi", "cuối", "moi", "mới", "sua", "sửa"];
 const NUMBERED: [&str; 5] = ["v", "ver", "version", "rev", "lần"];
 /// Quá chừng này dòng thì chỉ so phần đầu, vì bảng so là tích số dòng hai bên.

@@ -65,7 +65,20 @@ fn find_with_limit(root: &Path, stop: &AtomicBool, max_files: usize) -> Found {
         return Found { groups: Vec::new(), complete: false };
     }
 
-    let (by_size, mut complete) = collect_by_size(root, stop, max_files);
+    let (by_size, complete) = collect_by_size(root, stop, max_files);
+    compare(by_size, complete, stop)
+}
+
+/// Các nhóm trùng nội dung trong số `files` (kèm cỡ); file rỗng thì bỏ qua.
+pub fn among(files: impl IntoIterator<Item = (DupFile, u64)>) -> Vec<Group> {
+    let mut by_size: HashMap<u64, Vec<DupFile>> = HashMap::new();
+    for (file, size) in files.into_iter().filter(|f| f.1 > 0) {
+        by_size.entry(size).or_default().push(file);
+    }
+    compare(by_size, true, &AtomicBool::new(false)).groups
+}
+
+fn compare(by_size: HashMap<u64, Vec<DupFile>>, mut complete: bool, stop: &AtomicBool) -> Found {
     if stop.load(Ordering::Relaxed) {
         return Found { groups: Vec::new(), complete: false };
     }

@@ -93,6 +93,7 @@ function viewEntries(app: AppApi): Entry[] {
     "-",
     { label: t("Dung lượng thư mục"), checked: !!prefs.folderSizes, run: () => changePrefs({ folderSizes: !prefs.folderSizes }) },
     { label: t("Dọn thư mục này…"), disabled: !ops.can.create, run: () => dialogs.ask("cleanup", { session: rows.session! }) },
+    { label: t("Tổng kết thư mục này…"), disabled: !ops.can.create, run: () => dialogs.ask("roundup", { session: rows.session! }) },
     { label: t("Tìm file trùng…"), disabled: atHome, run: () => dialogs.ask("duplicates", { path }) },
     { label: t("Tìm ảnh gần giống…"), disabled: atHome, run: () => dialogs.ask("similar", { path }) },
     { label: t("Tìm phiên bản tài liệu…"), disabled: atHome, run: () => dialogs.ask("versions", { path }) },
@@ -106,9 +107,10 @@ function viewEntries(app: AppApi): Entry[] {
 
 /** Các nút của thanh lệnh sau những nút có sẵn. */
 export function barEntries(app: AppApi): Command[] {
-  const { prefs, changePrefs, dual, dialogs, rules, explorer: { searching, onMap, selected, rows }, actions } = app;
+  const { prefs, changePrefs, dual, dialogs, rules, inDownloads, explorer: { searching, onMap, selected, rows }, actions } = app;
   return [
     ...(rules.hits && !searching && !onMap ? [{ label: t("{0} file khớp luật", rules.hits), run: () => dialogs.ask("rules", { session: rows.session! }) }] : []),
+    ...(inDownloads && !searching && !onMap && rows.session !== undefined ? [{ label: t("Tổng kết"), run: () => dialogs.ask("roundup", { session: rows.session! }) }] : []),
     ...(rules.habits && !searching && !onMap ? [{ label: t("Gợi ý luật"), run: () => dialogs.ask("habits", { session: rows.session! }) }] : []),
     ...archiveEntries(app),
     ...shareEntries(app),

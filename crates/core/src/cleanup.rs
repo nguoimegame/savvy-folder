@@ -16,7 +16,7 @@ use crate::path::exact;
 use crate::text::sort_key;
 
 const DAY_MS: i64 = 86_400_000;
-const INSTALLER_AGE_MS: i64 = 30 * DAY_MS;
+pub(crate) const INSTALLER_AGE_MS: i64 = 30 * DAY_MS;
 const LOOSE_FILE_AGE_MS: i64 = 90 * DAY_MS;
 const COMPARE_CHUNK: usize = 16 * 1024;
 
@@ -242,7 +242,7 @@ fn same_contents(a: &Path, b: &Path) -> io::Result<bool> {
     }
 }
 
-fn is_installer_ext(ext: &str) -> bool {
+pub(crate) fn is_installer_ext(ext: &str) -> bool {
     ext.eq_ignore_ascii_case("exe")
         || ext.eq_ignore_ascii_case("msi")
         || ext.eq_ignore_ascii_case("msix")

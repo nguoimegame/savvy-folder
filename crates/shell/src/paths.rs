@@ -9,7 +9,7 @@ use windows::Win32::System::Com::{
     IPersistFile, STGM_READ,
 };
 use windows::Win32::System::Registry::{
-    HKEY, HKEY_CURRENT_USER, KEY_READ, RRF_RT_REG_SZ, RegCloseKey, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW,
+    HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, RRF_RT_REG_SZ, RegCloseKey, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW,
 };
 use windows::Win32::UI::Shell::{
     GPFIDL_DEFAULT, IShellLinkW, SHGetPathFromIDListEx, SHParseDisplayName, ShellLink,
@@ -75,11 +75,25 @@ pub fn create_shortcut(target: &Path, link: &Path) -> Result<(), SfeError> {
 
 /// Tên các bản Linux đã cài trong WSL. Chỉ đọc registry, không khởi động bản nào.
 pub fn wsl_distros() -> Vec<String> {
-    let lxss = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Lxss");
+    subkey_values(HKEY_CURRENT_USER, w!("Software\\Microsoft\\Windows\\CurrentVersion\\Lxss"), w!("DistributionName"))
+}
+
+/// Tên các chương trình đã cài, như Windows liệt kê trong Cài đặt. Không có ứng dụng từ Store.
+pub fn installed_programs() -> Vec<String> {
+    let all = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall");
+    let old = w!("Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall");
+    [(HKEY_LOCAL_MACHINE, all), (HKEY_LOCAL_MACHINE, old), (HKEY_CURRENT_USER, all)]
+        .into_iter()
+        .flat_map(|(root, path)| subkey_values(root, path, w!("DisplayName")))
+        .collect()
+}
+
+/// Giá trị chuỗi `value` của từng khóa con ngay dưới `path`; khóa con không có thì bỏ qua.
+fn subkey_values(root: HKEY, path: PCWSTR, value_name: PCWSTR) -> Vec<String> {
     let mut names = Vec::new();
     unsafe {
         let mut key = HKEY::default();
-        if RegOpenKeyExW(HKEY_CURRENT_USER, lxss, None, KEY_READ, &mut key).is_err() {
+        if RegOpenKeyExW(root, path, None, KEY_READ, &mut key).is_err() {
             return names;
         }
         for index in 0.. {
@@ -93,7 +107,7 @@ pub fn wsl_distros() -> Vec<String> {
             let read = RegGetValueW(
                 key,
                 PCWSTR(sub.as_ptr()),
-                w!("DistributionName"),
+                value_name,
                 RRF_RT_REG_SZ,
                 None,
                 Some(value.as_mut_ptr().cast()),

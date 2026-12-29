@@ -37,6 +37,7 @@ export interface FileOps {
   renameList(session: number, ids: number[], names: string[]): void;
   cleanup(session: number, names: string[]): void;
   applyRules(session: number, names: string[]): void;
+  roundup(session: number, names: string[]): void;
   moveTo(session: number, ids: number[], dest: string): void;
   undo(): void;
   compress(ids: number[]): void;
@@ -154,6 +155,9 @@ export function useFileOps(context: FileOpsContext): FileOps {
     },
     applyRules(session, names) {
       run(() => ipc.rulesApply(session, names));
+    },
+    roundup(session, names) {
+      run(() => ipc.roundupApply(session, names));
     },
     cleanup(session, names) {
       run(() => ipc.cleanupApply(session, names));
