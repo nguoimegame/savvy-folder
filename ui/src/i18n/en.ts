@@ -805,6 +805,7 @@ export const en: Record<string, string> = {
   "Không có file nào khác trong thư mục này tải từ đó.": "No other file in this folder came from there.",
   "Tải từ trang": "Downloaded from site",
   "tải từ {0}": "from {0}",
+  "Tên trang tải về không hợp lệ.": "The download site name is not valid.",
 };
 
 /** Câu của phần Rust có phần thay đổi: `(\d+)` hay `(.+)` thành `{0}`, `{1}`. */

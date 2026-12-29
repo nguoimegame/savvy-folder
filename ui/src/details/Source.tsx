@@ -9,6 +9,7 @@ export function Source({ ipc, session, id }: { ipc: Ipc; session: number; id: nu
   const found = useLoaded(() => ipc.fileSource(session, id), [ipc, session, id]).value;
   const [same, setSame] = useState<{ name: string; folder: string }[]>();
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   if (!found) return null;
   const failed = (e: SfeError) => setError(e.message);
   return (
@@ -18,7 +19,16 @@ export function Source({ ipc, session, id }: { ipc: Ipc; session: number; id: nu
         {found.url}
       </p>
       <div className="actions">
-        <button type="button" className="secondary" onClick={() => void ipc.sameSource(session, id).then(setSame, failed)}>
+        <button
+          type="button"
+          className="secondary"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            setError("");
+            void ipc.sameSource(session, id).then(setSame, failed).finally(() => setBusy(false));
+          }}
+        >
           {t("File cùng nguồn")}
         </button>
       </div>
@@ -28,7 +38,10 @@ export function Source({ ipc, session, id }: { ipc: Ipc; session: number; id: nu
           <ul aria-label={t("File cùng nguồn")}>
             {same.map((file) => (
               <li key={file.name}>
-                <button type="button" title={file.folder} onClick={() => void ipc.openPath(joinPath(file.folder, file.name)).catch(failed)}>
+                <button type="button" title={file.folder} onClick={() => {
+                  setError("");
+                  void ipc.openPath(joinPath(file.folder, file.name)).catch(failed);
+                }}>
                   {file.name}
                 </button>
               </li>

@@ -59,13 +59,17 @@ pub fn source_of(path: &Path) -> Option<Source> {
     parse(&String::from_utf8_lossy(&bytes))
 }
 
+/// Tên miền người dùng gõ, có hay không `https://`, đường dẫn, cổng; `None` khi không còn gì.
+pub fn wanted_site(typed: &str) -> Option<String> {
+    let typed = typed.trim();
+    if typed.contains("://") { site(typed) } else { site(&format!("https://{typed}")) }
+}
+
 /// Tải từ `wanted` hay một tên miền con của nó, tính cả trang đã dẫn tới.
 pub fn comes_from(source: &Source, wanted: &str) -> bool {
-    let wanted = wanted.trim().to_lowercase();
-    let wanted = site(&wanted).unwrap_or_else(|| wanted.trim_start_matches("www.").trim_end_matches('/').to_string());
-    !wanted.is_empty()
-        && [&source.url, &source.referrer]
-            .into_iter()
-            .filter_map(|url| site(url))
-            .any(|host| host == wanted || host.strip_suffix(&wanted).is_some_and(|head| head.ends_with('.')))
+    let Some(wanted) = wanted_site(wanted) else { return false };
+    [&source.url, &source.referrer]
+        .into_iter()
+        .filter_map(|url| site(url))
+        .any(|host| host == wanted || host.strip_suffix(&wanted).is_some_and(|head| head.ends_with('.')))
 }

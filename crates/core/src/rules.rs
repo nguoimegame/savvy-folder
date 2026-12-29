@@ -64,6 +64,9 @@ pub fn check(rule: &SortRule) -> Result<(), SfeError> {
     if extensions(rule).next().is_none() && rule.name_has.trim().is_empty() && rule.text_has.trim().is_empty() && rule.from_site.trim().is_empty() && rule.older_days == 0 {
         return bad("Luật cần ít nhất một điều kiện.");
     }
+    if !rule.from_site.trim().is_empty() && zone::wanted_site(&rule.from_site).is_none() {
+        return bad("Tên trang tải về không hợp lệ.");
+    }
     let dest = Path::new(rule.dest.trim());
     // Tên như `a.` hay `CON`: Windows tạo ra thư mục khó xóa, hoặc hiểu thành chỗ khác.
     if is_ambiguous(&rule.folder) || is_ambiguous(&target(rule, 2000, 1)) {
