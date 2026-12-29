@@ -6,26 +6,7 @@
   "entry": "index.html",
   "extensions": [
     "txt",
-    "md",
-    "log",
-    "json",
-    "csv",
-    "xml",
-    "yaml",
-    "toml",
-    "ini",
-    "js",
-    "ts",
-    "tsx",
-    "css",
-    "html",
-    "py",
-    "rs",
-    "cs",
-    "java",
-    "sql",
-    "ps1",
-    "sh"
+    "log"
   ],
   "maxBytes": 1048576
 }

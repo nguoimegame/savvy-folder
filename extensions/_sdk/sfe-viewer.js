@@ -78,7 +78,8 @@ export function sfeViewer(viewer) {
         maxBytes = message.maxBytes;
         paint(message.theme);
         known = JSON.stringify(message.theme);
-        await viewer.open(message.file, { ...context(message.file), theme: message.theme });
+        document.documentElement.lang = message.lang;
+        await viewer.open(message.file, { ...context(message.file), theme: message.theme, lang: message.lang });
         post({ type: "shown" });
         opened = true;
         tell();

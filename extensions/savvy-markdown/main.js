@@ -1,0 +1,11 @@
+import { sfeViewer } from "/_sdk/sfe-viewer.js";
+import { highlight } from "/savvy-code/highlight.js";
+import { render } from "./render.js";
+
+sfeViewer({
+  async open(_file, ctx) {
+    const { node, codes } = render(await ctx.text());
+    document.querySelector("main").replaceChildren(node);
+    setTimeout(() => codes.forEach(({ element, text, lang }) => highlight(element, text, lang)), 0);
+  },
+});

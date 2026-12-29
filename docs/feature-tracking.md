@@ -179,6 +179,10 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 - [x] **VIEW-21** Nhãn màu theo file khi đổi tên ngoài app (https://github.com/nguoimegame/savvy-folder/pull/54)
 - [x] **SYS-13** Giao diện tiếng Anh (https://github.com/nguoimegame/savvy-folder/pull/58)
 - [x] **SYS-14** Thêm 10 theme có sẵn, trong đó có bốn mùa; mỗi theme có hình vector riêng (https://github.com/nguoimegame/savvy-folder/pull/60)
+- [ ] **PREV-9** Trình xem mã nguồn: tô màu cú pháp, số dòng (đang làm: feat/bon-trinh-xem)
+- [ ] **PREV-10** Trình xem Markdown có định dạng (đang làm: feat/bon-trinh-xem)
+- [ ] **PREV-11** Trình xem CSV dạng bảng, sắp xếp theo cột (đang làm: feat/bon-trinh-xem)
+- [ ] **PREV-12** Trình xem font, báo chữ tiếng Việt còn thiếu (đang làm: feat/bon-trinh-xem)
 
 ## Không làm
 - Thay hộp thoại Open/Save, desktop, taskbar của Windows: đã loại trong [bản thiết kế gốc](superpowers/specs/2026-12-25-smart-file-explorer-design.md), mục 2.

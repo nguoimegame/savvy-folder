@@ -45,7 +45,7 @@ it("gửi file và theme khi trình xem sẵn sàng, rồi trả dữ liệu khi
   const { readRange } = setup();
   const { say, messages, openId } = await open();
   await say({ type: "ready" });
-  expect(messages()[0]).toEqual({ sfe: 1, openId, type: "open", file: { name: "a.txt", ext: "txt", size: 10 }, maxBytes: 100, theme });
+  expect(messages()[0]).toEqual({ sfe: 1, openId, type: "open", file: { name: "a.txt", ext: "txt", size: 10 }, maxBytes: 100, theme, lang: "vi" });
   await say(read);
   expect(readRange).toHaveBeenCalledExactlyOnceWith(1, 3, 0, 10);
   expect(messages().at(-1)).toMatchObject({ type: "data", req: 1 });

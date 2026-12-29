@@ -9,8 +9,10 @@
     "test": "vitest"
   },
   "dependencies": {
+    "@highlightjs/cdn-assets": "^11.13.0",
     "@tanstack/react-virtual": "^3.15.4",
     "@tauri-apps/api": "^2.13.0",
+    "marked": "^18.4.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { t, tm } from "../i18n";
+import { lang, t, tm } from "../i18n";
 import type { Ipc, Manifest, Row, SfeError, Theme } from "../ipc";
 import { CloudGate } from "../details/CloudGate";
 import { useLatest } from "../lib/hooks";
@@ -89,7 +89,7 @@ function Frame({ ipc, session, row, theme, manifest, onFail }: Props & { manifes
       if (message?.sfe !== 1 || message.openId !== openId) return;
       if (message.type === "ready") {
         const file = { name: row.name, ext: row.ext, size: row.size ?? 0 };
-        send({ type: "open", file, maxBytes: manifest.maxBytes, theme: latest.current ?? noTheme });
+        send({ type: "open", file, maxBytes: manifest.maxBytes, theme: latest.current ?? noTheme, lang });
         setReady(true);
       } else if (message.type === "shown") {
         settle();

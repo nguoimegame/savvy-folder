@@ -415,6 +415,9 @@ export const en: Record<string, string> = {
   "Chưa có trình xem cho file không có đuôi": "No viewer available for files without an extension",
   "Đang hiện {0} đầu": "Showing first {0}",
   "Trình xem không phản hồi.": "Viewer is not responding.",
+  "Ảnh quá lớn để xem.": "Image is too large to preview.",
+  "Font quá lớn để xem.": "Font is too large to preview.",
+  "Không đọc được font này.": "This font cannot be read.",
   "Ngoài phạm vi được đọc.": "Read out of range.",
 
   // Gallery, Recycle Bin & Network / ShellBrowser
