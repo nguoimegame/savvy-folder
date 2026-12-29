@@ -133,3 +133,21 @@ fn an_extension_may_only_suggest_commands() {
     fs::write(dir.join("manifest.json"), json.replace("notepad.exe", "")).unwrap();
     assert!(sfe_core::extension::check_extension(&dir).is_err());
 }
+
+#[test]
+fn shipped_viewers_load_and_never_claim_the_same_format() {
+    let shipped = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../extensions");
+    let store = ExtensionStore::load(&shipped, Path::new("khong-co"));
+    assert!(store.problems().is_empty(), "{:?}", store.problems());
+    let mut formats = Vec::new();
+    for dir in fs::read_dir(&shipped).unwrap().map(|e| e.unwrap().path()).filter(|p| !p.ends_with("_sdk")) {
+        formats.extend(check_extension(&dir).unwrap().extensions);
+    }
+    let all = formats.len();
+    formats.sort();
+    formats.dedup();
+    assert_eq!(formats.len(), all, "hai trình xem có sẵn cùng khai báo một đuôi");
+    for (ext, id) in [("rs", "savvy-code"), ("md", "savvy-markdown"), ("csv", "savvy-csv"), ("woff2", "savvy-font"), ("txt", "text")] {
+        assert_eq!(store.viewer_for(ext).unwrap().id, id);
+    }
+}

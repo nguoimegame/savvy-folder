@@ -23,7 +23,7 @@ Schema: `manifest.schema.json`.
 | Trường | Ý nghĩa |
 |---|---|
 | `api` | Luôn là `1` |
-| `id` | 2 đến 40 ký tự `a-z`, `0-9`, `-`. Phải trùng tên thư mục, và khác `text`, `image` |
+| `id` | 2 đến 40 ký tự `a-z`, `0-9`, `-`. Phải trùng tên thư mục, và khác mã có sẵn: `text`, `image`, `savvy-code`, `savvy-markdown`, `savvy-csv`, `savvy-font` |
 | `name` | Tên hiển thị |
 | `version` | Ví dụ `"1.0.0"` |
 | `entry` | File HTML trong thư mục |
@@ -46,6 +46,7 @@ sfeViewer({
 - `ctx.readAll()`: `Uint8Array` của cả file, hoặc `maxBytes` đầu nếu file lớn hơn.
 - `ctx.read(offset, len)`: một đoạn, trong phạm vi `maxBytes`.
 - `ctx.theme` và tham số của `theme()`: `{ appearance: "light" | "dark", tokens: { ink: "#1a2023", ... } }`. `theme()` không bao giờ chạy trước khi `open()` xong.
+- `ctx.lang`: `"vi"` hoặc `"en"`, ngôn ngữ giao diện app đang dùng.
 
 Khi `open` chạy xong, khung được coi là đã hiện. Nếu `open` ném lỗi, app hiện thông báo của lỗi đó. Sau **5 giây** chạy mà chưa xong, app gỡ khung và báo "Trình xem không phản hồi". Thời gian chờ app đọc file (`ctx.read`) không tính.
 
@@ -63,6 +64,8 @@ Màu của theme có sẵn dưới dạng biến CSS `--sfe-<token>`, ví dụ `
 - WebAssembly dùng được, nhưng `fetch` bị chặn nên không nạp được file `.wasm`: nhúng byte của nó vào một module `.js` (ví dụ chuỗi base64) rồi gọi `WebAssembly.instantiate(bytes)`.
 
 ## Ví dụ đầy đủ: xem CSV thành bảng
+
+App đã có sẵn trình xem CSV; ví dụ này ngắn hơn để dễ đọc, và khi cài thì được dùng thay bản có sẵn.
 
 `manifest.json`
 

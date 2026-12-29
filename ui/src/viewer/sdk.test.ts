@@ -20,7 +20,7 @@ it("theme() chỉ được gọi sau open() và chỉ khi theme thật sự đ�
     await tick();
   };
   const post = vi.spyOn(window, "postMessage");
-  await send({ type: "open", file: { name: "a", ext: "txt", size: 0 }, maxBytes: 1, theme: light });
+  await send({ type: "open", file: { name: "a", ext: "txt", size: 0 }, maxBytes: 1, theme: light, lang: "vi" });
   await send({ type: "theme", theme: light });
   await send({ type: "theme", theme: dark }); // đổi trong lúc open() còn chạy
   expect(calls).toEqual(["open light"]);

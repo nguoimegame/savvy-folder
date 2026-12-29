@@ -1,0 +1,9 @@
+/* Màu cú pháp lấy từ theme: các token này đều trên 4,5 so với nền khung xem ở mọi theme có sẵn. */
+.hljs-comment, .hljs-quote, .hljs-meta { color: var(--sfe-mute); }
+.hljs-comment { font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-section, .hljs-name, .hljs-built_in { color: var(--sfe-img); }
+.hljs-string, .hljs-regexp, .hljs-addition, .hljs-link { color: var(--sfe-sheet); }
+.hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet, .hljs-deletion, .hljs-variable, .hljs-template-variable { color: var(--sfe-vid); }
+.hljs-title, .hljs-attr, .hljs-attribute, .hljs-type, .hljs-selector-class, .hljs-selector-id, .hljs-property { color: var(--sfe-doc); }
+.hljs-strong { font-weight: 600; }
+.hljs-emphasis { font-style: italic; }

@@ -1,0 +1,9 @@
+{
+  "api": 1,
+  "id": "savvy-csv",
+  "name": "Bảng CSV",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "extensions": ["csv", "tsv"],
+  "maxBytes": 5242880
+}

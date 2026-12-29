@@ -12,6 +12,8 @@ export interface ViewerContext {
   text(): Promise<string>;
   /** Theme lúc mở file. Đổi về sau thì `theme()` được gọi. */
   theme: { appearance: "light" | "dark"; tokens: Record<string, string> };
+  /** Ngôn ngữ giao diện app đang dùng. */
+  lang: "vi" | "en";
 }
 export function sfeViewer(viewer: {
   open(file: ViewerFile, ctx: ViewerContext): void | Promise<void>;

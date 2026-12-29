@@ -1,0 +1,9 @@
+{
+  "api": 1,
+  "id": "savvy-markdown",
+  "name": "Markdown",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "extensions": ["md", "markdown"],
+  "maxBytes": 1048576
+}

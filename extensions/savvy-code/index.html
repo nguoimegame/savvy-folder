@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="highlight.css" />
+<style>
+  html, body { margin: 0; color: var(--sfe-ink); }
+  main { display: flex; width: max-content; min-width: 100%; }
+  pre { margin: 0; font: 12px/1.5 "Cascadia Mono", Consolas, monospace; tab-size: 4; }
+  #lines { position: sticky; left: 0; padding-right: 12px; background: var(--sfe-surface); color: var(--sfe-mute); text-align: right; user-select: none; }
+  /* Dòng quá dài (file đã nén): xuống dòng cho đọc được, khi đó số dòng không còn khớp nên ẩn. */
+  .long { width: auto; }
+  .long #lines { display: none; }
+  .long #code { white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+<main><pre id="lines" aria-hidden="true"></pre><pre id="code"></pre></main>
+<script type="module" src="main.js"></script>
