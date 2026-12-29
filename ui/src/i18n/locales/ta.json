@@ -616,6 +616,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "எல்லாக் கோப்புறைகளும் இயக்ககங்களும் Win+E யும் இந்தப் பயன்பாட்டில் திறப்பதில்லை.",
 "Trả lại cho File Explorer": "Windows கோப்பு உலாவியை மீட்டமை",
 "Đặt app này làm mặc định": "இந்தப் பயன்பாட்டை இயல்புநிலையாக்கு",
+"Báo khi có bản mới": "புதிய பதிப்பு வந்தால் எனக்குத் தெரிவி",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "நாளுக்கு ஒரு முறை savvyfolder.com-ஐக் கேட்கும். உங்களைப் பற்றியோ உங்கள் கோப்புகளைப் பற்றியோ எதுவும் அனுப்பப்படாது.",
+"Đã có SavvyFolder {0}.": "SavvyFolder {0} கிடைக்கிறது.",
 "{0} trình xem lỗi": {
 "one": "{0} பிழையுள்ள காட்டி",
 "other": "{0} பிழையுள்ள காட்டிகள்"

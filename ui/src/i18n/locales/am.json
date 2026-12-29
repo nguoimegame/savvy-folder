@@ -625,6 +625,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "አቃፊዎች፣ አንጻፊዎች እና Win+E ሁሉም በዚህ መተግበሪያ አይከፈቱም።",
 "Trả lại cho File Explorer": "የWindows ፋይል አሳሽን ወደነበረበት መልስ",
 "Đặt app này làm mặc định": "ይህን መተግበሪያ ነባሪ አድርግ",
+"Báo khi có bản mới": "አዲስ ስሪት ሲኖር አሳውቀኝ",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "በቀን አንድ ጊዜ savvyfolder.com ይጠይቃል። ስለ እርስዎ ወይም ስለ ፋይሎችዎ ምንም አይላክም።",
+"Đã có SavvyFolder {0}.": "SavvyFolder {0} ይገኛል።",
 "{0} trình xem lỗi": {
 "one": "{0} የተበላሸ መመልከቻ",
 "other": "{0} የተበላሹ መመልከቻዎች"

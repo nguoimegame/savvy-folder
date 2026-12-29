@@ -138,7 +138,7 @@ Most general shortcuts can be changed in Settings.
 
 ## Privacy and safety
 
-- **Nothing is sent out on its own.** The interface has no network access. Semantic search and AI summaries are off by default; when on, they only call a model running on your own machine (LM Studio, Ollama).
+- **Nothing is sent out on its own.** The interface has no network access. Semantic search and AI summaries are off by default; when on, they only call a model running on your own machine (LM Studio, Ollama). Update notices are also off by default; when on, the app asks savvyfolder.com for the latest version number once a day.
 - **Normal deletes go to the Recycle Bin** and can be undone. `Shift Delete` and the disk cleanup tool delete permanently.
 - **Commands from other apps run in a separate process.** If a right-click extension hangs, SavvyFolder keeps working.
 - **Third-party file viewers are sandboxed:** no network, and they can read only the file being viewed.

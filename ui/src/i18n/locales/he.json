@@ -639,6 +639,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "תיקיות, כוננים ו-Win+E אינם נפתחים כולם באפליקציה זו.",
 "Trả lại cho File Explorer": "שחזר את סייר הקבצים של Windows",
 "Đặt app này làm mặc định": "הגדר אפליקציה זו כברירת מחדל",
+"Báo khi có bản mới": "עדכון על גרסאות חדשות",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "שואל את savvyfolder.com פעם ביום. לא נשלח שום מידע עליך או על הקבצים שלך.",
+"Đã có SavvyFolder {0}.": "SavvyFolder {0} זמין.",
 "{0} trình xem lỗi": {
 "other": "{0} מציגים פגומים",
 "one": "מציג פגום אחד",

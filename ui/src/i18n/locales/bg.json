@@ -613,6 +613,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Не всички папки, устройства и Win+E се отварят с това приложение.",
 "Trả lại cho File Explorer": "Възстановяване на Windows Файлов мениджър",
 "Đặt app này làm mặc định": "Задаване на това приложение по подразбиране",
+"Báo khi có bản mới": "Известяване за нови версии",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Проверява в savvyfolder.com веднъж дневно. Не се изпраща нищо за вас или файловете ви.",
+"Đã có SavvyFolder {0}.": "Налична е SavvyFolder {0}.",
 "{0} trình xem lỗi": {
 "other": "{0} повредени визуализатора",
 "one": "{0} повреден визуализатор"

@@ -631,6 +631,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Nie všetky priečinky, jednotky a Win+E sa otvárajú v tejto aplikácii.",
 "Trả lại cho File Explorer": "Obnoviť Prieskumníka vo Windowse",
 "Đặt app này làm mặc định": "Nastaviť túto aplikáciu ako predvolenú",
+"Báo khi có bản mới": "Upozorniť na nové verzie",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Raz denne sa opýta na savvyfolder.com. O vás ani vašich súboroch sa nič neodosiela.",
+"Đã có SavvyFolder {0}.": "K dispozícii je SavvyFolder {0}.",
 "{0} trình xem lỗi": {
 "one": "{0} poškodený zobrazovač",
 "few": "{0} poškodené zobrazovače",

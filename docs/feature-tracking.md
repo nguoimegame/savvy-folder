@@ -185,6 +185,7 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 - [x] **SYS-18** Trang giới thiệu bằng 12 ngôn ngữ ([thiết kế](superpowers/specs/2026-12-29-trang-gioi-thieu-da-ngon-ngu-design.md)) ([PR 84](https://github.com/nguoimegame/savvy-folder/pull/84))
 - [x] **SYS-19** Mở mã nguồn: README tiếng Anh, hướng dẫn đóng góp, báo bảo mật, mẫu issue và PR, giấy phép thư viện chép sẵn ([PR 86](https://github.com/nguoimegame/savvy-folder/pull/86))
 - [x] **SYS-20** Trình cài báo khi máy thiếu WebView2 và mở link tải của Microsoft ([thiết kế](superpowers/specs/2026-12-29-trinh-cai-exe-design.md)) ([PR 100](https://github.com/nguoimegame/savvy-folder/pull/100))
+- [ ] **SYS-21** Báo khi có bản mới, mặc định tắt ([thiết kế](superpowers/specs/2026-12-30-bao-ban-moi-design.md)) (đang làm: feat/bao-ban-moi)
 - [x] **PREV-9** Trình xem mã nguồn: tô màu cú pháp, số dòng (https://github.com/nguoimegame/savvy-folder/pull/62)
 - [x] **PREV-10** Trình xem Markdown có định dạng (https://github.com/nguoimegame/savvy-folder/pull/62)
 - [x] **PREV-11** Trình xem CSV dạng bảng, sắp xếp theo cột (https://github.com/nguoimegame/savvy-folder/pull/62)

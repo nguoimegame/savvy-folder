@@ -635,6 +635,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Cartelle, unità e Win+E non si aprono tutti con questa app.",
 "Trả lại cho File Explorer": "Ripristina Esplora file di Windows",
 "Đặt app này làm mặc định": "Imposta questa app come predefinita",
+"Báo khi có bản mới": "Avvisami quando c'è una nuova versione",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Chiede a savvyfolder.com una volta al giorno. Non viene inviato nulla su di te o sui tuoi file.",
+"Đã có SavvyFolder {0}.": "SavvyFolder {0} è disponibile.",
 "{0} trình xem lỗi": {
 "other": "{0} visualizzatori danneggiati",
 "one": "{0} visualizzatore danneggiato",

@@ -619,6 +619,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Ikke alle mapper, stasjoner og Win+E åpnes med denne appen.",
 "Trả lại cho File Explorer": "Gjenopprett Windows Filutforsker",
 "Đặt app này làm mặc định": "Angi denne appen som standard",
+"Báo khi có bản mới": "Varsle meg om nye versjoner",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Spør savvyfolder.com én gang om dagen. Ingenting om deg eller filene dine blir sendt.",
+"Đã có SavvyFolder {0}.": "SavvyFolder {0} er tilgjengelig.",
 "{0} trình xem lỗi": {
 "other": "{0} ødelagte visninger",
 "one": "{0} ødelagt visning"

@@ -649,6 +649,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Nie wszystkie foldery, dyski i Win+E otwierają się w tej aplikacji.",
 "Trả lại cho File Explorer": "Przywróć Eksplorator plików systemu Windows",
 "Đặt app này làm mặc định": "Ustaw tę aplikację jako domyślną",
+"Báo khi có bản mới": "Powiadamiaj mnie o nowych wersjach",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Raz dziennie pyta savvyfolder.com. Nic o Tobie ani o Twoich plikach nie jest wysyłane.",
+"Đã có SavvyFolder {0}.": "Dostępny jest SavvyFolder {0}.",
 "{0} trình xem lỗi": {
 "many": "{0} uszkodzonych podglądów",
 "one": "{0} uszkodzony podgląd",

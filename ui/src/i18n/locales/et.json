@@ -613,6 +613,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Kõik kaustad, draivid ja Win+E ei avane veel selle rakendusega.",
 "Trả lại cho File Explorer": "Taasta Windowsi Failihaldur",
 "Đặt app này làm mặc định": "Määra see rakendus vaikeväärtuseks",
+"Báo khi có bản mới": "Teavita mind uutest versioonidest",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Küsib kord päevas saidilt savvyfolder.com. Teie ega teie failide kohta ei saadeta midagi.",
+"Đã có SavvyFolder {0}.": "SavvyFolder {0} on saadaval.",
 "{0} trình xem lỗi": {
 "other": "{0} vigast vaaturit",
 "one": "{0} vigane vaatur"

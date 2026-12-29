@@ -685,6 +685,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "لا تُفتح المجلدات ومحركات الأقراص وWin+E جميعها باستخدام هذا التطبيق.",
 "Trả lại cho File Explorer": "استعادة مستكشف الملفات في Windows",
 "Đặt app này làm mặc định": "تعيين هذا التطبيق كافتراضي",
+"Báo khi có bản mới": "إعلامي عند توفر إصدار جديد",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "يسأل savvyfolder.com مرة واحدة يوميًا. لا يُرسل أي شيء عنك أو عن ملفاتك.",
+"Đã có SavvyFolder {0}.": "يتوفر SavvyFolder {0}.",
 "{0} trình xem lỗi": {
 "zero": "{0} عارضات تالفة",
 "one": "عارض واحد تالف",

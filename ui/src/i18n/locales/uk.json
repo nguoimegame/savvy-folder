@@ -649,6 +649,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Не всі папки, диски та Win+E відкриваються в цій програмі.",
 "Trả lại cho File Explorer": "Повернути Файловий провідник Windows",
 "Đặt app này làm mặc định": "Використовувати цю програму за промовчанням",
+"Báo khi có bản mới": "Повідомляти про нові версії",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Раз на день звертається до savvyfolder.com. Жодні відомості про вас чи ваші файли не надсилаються.",
+"Đã có SavvyFolder {0}.": "Доступна версія SavvyFolder {0}.",
 "{0} trình xem lỗi": {
 "one": "{0} пошкоджений засіб перегляду",
 "few": "{0} пошкоджені засоби перегляду",

@@ -616,6 +616,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "ಎಲ್ಲಾ ಫೋಲ್ಡರ್‌ಗಳು, ಡ್ರೈವ್‌ಗಳು ಮತ್ತು Win+E ಈ ಆ್ಯಪ್‌ನಲ್ಲಿ ತೆರೆಯುವುದಿಲ್ಲ.",
 "Trả lại cho File Explorer": "Windows ಫೈಲ್ ಎಕ್ಸ್‌ಪ್ಲೋರರ್ ಮರುಸ್ಥಾಪಿಸು",
 "Đặt app này làm mặc định": "ಈ ಆ್ಯಪ್ ಅನ್ನು ಡೀಫಾಲ್ಟ್ ಮಾಡು",
+"Báo khi có bản mới": "ಹೊಸ ಆವೃತ್ತಿ ಬಂದಾಗ ನನಗೆ ತಿಳಿಸಿ",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "ದಿನಕ್ಕೊಮ್ಮೆ savvyfolder.com ಅನ್ನು ಕೇಳುತ್ತದೆ. ನಿಮ್ಮ ಅಥವಾ ನಿಮ್ಮ ಫೈಲ್‌ಗಳ ಬಗ್ಗೆ ಏನನ್ನೂ ಕಳುಹಿಸುವುದಿಲ್ಲ.",
+"Đã có SavvyFolder {0}.": "SavvyFolder {0} ಲಭ್ಯವಿದೆ.",
 "{0} trình xem lỗi": {
 "one": "{0} ದೋಷಯುಕ್ತ ವೀಕ್ಷಕ",
 "other": "{0} ದೋಷಯುಕ್ತ ವೀಕ್ಷಕಗಳು"

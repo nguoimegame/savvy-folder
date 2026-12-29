@@ -586,6 +586,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Mappar, enheter och Win+E öppnas inte alla med den här appen.",
 "Trả lại cho File Explorer": "Återställ Windows Utforskaren",
 "Đặt app này làm mặc định": "Ange den här appen som standard",
+"Báo khi có bản mới": "Meddela mig om nya versioner",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Frågar savvyfolder.com en gång om dagen. Inget om dig eller dina filer skickas.",
+"Đã có SavvyFolder {0}.": "SavvyFolder {0} är tillgänglig.",
 "{0} trình xem lỗi": {
 "other": "{0} trasiga visare",
 "one": "{0} trasig visare"

@@ -613,6 +613,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Не сите папки, дискови и Win+E се отвораат со апликацијава.",
 "Trả lại cho File Explorer": "Врати го Истражувачот на датотеки на Windows",
 "Đặt app này làm mặc định": "Постави ја апликацијава како стандардна",
+"Báo khi có bản mới": "Извести ме за нови верзии",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Еднаш дневно проверува на savvyfolder.com. Не се испраќа ништо за вас или вашите датотеки.",
+"Đã có SavvyFolder {0}.": "Достапен е SavvyFolder {0}.",
 "{0} trình xem lỗi": {
 "one": "{0} оштетен прегледувач",
 "other": "{0} оштетени прегледувачи"

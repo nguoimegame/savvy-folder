@@ -580,6 +580,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "सबै फोल्डर, ड्राइभ र Win+E यो एपले खोल्दैन।",
 "Trả lại cho File Explorer": "Windows फाइल एक्सप्लोरर पुनर्स्थापना गर्नुहोस्",
 "Đặt app này làm mặc định": "यो एपलाई पूर्वनिर्धारित बनाउनुहोस्",
+"Báo khi có bản mới": "नयाँ संस्करण आउँदा मलाई सूचित गर्नुहोस्",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "दिनमा एक पटक savvyfolder.com लाई सोध्छ। तपाईं वा तपाईंका फाइलबारे केही पनि पठाइँदैन।",
+"Đã có SavvyFolder {0}.": "SavvyFolder {0} उपलब्ध छ।",
 "{0} trình xem lỗi": {
 "one": "{0} बिग्रिएको दर्शक",
 "other": "{0} बिग्रिएका दर्शक"

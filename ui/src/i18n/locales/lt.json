@@ -639,6 +639,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Ne visi aplankai, diskai ir Win+E atidaromi šia programa.",
 "Trả lại cho File Explorer": "Atkurti „Windows“ Failų naršyklę",
 "Đặt app này làm mặc định": "Nustatyti šią programą kaip numatytąją",
+"Báo khi có bản mới": "Pranešti apie naujas versijas",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Kartą per dieną klausia savvyfolder.com. Apie jus ar jūsų failus nieko nesiunčiama.",
+"Đã có SavvyFolder {0}.": "Išleista SavvyFolder {0}.",
 "{0} trình xem lỗi": {
 "other": "{0} sugadintų žiūryklių",
 "one": "{0} sugadinta žiūryklė",

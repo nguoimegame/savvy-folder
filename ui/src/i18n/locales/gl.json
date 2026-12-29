@@ -625,6 +625,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Non todos os cartafoles, unidades e Win+E se abren con esta aplicación.",
 "Trả lại cho File Explorer": "Restaurar o Explorador de ficheiros de Windows",
 "Đặt app này làm mặc định": "Establecer esta aplicación como predeterminada",
+"Báo khi có bản mới": "Avisarme cando haxa unha versión nova",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Consulta savvyfolder.com unha vez ao día. Non se envía nada sobre ti nin sobre os teus ficheiros.",
+"Đã có SavvyFolder {0}.": "SavvyFolder {0} está dispoñible.",
 "{0} trình xem lỗi": {
 "other": "{0} visores con erros",
 "one": "{0} visor con erros"

@@ -647,6 +647,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Ne visas mapes, diski un Win+E tiek atvērti ar šo lietotni.",
 "Trả lại cho File Explorer": "Atjaunot Windows Failu pārlūku",
 "Đặt app này làm mặc định": "Iestatīt šo lietotni kā noklusējumu",
+"Báo khi có bản mới": "Paziņot par jaunām versijām",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Reizi dienā jautā vietnei savvyfolder.com. Par jums vai jūsu failiem nekas netiek nosūtīts.",
+"Đã có SavvyFolder {0}.": "Ir pieejams SavvyFolder {0}.",
 "{0} trình xem lỗi": {
 "zero": "{0} bojātu skatītāju",
 "one": "{0} bojāts skatītājs",

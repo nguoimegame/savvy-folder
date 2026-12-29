@@ -38,6 +38,7 @@ pub mod space;
 pub mod sync;
 pub mod text;
 pub mod theme;
+pub mod update;
 pub mod upload;
 pub mod versions;
 pub mod usercmd;

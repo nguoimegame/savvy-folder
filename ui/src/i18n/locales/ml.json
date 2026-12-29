@@ -610,6 +610,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "എല്ലാ ഫോൾഡറുകളും ഡ്രൈവുകളും Win+E-യും ഈ ആപ്പിൽ തുറക്കുന്നില്ല.",
 "Trả lại cho File Explorer": "Windows ഫയൽ എക്‌സ്‌പ്ലോറർ പുനഃസ്ഥാപിക്കുക",
 "Đặt app này làm mặc định": "ഈ ആപ്പ് സ്ഥിരസ്ഥിതിയാക്കുക",
+"Báo khi có bản mới": "പുതിയ പതിപ്പ് വരുമ്പോൾ എന്നെ അറിയിക്കുക",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "ദിവസത്തിൽ ഒരിക്കൽ savvyfolder.com-നോട് ചോദിക്കുന്നു. നിങ്ങളെക്കുറിച്ചോ ഫയലുകളെക്കുറിച്ചോ ഒന്നും അയയ്ക്കുന്നില്ല.",
+"Đã có SavvyFolder {0}.": "SavvyFolder {0} ലഭ്യമാണ്.",
 "{0} trình xem lỗi": {
 "one": "{0} തകരാറുള്ള വ്യൂവർ",
 "other": "{0} തകരാറുള്ള വ്യൂവറുകൾ"

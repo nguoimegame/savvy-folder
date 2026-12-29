@@ -625,6 +625,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "ᏗᎪᏪᎵ ᏗᎦᎶᏗ, ᏗᏍᏆᏂᎪᏗᏍᎩ, ᎠᎴ Win+E ᎥᏝ ᏂᎦᏓ ᎯᎠ ᎬᏔᏂᏓᏍᏗ ᎬᏔᏂ ᏱᏓᏍᏚᎢ.",
 "Trả lại cho File Explorer": "Windows ᎪᏪᎵ ᎠᏲᎯᏍᎩ ᎢᎤᏠᏱ ᎢᏳᏩᏁᏗ",
 "Đặt app này làm mặc định": "ᎯᎠ ᎬᏔᏂᏓᏍᏗ ᎢᎬᏱ ᎠᏑᏰᏛ ᎢᏳᏩᏁᏗ",
+"Báo khi có bản mới": "ᎢᏤ ᎠᏁᏟᏴᏍᏔᏅ ᏱᎩ ᏍᎩᏃᎲᏏ",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "ᏌᏉ ᎢᏳᏩᎪᏗ ᏂᏚᎩᏨᏂᏒ ᎠᏛᏛᎲᏍᎪ savvyfolder.com. ᎥᏝ ᎪᎱᏍᏗ ᏨᏒ ᎠᎴ ᏗᏣᏤᎵ ᎠᏍᏆᏂᎪᏙᏗ ᏯᏓᏅᏍᎪ.",
+"Đã có SavvyFolder {0}.": "SavvyFolder {0} ᎡᎭ.",
 "{0} trình xem lỗi": {
 "other": "{0} ᎤᏲᏨ ᏗᎪᏩᏛᏗᏍᎩ",
 "one": "{0} ᎤᏲᏨ ᎠᎪᏩᏛᏗᏍᎩ"
