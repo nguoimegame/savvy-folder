@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::attributes::{is_link, is_off_limits};
 use crate::clock::{local_date, modified_ms};
 use crate::error::{ErrorCode, SfeError};
-use crate::path::{exact, same_place};
+use crate::path::{exact, is_ambiguous, same_place};
 use crate::text::fold;
 
 const DAY_MS: i64 = 86_400_000;
@@ -63,6 +63,10 @@ pub fn check(rule: &SortRule) -> Result<(), SfeError> {
     }
     let dest = Path::new(rule.dest.trim());
     // `\x` và `C:x` phụ thuộc ổ hay thư mục hiện hành.
+    // Tên như `a.` hay `CON`: Windows tạo ra thư mục khó xóa, hoặc hiểu thành chỗ khác.
+    if is_ambiguous(&rule.folder) || is_ambiguous(&target(rule, 2000, 1)) {
+        return bad("Thư mục đích không hợp lệ.");
+    }
     let half = !dest.is_absolute() && dest.components().any(|c| matches!(c, Component::RootDir | Component::Prefix(_)));
     if rule.dest.trim().is_empty() || half || dest.components().any(|c| matches!(c, Component::ParentDir | Component::CurDir)) || same_place(&target(rule, 2000, 1), &rule.folder) {
         return bad("Thư mục đích không hợp lệ.");
@@ -86,6 +90,10 @@ pub fn plan(dir: &Path, rules: &[SortRule], now_ms: i64, mut text: impl FnMut(&P
         }
         let Ok(name) = entry.file_name().into_string() else { continue };
         let path = dir.join(&name);
+        // Shell cắt dấu chấm, dấu cách cuối: chuyển `a.txt.` có thể thành chuyển nhầm `a.txt`.
+        if is_ambiguous(Path::new(&name)) {
+            continue;
+        }
         let folded = fold(&name);
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let modified = modified_ms(&meta);
@@ -99,7 +107,11 @@ pub fn plan(dir: &Path, rules: &[SortRule], now_ms: i64, mut text: impl FnMut(&P
         });
         if let Some(rule) = found {
             let (year, month, _) = local_date(modified);
-            planned.push(Planned { name, rule: rule.name.clone(), to: target(rule, year, month), size: meta.len() });
+            let to = target(rule, year, month);
+            // Thư mục theo năm mà đang đứng đúng trong đó thì không có gì để chuyển.
+            if !same_place(&to, dir) {
+                planned.push(Planned { name, rule: rule.name.clone(), to, size: meta.len() });
+            }
         }
     }
     planned.sort_by_key(|p| p.name.to_lowercase());

@@ -14,7 +14,7 @@ use tauri::{State, WebviewWindow};
 use super::engine::{self, OpSummary, Verb, missing, sentence};
 use super::{Files, Operator};
 use crate::manage::{Duplicates, chosen_copies};
-use crate::sessions::Sessions;
+use crate::sessions::{Sessions, refuse_ambiguous};
 use crate::support::blocking;
 
 #[derive(Serialize)]
@@ -49,6 +49,7 @@ pub(super) fn carry_out(operator: &Operator, dir: &Path, found: Vec<CleanupItem>
     let (mut moves, mut deletes) = (Vec::new(), Vec::new());
     for item in found.into_iter().filter(|i| names.contains(&i.name)) {
         let from = dir.join(&item.name);
+        refuse_ambiguous(std::slice::from_ref(&from))?;
         match item.folder {
             Some(folder) => {
                 let to_dir = dir.join(folder);

@@ -33,7 +33,8 @@ fn matching(dir: &Path, all: &[SortRule]) -> Result<Vec<CleanupItem>, SfeError> 
         let _ = smart::read_images(&host_exe()?, &docs, &mut pictures, OCR_AT_ONCE, Duration::from_secs(20));
         scans = docs.iter().filter_map(|d| Some((d.path.clone(), pictures.get(d)?.clone()))).collect();
     }
-    let text = |path: &Path| scans.get(path).cloned().unwrap_or_else(|| smart::read_text(path));
+    // Ảnh, PDF chỉ so bằng chữ OCR: đọc thô một PDF sẽ ra cú pháp của nó và khớp luật sai.
+    let text = |path: &Path| scans.get(path).cloned().unwrap_or_else(|| if smart::is_picture(path) { String::new() } else { smart::read_text(path) });
     let planned = rules::plan(dir, &mine, now_ms(), text).map_err(|e| SfeError::from_io(&e))?;
     Ok(planned
         .into_iter()

@@ -65,3 +65,26 @@ fn unsafe_or_empty_rules_are_refused() {
     everything.ext = " ".into();
     assert!(check(&everything).is_err());
 }
+
+#[test]
+fn names_windows_would_misread_are_never_moved() {
+    let d = tempdir().unwrap();
+    let odd = format!(r"\\?\{}\a.txt.", d.path().display());
+    fs::write(&odd, "x").unwrap();
+    assert!(names(d.path(), &[rule(d.path(), "X")], FAR).is_empty());
+    assert!(check(&rule(d.path(), "Hóa đơn.")).is_err());
+    assert!(check(&rule(d.path(), "CON")).is_err());
+}
+
+#[test]
+fn a_rule_whose_destination_is_the_folder_itself_plans_nothing() {
+    let d = tempdir().unwrap();
+    fs::write(d.path().join("a.txt"), "x").unwrap();
+    let modified = fs::metadata(d.path().join("a.txt")).unwrap().modified().unwrap();
+    let (year, ..) = sfe_core::clock::local_date(modified.duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64);
+    let here = d.path().join(year.to_string());
+    fs::create_dir(&here).unwrap();
+    fs::write(here.join("b.txt"), "x").unwrap();
+    let dest = d.path().join("{nam}");
+    assert!(names(&here, &[rule(&here, &dest.to_string_lossy())], FAR).is_empty());
+}
