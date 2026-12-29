@@ -85,3 +85,5 @@ Sau bước 1 và 2: `powershell -ExecutionPolicy Bypass -File scripts/package.p
 ## Báo kết quả
 
 Ghi lệnh đã chạy, số test đạt, số đo; và riêng phần **chưa thử** (kéo thả chuột thật, hộp thoại Windows, USB, ổ mạng thường thuộc phần này).
+
+Trước khi phát hành: thử file cài trên máy Windows sạch bằng `scripts/sandbox/start.ps1`, theo `docs/gates/may-sach.md`. Máy dev có sẵn Visual C++ nên không thấy được lỗi thiếu thư viện.
