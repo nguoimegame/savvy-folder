@@ -24,7 +24,10 @@ pub fn clean(name: &str) -> Option<String> {
         kept.extend(word.chars().take(MOST));
     }
     let kept = kept.trim_matches([' ', '.', '-', '_', ',', ';']).to_string();
-    (!kept.is_empty() && check_name(&kept).is_ok()).then_some(kept)
+    // `Con. gì đó` cũng có bản Windows hiểu là thiết bị.
+    let first = kept.split('.').next().unwrap_or("").trim_end();
+    let device = check_name(first).is_err() && !first.is_empty();
+    (!kept.is_empty() && !device && check_name(&kept).is_ok()).then_some(kept)
 }
 
 fn date(year: u32, month: u32, day: u32) -> Option<String> {

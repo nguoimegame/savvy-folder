@@ -18,7 +18,7 @@ pub fn is_cloud_only(attributes: u32) -> bool {
 
 /// Như `is_cloud_only`, cho một đường dẫn. Mục không đọc được thì coi như không ở trên mây.
 pub fn is_cloud_only_at(path: &Path) -> bool {
-    path.symlink_metadata().is_ok_and(|meta| is_cloud_only(meta.file_attributes()))
+    crate::path::exact(path).symlink_metadata().is_ok_and(|meta| is_cloud_only(meta.file_attributes()))
 }
 
 pub fn is_hidden(attributes: u32) -> bool {

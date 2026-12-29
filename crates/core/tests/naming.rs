@@ -19,6 +19,7 @@ fn names_windows_refuses_are_repaired_or_dropped() {
     assert_eq!(clean("  a/b:  c*?.  ").as_deref(), Some("a b c"));
     assert_eq!(clean("..."), None);
     assert_eq!(clean("CON"), None);
+    assert_eq!(clean("Con. Truyện ngắn"), None);
     assert!(clean(&"chữ ".repeat(60)).unwrap().chars().count() <= 70);
     assert!(clean(&"x".repeat(300)).unwrap().chars().count() <= 70);
 }

@@ -74,7 +74,7 @@ impl Doc {
     /// Một file cụ thể; file trên mây hay không đọc được thì bỏ qua.
     fn of(path: &Path) -> Option<Doc> {
         let meta = std::fs::metadata(exact(path)).ok()?;
-        (meta.is_file() && !is_off_limits(meta.file_attributes())).then(|| Doc { path: path.to_path_buf(), size: meta.len(), modified_ms: modified_ms(&meta) })
+        (meta.is_file() && !sfe_core::attributes::is_cloud_only(meta.file_attributes())).then(|| Doc { path: path.to_path_buf(), size: meta.len(), modified_ms: modified_ms(&meta) })
     }
 }
 
@@ -405,11 +405,12 @@ pub struct NameSuggestion {
 }
 
 /// Tên (không đuôi) cho một file: model chat nếu đã bật, không thì theo luật.
-fn name_for(text: &str, settings: &ModelSettings) -> Option<String> {
+/// `model_down`: máy chủ model đã không trả lời ở file trước, đừng chờ nó thêm lần nào nữa.
+fn name_for(text: &str, settings: &ModelSettings, model_down: &mut bool) -> Option<String> {
     if text.trim().is_empty() {
         return None;
     }
-    if settings.enabled && !settings.chat.is_empty() {
+    if settings.enabled && !settings.chat.is_empty() && !*model_down {
         let part: String = text.chars().take(4000).collect();
         let answer = ask(settings.port, "/v1/chat/completions", &serde_json::json!({
             "model": settings.chat,
@@ -421,6 +422,7 @@ fn name_for(text: &str, settings: &ModelSettings) -> Option<String> {
             ],
         }));
         // Model hỏng thì vẫn đặt được tên theo luật.
+        *model_down = answer.is_err();
         if let Ok(answer) = answer {
             let said = answer["choices"][0]["message"]["content"].as_str().unwrap_or_default();
             let said = said.rsplit_once("</think>").map_or(said, |(_, after)| after);
@@ -434,23 +436,34 @@ fn name_for(text: &str, settings: &ModelSettings) -> Option<String> {
 
 fn names_for(files: &[(u32, PathBuf)], settings: &ModelSettings, scans: &HashMap<PathBuf, String>) -> Vec<NameSuggestion> {
     let mut taken = std::collections::HashSet::new();
+    let mut model_down = false;
     files
         .iter()
         .map(|(id, path)| {
-            let text = scans.get(path).cloned().unwrap_or_else(|| read_text(path));
+            // Ảnh, PDF chỉ đọc bằng OCR: đọc thô một PDF sẽ ra cú pháp của nó.
+            let text = scans.get(path).cloned().unwrap_or_else(|| if is_picture(path) { String::new() } else { read_text(path) });
             NameSuggestion {
                 id: *id,
                 name: path.file_name().unwrap_or_default().to_string_lossy().into_owned(),
-                suggested: name_for(&text, settings).map(|stem| naming::unique(path, &stem, &mut taken)),
+                suggested: name_for(&text, settings, &mut model_down).map(|stem| naming::unique(path, &stem, &mut taken)),
             }
         })
         .collect()
 }
 
+fn is_readable(path: &Path) -> bool {
+    is_picture(path) || path.extension().is_some_and(|e| TEXTS.iter().any(|t| e.eq_ignore_ascii_case(t)))
+}
+
 #[tauri::command]
 pub async fn suggest_names(sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>) -> Result<Vec<NameSuggestion>, SfeError> {
-    let ids: Vec<u32> = ids.into_iter().take(NAMED).collect();
-    let files: Vec<(u32, PathBuf)> = ids.iter().copied().zip(sessions.shell_paths(session, &ids)?).collect();
+    // Hỏi từng mục: mục đang bị lọc bị bỏ ra, hỏi cả loạt thì `id` lệch sang file khác.
+    let files: Vec<(u32, PathBuf)> = ids
+        .into_iter()
+        .filter_map(|id| Some((id, sessions.shell_path(session, id).ok()?)))
+        .filter(|(_, path)| is_readable(path))
+        .take(NAMED)
+        .collect();
     let exe = host_exe()?;
     blocking(move || {
         let docs: Vec<Doc> = files.iter().filter(|(_, p)| is_picture(p)).filter_map(|(_, p)| Doc::of(p)).collect();

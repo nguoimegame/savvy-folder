@@ -141,7 +141,11 @@ export function useActions(ipc: Ipc, explorer: Explorer, dialogs: Dialogs, clipb
   const askNames = (ids = [...selected]) => {
     const session = rows.session;
     if (session === undefined) return;
-    const files = ids.filter((id) => READABLE.includes(rows.find(id)?.ext.toLowerCase() ?? ""));
+    // Dòng chưa tải thì chưa biết đuôi: cứ gửi, phần Rust tự lọc.
+    const files = ids.filter((id) => {
+      const ext = rows.find(id)?.ext.toLowerCase();
+      return ext === undefined || READABLE.includes(ext);
+    });
     if (files.length) dialogs.ask("names", { session, ids: files });
     else setProblem(t("Chọn tài liệu, ảnh hay PDF cần đặt tên trước."));
   };
