@@ -10,6 +10,7 @@ use crate::clock::{local_date, modified_ms};
 use crate::error::{ErrorCode, SfeError};
 use crate::path::{exact, is_ambiguous, same_place};
 use crate::text::fold;
+use crate::zone;
 
 const DAY_MS: i64 = 86_400_000;
 
@@ -26,6 +27,8 @@ pub struct SortRule {
     pub text_has: String,
     /// Sửa từ ít nhất chừng này ngày trước. 0: không xét.
     pub older_days: u32,
+    /// Tên miền mà file được tải từ đó, ví dụ `github.com`.
+    pub from_site: String,
     /// Thư mục đích, đầy đủ hoặc tính từ `folder`; `{nam}`, `{thang}` theo ngày sửa của file.
     pub dest: String,
 }
@@ -58,7 +61,7 @@ pub fn check(rule: &SortRule) -> Result<(), SfeError> {
     if !rule.folder.is_absolute() {
         return bad("Thư mục nguồn phải là đường dẫn đầy đủ.");
     }
-    if extensions(rule).next().is_none() && rule.name_has.trim().is_empty() && rule.text_has.trim().is_empty() && rule.older_days == 0 {
+    if extensions(rule).next().is_none() && rule.name_has.trim().is_empty() && rule.text_has.trim().is_empty() && rule.from_site.trim().is_empty() && rule.older_days == 0 {
         return bad("Luật cần ít nhất một điều kiện.");
     }
     let dest = Path::new(rule.dest.trim());
@@ -107,10 +110,12 @@ pub fn plan(dir: &Path, rules: &[SortRule], now_ms: i64, mut text: impl FnMut(&P
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let modified = modified_ms(&meta);
         let mut read: Option<String> = None;
+        let mut source: Option<Option<zone::Source>> = None;
         let found = rules.iter().find(|r| {
             let wanted: Vec<&str> = extensions(r).collect();
             (wanted.is_empty() || wanted.iter().any(|w| w.to_lowercase() == ext))
                 && (r.name_has.trim().is_empty() || folded.contains(&fold(r.name_has.trim())))
+                && (r.from_site.trim().is_empty() || source.get_or_insert_with(|| zone::source_of(&path)).as_ref().is_some_and(|s| zone::comes_from(s, &r.from_site)))
                 && (r.older_days == 0 || now_ms - modified >= i64::from(r.older_days) * DAY_MS)
                 && (r.text_has.trim().is_empty() || read.get_or_insert_with(|| one_line(&text(&path))).contains(&one_line(&r.text_has)))
         });

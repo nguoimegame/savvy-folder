@@ -107,6 +107,7 @@ export interface SortRule {
   ext: string;
   nameHas: string;
   textHas: string;
+  fromSite: string;
   olderDays: number;
   dest: string;
 }
@@ -462,6 +463,8 @@ export interface Ipc {
   moveTo(session: number, ids: number[], dest: string): Promise<OpSummary>;
   findVersions(path: string): Promise<VersionsFound>;
   diffVersions(group: number, older: number, newer: number): Promise<{ lines: DiffLine[]; cut: boolean; identical: boolean }>;
+  fileSource(session: number, id: number): Promise<{ url: string; site: string } | null>;
+  sameSource(session: number, id: number): Promise<{ name: string; folder: string }[]>;
   sortRules(): Promise<SortRule[]>;
   setSortRules(rules: SortRule[]): Promise<void>;
   rulesPreview(session: number): Promise<CleanupItem[]>;
@@ -629,6 +632,8 @@ export const tauriIpc: Ipc = {
   moveTo: (session, ids, dest) => invoke("move_to", { session, ids, dest }),
   findVersions: (path) => invoke("find_versions", { path }),
   diffVersions: (group, older, newer) => invoke("diff_versions", { group, older, newer }),
+  fileSource: (session, id) => invoke("file_source", { session, id }),
+  sameSource: (session, id) => invoke("same_source", { session, id }),
   sortRules: () => invoke("sort_rules"),
   setSortRules: (rules) => invoke("set_sort_rules", { rules }),
   rulesPreview: (session) => invoke("rules_preview", { session }),
