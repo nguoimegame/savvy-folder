@@ -46,6 +46,11 @@ fn extensions(rule: &SortRule) -> impl Iterator<Item = &str> {
     rule.ext.split([';', ',', ' ']).map(|e| e.trim().trim_start_matches("*.").trim_start_matches('.')).filter(|e| !e.is_empty())
 }
 
+/// Luật này đã nói rõ phải làm gì với file đuôi `ext`.
+pub fn names_ext(rule: &SortRule, ext: &str) -> bool {
+    extensions(rule).any(|e| e.to_lowercase() == ext.to_lowercase())
+}
+
 /// Thư mục đích của một file sửa vào tháng `month` năm `year`.
 fn target(rule: &SortRule, year: i32, month: u32) -> PathBuf {
     let dest = rule.dest.replace("{nam}", &year.to_string()).replace("{thang}", &format!("{month:02}"));

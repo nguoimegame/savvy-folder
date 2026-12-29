@@ -45,7 +45,12 @@ export function useApp({ ipc, ...options }: AppProps) {
   const shelf = useShelf(ipc, explorer);
   const git = useGitStatus(ipc, explorer, !!prefs.git);
   const [ruleChanges, setRuleChanges] = useState(0);
-  const rules = { hits: useRuleHits(ipc, explorer.rows.session, actions.ops.status, ruleChanges), changed: () => setRuleChanges((n) => n + 1) };
+  const { session } = explorer.rows;
+  const rules = {
+    hits: useRuleHits(ipc.rulesPreview, session, actions.ops.status, ruleChanges),
+    habits: useRuleHits(ipc.ruleHabits, session, actions.ops.status, ruleChanges),
+    changed: () => setRuleChanges((n) => n + 1),
+  };
 
   return { ipc, prefs, changePrefs, theme, setTheme, settingsOpen, setSettingsOpen, defaultExplorer, explorer, results, selection, dialogs, actions, dual, labels, shelf, git, rules };
 }
