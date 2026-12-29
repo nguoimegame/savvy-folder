@@ -58,7 +58,7 @@ it("Markdown: HTML trong file chỉ còn chữ, ảnh ngoài chỉ còn tên, li
   expect(main.textContent).toContain("Giữa");
   expect(main.textContent).not.toContain("alert");
   expect(main.querySelector("br")).toBeTruthy();
-  expect(main.querySelector(".picture").textContent).toBe("logo");
+  expect([...main.querySelectorAll(".picture")].map((p) => p.textContent)).toEqual(["x", "logo"]);
   expect(main.querySelector("a").title).toBe("https://a.vn");
 });
 
@@ -75,11 +75,12 @@ it("CSV: ngoặc kép, xuống dòng trong ô, và tự nhận dấu phân cách
     head: ["tên", "ghi chú"],
     rows: [["A, B", 'nói "chào"\r\nxong'], ["C", ""]],
     columns: 2,
+    separator: ",",
   });
   for (const mark of [";", "\t", "|"]) expect(readTable(`a${mark}b\n1,5${mark}2,5\n`, { ext: "csv", cut: false }).rows).toEqual([["1,5", "2,5"]]);
   expect(readTable("sep=;\na;b\n", { ext: "csv", cut: false }).head).toEqual(["a", "b"]);
   expect(readTable("a,b\n1,2\n3,", { ext: "csv", cut: true }).rows).toEqual([["1", "2"]]);
-  expect(readTable("", { ext: "csv", cut: false })).toEqual({ head: [], rows: [], columns: 0 });
+  expect(readTable("", { ext: "csv", cut: false })).toEqual({ head: [], rows: [], columns: 0, separator: "," });
 });
 
 it("CSV: hiểu số viết kiểu Việt Nam và kiểu Mỹ", () => {
@@ -101,4 +102,39 @@ it("Font: 134 chữ có dấu, chữ thiếu là chữ đổi bề rộng theo f
   expect(new Set(vietnamese).size).toBe(134);
   const context = { font: "", measureText: (letter) => ({ width: letter === "ộ" && context.font.includes("Consolas") ? 55 : 50 }) };
   expect(missingLetters(context, "x")).toEqual(["ộ"]);
+});
+
+it("CSV: số ba chữ số sau dấu, và file dấu chấm phẩy không có tiêu đề chữ", () => {
+  expect(numbersIn(["0,125", "0,250", "2"])).toEqual([0.125, 0.25, 2]);
+  expect(numbersIn(["1,234", "2"], ";")).toEqual([1.234, 2]);
+  expect(numbersIn(["1.234", "12.500", "500"])).toEqual([1234, 12500, 500]);
+  expect(numbersIn(["0.125", "1.500"])).toEqual([0.125, 1.5]);
+  expect(readTable("1,5;2,5\n3,5;4,5\n", { ext: "csv", cut: false })).toMatchObject({ head: ["1,5", "2,5"], columns: 2 });
+  expect(sortedOrder([["5"], ["$"], ["3"], ["1"]], 0, false)).toEqual([3, 2, 0, 1]);
+});
+
+it("tô màu: tên ngôn ngữ lạ không gây lỗi, chuỗi liền quá dài thì bỏ qua", () => {
+  for (const name of ["constructor", "__proto__", "toString"]) expect(languageOf(name)).toBeUndefined();
+  const code = document.createElement("pre");
+  const start = performance.now();
+  highlight(code, `let x = "${"a".repeat(200_000)}";`, "js");
+  expect(code.childNodes).toHaveLength(0);
+  expect(performance.now() - start).toBeLessThan(1000);
+});
+
+it("Markdown: khối HTML giữ chỗ xuống dòng, ô bảng và tên ảnh", () => {
+  expect(draw("<p>Dòng 1<br>Dòng 2</p>").main.textContent).toBe("Dòng 1\nDòng 2");
+  expect(draw("<table><tr><td>Tên</td><td>Giá</td></tr><tr><td>A</td><td>1</td></tr></table>").main.textContent).toMatch(/^Tên\s+Giá\nA\s+1$/);
+  expect(draw('<p align="center"><img src="logo.png" alt="Logo"></p>').main.querySelector(".picture").textContent).toBe("Logo");
+  const { main } = draw('Bấm <img src="save.png" alt="Lưu"> để ghi');
+  expect(main.textContent).toBe("Bấm Lưu để ghi");
+  expect(main.querySelector("img")).toBeNull();
+});
+
+it("Markdown: đường kẻ ngang ở đầu file không phải phần khai báo", () => {
+  const { main, codes } = draw("---\n\n# Tiêu đề\n\nđoạn: văn\n\n---\n");
+  expect(main.querySelector("h1").textContent).toBe("Tiêu đề");
+  expect(codes).toEqual([]);
+  const empty = draw("---\n---\n# A\n\n---\n").main;
+  expect([empty.querySelector("h1").textContent, empty.querySelectorAll("pre").length]).toEqual(["A", 0]);
 });

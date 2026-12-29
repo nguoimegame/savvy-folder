@@ -3,9 +3,10 @@ import { missingLetters, vietnamese } from "./letters.js";
 
 const SAMPLE = "Trăm năm trong cõi người ta, chữ tài chữ mệnh khéo là ghét nhau.";
 const SIZES = [12, 16, 20, 28, 40, 56];
+const BASIC = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"];
 const words = {
-  vi: { all: "Đủ chữ tiếng Việt.", none: "Không có chữ tiếng Việt có dấu.", some: (n) => `Thiếu ${n} chữ tiếng Việt: ` },
-  en: { all: "Covers all Vietnamese letters.", none: "No accented Vietnamese letters.", some: (n) => `Missing ${n} Vietnamese letters: ` },
+  vi: { foreign: "Font này không có chữ Latin. Chữ mẫu ở đây được vẽ bằng font khác.", all: "Đủ chữ tiếng Việt.", none: "Không có chữ tiếng Việt có dấu.", some: (n) => `Thiếu ${n} chữ tiếng Việt: ` },
+  en: { foreign: "This font has no Latin letters. The samples here are drawn with another font.", all: "Covers all Vietnamese letters.", none: "No accented Vietnamese letters.", some: (n) => `Missing ${n} Vietnamese letters: ` },
 };
 
 sfeViewer({
@@ -20,10 +21,12 @@ sfeViewer({
     }
     document.fonts.add(font);
 
-    const missing = missingLetters(document.createElement("canvas").getContext("2d"), "sfe-sample");
+    const canvas = document.createElement("canvas").getContext("2d");
+    const missing = missingLetters(canvas, "sfe-sample");
+    const foreign = missingLetters(canvas, "sfe-sample", BASIC).length > BASIC.length / 2;
     const say = words[ctx.lang] ?? words.vi;
     document.querySelector("#vietnamese").textContent =
-      missing.length === 0 ? say.all : missing.length === vietnamese.length ? say.none : say.some(missing.length) + missing.slice(0, 30).join(" ") + (missing.length > 30 ? " …" : "");
+      foreign ? say.foreign : missing.length === 0 ? say.all : missing.length === vietnamese.length ? say.none : say.some(missing.length) + missing.slice(0, 30).join(" ") + (missing.length > 30 ? " …" : "");
 
     for (const size of SIZES) {
       const label = document.createElement("div");

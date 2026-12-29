@@ -4,11 +4,36 @@ import { lexer } from "./vendor/marked.esm.js";
 const parse = (html) => new DOMParser().parseFromString(html, "text/html");
 const decode = (text) => text.replace(/&(#\w+|\w+);/g, (entity) => parse(entity).documentElement.textContent || entity);
 
-/** Chữ nằm trong một đoạn HTML viết thẳng trong file; thẻ của nó bị bỏ. */
-function plain(html) {
-  const page = parse(html);
-  for (const element of page.querySelectorAll("script, style")) element.remove();
-  return page.documentElement.textContent.trim();
+const BLOCK = /^(address|article|aside|blockquote|center|dd|details|div|dl|dt|figcaption|figure|footer|h[1-6]|header|hr|li|main|nav|ol|p|pre|section|summary|table|tbody|thead|tr|ul)$/;
+
+/** Chữ và ảnh trong một đoạn HTML viết thẳng trong file; mọi thẻ khác bị bỏ, mỗi khối một dòng. */
+function plain(html, image) {
+  const parts = [""];
+  const say = (text) => (parts[parts.length - 1] += text);
+  const walk = (node) => {
+    for (const child of node.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) say(child.data.replace(/\s+/g, " "));
+      if (child.nodeType !== Node.ELEMENT_NODE) continue;
+      const tag = child.localName;
+      if (tag === "script" || tag === "style") continue;
+      if (tag === "img") {
+        parts.push(image({ href: child.getAttribute("src") ?? "", text: child.getAttribute("alt") ?? "" }), "");
+        continue;
+      }
+      const edge = tag === "br" || BLOCK.test(tag) ? "\n" : "";
+      say(edge);
+      walk(child);
+      say(tag === "td" || tag === "th" ? "  " : tag === "br" ? "" : edge);
+    }
+  };
+  walk(parse(html).body);
+  const last = parts.length - 1;
+  const tidy = parts.map((part, i) => {
+    if (typeof part !== "string") return part;
+    const text = part.replace(/\s*\n\s*/g, "\n");
+    return i === 0 && i === last ? text.trim() : i === 0 ? text.trimStart() : i === last ? text.trimEnd() : text;
+  });
+  return tidy.filter((part) => part !== "");
 }
 
 const slug = (text) => text.trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, "").replace(/\s/g, "-");
@@ -141,12 +166,14 @@ export function render(source) {
       case "image":
         return image(token);
       case "html": {
-        if (!token.block) return /^<br\b/i.test(token.raw) ? make("br") : null;
-        const text = plain(token.raw);
-        if (!text) return null;
-        const p = make("p");
-        p.textContent = text;
-        return p;
+        if (/^<br\b/i.test(token.raw)) return make("br");
+        if (!token.block && !/^<img\b/i.test(token.raw)) return null;
+        const parts = plain(token.raw, image);
+        if (!parts.length) return null;
+        const element = make(token.block ? "p" : "span");
+        element.className = "html";
+        element.append(...parts);
+        return element;
       }
       case "escape":
         return document.createTextNode(token.text);
@@ -162,8 +189,9 @@ export function render(source) {
   const node = document.createDocumentFragment();
   // Phần khai báo giữa hai dòng `---` ở đầu file (Jekyll, Obsidian, SKILL.md).
   const text = source.replace(/^\ufeff/, "").replace(/\r\n?/g, "\n");
-  const front = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(text);
-  if (front) node.append(codeBlock(front[1], "yaml"));
+  // Dòng đầu phải có dạng `khóa:`, nếu không thì `---` là một đường kẻ ngang.
+  const front = /^---[ \t]*\n(?:\s*?([\p{L}\w"'-][^\n:]*:(?:[ \t][^\n]*)?\n(?:[\s\S]*?\n)?))?---[ \t]*(?:\n|$)/u.exec(text);
+  if (front?.[1]) node.append(codeBlock(front[1].trimEnd(), "yaml"));
   fill(node, lexer(front ? text.slice(front[0].length) : text));
   return { node, codes };
 }

@@ -2,6 +2,8 @@
 <meta charset="utf-8" />
 <style>
   html, body { margin: 0; color: var(--sfe-ink); font: 12px/1.5 "Segoe UI", sans-serif; }
+  /* Rộng bằng bảng, để #more bám được mép trái khi cuộn ngang. */
+  body { width: max-content; min-width: 100%; }
   table { border-collapse: separate; border-spacing: 0; }
   th, td { max-width: 320px; padding: 3px 10px; border-bottom: 1px solid var(--sfe-line); overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
   thead th { position: sticky; top: 0; padding: 0; background: var(--sfe-surface); border-bottom-color: var(--sfe-mute); }
@@ -12,7 +14,7 @@
   button:focus-visible { outline: 2px solid var(--sfe-acc); outline-offset: -2px; }
   [aria-sort="ascending"] button::after { content: " ▲"; }
   [aria-sort="descending"] button::after { content: " ▼"; }
-  #more { height: 1px; }
+  #more { position: sticky; left: 0; width: 1px; height: 1px; }
 </style>
 <table><thead></thead><tbody></tbody></table>
 <div id="more"></div>

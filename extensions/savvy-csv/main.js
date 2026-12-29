@@ -3,6 +3,10 @@ import { numbersIn, readTable, sortedOrder } from "./table.js";
 
 /** Vẽ khoảng này ô mỗi lần, cuộn tới cuối thì vẽ tiếp. */
 const CELLS = 4000;
+/** Nhiều cột hơn thì chỉ vẽ chừng này; ô cuối dòng tiêu đề ghi số cột còn lại. */
+const COLUMNS = 500;
+/** Số dòng đầu dùng để đoán cột nào là số, cho việc canh phải. */
+const PROBE = 1000;
 
 function cell(tag, text, className) {
   const element = document.createElement(tag);
@@ -12,12 +16,14 @@ function cell(tag, text, className) {
   return element;
 }
 
-function show({ head, rows, columns }) {
+function show({ head, rows, columns: all, separator }) {
+  const columns = Math.min(all, COLUMNS);
   const body = document.querySelector("tbody");
   const more = document.querySelector("#more");
   const page = Math.max(20, Math.floor(CELLS / Math.max(1, columns)));
   const list = Array.from({ length: columns }, (_, i) => i);
-  const numeric = list.map((c) => numbersIn(rows.map((row) => row[c] ?? "")) !== null);
+  const probe = rows.slice(0, PROBE);
+  const numeric = list.map((c) => numbersIn(probe.map((row) => row[c] ?? ""), separator) !== null);
   let order = rows.map((_, i) => i);
   let shown = 0;
   let sorted = { column: -1, descending: false };
@@ -39,7 +45,7 @@ function show({ head, rows, columns }) {
     if (sorted.column !== column) sorted = { column, descending: false };
     else if (!sorted.descending) sorted = { column, descending: true };
     else sorted = { column: -1, descending: false };
-    order = sorted.column < 0 ? rows.map((_, i) => i) : sortedOrder(rows, column, sorted.descending);
+    order = sorted.column < 0 ? rows.map((_, i) => i) : sortedOrder(rows, column, sorted.descending, separator);
     headers.forEach((th, i) => {
       if (i === sorted.column) th.ariaSort = sorted.descending ? "descending" : "ascending";
       else th.removeAttribute("aria-sort");
@@ -62,6 +68,7 @@ function show({ head, rows, columns }) {
   });
   const top = document.createElement("tr");
   top.append(cell("th", "", "index"), ...headers);
+  if (all > columns) top.append(cell("th", `+${all - columns}`, "index"));
   document.querySelector("thead").append(top);
   draw();
 
@@ -72,7 +79,8 @@ function show({ head, rows, columns }) {
       watch.unobserve(more);
       watch.observe(more);
     },
-    { rootMargin: "600px" },
+    // Trong iframe khác nguồn, `rootMargin` chỉ có tác dụng khi chỉ rõ `root`.
+    { root: document, rootMargin: "600px" },
   );
   watch.observe(more);
 }
