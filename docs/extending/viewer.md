@@ -46,7 +46,7 @@ sfeViewer({
 - `ctx.readAll()`: `Uint8Array` của cả file, hoặc `maxBytes` đầu nếu file lớn hơn.
 - `ctx.read(offset, len)`: một đoạn, trong phạm vi `maxBytes`.
 - `ctx.theme` và tham số của `theme()`: `{ appearance: "light" | "dark", tokens: { ink: "#1a2023", ... } }`. `theme()` không bao giờ chạy trước khi `open()` xong.
-- `ctx.lang`: mã ngôn ngữ giao diện app đang dùng, ví dụ `"vi"`, `"en"`, `"pt-BR"`, `"sr-Latn"`. Có 88 mã, nên luôn chuẩn bị chữ dự phòng: `words[ctx.lang] ?? words.en`.
+- `ctx.lang`: mã ngôn ngữ giao diện app đang dùng, ví dụ `"vi"`, `"en"`, `"pt-BR"`, `"sr-Latn"`. Danh sách còn dài thêm, nên luôn chuẩn bị chữ dự phòng: `words[ctx.lang] ?? words.en`.
 
 Khi `open` chạy xong, khung được coi là đã hiện. Nếu `open` ném lỗi, app hiện thông báo của lỗi đó. Sau **5 giây** chạy mà chưa xong, app gỡ khung và báo "Trình xem không phản hồi". Thời gian chờ app đọc file (`ctx.read`) không tính.
 

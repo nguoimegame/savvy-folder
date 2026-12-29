@@ -1,0 +1,14 @@
+{
+"Yêu thích": "Favourites",
+"Thêm vào Yêu thích": "Add to Favourites",
+"Bỏ khỏi Yêu thích": "Remove from Favourites",
+"Chưa có. Bấm phải vào một file rồi chọn “Thêm vào Yêu thích”.": "None yet. Right-click a file and choose “Add to Favourites”.",
+"Nhãn màu": "Colour labels",
+"Model tóm tắt": "Summarisation model",
+"Không có màu nhãn này.": "Unknown label colour.",
+"Thiếu danh sách màu.": "Missing colour tokens.",
+"Thiếu màu này.": "Missing this colour.",
+"Màu phải có dạng #rrggbb hoặc #rrggbbaa.": "Colour must be #rrggbb or #rrggbbaa.",
+"Không có màu nào tên như vậy.": "Unknown colour token.",
+"Không hiểu điều kiện \"{0}\". Ví dụ: {1}": "Unrecognised filter \"{0}\". Example: {1}"
+}

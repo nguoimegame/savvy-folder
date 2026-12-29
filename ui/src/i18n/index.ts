@@ -1,9 +1,9 @@
 /** Chữ giao diện. Câu tiếng Việt là khóa; tiếng Anh ở `en.ts`, các ngôn ngữ khác ở `locales/<mã>.json`. */
 import { readStored, writeStored } from "../lib/store";
 import { en, patterns } from "./en";
-import { BASE, type Lang, LANGS, matchLang, RTL } from "./langs";
+import { BASE, type Lang, LANGS as ALL, matchLang, RTL } from "./langs";
 
-export { type Lang, LANGS } from "./langs";
+export type { Lang } from "./langs";
 
 const KEY = "sfe.lang";
 /** Câu có số đếm thì ghi mỗi dạng số nhiều một câu, theo tên của `Intl.PluralRules`. */
@@ -11,8 +11,13 @@ export type Phrase = string | Partial<Record<Intl.LDMLPluralRule, string>>;
 export type Table = Record<string, Phrase>;
 type Value = string | number;
 
-/** Ngôn ngữ Windows đang dùng. */
-export const systemLang = matchLang(navigator.languages);
+const files = import.meta.glob<Table>("./locales/*.json", { import: "default" });
+const ready = (code: Lang) => code === "vi" || code === "en" || `./locales/${code}.json` in files;
+/** Các ngôn ngữ chọn được: đã có bản dịch. Thêm file vào `locales/` là có thêm ngôn ngữ. */
+export const LANGS = ALL.filter(([code]) => ready(code));
+
+/** Ngôn ngữ Windows đang dùng; chưa có bản dịch thì ngôn ngữ kế tiếp của người dùng, cuối cùng là tiếng Anh. */
+export const systemLang = matchLang(navigator.languages, ready);
 /** Lựa chọn trong Cài đặt; chưa chọn thì theo Windows. */
 export const chosenLang: Lang | "system" = LANGS.find(([code]) => code === readStored(KEY))?.[0] ?? "system";
 export const lang: Lang = chosenLang === "system" ? systemLang : chosenLang;
@@ -20,7 +25,6 @@ export const rtl = RTL.has(lang);
 /** Cho `Intl`: WebView2 thiếu dữ liệu của vài ngôn ngữ, khi đó dùng ngôn ngữ gốc hoặc tiếng Anh. */
 export const locales: string[] = [lang, BASE[lang] ?? "en", "en"];
 
-const files = import.meta.glob<Table>("./locales/*.json", { import: "default" });
 /** Bảng dịch của một ngôn ngữ, đã gộp với ngôn ngữ gốc. Tiếng Việt và tiếng Anh không có file. */
 export async function loadTable(code: Lang): Promise<Table> {
   const base = BASE[code];

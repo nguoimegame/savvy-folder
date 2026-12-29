@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 /** Mọi file dịch: đủ câu, đủ chỗ điền, đúng dạng số nhiều, đúng bộ chữ. */
 import { expect, it } from "vitest";
-import { fill, type Phrase, type Table, templateOf } from ".";
+import { fill, LANGS as CHOICES, type Phrase, type Table, templateOf } from ".";
 import { en, patterns } from "./en";
 import { BASE, type Lang, LANGS, matchLang } from "./langs";
 
@@ -22,9 +22,10 @@ function forms(code: string) {
   return new Set([...Array(201).keys(), 1000, 1e6].map((n) => rules.select(n)));
 }
 
-it("mỗi ngôn ngữ trong danh sách có đúng một file dịch, và ngược lại", () => {
-  expect([...locales.keys()].sort()).toEqual([...codes].sort());
-  expect([...words.keys()].sort()).toEqual([...codes.filter((code) => !partial(code)), "en", "vi"].sort());
+it("mỗi file dịch là một ngôn ngữ trong danh sách, và có chữ cho trình xem", () => {
+  expect([...locales.keys()].filter((code) => !codes.includes(code as (typeof codes)[number]))).toEqual([]);
+  expect([...words.keys()].sort()).toEqual([...[...locales.keys()].filter((code) => !partial(code)), "en", "vi"].sort());
+  expect(CHOICES.map(([code]) => code).sort()).toEqual([...locales.keys(), "en", "vi"].sort());
 });
 
 it.each([...locales])("%s: đủ câu, đủ chỗ điền, đủ dạng số nhiều", (code, table) => {
@@ -67,6 +68,9 @@ it("chọn ngôn ngữ theo Windows", () => {
     [["pa-Arab-PK", "ur-PK"], "ur"], [["rm-CH", "de-CH"], "de"], [["rm-CH"], "en"], [["???", "ja"], "ja"], [[], "en"],
   ];
   for (const [wanted, code] of cases) expect([wanted, matchLang(wanted)]).toEqual([wanted, code]);
+  // Chưa có bản dịch: lấy bản cùng tiếng khác vùng, rồi ngôn ngữ kế tiếp.
+  const ready = (code: Lang) => ["es", "de", "pt-BR"].includes(code);
+  expect([["es-AR"], ["pt-PT"], ["tr-TR", "de-DE"], ["tr-TR"]].map((wanted) => matchLang(wanted, ready))).toEqual(["es", "pt-BR", "de", "en"]);
   // Mã của mọi ngôn ngữ trong danh sách phải chọn ra chính nó.
   for (const [code] of LANGS) expect(matchLang([code])).toBe(code);
 });

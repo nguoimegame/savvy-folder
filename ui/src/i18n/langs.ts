@@ -34,8 +34,8 @@ function full(tag: string) {
 }
 const KNOWN = LANGS.map(([code]) => ({ code, ...full(code) }));
 
-/** Bản dịch hợp nhất với các ngôn ngữ người dùng chọn trong Windows, theo thứ tự ưu tiên. */
-export function matchLang(wanted: readonly string[]): Lang {
+/** Bản dịch hợp nhất với các ngôn ngữ người dùng chọn trong Windows, theo thứ tự ưu tiên. `ready`: ngôn ngữ đã có bản dịch. */
+export function matchLang(wanted: readonly string[], ready: (code: Lang) => boolean = () => true): Lang {
   for (const tag of wanted) {
     let at;
     try {
@@ -44,8 +44,9 @@ export function matchLang(wanted: readonly string[]): Lang {
       continue; // mã lạ: thử ngôn ngữ kế tiếp
     }
     // Cùng tiếng khác chữ viết thì người dùng có thể không đọc được: không tính là khớp.
-    const near = KNOWN.filter((k) => k.language === at.language && k.script === at.script);
-    if (near.length) return near.find((k) => k.place === at.place)?.code ?? ELSEWHERE[at.language] ?? near[0].code;
+    const near = KNOWN.filter((k) => k.language === at.language && k.script === at.script && ready(k.code));
+    const elsewhere = ELSEWHERE[at.language];
+    if (near.length) return (near.find((k) => k.place === at.place) ?? near.find((k) => k.code === elsewhere) ?? near[0]).code;
   }
   return "en";
 }
