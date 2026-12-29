@@ -2,12 +2,12 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
 use std::time::Duration;
 
 use serde::Serialize;
 use sfe_core::error::{ErrorCode, SfeError};
-use sfe_core::path::{key, long, plain};
+use sfe_core::path::{is_ambiguous, key, long, plain};
 use sfe_core::fileid;
 use sfe_core::settings::{Settings, data_dir, load_settings};
 use sfe_core::similar::{self, Print};
@@ -133,7 +133,24 @@ pub async fn file_hashes(sessions: State<'_, Sessions>, session: u32, id: u32) -
 
 /// Lần tìm trùng gần nhất: lệnh xóa chỉ được chỉ vào những file này.
 #[derive(Default)]
-pub struct Duplicates(pub(crate) Mutex<Vec<Vec<PathBuf>>>);
+pub struct Duplicates(pub(crate) Mutex<Vec<Vec<PathBuf>>>, AtomicU64);
+
+impl Duplicates {
+    /// Cấp số cho một lần tìm.
+    fn start(&self) -> u64 {
+        self.1.fetch_add(1, SeqCst) + 1
+    }
+
+    /// Lần tìm cũ về muộn không được ghi đè: người dùng đang chọn trên kết quả của lần mới.
+    fn keep(&self, order: u64, groups: Vec<Vec<PathBuf>>) -> Result<(), SfeError> {
+        let mut held = lock(&self.0);
+        if self.1.load(SeqCst) != order {
+            return Err(SfeError::new(ErrorCode::NotFound, "Đã có lần tìm mới hơn."));
+        }
+        *held = groups;
+        Ok(())
+    }
+}
 
 #[derive(Serialize)]
 pub struct DuplicateGroup {
@@ -149,13 +166,14 @@ pub struct DuplicateFound {
 
 #[tauri::command]
 pub async fn find_duplicates(sessions: State<'_, Sessions>, duplicates: State<'_, Duplicates>, path: String) -> Result<DuplicateFound, SfeError> {
+    let order = duplicates.start();
     let root = sessions.resolve(&path);
     let found = blocking({
         let root = root.clone();
         move || Ok(sfe_core::duplicates::find(&root, &AtomicBool::new(false)))
     })
     .await?;
-    *lock(&duplicates.0) = found.groups.iter().map(|g| g.files.iter().map(|f| f.path.clone()).collect()).collect();
+    duplicates.keep(order, found.groups.iter().map(|g| g.files.iter().map(|f| f.path.clone()).collect()).collect())?;
     let shown = |p: &Path| p.strip_prefix(&root).unwrap_or(p).to_string_lossy().into_owned();
     Ok(DuplicateFound {
         groups: found.groups.iter().map(|g| DuplicateGroup { size: g.size, files: g.files.iter().map(|f| shown(&f.path)).collect() }).collect(),
@@ -183,22 +201,34 @@ pub struct SimilarFound {
 
 #[tauri::command]
 pub async fn find_similar(sessions: State<'_, Sessions>, duplicates: State<'_, Duplicates>, path: String) -> Result<SimilarFound, SfeError> {
-    let root = sessions.resolve(&path);
+    let order = duplicates.start();
+    // Windows Storage không nhận "/" hay `\\?\`: nhớ nhầm là "không đọc được" thì ảnh bị bỏ qua mãi.
+    let root: PathBuf = plain(&sessions.resolve(&path)).components().collect();
     let exe = host_exe()?;
     let (found, complete) = blocking({
         let root = root.clone();
         move || {
             let pictures: Vec<&str> = smart::PICTURES.iter().copied().filter(|e| *e != "pdf").collect();
-            let (docs, cut) = smart::collect(&root, &pictures, smart::WALKED, true);
+            let (mut docs, cut) = smart::collect(&root, &pictures, smart::WALKED, true);
+            // Shell hiểu các tên này thành file khác, nên không được đề xuất xóa.
+            docs.retain(|d| !is_ambiguous(&d.path));
             let mut cache: Cache<Option<Print>> = Cache::open("phash.json");
             let unread: Vec<PathBuf> = docs.iter().filter(|d| cache.get(d).is_none()).take(HASHED_AT_ONCE).map(|d| d.path.clone()).collect();
             if !unread.is_empty() {
                 let by_path: std::collections::HashMap<&Path, &smart::Doc> = docs.iter().map(|d| (d.path.as_path(), d)).collect();
+                let mut got = 0;
                 let read = sfe_shell::phash(&exe, &unread, Duration::from_secs(90), |path, print| {
+                    got += 1;
                     if let Some(doc) = by_path.get(path.as_path()) {
                         cache.put(doc, print);
                     }
                 });
+                // Ảnh đầu làm hết cả giờ: nhớ là không đọc được, kẻo lần nào cũng kẹt ở nó.
+                if matches!(read, Ok(false)) && got == 0 {
+                    if let Some(doc) = by_path.get(unread[0].as_path()) {
+                        cache.put(doc, None);
+                    }
+                }
                 cache.save();
                 read?;
             }
@@ -211,7 +241,7 @@ pub async fn find_similar(sessions: State<'_, Sessions>, duplicates: State<'_, D
     })
     .await?;
     // Xóa đi qua cùng đường với file trùng: chỉ xóa được file đã đề xuất, mỗi nhóm giữ ít nhất một.
-    *lock(&duplicates.0) = found.iter().map(|g| g.iter().map(|f| f.0.clone()).collect()).collect();
+    duplicates.keep(order, found.iter().map(|g| g.iter().map(|f| f.0.clone()).collect()).collect())?;
     let shown = |p: &Path| p.strip_prefix(&root).unwrap_or(p).to_string_lossy().into_owned();
     let groups = found.iter().map(|g| g.iter().map(|(path, size, print)| SimilarFile { path: shown(path), size: *size, width: print.width, height: print.height }).collect()).collect();
     Ok(SimilarFound { groups, complete })

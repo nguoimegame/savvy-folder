@@ -6,8 +6,27 @@ import { flipped } from "../lib/sets";
 import { formatSize } from "../listing/format";
 import { Dialog, Pending } from "./Dialog";
 
-function Thumb({ ipc, group, index }: { ipc: Ipc; group: number; index: number }) {
-  const image = useLoaded(() => ipc.similarThumb(group, index), [ipc, group, index]).value;
+type Queue = <T>(job: () => Promise<T>) => Promise<T>;
+
+/** Mỗi ảnh nhỏ giữ một luồng chờ bên Rust, nên hỏi vài cái một lúc thôi. */
+function queue(lanes: number): Queue {
+  let busy = 0;
+  const waiting: (() => void)[] = [];
+  return async (job) => {
+    if (busy < lanes) busy++;
+    else await new Promise<void>((go) => waiting.push(go));
+    try {
+      return await job();
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else busy--;
+    }
+  };
+}
+
+function Thumb({ ipc, ask, group, index }: { ipc: Ipc; ask: Queue; group: number; index: number }) {
+  const image = useLoaded(() => ask(() => ipc.similarThumb(group, index)), [ipc, ask, group, index]).value;
   return image ? <img src={image} alt="" width={96} height={96} style={{ objectFit: "contain" }} /> : null;
 }
 
@@ -16,9 +35,11 @@ export function SimilarDialog({ ipc, path, onApply, onClose }: { ipc: Ipc; path:
   const search = useLoaded(() => ipc.findSimilar(path), [ipc, path]);
   const found = search.value;
   const [picked, setPicked] = useState(new Set<string>());
+  const [ask] = useState(() => queue(4));
   const chosen = [...picked].map((key) => key.split(":").map(Number) as [number, number]);
-  const bytes = chosen.reduce((sum, [g, f]) => sum + (found?.groups[g][f].size ?? 0), 0);
-  const others = (group: SimilarFound["groups"][number], g: number) => setPicked(new Set([...picked, ...group.slice(1).map((_, j) => `${g}:${j + 1}`)]));
+  const bytes = chosen.reduce((sum, [g, f]) => sum + (found?.groups[g]?.[f]?.size ?? 0), 0);
+  const others = (group: SimilarFound["groups"][number], g: number) =>
+    setPicked(new Set([...[...picked].filter((key) => key !== `${g}:0`), ...group.slice(1).map((_, j) => `${g}:${j + 1}`)]));
   return (
     <Dialog
       label={t("Ảnh gần giống")}
@@ -46,7 +67,7 @@ export function SimilarDialog({ ipc, path, onApply, onClose }: { ipc: Ipc; path:
               {group.map((file, f) => (
                 <label key={file.path} className="check">
                   <input type="checkbox" aria-label={file.path} checked={picked.has(`${g}:${f}`)} onChange={() => setPicked(flipped(picked, `${g}:${f}`))} />
-                  <Thumb ipc={ipc} group={g} index={f} />
+                  <Thumb ipc={ipc} ask={ask} group={g} index={f} />
                   <span>
                     {file.path}
                     <small className="mute">

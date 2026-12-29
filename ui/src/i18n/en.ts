@@ -781,6 +781,7 @@ export const en: Record<string, string> = {
   "Chọn mọi tấm trừ tấm nên giữ": "Select all but the one to keep",
   "nên giữ": "keep this one",
   "Không đọc được ảnh.": "Could not read the picture.",
+  "Đã có lần tìm mới hơn.": "A newer search has started.",
 };
 
 /** Câu của phần Rust có phần thay đổi: `(\d+)` hay `(.+)` thành `{0}`, `{1}`. */

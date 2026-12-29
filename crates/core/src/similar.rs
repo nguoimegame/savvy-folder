@@ -21,8 +21,8 @@ pub fn dhash(gray: &[u8; 72]) -> u64 {
 
 /// Cùng cảnh thì cũng cùng tỉ lệ khung (sai 5% do làm tròn khi đổi cỡ).
 fn same_shape(a: Print, b: Print) -> bool {
-    let (x, y) = (u64::from(a.width) * u64::from(b.height), u64::from(b.width) * u64::from(a.height));
-    x.abs_diff(y) * 20 <= x.max(y)
+    let (x, y) = (u128::from(a.width) * u128::from(b.height), u128::from(b.width) * u128::from(a.height));
+    x > 0 && y > 0 && x.abs_diff(y) * 20 <= x.max(y)
 }
 
 /// Các nhóm từ hai ảnh trở lên; mỗi nhóm là chỉ số trong `items`, tấm nên giữ (nhiều điểm ảnh nhất,

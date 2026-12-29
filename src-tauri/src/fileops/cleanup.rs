@@ -100,6 +100,7 @@ pub async fn delete_duplicates(window: WebviewWindow, files: State<'_, Files>, d
     if paths.is_empty() {
         return Ok(OpSummary::only("Không có gì để xóa"));
     }
+    refuse_ambiguous(&paths)?;
     let operator = files.operator(&window);
     blocking(move || operator.execute(vec![FileOp::Delete { paths }], Verb::Delete, None)).await
 }

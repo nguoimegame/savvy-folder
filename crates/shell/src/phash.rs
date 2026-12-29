@@ -13,12 +13,15 @@ fn print_of(path: &[u16]) -> windows::core::Result<Option<Print>> {
     let file = StorageFile::GetFileFromPathAsync(&HSTRING::from_wide(path))?.join()?;
     let stream = file.OpenAsync(FileAccessMode::Read)?.join()?;
     let decoder = BitmapDecoder::CreateAsync(&stream)?.join()?;
+    let (width, height) = (decoder.OrientedPixelWidth()?, decoder.OrientedPixelHeight()?);
+    // Windows thu nhỏ trước rồi mới xoay theo EXIF, nên ảnh nằm nghiêng phải thu theo chiều trước khi xoay.
+    let turned = width != decoder.PixelWidth()?;
     let transform = BitmapTransform::new()?;
-    transform.SetScaledWidth(9)?;
-    transform.SetScaledHeight(8)?;
+    transform.SetScaledWidth(if turned { 8 } else { 9 })?;
+    transform.SetScaledHeight(if turned { 9 } else { 8 })?;
     transform.SetInterpolationMode(BitmapInterpolationMode::Fant)?;
     let pixels = decoder
-        .GetPixelDataTransformedAsync(BitmapPixelFormat::Rgba8, BitmapAlphaMode::Ignore, &transform, ExifOrientationMode::IgnoreExifOrientation, ColorManagementMode::DoNotColorManage)?
+        .GetPixelDataTransformedAsync(BitmapPixelFormat::Rgba8, BitmapAlphaMode::Ignore, &transform, ExifOrientationMode::RespectExifOrientation, ColorManagementMode::DoNotColorManage)?
         .join()?
         .DetachPixelData()?;
     let mut gray = [0u8; 72];
@@ -28,7 +31,7 @@ fn print_of(path: &[u16]) -> windows::core::Result<Option<Print>> {
     for (to, rgb) in gray.iter_mut().zip(pixels.chunks(4)) {
         *to = ((u32::from(rgb[0]) * 299 + u32::from(rgb[1]) * 587 + u32::from(rgb[2]) * 114) / 1000) as u8;
     }
-    Ok(Some(Print { hash: dhash(&gray), width: decoder.PixelWidth()?, height: decoder.PixelHeight()? }))
+    Ok(Some(Print { hash: dhash(&gray), width, height }))
 }
 
 pub fn run() {
