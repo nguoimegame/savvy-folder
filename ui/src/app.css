@@ -80,9 +80,10 @@ button:disabled { cursor: default; opacity: 0.4; }
     radial-gradient(42% 55% at 100% 100%, color-mix(in srgb, var(--doc) 28%, transparent), transparent 72%),
     var(--bg);
 }
-/* Hình riêng của theme ở dải tab; 146px là chỗ của ba nút cửa sổ. */
+/* Hình riêng của theme: ở chỗ trống của dải tab và trong thẻ chọn theme. */
 .backdrop, .theme-art { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; mask-image: linear-gradient(to right, transparent, #000 45%, #000 90%, transparent); pointer-events: none; }
-.backdrop { position: absolute; top: 0; right: 146px; z-index: -1; width: min(480px, 50%); height: 40px; color: var(--acc); opacity: 0.6; }
+.backdrop { flex: 1 1 0; align-self: flex-start; min-width: 0; max-width: 480px; height: 38px; margin: calc(var(--gap) * -1 - 2px) 0 0 auto; color: var(--acc); opacity: 0.6; }
+.backdrop + .caption { margin-left: 0; }
 .theme-art { width: 100%; height: 26px; margin-top: auto; }
 .commands, .side, aside, footer { background: var(--glass); backdrop-filter: blur(24px) saturate(1.6); border: 1px solid var(--edge); }
 .bar, .commands, .side, aside, .table, .state, .space, .results { box-shadow: var(--float); }

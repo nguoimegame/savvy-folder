@@ -1,5 +1,6 @@
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
+import { Backdrop } from "../decor/Backdrop";
 import { Icon, type IconName } from "../Icon";
 import { BIN, crumbs, GALLERY, HOME, NET } from "../nav/path";
 import type { Ipc, SfeError } from "../ipc";
@@ -42,7 +43,9 @@ function Caption({ ipc, onError }: { ipc: Ipc; onError(e: SfeError): void }) {
   );
 }
 
-export function TabStrip({ ipc, tabs, active, onPick, onClose, onNew, onMove, onTear, onError }: {
+export function TabStrip({ art, ipc, tabs, active, onPick, onClose, onNew, onMove, onTear, onError }: {
+  /** Mã theme, để vẽ hình của nó ở chỗ trống. */
+  art?: string;
   ipc: Ipc;
   tabs: Tab[];
   active: number;
@@ -104,6 +107,7 @@ export function TabStrip({ ipc, tabs, active, onPick, onClose, onNew, onMove, on
       <button type="button" className="add" aria-label={t("Tab mới")} title={t("Tab mới (Ctrl T)")} onClick={onNew}>
         +
       </button>
+      <Backdrop id={art} />
       <Caption ipc={ipc} onError={onError} />
     </div>
   );

@@ -51,7 +51,7 @@ Người dùng yêu cầu thêm: "Mỗi theme sẽ có 1 hình vector khác nhau
 | Thu | Lá phong rơi theo gió |
 | Đông | Bông tuyết và rừng thông |
 
-- Hình SVG vẽ bằng mã trong `ui/src/decor/Backdrop.tsx`, tô bằng màu `acc`. Trước đây mọi theme chung một hình đường cong phủ cả cửa sổ, nhưng kính mờ che gần hết; hình mới nằm gọn ở dải tab, chỗ nhìn thấy được.
+- Hình SVG vẽ bằng mã trong `ui/src/decor/Backdrop.tsx`, tô bằng màu `acc`. Trước đây mọi theme chung một hình đường cong phủ cả cửa sổ, nhưng kính mờ che gần hết; hình mới nằm ở chỗ trống của dải tab, giữa nút + và nút cửa sổ. Mở nhiều tab thì hình hẹp dần rồi hết, không chạy sau tên tab.
 - Thẻ chọn theme trong Cài đặt cũng hiện hình đó.
 - Theme tự viết dùng đường cong. Không thêm hình vào file theme: định dạng cố ý chỉ nhận màu, để theme lạ không chèn được gì vào giao diện.
 

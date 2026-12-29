@@ -80,8 +80,10 @@ it("đọc lại mà theme không đổi thì không áp lại", async () => {
 });
 
 it("tên theme có sẵn lấy từ bảng dịch, theme tự viết giữ nguyên tên", async () => {
-  const themes = [light, dark, theme("savvy-sea", "?", "light", "#ffffff"), theme("nau", "Nâu", "dark", "#000000")];
+  const files = Object.values(import.meta.glob("../../../themes/*.json", { import: "default", eager: true })) as Theme[];
+  const themes = [...files.map((item) => ({ ...item, name: "?" })), theme("nau", "Nâu", "dark", "#000000")];
   render(<ThemePicker ipc={ipcWith({ themes })} />);
   expect(await screen.findByRole("radio", { name: "Biển" })).toBeTruthy();
+  expect(screen.queryByRole("radio", { name: "?" })).toBeNull();
   expect(screen.getByRole("radio", { name: "Nâu" })).toBeTruthy();
 });

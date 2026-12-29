@@ -135,7 +135,7 @@ export function ThemeArt({ id, className, color }: { id: string; className: stri
   );
 }
 
-/** Nằm ở dải tab, sau các tab và bên trái nút của cửa sổ. */
+/** Lấp chỗ trống của dải tab, giữa nút + và nút của cửa sổ; nhiều tab thì hẹp dần rồi hết. */
 export function Backdrop({ id }: { id?: string }) {
   return id === undefined ? null : <ThemeArt id={id} className="backdrop" />;
 }
