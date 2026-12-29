@@ -2,7 +2,7 @@
 import { deflateRawSync } from "node:zlib";
 import { expect, it } from "vitest";
 import { cleanHtml } from "../../../extensions/savvy-email/html.js";
-import { locate, readBook } from "../../../extensions/savvy-epub/book.js";
+import { locate, parseXml, readBook } from "../../../extensions/savvy-epub/book.js";
 import { openZip } from "../../../extensions/savvy-epub/zip.js";
 import { columnsOf, openDatabase, pageOf, tablesOf } from "../../../extensions/savvy-sqlite/data.js";
 import initSqlJs from "../../../extensions/savvy-sqlite/vendor/sql.js";
@@ -81,6 +81,15 @@ it("EPUB: sách khóa bản quyền và file không phải ZIP thì báo rõ", a
   expect((await open("OPS/font.otf")).spine).toHaveLength(2);
   const junk = bytes("không phải zip ".repeat(10));
   await expect(openZip(async (from, len) => junk.slice(from, from + len), junk.length)).rejects.toThrow("không phải EPUB");
+});
+
+it("EPUB: XHTML viết sai có thẻ tự đóng vẫn hiện đủ chữ, chương lặp lại chỉ tính một lần", async () => {
+  const page = parseXml(bytes('<html xmlns="http://www.w3.org/1999/xhtml"><head><title/><link rel="x"/></head><body><a id="x"/><p>Chữ&nbsp;này<br/>hiện</p></body></html>'));
+  expect(page.body.textContent).toBe("Chữ\u00a0nàyhiện");
+  expect(page.querySelector("a").textContent).toBe("");
+  const twice = opf().replace('<itemref idref="c2"/>', '<itemref idref="c2"/><itemref idref="c1"/>');
+  const { read, size } = zip({ "META-INF/container.xml": container, "OPS/book.opf": twice });
+  expect((await readBook(await openZip(read, size))).spine).toEqual(["OPS/ch 1.xhtml", "OPS/c2.xhtml"]);
 });
 
 it("SQLite: bảng, khung nhìn, tên lạ, số nguyên lớn, và file ở chế độ WAL", async () => {

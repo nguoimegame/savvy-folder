@@ -58,9 +58,9 @@ export function readPsd(bytes) {
   const depth = view.getUint16(22, false);
   const mode = view.getUint16(24, false);
 
-  if (channels < 1 || channels > 56 || width === 0 || height === 0 || width * height > MAX_PIXELS) {
-    throw corrupt();
-  }
+  if (channels < 1 || channels > 56 || width === 0 || height === 0) throw corrupt();
+  // Trình xem đổi mã này thành câu "Ảnh quá lớn để xem.".
+  if (width * height > MAX_PIXELS) throw new Error("big");
 
   let colorChannels;
   if (mode === BITMAP) {

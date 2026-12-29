@@ -3,11 +3,16 @@
 const text = (bytes) => new TextDecoder(bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : "utf-8").decode(bytes);
 const all = (root, name) => [...root.getElementsByTagNameNS("*", name)];
 
+const VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i;
+
 export function parseXml(bytes) {
   const source = text(bytes);
   const page = new DOMParser().parseFromString(source, "application/xhtml+xml");
-  // Nhiều sách có XHTML viết sai: đọc lại theo kiểu HTML, vốn bỏ qua lỗi.
-  return page.getElementsByTagName("parsererror").length ? new DOMParser().parseFromString(source, "text/html") : page;
+  if (!page.getElementsByTagName("parsererror").length) return page;
+  // Nhiều sách có XHTML viết sai: đọc lại theo kiểu HTML, vốn bỏ qua lỗi. HTML không hiểu thẻ tự đóng:
+  // gặp `<title/>` nó coi cả phần còn lại là tên trang, nên phải viết đủ thẻ đóng trước.
+  const closed = source.replace(/<([a-z][\w:.-]*)((?:\s[^<>]*)?)\/>/gi, (tag, name, rest) => (VOID.test(name) ? tag : `<${name}${rest}></${name}>`));
+  return new DOMParser().parseFromString(closed, "text/html");
 }
 
 /** Đường dẫn trong sách của `href` viết trong file `base`, kèm phần sau dấu #. */
@@ -63,7 +68,8 @@ export async function readBook(file) {
       { ...locate(opfPath, item.getAttribute("href") ?? ""), type: item.getAttribute("media-type") ?? "", properties: item.getAttribute("properties") ?? "" },
     ]),
   );
-  const spine = all(opf, "itemref").map((ref) => items.get(ref.getAttribute("idref"))?.path).filter(Boolean);
+  // Bỏ chương lặp lại: nút chương sau tìm theo tên file nên sẽ quay vòng.
+  const spine = [...new Set(all(opf, "itemref").map((ref) => items.get(ref.getAttribute("idref"))?.path).filter(Boolean))];
   if (!spine.length) throw broken;
 
   // Sách có khóa bản quyền mã hóa cả chương; mã hóa riêng font thì vẫn đọc được.

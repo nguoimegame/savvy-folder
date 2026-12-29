@@ -7,6 +7,11 @@ const words = {
   en: { wait: "Decoding image…", bad: "This image cannot be decoded.", big: "Image is too large to preview.", back: "Previous page", next: "Next page" },
 };
 
+/** Kiểu nén TIFF mà utif2 giải được. Kiểu khác thì nó trả về ảnh đen mà không báo lỗi. */
+const TIFF_PACKED = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 32767, 32773, 32809, 32946, 34316, 34676, 34713, 34892]);
+/** Màu kiểu Lab: utif2 trả về ảnh trong suốt mà không báo lỗi. */
+const TIFF_LAB = new Set([8, 9, 10]);
+
 /** Mỗi bộ đọc trả về số trang và hàm vẽ một trang: `{ width, height, data }` dạng RGBA. */
 const readers = {
   async heic(bytes) {
@@ -36,8 +41,12 @@ const readers = {
       page(n) {
         const image = list[n];
         if (image.t256[0] * image.t257[0] > MOST) throw new Error("big");
-        if (!image.data) utif.decodeImage(bytes.buffer, image);
-        return { width: image.width, height: image.height, data: new Uint8ClampedArray(utif.toRGBA8(image).buffer), turn: { 3: 180, 6: 90, 8: 270 }[image.t274?.[0]] };
+        if (!TIFF_PACKED.has(image.t259?.[0] ?? 1) || TIFF_LAB.has(image.t262?.[0])) throw new Error("bad");
+        utif.decodeImage(bytes.buffer, image);
+        const data = new Uint8ClampedArray(utif.toRGBA8(image).buffer);
+        // Không giữ các trang đã xem, để tài liệu nhiều trang không chiếm hết bộ nhớ.
+        delete image.data;
+        return { width: image.width, height: image.height, data, turn: { 3: 180, 6: 90, 8: 270 }[image.t274?.[0]] };
       },
     };
   },

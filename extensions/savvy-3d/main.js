@@ -31,7 +31,12 @@ const readers = {
   },
   async glb(buffer) {
     try {
-      return (await new GLTFLoader().parseAsync(buffer, "")).scene;
+      const { scene } = await new GLTFLoader().parseAsync(buffer, "");
+      // Kim loại chỉ phản chiếu xung quanh, mà ở đây không có gì để phản chiếu nên sẽ gần như đen.
+      scene.traverse((part) => {
+        for (const material of [part.material ?? []].flat()) if (material.metalness > 0.2) material.metalness = 0.2;
+      });
+      return scene;
     } catch (error) {
       if (/DRACO|meshopt|KTX2/i.test(error?.message)) throw new Error("Mô hình này dùng kiểu nén chưa hỗ trợ.");
       throw new Error("Không đọc được mô hình này.");

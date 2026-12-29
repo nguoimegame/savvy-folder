@@ -13,9 +13,11 @@ const size = (bytes, lang) => {
   return `${value.toLocaleString(lang, { maximumFractionDigits: 1 })} ${unit}`;
 };
 /** Ảnh `cid:` nằm trong thư thì vẽ; ảnh ở ngoài thì chỉ ghi tên, vì khung cách ly không có mạng. */
-const imageFrom = (attachments) => (src, alt) => {
+const imageFrom = (attachments, drawn) => (src, alt) => {
   const id = /^cid:(.+)$/i.exec(src)?.[1];
-  const found = id && attachments.find((a) => a.contentId?.replace(/^<|>$/g, "") === id && a.mimeType.startsWith("image/"));
+  // Địa chỉ `cid:` có thể viết mã hóa kiểu %40, còn `Content-ID` thì không.
+  const found = id && attachments.find((a) => a.mimeType.startsWith("image/") && [id, unescape(id)].includes(a.contentId?.replace(/^<|>$/g, "")));
+  if (found) drawn.add(found);
   if (found || /^data:image\//i.test(src)) {
     const img = document.createElement("img");
     img.src = found ? URL.createObjectURL(new Blob([found.content], { type: found.mimeType })) : src;
@@ -52,10 +54,11 @@ sfeViewer({
     }
 
     const main = document.querySelector("main");
+    const drawn = new Set();
     if (mail.html) {
       const page = new DOMParser().parseFromString(mail.html, "text/html");
       // Khung cách ly không mở được trang ngoài: rê chuột để xem địa chỉ thật của link.
-      const { node } = cleanHtml(page.body, { image: imageFrom(mail.attachments), link: (a, href) => (a.title = href) });
+      const { node } = cleanHtml(page.body, { image: imageFrom(mail.attachments, drawn), link: (a, href) => (a.title = href) });
       main.append(node);
     } else {
       main.className = "plain";
@@ -63,7 +66,8 @@ sfeViewer({
     }
 
     for (const file of mail.attachments) {
-      if (file.related && file.mimeType.startsWith("image/")) continue;
+      // Ảnh đã hiện trong thư thì không liệt kê nữa. Ảnh khác vẫn phải có tên, kể cả khi thư ghi nó là phần phụ.
+      if (drawn.has(file)) continue;
       const [li, note] = [document.createElement("li"), document.createElement("span")];
       note.textContent = ` ${size(file.content.byteLength ?? file.content.length, ctx.lang)}`;
       li.append(file.filename || file.mimeType, note);

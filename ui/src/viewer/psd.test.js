@@ -270,7 +270,7 @@ it("PSD: file bị cắt, sai chữ ký, RLE hỏng và mode Lab báo đúng l�
   expect(() => readPsd(badSig)).toThrow(corruptMsg);
 
   const tooBig = buildPsd({ width: 20_000, height: 10_000, mode: 1, channels: 1 });
-  expect(() => readPsd(tooBig)).toThrow(corruptMsg);
+  expect(() => readPsd(tooBig)).toThrow("big");
 
   const badRleShort = buildPsd({
     width: 3,
