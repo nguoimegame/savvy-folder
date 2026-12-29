@@ -25,5 +25,5 @@ Tắt script thì phần theme ẩn đi, còn lại vẫn đọc được. Máy 
 ## Không làm
 
 - Nhớ theme đã chọn: đây là chỗ xem thử, tải lại thì về màu theo máy.
-- Tự tìm bản phát hành mới nhất: phải gọi API của GitHub từ trang. Ra bản mới thì sửa tên file, dung lượng và SHA-256 trong `site/index.html`.
+- Tự tìm bản phát hành mới nhất: phải gọi API của GitHub từ trang. Ra bản mới thì sửa phiên bản, dung lượng và SHA-256 trong `scripts/build-site.mjs`.
 - Tải font: trang không lấy gì từ máy chủ khác.

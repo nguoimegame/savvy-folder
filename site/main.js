@@ -1,5 +1,8 @@
 // Trang vẫn đọc được khi tắt script: phần này chỉ thêm ô tìm thử, vạch so ảnh, phần thử theme và nút chép.
 const $ = (s) => document.querySelector(s);
+// Chữ theo ngôn ngữ của trang, do scripts/build-site.mjs đặt vào.
+const WORDS = JSON.parse($("#words").textContent);
+const fill = (s, values) => s.replace(/\{(\w+)\}/g, (_, k) => values[k]);
 
 // Nét nền giống ui/src/decor/Backdrop.tsx.
 const n = Math.round;
@@ -31,16 +34,7 @@ for (const row of document.querySelectorAll("tbody tr")) {
 }
 
 // Ô tìm thử: tên, thư mục, dung lượng (byte), số ngày từ lần sửa cuối.
-const FILES = [
-  ["Kế hoạch quý 1.md", "Dự án mẫu", 115, 1], ["Báo cáo doanh thu.xlsx", "Dự án mẫu", 47e4, 3], ["Hợp đồng.pdf", "Dự án mẫu", 12e5, 4],
-  ["Ngân sách 2027.xlsx", "Dự án mẫu", 9e4, 5], ["Trình bày.pptx", "Dự án mẫu", 85e5, 6], ["Ghi chú họp.txt", "Dự án mẫu", 3e3, 8],
-  ["Video giới thiệu.mp4", "Dự án mẫu", 61e6, 9], ["Bộ ảnh mùa hè.zip", "Ảnh sản phẩm", 48e6, 10], ["Ảnh bìa.psd", "Ảnh sản phẩm", 36e6, 12],
-  ["Ghế gỗ.jpg", "Ảnh sản phẩm", 9e6, 13], ["Đèn bàn.jpg", "Ảnh sản phẩm", 7e6, 14], ["Kệ sách.jpg", "Ảnh sản phẩm", 6e6, 16],
-  ["Bàn trà.jpg", "Ảnh sản phẩm", 5e6, 17], ["Mặt bằng tầng 1.dwg", "Bản vẽ", 22e6, 18], ["Mặt bằng tầng 2.dwg", "Bản vẽ", 17e6, 20],
-  ["Phối cảnh.png", "Bản vẽ", 12e6, 21], ["Kế hoạch thi công.xlsx", "Bản vẽ", 2e6, 22], ["Kế hoạch 2025.docx", "Tài liệu cũ", 3e6, 23],
-  ["Kế hoạch marketing.pptx", "Tài liệu cũ", 14e6, 25], ["Quay màn hình.mp4", "Tài liệu cũ", 4e7, 26], ["Hóa đơn.pdf", "Tài liệu cũ", 2e6, 27],
-  ["Ke hoach nhan su.xlsx", "Tài liệu cũ", 1e6, 29],
-].map(([name, dir, size, days]) => ({ name: name.normalize("NFC"), dir, size, days }));
+const FILES = WORDS.files.map(([name, dir, size, days]) => ({ name: name.normalize("NFC"), dir, size, days }));
 
 // Mỗi ký tự ra đúng một ký tự, để vị trí khớp dùng lại được khi tô tên gốc.
 const fold = (s) => [...s.normalize("NFC").toLowerCase()].map((c) => (c === "đ" ? "d" : c.normalize("NFD")[0])).join("");
@@ -105,7 +99,8 @@ function paint(name, texts) {
   return out;
 }
 
-const bytes = (b) => (b < 1e3 ? `${b} B` : b < 1e6 ? `${n(b / 1e3)} KB` : `${(b / 1e6).toLocaleString("vi", { maximumFractionDigits: 1 })} MB`);
+const number = new Intl.NumberFormat(WORDS.number, { maximumFractionDigits: 1 });
+const bytes = (b) => (b < 1e3 ? `\u2066${b} B\u2069` : b < 1e6 ? `${number.format(n(b / 1e3))} ${WORDS.kb}` : `${number.format(b / 1e6)} ${WORDS.mb}`);
 const span = (className, textContent) => Object.assign(document.createElement("span"), { className, textContent });
 const box = $("#q");
 const tries = [...document.querySelectorAll(".tries button")];
@@ -133,8 +128,8 @@ function search() {
     li.append(icon(f.name), paint(f.name, texts), span("dir", f.dir), span("size", bytes(f.size)));
     return li;
   }));
-  if (!found.length) $(".files").append(Object.assign(document.createElement("li"), { className: "none", textContent: "Không có file nào khớp. Thử bớt một điều kiện." }));
-  $(".count").textContent = groups.length ? `${found.length} kết quả trong ${FILES.length} file` : `${FILES.length} file`;
+  if (!found.length) $(".files").append(Object.assign(document.createElement("li"), { className: "none", textContent: WORDS.none }));
+  $(".count").textContent = fill(groups.length ? WORDS.count : WORDS.all, { n: found.length, m: FILES.length });
   for (const b of tries) b.setAttribute("aria-pressed", b.dataset.q === box.value);
 }
 box.addEventListener("input", search);
@@ -149,14 +144,47 @@ if (navigator.clipboard) {
     copy.addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText($(copy.dataset.copy).textContent);
-        copy.textContent = "Đã chép";
+        copy.textContent = WORDS.copied;
       } catch {
-        copy.textContent = "Không chép được";
+        copy.textContent = WORDS.fail;
       }
       setTimeout(() => (copy.textContent = label), 2000);
     });
   }
 }
+
+// Chọn ngôn ngữ: đóng danh sách khi bấm ra ngoài hoặc nhấn Esc.
+const langs = $(".langs");
+document.addEventListener("click", (e) => { if (!langs.contains(e.target)) langs.open = false; });
+langs.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !langs.open) return;
+  langs.open = false;
+  langs.querySelector("summary").focus();
+});
+
+// Trình duyệt dùng tiếng khác thì mời sang trang tiếng đó, không tự chuyển. Đã chọn hoặc đã đóng thì thôi.
+const CHOSE = "savvy-lang";
+const chose = () => { try { return localStorage.getItem(CHOSE); } catch { return null; } };
+const choose = () => { try { localStorage.setItem(CHOSE, "1"); } catch { /* trình duyệt chặn lưu thì lần sau mời lại */ } };
+const tongue = (tag) => tag.toLowerCase().split("-")[0];
+for (const a of langs.querySelectorAll("a")) a.addEventListener("click", choose);
+
+function offer() {
+  const here = tongue(document.documentElement.lang);
+  const known = [here, ...WORDS.offers.map((o) => tongue(o.tag))];
+  const want = navigator.languages.map(tongue).find((t) => known.includes(t));
+  if (!want || want === here || chose()) return;
+  const { tag, dir, href, text } = WORDS.offers.find((o) => tongue(o.tag) === want);
+  const bar = Object.assign(document.createElement("div"), { className: "offer" });
+  const link = Object.assign(document.createElement("a"), { href, lang: tag, hreflang: tag, dir, textContent: text });
+  link.addEventListener("click", choose);
+  const close = Object.assign(document.createElement("button"), { type: "button", ariaLabel: WORDS.close });
+  close.append(svg("0 0 16 16", { d: "M4 4l8 8M12 4l-8 8" }));
+  close.addEventListener("click", () => { choose(); bar.remove(); });
+  bar.append(link, close);
+  $(".hero").before(bar);
+}
+offer();
 
 // Thử theme: đổi biến màu của cả trang. Chưa chọn thì trang theo sáng/tối của máy.
 const root = document.documentElement;
@@ -187,7 +215,7 @@ const swatches = THEMES.map((theme) => {
     row.style.setProperty("--dot", `var(--${k})`);
     return row;
   }));
-  button.append(top, body, span("sw-name", theme.name));
+  button.append(top, body, span("sw-name", WORDS.themes[theme.id]));
   button.addEventListener("click", () => change(() => wear(theme), button));
   return button;
 });

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="{{=tag}}" dir="{{=dir}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{@desc}}">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0b4a3b">
+<link rel="canonical" href="{{=url}}">
+{{=alternates}}
+<meta property="og:type" content="website">
+<meta property="og:locale" content="{{=og}}">
+<meta property="og:title" content="{{@title}}">
+<meta property="og:description" content="{{@og}}">
+<meta property="og:url" content="{{=url}}">
+<meta property="og:image" content="https://savvyfolder.com/images/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="{{=root}}images/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{{=root}}style.css">
+<script src="{{=root}}themes.js" defer></script>
+<script src="{{=root}}main.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#noi-dung">{{skip}}</a>
+
+<div class="hero">
+  <svg class="lines" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path pathLength="1"/></svg>
+  <header class="wrap top">
+    <a class="logo" href="#" aria-label="{{@top}}"><img src="{{=root}}images/icon.svg" alt="" width="30" height="30">SavvyFolder</a>
+    <nav aria-label="{{@nav}}">
+      <a href="#tim">{{nav.find}}</a>
+      <a href="#theme">{{nav.themes}}</a>
+      <a href="#ban-do">{{nav.map}}</a>
+      <a href="#so-sanh">{{nav.bench}}</a>
+      <a href="#cai-dat">{{nav.install}}</a>
+    </nav>
+    <details class="langs">
+      <summary aria-label="{{@lang}}: {{=langname}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8a6.2 6.2 0 1 0 0 12.4A6.2 6.2 0 0 0 8 1.8zM1.8 8h12.4M8 1.8c2.1 1.9 2.8 4 2.8 6.2S10.100 12.300 8 14.200C5.900 12.300 5.200 10.200 5.200 8S5.900 3.700 8 1.800z"/></svg><span>{{=langname}}</span></summary>
+      <ul>
+        {{=langs}}
+      </ul>
+    </details>
+    <a class="gh" href="https://github.com/nguoimegame/savvy-folder">GitHub</a>
+  </header>
+
+  <div class="wrap intro">
+    <h1>{{h1.a}} <span>{{h1.b}}</span></h1>
+    <p class="pitch">{{pitch}}</p>
+    <div class="get">
+      <p class="actions">
+        <a class="btn" href="https://github.com/nguoimegame/savvy-folder/releases/download/savvyfolder-{{=version}}/{{=setup}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8.5M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg>{{get}}</a>
+        <a class="btn ghost" href="https://github.com/nguoimegame/savvy-folder">{{source}}</a>
+      </p>
+      <p class="note">{{note}}</p>
+    </div>
+  </div>
+</div>
+
+<main id="noi-dung">
+  <figure class="wrap compare">
+    <div class="split">
+      <img src="{{=root}}images/list-2000.webp" srcset="{{=root}}images/list-1000.webp 1000w, {{=root}}images/list-2000.webp 2000w" sizes="(max-width: 1240px) 94vw, 1180px" width="2000" height="1250" alt="{{@shot.light}}" fetchpriority="high">
+      <img class="over" src="{{=root}}images/dark-2000.webp" srcset="{{=root}}images/dark-1000.webp 1000w, {{=root}}images/dark-2000.webp 2000w" sizes="(max-width: 1240px) 94vw, 1180px" width="2000" height="1250" alt="{{@shot.dark}}">
+      <input type="range" min="0" max="100" value="62" aria-label="{{@shot.range}}">
+      <span class="handle" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M6 4 2 8l4 4M10 4l4 4-4 4"/></svg></span>
+    </div>
+    <figcaption>{{shot.caption}}</figcaption>
+  </figure>
+
+  <section class="wrap find" id="tim">
+    <div class="find-text">
+      <h2>{{find.h}}</h2>
+      <p>{{find.p1}}</p>
+      <p>{{find.p2}}</p>
+      <ul class="tries" hidden>
+        <li><button type="button" data-q="{{@find.q}}"><code>{{find.q}}</code> {{find.t1}}</button></li>
+        <li><button type="button" data-q="ext:jpg;png"><code>ext:jpg;png</code> {{find.t2}}</button></li>
+        <li><button type="button" data-q="size:&gt;30mb"><code>size:&gt;30mb</code> {{find.t3}}</button></li>
+        <li><button type="button" data-q="dm:7days"><code>dm:7days</code> {{find.t4}}</button></li>
+        <li><button type="button" data-q="&quot;{{@find.q}}&quot; !{{@find.not}}"><code>"{{find.q}}" !{{find.not}}</code> {{find.t5}}</button></li>
+        <li><button type="button" data-q="*.mp4 | *.zip"><code>*.mp4 | *.zip</code> {{find.t6}}</button></li>
+      </ul>
+    </div>
+    <div class="demo">
+      <div class="demo-bar" aria-hidden="true"><span class="tab"><svg viewBox="0 0 16 16"><path d="M1.8 4.2c0-.7.5-1.2 1.2-1.2h3l1.5 1.7H13c.7 0 1.2.5 1.2 1.2v5.9c0 .7-.5 1.2-1.2 1.2H3c-.7 0-1.2-.5-1.2-1.2z"/></svg>{{=project}}</span></div>
+      <label class="box"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 11.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM10.3 10.3 14 14"/></svg>
+        <input id="q" type="search" value="{{@find.q}}" dir="auto" placeholder="{{@find.box}}" aria-label="{{@find.box}}" autocomplete="off" spellcheck="false" autocapitalize="off">
+      </label>
+      <p class="count" role="status">{{=count}}</p>
+      <ul class="files">
+        {{=hits}}
+      </ul>
+      <p class="fine">{{find.fine}}</p>
+    </div>
+  </section>
+
+  <section class="themes" id="theme" hidden>
+    <div class="wrap">
+      <div class="themes-text">
+        <h2>{{themes.h}}</h2>
+        <p>{{themes.p|https://github.com/nguoimegame/savvy-folder/blob/main/docs/extending/theme.md}}</p>
+      </div>
+      <div class="swatches" role="group" aria-label="{{@themes.group}}"></div>
+      <p class="reset"><button type="button" hidden>{{themes.reset}}</button></p>
+    </div>
+  </section>
+
+  <section class="map" id="ban-do">
+    <div class="wrap">
+      <div class="map-text">
+        <h2>{{map.h}}</h2>
+        <p>{{map.p1}}</p>
+        <p>{{map.p2}}</p>
+      </div>
+      <img src="{{=root}}images/map-2000.webp" srcset="{{=root}}images/map-1000.webp 1000w, {{=root}}images/map-2000.webp 2000w" sizes="(max-width: 900px) 94vw, 820px" width="2000" height="1250" loading="lazy" alt="{{@map.alt}}">
+    </div>
+  </section>
+
+  <section class="wrap bench" id="so-sanh">
+    <h2>{{bench.h}}</h2>
+    <p class="lead">{{bench.lead}}</p>
+    <p class="legend" aria-hidden="true"><span><i class="key us"></i>SavvyFolder</span><span><i class="key them"></i>{{bench.fe}}</span></p>
+    <table role="table">
+      <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">{{bench.task}}</th><th role="columnheader" scope="col">SavvyFolder</th><th role="columnheader" scope="col">{{bench.fe}}</th><th role="columnheader" scope="col">{{bench.result}}</th></tr></thead>
+      <tbody role="rowgroup">
+        <tr role="row"><th role="rowheader" scope="row">{{bench.1}}</th><td role="cell" data-v="98" class="win">{{n:98}} {{unit.ms}}</td><td role="cell" data-v="2704">{{n:2704}} {{unit.ms}}</td><td role="cell" class="verdict far">{{x:27}}</td></tr>
+        <tr role="row"><th role="rowheader" scope="row">{{bench.2}}</th><td role="cell" data-v="266" class="win">{{n:266}} {{unit.ms}}</td><td role="cell" data-v="1703">{{n:1703}} {{unit.ms}}</td><td role="cell" class="verdict far">{{x:6.4}}</td></tr>
+        <tr role="row"><th role="rowheader" scope="row">{{bench.3}}</th><td role="cell" data-v="119" class="win">{{n:119}} {{unit.ms}}</td><td role="cell" data-v="466">{{n:466}} {{unit.ms}}</td><td role="cell" class="verdict far">{{x:3.9}}</td></tr>
+        <tr role="row"><th role="rowheader" scope="row">{{bench.4}}</th><td role="cell" data-v="242" class="win">{{n:242}} {{unit.ms}}</td><td role="cell" data-v="923">{{n:923}} {{unit.ms}}</td><td role="cell" class="verdict far">{{x:3.8}}</td></tr>
+        <tr role="row"><th role="rowheader" scope="row">{{bench.5}}</th><td role="cell" data-v="609" class="win">{{n:609}} {{unit.ms}}</td><td role="cell" data-v="673">{{n:673}} {{unit.ms}}</td><td role="cell" class="verdict">{{bench.bit}}</td></tr>
+        <tr role="row"><th role="rowheader" scope="row">{{bench.6}}</th><td role="cell" data-v="227">{{n:227}} {{unit.ms}}</td><td role="cell" data-v="187" class="win">{{n:187}} {{unit.ms}}</td><td role="cell" class="verdict">{{bench.fe.bit}}</td></tr>
+        <tr role="row"><th role="rowheader" scope="row">{{bench.7}}</th><td role="cell" data-v="264">{{n:264}} {{unit.ms}}</td><td role="cell" data-v="184" class="win">{{n:184}} {{unit.ms}}</td><td role="cell" class="verdict">{{bench.fe.fast}}</td></tr>
+        <tr role="row"><th role="rowheader" scope="row">{{bench.8}}</th><td role="cell" data-v="194">{{n:194}} {{unit.mb}}</td><td role="cell" data-v="162" class="win">{{n:162}} {{unit.mb}}</td><td role="cell" class="verdict">{{bench.fe.ram}}</td></tr>
+      </tbody>
+    </table>
+    <p class="fine">{{bench.fine|https://github.com/nguoimegame/savvy-folder#so-với-file-explorer}}</p>
+  </section>
+
+  <section class="safe">
+    <div class="wrap">
+      <h2>{{safe.h}}</h2>
+      <dl>
+        <div><dt>{{safe.1t}}</dt><dd>{{safe.1d}}</dd></div>
+        <div><dt>{{safe.2t}}</dt><dd>{{safe.2d}}</dd></div>
+        <div><dt>{{safe.3t}}</dt><dd>{{safe.3d}}</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="wrap more">
+    <h2>{{more.h}}</h2>
+    <dl>
+      <div><dt>{{more.1t}}</dt><dd>{{more.1d}}</dd></div>
+      <div><dt>{{more.2t}}</dt><dd>{{more.2d}}</dd></div>
+      <div><dt>{{more.3t}}</dt><dd>{{more.3d}}</dd></div>
+      <div><dt>{{more.4t}}</dt><dd>{{more.4d}}</dd></div>
+      <div><dt>{{more.5t}}</dt><dd>{{more.5d}}</dd></div>
+      <div><dt>{{more.6t}}</dt><dd>{{more.6d}}</dd></div>
+    </dl>
+    <p class="links">{{more.all|https://github.com/nguoimegame/savvy-folder#tính-năng}} {{more.limits|https://github.com/nguoimegame/savvy-folder#giới-hạn-đã-biết}}</p>
+  </section>
+
+  <section class="install" id="cai-dat">
+    <div class="wrap">
+      <div>
+        <h2>{{install.h}}</h2>
+        <p>{{install.p1}}</p>
+        <p>{{install.p2}}</p>
+      </div>
+      <div class="package">
+        <p class="file"><img src="{{=root}}images/icon.svg" alt="" width="52" height="52"><span><b>{{=setup}}</b>{{install.file}}</span></p>
+        <a class="btn" href="https://github.com/nguoimegame/savvy-folder/releases/download/savvyfolder-{{=version}}/{{=setup}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8.5M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg>{{install.get}}</a>
+        <p class="hash"><span>SHA-256</span><code id="sha">{{=sha}}</code><button type="button" class="copy" data-copy="#sha" hidden>{{install.copy}}</button></p>
+      </div>
+      <details>
+        <summary>{{build.h}}</summary>
+        <div class="build">
+          <div>
+            <p>{{build.p1|https://rustup.rs|https://nodejs.org}}</p>
+            <p>{{build.p2}}</p>
+          </div>
+          <div class="term">
+            <div class="term-bar"><span>{{build.bar}}</span><button type="button" class="copy" data-copy="#lenh" hidden>{{build.copy}}</button></div>
+            <pre tabindex="0" aria-label="{{@build.pre}}"><code id="lenh">npm --prefix ui ci
+npm --prefix ui run build
+cargo build --release --workspace
+powershell -ExecutionPolicy Bypass -File scripts/package.ps1</code></pre>
+          </div>
+        </div>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p>{{foot|https://github.com/nguoimegame/savvy-folder/blob/main/LICENSE}}</p>
+  <p><a href="https://github.com/nguoimegame/savvy-folder/releases">{{foot.releases}}</a> <a href="https://github.com/nguoimegame/savvy-folder">{{foot.source}}</a> <a href="https://github.com/nguoimegame/savvy-folder/issues">{{foot.issues}}</a></p>
+</footer>
+<script type="application/json" id="words">{{=words}}</script>
+</body>
+</html>
