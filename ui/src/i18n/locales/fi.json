@@ -619,6 +619,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Kaikki kansiot, asemat ja Win+E eivät avaudu tässä sovelluksessa.",
 "Trả lại cho File Explorer": "Palauta Windowsin Resurssienhallinta",
 "Đặt app này làm mặc định": "Aseta tämä sovellus oletukseksi",
+"Báo khi có bản mới": "Ilmoita uusista versioista",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Kysyy kerran päivässä osoitteesta savvyfolder.com. Sinusta tai tiedostoistasi ei lähetetä mitään.",
+"Đã có SavvyFolder {0}.": "SavvyFolder {0} on saatavilla.",
 "{0} trình xem lỗi": {
 "other": "{0} rikkinäistä katseluohjelmaa",
 "one": "{0} rikkinäinen katseluohjelma"

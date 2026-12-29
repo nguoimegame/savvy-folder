@@ -598,6 +598,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Ekki opnast allar möppur, drif og Win+E í þessu forriti.",
 "Trả lại cho File Explorer": "Endurheimta skráavafra Windows",
 "Đặt app này làm mặc định": "Gera þetta forrit sjálfgefið",
+"Báo khi có bản mới": "Láta mig vita af nýjum útgáfum",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Spyr savvyfolder.com einu sinni á dag. Ekkert um þig eða skrárnar þínar er sent.",
+"Đã có SavvyFolder {0}.": "SavvyFolder {0} er í boði.",
 "{0} trình xem lỗi": {
 "one": "{0} bilaður skoðari",
 "other": "{0} bilaðir skoðarar"

@@ -124,4 +124,6 @@ for (const page of pages) {
   mkdirSync(join(OUT, page.path), { recursive: true });
   writeFileSync(join(OUT, page.path, "index.html"), render(page));
 }
+// App đọc file này để báo có bản mới.
+writeFileSync(join(OUT, "latest.json"), JSON.stringify({ version: RELEASE.version }));
 console.log(`${pages.length} ngôn ngữ, ra ${OUT}`);

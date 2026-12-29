@@ -685,6 +685,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Nid yw pob ffolder, gyriant, a Win+E yn agor gyda'r ap hwn.",
 "Trả lại cho File Explorer": "Adfer Archwiliwr Ffeiliau Windows",
 "Đặt app này làm mặc định": "Gosod yr ap hwn fel y rhagosodiad",
+"Báo khi có bản mới": "Rhoi gwybod i mi am fersiynau newydd",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Yn holi savvyfolder.com unwaith y dydd. Does dim byd amdanoch chi na'ch ffeiliau yn cael ei anfon.",
+"Đã có SavvyFolder {0}.": "Mae SavvyFolder {0} ar gael.",
 "{0} trình xem lỗi": {
 "zero": "{0} o welyddion diffygiol",
 "one": "{0} gwelydd diffygiol",

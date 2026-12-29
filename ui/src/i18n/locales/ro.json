@@ -631,6 +631,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Nu toate folderele, unitățile și Win+E se deschid cu această aplicație.",
 "Trả lại cho File Explorer": "Restaurare Explorer din Windows",
 "Đặt app này làm mặc định": "Setare aplicație ca implicită",
+"Báo khi có bản mới": "Anunță-mă când apar versiuni noi",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Întreabă savvyfolder.com o dată pe zi. Nu se trimite nimic despre tine sau fișierele tale.",
+"Đã có SavvyFolder {0}.": "SavvyFolder {0} este disponibil.",
 "{0} trình xem lỗi": {
 "one": "{0} vizualizator deteriorat",
 "few": "{0} vizualizatoare deteriorate",

@@ -610,6 +610,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "تمام فولڈرز، ڈرائیوز اور Win+E اس ایپ سے نہیں کھلتے۔",
 "Trả lại cho File Explorer": "Windows فائل ایکسپلورر بحال کریں",
 "Đặt app này làm mặc định": "اس ایپ کو طے شدہ بنائیں",
+"Báo khi có bản mới": "نیا ورژن آنے پر مجھے بتائیں",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "دن میں ایک بار savvyfolder.com سے پوچھتا ہے۔ آپ یا آپ کی فائلوں کے بارے میں کچھ نہیں بھیجا جاتا۔",
+"Đã có SavvyFolder {0}.": "SavvyFolder {0} دستیاب ہے۔",
 "{0} trình xem lỗi": {
 "one": "{0} خراب ویور",
 "other": "{0} خراب ویورز"

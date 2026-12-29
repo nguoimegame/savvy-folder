@@ -450,6 +450,9 @@ export interface Ipc {
   mapDrive(connect: boolean): Promise<void>;
   isDefaultExplorer(): Promise<boolean>;
   setDefaultExplorer(on: boolean): Promise<void>;
+  /** Bản mới hơn bản đang chạy, hỏi ở savvyfolder.com; `null` khi đang dùng bản mới nhất. */
+  newerVersion(): Promise<string | null>;
+  openHomePage(): Promise<void>;
   itemProps(session: number, id: number): Promise<Props | null>;
   setItemProps(session: number, id: number, props: Props): Promise<void>;
   /** Phần chữ của docx, xlsx, pptx. */
@@ -648,6 +651,8 @@ export const tauriIpc: Ipc = {
   mapDrive: (connect) => invoke("map_drive", { connect }),
   isDefaultExplorer: () => invoke("is_default_explorer"),
   setDefaultExplorer: (on) => invoke("set_default_explorer", { on }),
+  newerVersion: () => invoke("newer_version"),
+  openHomePage: () => invoke("open_home_page"),
   itemProps: (session, id) => invoke("item_props", { session, id }),
   setItemProps: (session, id, props) => invoke("set_item_props", { session, id, props }),
   officeText: (session, id) => invoke("office_text", { session, id }),

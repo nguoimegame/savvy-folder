@@ -673,6 +673,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Ní osclaítear gach fillteán, tiomántán agus Win+E leis an aip seo.",
 "Trả lại cho File Explorer": "Aischuir Taiscéalaí Comhad Windows",
 "Đặt app này làm mặc định": "Socraigh an aip seo mar réamhshocrú",
+"Báo khi có bản mới": "Cuir leaganacha nua in iúl dom",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Fiafraíonn sé de savvyfolder.com uair sa lá. Ní sheoltar aon rud fút féin ná faoi do chomhaid.",
+"Đã có SavvyFolder {0}.": "Tá SavvyFolder {0} ar fáil.",
 "{0} trình xem lỗi": {
 "other": "{0} amharcán briste",
 "one": "{0} amharcán briste",

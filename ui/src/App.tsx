@@ -21,6 +21,7 @@ import { TopBar } from "./nav/TopBar";
 import { CommandBar } from "./ops/CommandBar";
 import { Shelf } from "./ops/Shelf";
 import { DefaultPrompt } from "./settings/DefaultPrompt";
+import { UpdatePrompt } from "./settings/UpdatePrompt";
 import { SettingsPanel } from "./settings/SettingsPanel";
 import { TabStrip } from "./tabs/TabStrip";
 
@@ -139,6 +140,7 @@ function Bars({ app }: { app: AppApi }) {
         onMode={explorer.show}
       />
       <DefaultPrompt explorer={app.defaultExplorer} />
+      <UpdatePrompt ipc={ipc} on={!!app.prefs.updates} />
       {!explorer.atHome && <CommandBar ops={actions.ops} types={actions.newTypes} actions={barEntries(app)} onRename={actions.startRename} menus={barMenus(app)} />}
     </>
   );

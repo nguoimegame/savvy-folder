@@ -631,6 +631,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Fascikle, disk jedinice i Win+E se ne otvaraju svi ovom aplikacijom.",
 "Trả lại cho File Explorer": "Vrati Istraživač datoteka sistema Windows",
 "Đặt app này làm mặc định": "Postavi ovu aplikaciju kao podrazumijevanu",
+"Báo khi có bản mới": "Obavijesti me o novim verzijama",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Jednom dnevno provjerava savvyfolder.com. Ne šalje se ništa o vama ni vašim datotekama.",
+"Đã có SavvyFolder {0}.": "Dostupan je SavvyFolder {0}.",
 "{0} trình xem lỗi": {
 "one": "{0} oštećen preglednik",
 "few": "{0} oštećena preglednika",

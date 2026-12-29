@@ -619,6 +619,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "అన్ని ఫోల్డర్లు, డ్రైవ్‌లు, Win+E ఈ యాప్‌తో తెరుచుకోవు.",
 "Trả lại cho File Explorer": "Windows ఫైల్ ఎక్స్‌ప్లోరర్‌ను పునరుద్ధరించు",
 "Đặt app này làm mặc định": "ఈ యాప్‌ను డిఫాల్ట్‌గా చేయి",
+"Báo khi có bản mới": "కొత్త వెర్షన్ వచ్చినప్పుడు నాకు తెలియజేయి",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "రోజుకు ఒకసారి savvyfolder.com ను అడుగుతుంది. మీ గురించి లేదా మీ ఫైళ్ల గురించి ఏమీ పంపబడదు.",
+"Đã có SavvyFolder {0}.": "SavvyFolder {0} అందుబాటులో ఉంది.",
 "{0} trình xem lỗi": {
 "one": "{0} లోపం ఉన్న వీక్షకం",
 "other": "{0} లోపం ఉన్న వీక్షకాలు"

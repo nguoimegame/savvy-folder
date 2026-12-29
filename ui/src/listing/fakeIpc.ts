@@ -86,6 +86,8 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     // Đã là mặc định, để lời nhắc không xen vào các test khác.
     isDefaultExplorer: async () => true,
     setDefaultExplorer: async (_on: boolean) => {},
+    newerVersion: async (): Promise<string | null> => null,
+    openHomePage: async () => {},
     itemProps: async (_session: number, _id: number): Promise<{ title: string; tags: string; stars: number; comment: string } | null> => null,
     setItemProps: async (_session: number, _id: number, _props: { title: string; tags: string; stars: number; comment: string }) => {},
     officeText: async (_session: number, _id: number) => "",

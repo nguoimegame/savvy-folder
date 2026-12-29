@@ -647,6 +647,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Les carpetes, unitats i Win+E no s'obren tots amb aquesta aplicació.",
 "Trả lại cho File Explorer": "Restaura l'Explorador de fitxers del Windows",
 "Đặt app này làm mặc định": "Defineix aquesta aplicació com a predeterminada",
+"Báo khi có bản mới": "Avisa'm quan hi hagi una versió nova",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Consulta savvyfolder.com un cop al dia. No s'envia res sobre tu ni sobre els teus fitxers.",
+"Đã có SavvyFolder {0}.": "SavvyFolder {0} ja està disponible.",
 "{0} trình xem lỗi": {
 "other": "{0} visualitzadors malmesos",
 "one": "{0} visualitzador malmès",

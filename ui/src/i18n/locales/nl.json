@@ -613,6 +613,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Mappen, stations en Win+E worden niet allemaal met deze app geopend.",
 "Trả lại cho File Explorer": "Windows Verkenner herstellen",
 "Đặt app này làm mặc định": "Deze app als standaard instellen",
+"Báo khi có bản mới": "Melden als er een nieuwe versie is",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Vraagt eenmaal per dag savvyfolder.com. Er wordt niets over u of uw bestanden verzonden.",
+"Đã có SavvyFolder {0}.": "SavvyFolder {0} is beschikbaar.",
 "{0} trình xem lỗi": {
 "other": "{0} defecte viewers",
 "one": "{0} defecte viewer"

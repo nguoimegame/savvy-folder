@@ -649,6 +649,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Не все папки, диски и Win+E открываются в этом приложении.",
 "Trả lại cho File Explorer": "Вернуть Проводник Windows",
 "Đặt app này làm mặc định": "Назначить по умолчанию",
+"Báo khi có bản mới": "Сообщать о новых версиях",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Раз в день обращается к savvyfolder.com. Никакие сведения о вас и ваших файлах не отправляются.",
+"Đã có SavvyFolder {0}.": "Доступна версия SavvyFolder {0}.",
 "{0} trình xem lỗi": {
 "one": "{0} поврежденный модуль просмотра",
 "few": "{0} поврежденных модуля просмотра",

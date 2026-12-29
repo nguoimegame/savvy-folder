@@ -643,6 +643,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Les dossiers, les lecteurs et Win+E ne s'ouvrent pas tous avec cette application.",
 "Trả lại cho File Explorer": "Rétablir l'Explorateur de fichiers Windows",
 "Đặt app này làm mặc định": "Définir cette application par défaut",
+"Báo khi có bản mới": "M'avertir des nouvelles versions",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Interroge savvyfolder.com une fois par jour. Rien n'est envoyé sur vous ni sur vos fichiers.",
+"Đã có SavvyFolder {0}.": "SavvyFolder {0} est disponible.",
 "{0} trình xem lỗi": {
 "one": "{0} visionneuse défectueuse",
 "other": "{0} visionneuses défectueuses",

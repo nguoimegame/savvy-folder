@@ -17,6 +17,8 @@ export interface Prefs {
   git?: boolean;
   /** Kiểu xem cột lồng nhau. */
   miller?: boolean;
+  /** Hỏi savvyfolder.com mỗi ngày xem có bản mới. App không tự nối mạng, nên phải do người dùng bật. */
+  updates?: boolean;
   /** Hiện khung chi tiết. */
   details: boolean;
   detailsWidth: number;
@@ -34,6 +36,7 @@ export function loadPrefs(): Prefs {
     folderSizes: read.folderSizes === true,
     git: read.git === true,
     miller: read.miller === true,
+    updates: read.updates === true,
     keys: Object.fromEntries(Object.entries(read.keys ?? {}).filter(([, key]) => typeof key === "string")),
     columns: readColumns(read.columns),
     menuHidden: readHidden(read.menuHidden),

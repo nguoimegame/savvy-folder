@@ -610,6 +610,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Hindi lahat ng folder, drive, at Win+E ay bumubukas sa app na ito.",
 "Trả lại cho File Explorer": "Ibalik ang Windows File Explorer",
 "Đặt app này làm mặc định": "Itakda ang app na ito bilang default",
+"Báo khi có bản mới": "Abisuhan ako kapag may bagong bersyon",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Nagtatanong sa savvyfolder.com isang beses sa isang araw. Walang ipinapadala tungkol sa iyo o sa mga file mo.",
+"Đã có SavvyFolder {0}.": "Available na ang SavvyFolder {0}.",
 "{0} trình xem lỗi": {
 "one": "{0} sirang viewer",
 "other": "{0} na sirang viewer"

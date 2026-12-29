@@ -23,6 +23,7 @@ mod smart;
 mod space;
 mod support;
 mod system;
+mod update;
 mod window;
 mod zips;
 
@@ -195,6 +196,8 @@ fn main() {
         system::map_drive,
         system::is_default_explorer,
         system::set_default_explorer,
+        update::newer_version,
+        update::open_home_page,
         preferences::extension_problems,
         preferences::themes,
         preferences::set_theme,

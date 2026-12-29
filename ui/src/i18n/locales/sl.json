@@ -649,6 +649,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Mape, pogoni in Win+E se ne odpirajo vsi s tem programom.",
 "Trả lại cho File Explorer": "Obnovi Raziskovalca sistema Windows",
 "Đặt app này làm mặc định": "Nastavi ta program kot privzeti",
+"Báo khi có bản mới": "Obvesti me o novih različicah",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Enkrat na dan vpraša savvyfolder.com. O vas ali vaših datotekah se ne pošlje nič.",
+"Đã có SavvyFolder {0}.": "Na voljo je SavvyFolder {0}.",
 "{0} trình xem lỗi": {
 "one": "{0} poškodovan pregledovalnik",
 "two": "{0} poškodovana pregledovalnika",

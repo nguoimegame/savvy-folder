@@ -613,6 +613,9 @@
 "Thư mục, ổ đĩa và Win E chưa mở hết bằng app này.": "Ikke alle mapper, drev og Win+E åbnes med denne app.",
 "Trả lại cho File Explorer": "Gendan Windows Stifinder",
 "Đặt app này làm mặc định": "Angiv denne app som standard",
+"Báo khi có bản mới": "Giv mig besked om nye versioner",
+"Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Spørger savvyfolder.com én gang om dagen. Der sendes intet om dig eller dine filer.",
+"Đã có SavvyFolder {0}.": "SavvyFolder {0} er tilgængelig.",
 "{0} trình xem lỗi": {
 "other": "{0} defekte fremvisere",
 "one": "{0} defekt fremviser"

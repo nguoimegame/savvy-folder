@@ -153,6 +153,16 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, expl
               )}
             </Group>
           )}
+          {prefs && (
+            <Group title="SavvyFolder">
+              <Switch
+                title={t("Báo khi có bản mới")}
+                note={t("Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.")}
+                checked={!!prefs.updates}
+                onChange={(updates) => onPrefs?.({ ...prefs, updates })}
+              />
+            </Group>
+          )}
           {viewers.length > 0 && (
             <Group title={t("{0} trình xem lỗi", viewers.length)}>
               <ul>
@@ -167,7 +177,7 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, expl
               <p>{t("Một file cài đặt hỏng đã được giữ lại ở {0}", ai.broken)}</p>
             </Group>
           )}
-          {!explorer && !viewers.length && !ai?.broken && <p className="mute">{t("Không có gì cần chỉnh.")}</p>}
+          {!explorer && !prefs && !viewers.length && !ai?.broken && <p className="mute">{t("Không có gì cần chỉnh.")}</p>}
         </>
       ),
     },
