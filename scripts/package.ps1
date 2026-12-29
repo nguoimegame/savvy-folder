@@ -9,6 +9,11 @@ New-Item -ItemType Directory -Force $app | Out-Null
 foreach ($exe in 'savvyfolder.exe', 'sfe-shell-host.exe', 'sfe.exe') {
     Copy-Item (Join-Path $root "target\release\$exe") $app
 }
+# Máy Windows sạch không có thư viện Visual C++. File .exe nào còn cần nó thì không chạy được, nên không đóng gói.
+foreach ($exe in Get-ChildItem $app -Filter *.exe) {
+    $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe.FullName))
+    if ($text -match '(?i)(vcruntime|msvcp|concrt|vcomp)\d+[\w]*\.dll') { throw "$($exe.Name) còn cần $($Matches[0]). Xem build.rs của crates/shell và crates/cli." }
+}
 Copy-Item -Recurse (Join-Path $root 'extensions') $app
 Copy-Item (Join-Path $root 'LICENSE') $app
 node (Join-Path $PSScriptRoot 'licenses.mjs') (Join-Path $app 'THIRD-PARTY-LICENSES.txt') | Out-Host
