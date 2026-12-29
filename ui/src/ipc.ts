@@ -79,6 +79,12 @@ export interface ModelSettings {
   embed: string;
   chat: string;
 }
+/** Chỉ mục nền: thư mục được đọc trước và đã đọc được bao nhiêu. */
+export interface IndexView {
+  enabled: boolean;
+  roots: string[];
+  progress: { images: number; imagesTotal: number; documents: number; documentsTotal: number };
+}
 /** Loại rác trên ổ đĩa, không tính Thùng rác. */
 export type Junk = "temp" | "thumbnails" | "shaders" | "internet" | "reports";
 export interface FreeSpace {
@@ -393,6 +399,8 @@ export interface Ipc {
   /** Tìm bằng bộ tìm kiếm của Windows; `path` là `null` thì tìm cả máy. */
   findWindows(query: string, path: string | null): Promise<WindowsFound>;
   findInImages(query: string, path: string): Promise<WindowsFound>;
+  indexSettings(): Promise<IndexView>;
+  setIndexSettings(enabled: boolean, roots: string[]): Promise<IndexView>;
   userCommands(): Promise<UserCommand[]>;
   /** Lệnh do extension đề xuất. */
   extensionCommands(): Promise<UserCommand[]>;
@@ -586,6 +594,8 @@ export const tauriIpc: Ipc = {
   compareFolders: (left, right) => invoke("compare_folders", { left, right }),
   syncFolders: (from, to, rels) => invoke("sync_folders", { from, to, rels }),
   findInImages: (query, path) => invoke("find_in_images", { query, path }),
+  indexSettings: () => invoke("index_settings"),
+  setIndexSettings: (enabled, roots) => invoke("set_index_settings", { enabled, roots }),
   meaningSearch: (query, path) => invoke("meaning_search", { query, path }),
   summarize: (session, id) => invoke("summarize_item", { session, id }),
   related: (session, id) => invoke("related_items", { session, id }),

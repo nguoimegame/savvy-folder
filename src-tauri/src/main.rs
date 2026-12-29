@@ -7,6 +7,7 @@ mod found;
 mod free_space;
 mod gallery;
 mod home;
+mod index;
 mod manage;
 mod media;
 mod menus;
@@ -154,6 +155,8 @@ fn main() {
         smart::related_items,
         smart::model_settings,
         smart::set_model_settings,
+        index::index_settings,
+        index::set_index_settings,
         power::user_commands,
         power::set_user_commands,
         power::run_user_command,
@@ -201,6 +204,7 @@ fn main() {
         .setup(|app| {
             let shell = app.state::<Arc<ShellHost>>().inner().clone();
             std::thread::spawn(move || shell.start());
+            index::start();
             Ok(())
         })
         .manage(space::Spaces::new(space::KEEP))

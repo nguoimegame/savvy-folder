@@ -190,5 +190,17 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 - [x] **PREV-17** Trình xem cơ sở dữ liệu SQLite ([PR 64](https://github.com/nguoimegame/savvy-folder/pull/64))
 - [x] **PREV-18** Trình xem email EML ([PR 64](https://github.com/nguoimegame/savvy-folder/pull/64))
 
+## Tính năng thông minh, đợt hai
+[Thiết kế](superpowers/specs/2026-12-29-tu-sap-xep-design.md)
+
+- [ ] **FIND-9** Chỉ mục nền cho tìm chữ trong ảnh và tìm theo nghĩa ([PR 66](https://github.com/nguoimegame/savvy-folder/pull/66))
+- [ ] **OPS-23** Luật tự sắp xếp thư mục
+- [ ] **OPS-24** Gợi ý tên theo nội dung
+- [ ] **VIEW-22** Thư mục nào vừa phình ra
+- [ ] **FIND-10** Tìm ảnh gần giống
+- [ ] **OPS-25** Gợi ý nơi chuyển đến
+- [ ] **FIND-11** Nhận ra các phiên bản của một tài liệu
+- [ ] **PREV-19** File này tải từ đâu
+
 ## Không làm
 - Thay hộp thoại Open/Save, desktop, taskbar của Windows: đã loại trong [bản thiết kế gốc](superpowers/specs/2026-12-25-smart-file-explorer-design.md), mục 2.
