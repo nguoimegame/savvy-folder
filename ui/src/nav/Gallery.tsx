@@ -4,7 +4,7 @@ import { Icon } from "../Icon";
 import type { Ipc, Photo, SfeError } from "../ipc";
 import { useLoaded } from "../lib/hooks";
 import { type Point, Menu } from "../menu/Menu";
-import { joinPath } from "./path";
+import { GALLERY_LABEL, joinPath } from "./path";
 
 /** Vẽ từng đợt: mỗi ảnh thu nhỏ là một lần đọc file. */
 const PAGE = 60;
@@ -29,7 +29,7 @@ export function Gallery({ ipc, reload, onReveal, onError }: { ipc: Ipc; reload: 
   const open = (photo: Photo) => void ipc.openPath(full(photo)).catch(fail);
 
   return (
-    <section className="bin" aria-label="Gallery">
+    <section className="bin" aria-label={GALLERY_LABEL}>
       {!photos ? <p>{t("Đang đọc…")}</p> : !photos.length && <p>{t("Thư mục Ảnh chưa có ảnh nào.")}</p>}
       <div className="gallery">
         {photos?.slice(0, shown).map((photo) => (

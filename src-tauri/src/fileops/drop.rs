@@ -29,12 +29,12 @@ fn moves(paths: &[PathBuf], dest: &Path, ctrl: bool, shift: bool) -> bool {
     !ctrl && (shift || paths.iter().all(|p| volume(p) == volume(dest)))
 }
 
-/// Tạo lối tắt trong `dir` trỏ tới từng mục; Ctrl Z xóa được.
-fn link_into(journal: &Mutex<Journal>, paths: &[PathBuf], dir: &Path) -> Result<OpSummary, SfeError> {
+/// Tạo lối tắt trong `dir` trỏ tới từng mục, đặt tên theo `link_name` (`{0}` là tên mục); Ctrl Z xóa được.
+fn link_into(journal: &Mutex<Journal>, paths: &[PathBuf], dir: &Path, link_name: &str) -> Result<OpSummary, SfeError> {
     let mut made = Vec::new();
     for target in paths {
         let Some(name) = target.file_name() else { continue };
-        let link = dir.join(free_name(dir, &format!("{} - Lối tắt", name.to_string_lossy()), ".lnk"));
+        let link = dir.join(free_name(dir, &link_name.replace("{0}", &name.to_string_lossy()), ".lnk"));
         if let Err(e) = sfe_shell::paths::create_shortcut(&plain(target), &link) {
             created(journal, &made, String::new());
             return Err(e);
@@ -55,6 +55,7 @@ pub async fn file_drop(
     session: Option<u32>,
     id: Option<u32>,
     effect: Option<DropEffect>,
+    link_name: String,
 ) -> Result<OpSummary, SfeError> {
     // Đọc phím ngay lúc nhận, trước khi người dùng kịp nhả.
     let (ctrl, shift) = (held(0x11), held(0x10));
@@ -83,7 +84,7 @@ pub async fn file_drop(
         let dir = plain(&dest);
         refuse_ambiguous(std::slice::from_ref(&dir))?;
         if effect == Some(DropEffect::Link) {
-            return link_into(&operator.journal, &paths, &dir);
+            return link_into(&operator.journal, &paths, &dir, &link_name);
         }
         // Thả lại đúng chỗ cũ là kéo nhầm: im lặng.
         if cut && paths.iter().all(|p| p.parent().is_some_and(|parent| same_path(parent, &dir))) {
@@ -133,7 +134,7 @@ mod tests {
         std::fs::create_dir(&target).unwrap();
         std::fs::create_dir(&into).unwrap();
         let journal = Mutex::new(Journal::default());
-        let summary = link_into(&journal, std::slice::from_ref(&target), &into).unwrap();
+        let summary = link_into(&journal, std::slice::from_ref(&target), &into, "{0} - Lối tắt").unwrap();
         assert_eq!(summary.names, ["kho - Lối tắt.lnk"]);
         assert!(into.join("kho - Lối tắt.lnk").metadata().unwrap().len() > 0);
     }

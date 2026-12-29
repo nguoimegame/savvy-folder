@@ -27,7 +27,7 @@ function scan([file, code]: [string, string]) {
     if (n.type === "CallExpression") {
       const callee = n.callee as Node & { name?: string };
       const args = n.arguments as Node[];
-      if (callee.type === "Identifier" && ["t", "msg"].includes(callee.name!)) {
+      if (callee.type === "Identifier" && ["t", "msg", "fileName"].includes(callee.name!)) {
         walk(args[0], true);
         return walk(args.slice(1), false);
       }
@@ -52,7 +52,7 @@ function scan([file, code]: [string, string]) {
 
 const scanned = sources.map(scan);
 
-it("mọi chữ tiếng Việt của giao diện đều đi qua t() hoặc msg()", () => {
+it("mọi chữ tiếng Việt của giao diện đều đi qua t(), msg() hoặc fileName()", () => {
   expect(scanned.flatMap((s) => s.loose)).toEqual([]);
 });
 

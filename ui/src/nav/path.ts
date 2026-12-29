@@ -1,4 +1,4 @@
-import { t } from "../i18n";
+import { lang, t } from "../i18n";
 
 /** Đường dẫn thư mục của Windows, để vẽ từng cấp và đi lên thư mục cha. */
 interface Crumb {
@@ -25,12 +25,15 @@ export function deviceOf(path: string): { name: string; parsing: string } | unde
 }
 /** Mọi ảnh trong thư mục Ảnh. */
 export const GALLERY = "sfe:gallery";
+/** Bản tiếng Việt giữ hai tên này như File Explorer. */
+export const HOME_LABEL = lang === "vi" ? "Home" : t("Trang chủ");
+export const GALLERY_LABEL = lang === "vi" ? "Gallery" : t("Thư viện ảnh");
 
 export function crumbs(path: string): Crumb[] {
-  if (path === HOME) return [{ label: "Home", path }];
+  if (path === HOME) return [{ label: HOME_LABEL, path }];
   if (path === BIN) return [{ label: t("Thùng rác"), path }];
   if (path === NET) return [{ label: t("Mạng"), path }];
-  if (path === GALLERY) return [{ label: "Gallery", path }];
+  if (path === GALLERY) return [{ label: GALLERY_LABEL, path }];
   const device = deviceOf(path);
   if (device) return [{ label: device.name, path }];
   const text = path.replace(/\//g, "\\");

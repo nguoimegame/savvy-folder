@@ -1,23 +1,20 @@
 import { sfeViewer } from "/_sdk/sfe-viewer.js";
+import { loadWords } from "/_sdk/words.js";
 import { cleanHtml } from "../savvy-email/html.js";
 import { locate, parseXml, readBook } from "./book.js";
 import { openZip } from "./zip.js";
 
-const words = {
-  vi: { back: "Chương trước", next: "Chương sau", list: "Mục lục", part: (n) => `Phần ${n}`, missing: "Không đọc được chương này." },
-  en: { back: "Previous chapter", next: "Next chapter", list: "Contents", part: (n) => `Part ${n}`, missing: "This chapter cannot be read." },
-};
 const [back, next, list, main, article] = ["#back", "#next", "select", "main", "article"].map((s) => document.querySelector(s));
 
 sfeViewer({
   async open(file, ctx) {
-    const say = words[ctx.lang] ?? words.vi;
+    const say = await loadWords("savvy-epub", ctx.lang);
     const entry = await openZip(ctx.read, file.size);
     const book = await readBook(entry);
     const { spine, types } = book;
-    const toc = book.toc.length ? book.toc : spine.map((path, i) => ({ label: say.part(i + 1), depth: 0, path, fragment: "" }));
-    for (const [button, label] of [[back, say.back], [next, say.next]]) button.title = button.ariaLabel = label;
-    list.ariaLabel = say.list;
+    const toc = book.toc.length ? book.toc : spine.map((path, i) => ({ label: say("part", i + 1), depth: 0, path, fragment: "" }));
+    for (const [button, label] of [[back, say("back")], [next, say("next")]]) button.title = button.ariaLabel = label;
+    list.ariaLabel = say("list");
     list.title = [book.title, book.creator].filter(Boolean).join(" · ");
     list.append(...toc.map(({ label, depth }, i) => new Option("\u00a0\u00a0".repeat(depth) + label, String(i))));
 
@@ -51,7 +48,7 @@ sfeViewer({
           },
         });
       } catch {
-        content = { node: say.missing, anchors: new Map() };
+        content = { node: say("missing"), anchors: new Map() };
       }
       if (mine !== turn) return;
       urls.forEach((url) => URL.revokeObjectURL(url));

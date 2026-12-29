@@ -1,11 +1,7 @@
 import { sfeViewer } from "/_sdk/sfe-viewer.js";
+import { loadWords } from "/_sdk/words.js";
 import { cleanHtml } from "./html.js";
 import PostalMime from "./vendor/postal-mime.js";
-
-const words = {
-  vi: { from: "Từ", to: "Đến", cc: "Cc", date: "Ngày", none: "(Không có tiêu đề)" },
-  en: { from: "From", to: "To", cc: "Cc", date: "Date", none: "(No subject)" },
-};
 
 const person = ({ name, address, group }) => (group ? `${name}: ${group.map(person).join(", ")}` : name && address ? `${name} <${address}>` : name || address || "");
 const size = (bytes, lang) => {
@@ -36,14 +32,14 @@ const imageFrom = (attachments, drawn) => (src, alt) => {
 sfeViewer({
   async open(_file, ctx) {
     const mail = await PostalMime.parse(await ctx.readAll());
-    const say = words[ctx.lang] ?? words.vi;
-    document.querySelector("h1").textContent = mail.subject || say.none;
+    const say = await loadWords("savvy-email", ctx.lang);
+    document.querySelector("h1").textContent = mail.subject || say("none");
     const date = mail.date && !Number.isNaN(Date.parse(mail.date)) ? new Date(mail.date).toLocaleString(ctx.lang, { dateStyle: "full", timeStyle: "short" }) : mail.date;
     const rows = [
-      [say.from, mail.from && person(mail.from)],
-      [say.to, mail.to?.map(person).join(", ")],
-      [say.cc, mail.cc?.map(person).join(", ")],
-      [say.date, date],
+      [say("from"), mail.from && person(mail.from)],
+      [say("to"), mail.to?.map(person).join(", ")],
+      [say("cc"), mail.cc?.map(person).join(", ")],
+      [say("date"), date],
     ];
     for (const [label, value] of rows) {
       if (!value) continue;

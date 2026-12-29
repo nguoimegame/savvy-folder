@@ -1,16 +1,12 @@
 import { sfeViewer } from "/_sdk/sfe-viewer.js";
+import { loadWords } from "/_sdk/words.js";
 import { columnsOf, openDatabase, pageOf, quote, rowsOf, tablesOf } from "./data.js";
 import initSqlJs from "./vendor/sql.js";
 
 const PAGE = 100;
-const words = {
-  vi: { rows: (n) => `${n} dòng`, none: "Không có bảng nào.", list: "Bảng", bad: "Không đọc được bảng này.", view: "khung nhìn" },
-  en: { rows: (n) => `${n} rows`, none: "No tables.", list: "Table", bad: "This table cannot be read.", view: "view" },
-};
-
 sfeViewer({
   async open(file, ctx) {
-    const say = words[ctx.lang] ?? words.vi;
+    const say = await loadWords("savvy-sqlite", ctx.lang);
     const bytes = await ctx.readAll();
     if (bytes.length < file.size) throw new Error("Cơ sở dữ liệu quá lớn để xem.");
     const [list, status, main] = ["select", "nav span", "main"].map((s) => document.querySelector(s));
@@ -21,10 +17,10 @@ sfeViewer({
     } catch {
       throw new Error("Không đọc được cơ sở dữ liệu này.");
     }
-    list.ariaLabel = say.list;
+    list.ariaLabel = say("list");
     list.hidden = !tables.length;
-    if (!tables.length) return void (status.textContent = say.none);
-    list.append(...tables.map(({ name, view }) => new Option(view ? `${name} (${say.view})` : name, name)));
+    if (!tables.length) return void (status.textContent = say("none"));
+    list.append(...tables.map(({ name, view }) => new Option(view ? `${name} (${say("view")})` : name, name)));
 
     const cell = (value) => {
       const td = document.createElement("td");
@@ -83,9 +79,9 @@ sfeViewer({
         );
         watch.observe(more);
         // Đếm dòng của khung nhìn có thể rất lâu, nên chỉ đếm bảng.
-        if (!view) status.textContent = say.rows(rowsOf(db, `SELECT count(*) FROM ${quote(name)}`)[0][0].toLocaleString(ctx.lang));
+        if (!view) status.textContent = say("rows", rowsOf(db, `SELECT count(*) FROM ${quote(name)}`)[0][0].toLocaleString(ctx.lang));
       } catch {
-        main.replaceChildren(say.bad);
+        main.replaceChildren(say("bad"));
       }
     }
     list.addEventListener("change", () => show(tables[list.selectedIndex]));

@@ -1,12 +1,8 @@
 import { sfeViewer } from "/_sdk/sfe-viewer.js";
+import { loadWords } from "/_sdk/words.js";
 
 /** Nhiều điểm hơn thì bộ nhớ cần tới quá lớn. */
 const MOST = 100_000_000;
-const words = {
-  vi: { wait: "Đang giải mã ảnh…", bad: "Không giải mã được ảnh này.", big: "Ảnh quá lớn để xem.", back: "Trang trước", next: "Trang sau" },
-  en: { wait: "Decoding image…", bad: "This image cannot be decoded.", big: "Image is too large to preview.", back: "Previous page", next: "Next page" },
-};
-
 /** Kiểu nén TIFF mà utif2 giải được. Kiểu khác thì nó trả về ảnh đen mà không báo lỗi. */
 const TIFF_PACKED = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 32767, 32773, 32809, 32946, 34316, 34676, 34713, 34892]);
 /** Màu kiểu Lab: utif2 trả về ảnh trong suốt mà không báo lỗi. */
@@ -71,15 +67,15 @@ function draw({ width, height, data, turn = 0 }) {
 
 sfeViewer({
   async open(file, ctx) {
-    const say = words[ctx.lang] ?? words.vi;
+    const say = await loadWords("savvy-photo", ctx.lang);
     const [main, status, nav, back, next, count] = ["main", "p", "nav", "#back", "#next", "nav span"].map((s) => document.querySelector(s));
     const bytes = await ctx.readAll();
     if (bytes.length < file.size) throw new Error("Ảnh quá lớn để xem.");
-    status.textContent = say.wait;
+    status.textContent = say("wait");
 
     const fail = (error) => {
       // Câu báo của bộ đọc PSD viết bằng tiếng Việt; bản tiếng Anh dùng câu chung.
-      status.textContent = say[error?.message] ?? (ctx.lang === "vi" && /^(Chưa|File)/.test(error?.message) ? error.message : say.bad);
+      status.textContent = say(error?.message) ?? (ctx.lang === "vi" && /^(Chưa|File)/.test(error?.message) ? error.message : say("bad"));
       main.replaceChildren(status);
     };
     let source;
@@ -98,7 +94,7 @@ sfeViewer({
         fail(error);
       }
     }
-    for (const [button, label, step] of [[back, say.back, -1], [next, say.next, 1]]) {
+    for (const [button, label, step] of [[back, say("back"), -1], [next, say("next"), 1]]) {
       button.title = button.ariaLabel = label;
       button.addEventListener("click", () => show(at + step));
     }

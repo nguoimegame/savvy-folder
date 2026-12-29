@@ -1,0 +1,84 @@
+/// <reference types="vite/client" />
+/** Mọi file dịch: đủ câu, đủ chỗ điền, đúng dạng số nhiều, đúng bộ chữ. */
+import { expect, it } from "vitest";
+import { fill, type Phrase, type Table, templateOf } from ".";
+import { en, patterns } from "./en";
+import { BASE, type Lang, LANGS, matchLang } from "./langs";
+
+const load = <T>(files: Record<string, T>) => new Map(Object.entries(files).map(([path, file]) => [path.replace(/^.*\/|\.\w+$/g, ""), file]));
+const locales = load(import.meta.glob<Table>("./locales/*.json", { import: "default", eager: true }));
+const words = load(import.meta.glob<Record<string, Record<string, string>>>("../../../extensions/_sdk/words/*.js", { import: "default", eager: true }));
+
+const source: Record<string, string> = { ...en, ...Object.fromEntries(patterns.map(([pattern, text]) => [templateOf(pattern), text])) };
+const texts = (phrase: Phrase) => (typeof phrase === "string" ? [phrase] : Object.values(phrase));
+const holes = (text: string) => [...new Set(text.match(/\{\d+\}/g))].sort().join();
+/** Biến thể vùng chỉ ghi phần khác. */
+const partial = (code: string) => code in BASE || code === "en-GB";
+const codes = LANGS.map(([code]) => code).filter((code) => code !== "vi" && code !== "en");
+
+/** Dạng số nhiều dùng cho số nguyên. */
+function forms(code: string) {
+  const rules = new Intl.PluralRules([code, "en"]);
+  return new Set([...Array(201).keys(), 1000, 1e6].map((n) => rules.select(n)));
+}
+
+it("mỗi ngôn ngữ trong danh sách có đúng một file dịch, và ngược lại", () => {
+  expect([...locales.keys()].sort()).toEqual([...codes].sort());
+  expect([...words.keys()].sort()).toEqual([...codes.filter((code) => !partial(code)), "en", "vi"].sort());
+});
+
+it.each([...locales])("%s: đủ câu, đủ chỗ điền, đủ dạng số nhiều", (code, table) => {
+  expect(Object.keys(table).filter((key) => !Object.hasOwn(source, key))).toEqual([]);
+  if (!partial(code)) expect(Object.keys(source).filter((key) => !Object.hasOwn(table, key))).toEqual([]);
+  const wanted = forms(code);
+  const wrong = Object.entries(table).filter(([key, phrase]) => {
+    if (texts(phrase).some((text) => !text.trim())) return true;
+    if (typeof phrase === "string") return holes(phrase) !== holes(key);
+    // Dạng "một", "hai" có thể viết bằng chữ nên được bỏ số đếm; dạng "other" thì phải đủ.
+    return holes(phrase.other ?? "") !== holes(key) || [...wanted].some((form) => !phrase[form]) || texts(phrase).some((text) => holes(text).split(",").some((hole) => hole && !key.includes(hole)));
+  });
+  expect(wrong).toEqual([]);
+});
+
+/** Chữ viết chính của ngôn ngữ; tên riêng và phím tắt thì vẫn là chữ Latin. */
+const SCRIPTS: Record<string, string[]> = { Jpan: ["Han", "Hiragana", "Katakana"], Kore: ["Hangul"], Hans: ["Han"], Hant: ["Han"] };
+it.each([...locales].filter(([code]) => !partial(code)))("%s: viết đúng bộ chữ và không chép nguyên tiếng Anh", (code, table) => {
+  const script = new Intl.Locale(code).maximize().script!;
+  const long = Object.entries(table).filter(([key]) => (source[key].replace(/\{\d+\}/g, "").match(/[A-Za-z]{2,}/g) ?? []).length >= 4);
+  const native = new RegExp(`[${(SCRIPTS[script] ?? [script]).map((name) => `\\p{Script=${name}}`).join("")}]`, "u");
+  expect(long.filter(([, phrase]) => texts(phrase).some((text) => !native.test(text)))).toEqual([]);
+  expect(long.filter(([key, phrase]) => phrase === source[key] || phrase === key)).toEqual([]);
+});
+
+it.each([...words])("trình xem, %s: đủ câu và chỗ điền", (_code, table) => {
+  const shape = (of: Record<string, Record<string, string>>) =>
+    Object.entries(of).flatMap(([id, list]) => Object.entries(list).map(([key, text]) => `${id} ${key} ${holes(text)}`)).sort();
+  expect(shape(table)).toEqual(shape(words.get("en")!));
+});
+
+it("chọn ngôn ngữ theo Windows", () => {
+  const cases: [string[], Lang][] = [
+    [["vi-VN"], "vi"], [["en-US"], "en"], [["en-AU"], "en-GB"], [["de-AT"], "de"], [["fr-CA"], "fr-CA"], [["fr-BE"], "fr"],
+    [["es-AR"], "es-MX"], [["es-419"], "es-MX"], [["es"], "es"], [["pt"], "pt-BR"], [["pt-AO"], "pt-PT"],
+    [["zh-HK"], "zh-TW"], [["zh-SG"], "zh-CN"], [["zh-Hant-TW"], "zh-TW"], [["no"], "nb"], [["nn-NO"], "nn"], [["iw-IL"], "he"],
+    [["sr-Latn-RS"], "sr-Latn"], [["sr-Cyrl-RS"], "sr-Cyrl"], [["sr-Cyrl-BA"], "sr-Cyrl-BA"], [["quz-PE"], "quz"], [["fil-PH"], "fil"],
+    [["ca-ES-valencia"], "ca-valencia"], [["ca-ES"], "ca"], [["az-Latn-AZ"], "az"], [["uz-Latn-UZ"], "uz"], [["bs-Latn-BA"], "bs"], [["chr-Cher-US"], "chr"],
+    // Khác chữ viết thì sang ngôn ngữ kế tiếp; không có gì khớp thì tiếng Anh.
+    [["pa-Arab-PK", "ur-PK"], "ur"], [["rm-CH", "de-CH"], "de"], [["rm-CH"], "en"], [["???", "ja"], "ja"], [[], "en"],
+  ];
+  for (const [wanted, code] of cases) expect([wanted, matchLang(wanted)]).toEqual([wanted, code]);
+  // Mã của mọi ngôn ngữ trong danh sách phải chọn ra chính nó.
+  for (const [code] of LANGS) expect(matchLang([code])).toBe(code);
+});
+
+it("dạng số nhiều chọn theo số đầu tiên", () => {
+  const files = { one: "{0} файл", few: "{0} файла", many: "{0} файлов", other: "{0} файла" };
+  const russian = new Intl.PluralRules("ru");
+  expect([1, 3, 5, 21, "1 005"].map((n) => fill(files, [n], russian))).toEqual(["1 файл", "3 файла", "5 файлов", "21 файл", "1 005 файлов"]);
+  expect(fill({ one: "{0}: {1} plik", other: "{0}: {1} pliki" }, ["Bộ cài", 1], new Intl.PluralRules("pl"))).toBe("Bộ cài: 1 plik");
+  expect(fill("{0} (mới)", ["a (2).txt"], russian, true)).toBe("\u2068a (2).txt\u2069 (mới)");
+});
+
+it("khóa của mẫu câu Rust khớp với chính mẫu đó", () => {
+  for (const [pattern] of patterns) expect(templateOf(pattern).replace(/\{\d\}/g, "7")).toMatch(pattern);
+});

@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon, type IconName } from "../Icon";
+import { rtl } from "../i18n";
 import { useWindowEvent } from "../lib/hooks";
 import type { MenuCommand } from "./commands";
 
@@ -36,6 +37,11 @@ export function place(start: number, end: number, size: number, room: number): n
   return Math.max(MARGIN, Math.min(at, room - MARGIN - size));
 }
 
+/** Như `place`, cho giao diện viết từ phải sang trái: ưu tiên khung kết thúc ở `end`. */
+export function placeBack(start: number, end: number, size: number): number {
+  return Math.max(MARGIN, end - size >= MARGIN ? end - size : start);
+}
+
 interface PanelProps {
   label: string;
   entries: Entry[] | string;
@@ -60,7 +66,7 @@ function Panel({ label, entries, anchor, enter, close, leave }: PanelProps) {
   useLayoutEffect(() => {
     const { offsetWidth, offsetHeight } = box.current!;
     setAt({
-      left: place(anchor.left, anchor.right, offsetWidth, window.innerWidth),
+      left: rtl ? placeBack(anchor.left, anchor.right, offsetWidth) : place(anchor.left, anchor.right, offsetWidth, window.innerWidth),
       top: place(anchor.top, anchor.bottom, offsetHeight, window.innerHeight),
     });
   }, [entries.length, typeof entries, anchor.left, anchor.right, anchor.top, anchor.bottom]);
@@ -99,9 +105,9 @@ function Panel({ label, entries, anchor, enter, close, leave }: PanelProps) {
     else if (e.key === "ArrowUp") go(now < 0 ? -1 : now - 1);
     else if (e.key === "Home") go(0);
     else if (e.key === "End") go(-1);
-    else if (e.key === "ArrowRight") {
+    else if (e.key === (rtl ? "ArrowLeft" : "ArrowRight")) {
       if (list[now]?.getAttribute("aria-haspopup")) expand(Number(list[now].dataset.index), list[now], true);
-    } else if (e.key === "ArrowLeft") leave?.();
+    } else if (e.key === (rtl ? "ArrowRight" : "ArrowLeft")) leave?.();
     else if (e.key === "Escape") (leave ?? close)();
     else if (e.key === "Tab") close();
     // Enter và Space để nút tự bấm, nhưng không cho danh sách phía sau nghe thấy.

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { msg, t } from "../i18n";
+import { msg, rtl, t } from "../i18n";
 import { Icon, type IconName } from "../Icon";
 import type { Named } from "../ipc";
 import { type Entry, Menu, type Point } from "../menu/Menu";
 import { SearchBox, type SearchBoxProps } from "../search/SearchBox";
 import { AddressInput } from "./AddressInput";
-import { crumbs, HOME, parentOf, samePath } from "./path";
+import { crumbs, HOME, HOME_LABEL, parentOf, samePath } from "./path";
 import type { Place } from "./useHistory";
 
 /** Số chỗ trong menu lịch sử của nút Quay lại, Tiến tới. */
@@ -75,8 +75,8 @@ export function TopBar(p: TopBarProps) {
 
   const asked = useRef(0);
   const below = (element: HTMLElement) => {
-    const { left, bottom } = element.getBoundingClientRect();
-    return { x: left, y: bottom + 2 };
+    const { left, right, bottom } = element.getBoundingClientRect();
+    return { x: rtl ? right : left, y: bottom + 2 };
   };
   const closeMenu = () => {
     asked.current++;
@@ -151,7 +151,7 @@ export function TopBar(p: TopBarProps) {
         </nav>
       ) : (
         <AddressInput
-          path={p.path === HOME ? "Home" : p.path}
+          path={p.path === HOME ? HOME_LABEL : p.path}
           suggest={p.suggest}
           onGo={(text, typed) => {
             setEditing(false);

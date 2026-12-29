@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Art } from "../decor/Art";
-import { t } from "../i18n";
+import { rtl, t } from "../i18n";
 import { Icon } from "../Icon";
 import type { Ipc, Row, SpaceRow, Theme } from "../ipc";
 import { formatCount, formatDate, formatSize } from "../listing/format";
@@ -46,7 +46,7 @@ function Grip({ width, onResize }: { width: number; onResize?(width: number): vo
       aria-orientation="vertical"
       onPointerDown={(e) => {
         const from = e.clientX;
-        const move = (to: PointerEvent) => onResize?.(Math.round(Math.min(720, Math.max(220, width + from - to.clientX))));
+        const move = (to: PointerEvent) => onResize?.(Math.round(Math.min(720, Math.max(220, width + (from - to.clientX) * (rtl ? -1 : 1)))));
         const done = () => (removeEventListener("pointermove", move), removeEventListener("pointerup", done));
         addEventListener("pointermove", move);
         addEventListener("pointerup", done);

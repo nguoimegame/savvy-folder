@@ -1,10 +1,11 @@
 import { t } from "../i18n";
+import { DATE_WIDTH } from "./format";
 import type { SortKey } from "../ipc";
 
 /** Cột ngoài cột Tên. `sort` là cột sắp xếp được. */
 export const COLUMNS = {
-  modified: { label: t("Sửa lần cuối"), width: 136, sort: "modified" },
-  created: { label: t("Ngày tạo"), width: 136, sort: "created" },
+  modified: { label: t("Sửa lần cuối"), width: DATE_WIDTH, sort: "modified" },
+  created: { label: t("Ngày tạo"), width: DATE_WIDTH, sort: "created" },
   type: { label: t("Loại"), width: 140, sort: "type" },
   size: { label: t("Dung lượng"), width: 104, sort: "size" },
   dimensions: { label: t("Kích thước ảnh"), width: 132, sort: "dimensions" },

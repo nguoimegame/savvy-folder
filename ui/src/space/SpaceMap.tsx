@@ -4,7 +4,7 @@ import { t, tm } from "../i18n";
 import type { Growth, Ipc, MenuOutcome, SfeError, SpaceRow, Theme, Tile } from "../ipc";
 import { useWindowEvent } from "../lib/hooks";
 import { taken } from "../listing/FileTable";
-import { formatCount, formatSize } from "../listing/format";
+import { formatClock, formatCount, formatSize } from "../listing/format";
 import { ItemMenu } from "../menu/ItemMenu";
 import type { MenuCommand } from "../menu/commands";
 import type { Point } from "../menu/Menu";
@@ -38,7 +38,6 @@ const [MIN_DEPTH, MAX_DEPTH] = [1, 8];
 const FLASH_MS = 600;
 const DARK: ReadonlySet<string> = new Set();
 
-const clock = new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit" });
 const tileName = (tile: Tile) => (isItem(tile) ? tile.name : tm(tile.name));
 const describe = (tile: Tile) =>
   tile.unreadable
@@ -56,7 +55,7 @@ function status(at: Opening): string {
 
 /** Vì sao bản đồ có thể không còn đúng. */
 function age({ gap, scannedMs, stale }: Opening): string {
-  const scanned = gap && scannedMs !== null ? t("Quét lúc {0}", clock.format(scannedMs)) : "";
+  const scanned = gap && scannedMs !== null ? t("Quét lúc {0}", formatClock(scannedMs)) : "";
   if (stale) return scanned ? t("{0}. Có thể đã cũ, F5 để quét lại", scanned) : t("Có thể đã cũ, F5 để quét lại");
   return scanned ? t("{0}, F5 để quét lại", scanned) : "";
 }

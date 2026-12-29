@@ -1,8 +1,6 @@
 import { t } from "../i18n";
-import { formatCount as n } from "../listing/format";
+import { formatClock, formatCount as n } from "../listing/format";
 import type { SearchApi } from "./useSearch";
-
-const clock = (ms: number) => new Date(ms).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
 
 /** Đọc tới đâu, được bao nhiêu kết quả, và kết quả có thể thiếu hay cũ không. */
 export function SearchStatus({ found, blank, onShowHidden }: { found: SearchApi; blank: boolean; onShowHidden(): void }) {
@@ -18,7 +16,7 @@ export function SearchStatus({ found, blank, onShowHidden }: { found: SearchApi;
   const old = s.stale
     ? t("Có thể đã cũ, F5 để đọc lại")
     : found.opened?.gap && s.finishedMs !== null
-      ? t("Đọc lúc {0}, F5 để đọc lại", clock(s.finishedMs))
+      ? t("Đọc lúc {0}, F5 để đọc lại", formatClock(s.finishedMs))
       : "";
   return (
     <div className="search-status">

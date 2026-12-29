@@ -1,5 +1,5 @@
 import { type MouseEvent, useEffect, useRef, useState } from "react";
-import { t } from "../i18n";
+import { rtl, t } from "../i18n";
 import { Backdrop } from "../decor/Backdrop";
 import { Icon, type IconName } from "../Icon";
 import { BIN, crumbs, GALLERY, HOME, NET } from "../nav/path";
@@ -77,7 +77,7 @@ export function TabStrip({ art, ipc, tabs, active, onPick, onClose, onNew, onMov
   return (
     // Cửa sổ không có thanh tiêu đề của Windows: chỗ trống của dải này là nơi kéo cửa sổ.
     <div className="tabs" ref={strip} data-tauri-drag-region="">
-      <div className="tab-list" role="tablist" aria-label="Tab" ref={list} onWheel={(e) => void (e.currentTarget.scrollLeft += e.deltaY)}>
+      <div className="tab-list" role="tablist" aria-label="Tab" ref={list} onWheel={(e) => void (e.currentTarget.scrollLeft += rtl ? -e.deltaY : e.deltaY)}>
         {tabs.map((tab) => {
           const path = tab.history.now.path;
           const label = crumbs(path).at(-1)?.label ?? path;

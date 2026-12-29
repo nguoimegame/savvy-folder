@@ -1,7 +1,7 @@
 import { FolderSize } from "./folderSizes";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type RefObject } from "react";
-import { msg, t } from "../i18n";
+import { msg, rtl, t } from "../i18n";
 import { Icon } from "../Icon";
 import type { Group, Ipc, Row, SortKey } from "../ipc";
 import { useLatest, useWindowEvent } from "../lib/hooks";
@@ -252,10 +252,11 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     if (e.button !== 0 || !bandable(target)) return;
     const box = scroller.current!;
     // Bấm vào thanh cuộn không phải bấm vào chỗ trống.
-    if (e.clientX - box.getBoundingClientRect().left >= box.clientWidth) return;
+    const inside = e.clientX - box.getBoundingClientRect().left - box.clientLeft;
+    if (inside < 0 || inside >= box.clientWidth) return;
     const point = (at: { clientX: number; clientY: number }) => {
       const r = box.getBoundingClientRect();
-      return { x: at.clientX - r.left, y: at.clientY - r.top + box.scrollTop };
+      return { x: at.clientX - r.left - box.clientLeft, y: at.clientY - r.top + box.scrollTop };
     };
     const from = point(e);
     const keep = e.ctrlKey || e.metaKey ? selected : new Set<number>();
@@ -268,7 +269,9 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
       if (!banded.current && Math.hypot(to.x - from.x, to.y - from.y) <= 5) return;
       banded.current = true;
       setBand({ left: Math.min(from.x, to.x), top: Math.min(from.y, to.y), width: Math.abs(to.x - from.x), height: Math.abs(to.y - from.y) });
-      latestBand.current(from.x, from.y, to.x, to.y, keep);
+      // Cột đầu nằm ở mép phải khi giao diện viết từ phải sang trái.
+      const across = (x: number) => (rtl ? box.clientWidth - x : x);
+      latestBand.current(across(from.x), from.y, across(to.x), to.y, keep);
     };
     const stop = () => {
       window.removeEventListener("mousemove", drag);
@@ -305,7 +308,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     const to: Record<string, () => number> = {
       ArrowDown: () => (cursor === undefined ? first() : grid.move(cursor, 1)),
       ArrowUp: () => (cursor === undefined ? first() : grid.move(cursor, -1)),
-      ...(across > 1 ? { ArrowRight: () => step(1), ArrowLeft: () => step(-1) } : {}),
+      ...(across > 1 ? { ArrowRight: () => step(rtl ? -1 : 1), ArrowLeft: () => step(rtl ? 1 : -1) } : {}),
       PageDown: () => step(page),
       PageUp: () => step(-page),
       Home: () => 0,
@@ -399,7 +402,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     const from = e.clientX;
     const width = chosen.find((c) => c.id === id)!.width;
     const drag = (move: globalThis.MouseEvent) =>
-      onColumns?.(chosen.map((c) => (c.id === id ? { id, width: Math.max(MIN_WIDTH, width + from - move.clientX) } : c)));
+      onColumns?.(chosen.map((c) => (c.id === id ? { id, width: Math.max(MIN_WIDTH, width + (from - move.clientX) * (rtl ? -1 : 1)) } : c)));
     const stop = () => {
       window.removeEventListener("mousemove", drag);
       window.removeEventListener("mouseup", stop);

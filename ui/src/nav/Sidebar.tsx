@@ -7,7 +7,7 @@ import { readStored, texts, writeStored } from "../lib/store";
 import { formatSize } from "../listing/format";
 import { type Entry, Menu, type Point } from "../menu/Menu";
 import { PromptDialog } from "../ops/ConfirmDialog";
-import { BIN, devicePath, HOME, NET, samePath, GALLERY } from "./path";
+import { BIN, devicePath, GALLERY, GALLERY_LABEL, HOME, HOME_LABEL, NET, samePath } from "./path";
 import { Tree } from "./Tree";
 
 const ICONS: Record<Folder["kind"], IconName> = { downloads: "folder", documents: "doc", desktop: "app", pictures: "image", music: "audio", videos: "video", onedrive: "folder", cloud: "folder", home: "folder" };
@@ -98,7 +98,7 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
       { label: t("Giải phóng dung lượng…"), run: () => onFreeSpace(at) },
       { label: t("Đổi tên ổ…"), icon: "rename", run: () => setRenaming(at) },
       // Ổ hệ thống thì Windows không cho format.
-      ...(at.toUpperCase() === "C:\\" ? [] : [{ label: "Format…", run: () => void ipc.driveCommand(at, "Format").catch(fail) }]),
+      ...(at.toUpperCase() === "C:\\" ? [] : [{ label: t("Format…"), run: () => void ipc.driveCommand(at, "Format").catch(fail) }]),
     ];
   };
   const entries = ({ path: at, pinned }: { path: string; pinned: boolean }): Entry[] => [
@@ -131,8 +131,8 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
         <h2>
           <button type="button" aria-expanded={open} onClick={() => toggle(title)}>
             <Icon name="right" />
-            {/* Tiếng Anh: tên nhóm ở số nhiều, khác với loại "Folder" trong danh sách. */}
-            {lang === "en" && title === msg("Thư mục") ? "Folders" : t(title)}
+            {/* Tên nhóm ở số nhiều, khác với loại "Folder" trong danh sách. */}
+            {lang !== "vi" && title === msg("Thư mục") ? t("Các thư mục") : t(title)}
           </button>
         </h2>
         {open && rows}
@@ -144,11 +144,11 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
     <nav className="side" aria-label={t("Vị trí")} data-pin-here="">
       <button className="place root" {...place(HOME)}>
         <Icon name="home" />
-        <span>Home</span>
+        <span>{HOME_LABEL}</span>
       </button>
       <button className="place root" {...place(GALLERY)}>
         <Icon name="image" />
-        <span>Gallery</span>
+        <span>{GALLERY_LABEL}</span>
       </button>
       {group(
         msg("Thư mục"),
@@ -189,7 +189,7 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
               <Icon name="drive" />
               <span>
                 <span className="drive-name">
-                  {name}
+                  <bdi>{name}</bdi>
                   {d.free !== null && <small>{t("{0} trống", formatSize(d.free))}</small>}
                 </span>
                 {used !== undefined && (
