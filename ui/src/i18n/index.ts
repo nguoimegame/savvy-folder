@@ -1,7 +1,7 @@
 /** Chữ giao diện. Câu tiếng Việt là khóa; tiếng Anh ở `en.ts`, các ngôn ngữ khác ở `locales/<mã>.json`. */
 import { readStored, writeStored } from "../lib/store";
 import { en, patterns } from "./en";
-import { BASE, type Lang, LANGS as ALL, matchLang, RTL } from "./langs";
+import { BASE, FORMAT_LIKE, type Lang, LANGS as ALL, matchLang, RTL } from "./langs";
 
 export type { Lang } from "./langs";
 
@@ -22,8 +22,8 @@ export const systemLang = matchLang(navigator.languages, ready);
 export const chosenLang: Lang | "system" = LANGS.find(([code]) => code === readStored(KEY))?.[0] ?? "system";
 export const lang: Lang = chosenLang === "system" ? systemLang : chosenLang;
 export const rtl = RTL.has(lang);
-/** Cho `Intl`: WebView2 thiếu dữ liệu của vài ngôn ngữ, khi đó dùng ngôn ngữ gốc hoặc tiếng Anh. */
-export const locales: string[] = [lang, BASE[lang] ?? "en", "en"];
+/** Cách viết ngày và số, cho `Intl`. Thiếu dữ liệu thì dùng ngôn ngữ viết giống, ngôn ngữ gốc hoặc tiếng Anh. */
+export const locales: string[] = [FORMAT_LIKE[lang] ?? lang, BASE[lang] ?? "en", "en"];
 
 /** Bảng dịch của một ngôn ngữ, đã gộp với ngôn ngữ gốc. Tiếng Việt và tiếng Anh không có file. */
 export async function loadTable(code: Lang): Promise<Table> {
@@ -57,7 +57,7 @@ export function fill(phrase: Phrase, values: Value[], plural: Intl.PluralRules, 
     return isolate && typeof value === "string" ? `\u2068${value}\u2069` : String(value);
   });
 }
-const plural = new Intl.PluralRules(locales);
+const plural = new Intl.PluralRules([lang, BASE[lang] ?? "en", "en"]);
 const english = new Intl.PluralRules("en");
 
 /** "1 items" thành "1 item". */

@@ -22,6 +22,18 @@ export type Lang = (typeof LANGS)[number][0];
 /** Biến thể vùng chỉ ghi các câu khác với ngôn ngữ gốc. */
 export const BASE: Partial<Record<Lang, Lang>> = { "ca-valencia": "ca", "es-MX": "es", "fr-CA": "fr", "sr-Cyrl-BA": "sr-Cyrl" };
 
+/**
+ * WebView2 không có (hoặc chỉ có một phần) cách viết ngày và số của các ngôn ngữ này, nên mượn của ngôn ngữ viết giống.
+ * Nếu không, ngày hiện theo kiểu Mỹ, tháng trước ngày.
+ */
+export const FORMAT_LIKE: Partial<Record<Lang, string>> = {
+  az: "de", bs: "de", is: "de", mk: "de",
+  be: "ru", ka: "ru", kk: "ru", tt: "ru",
+  gl: "pt-BR", lo: "pt-BR",
+  cy: "en-GB", ga: "en-GB", gd: "en-GB", km: "en-GB", mi: "en-GB", mt: "en-GB",
+  as: "en-IN", kok: "en-IN", pa: "en-IN",
+};
+
 export const RTL: ReadonlySet<Lang> = new Set<Lang>(["ar", "he", "fa", "ur", "ug"]);
 
 /** Vùng không có bản riêng thì dùng bản này: Tây Ban Nha ngữ ở châu Mỹ gần Mexico hơn, tiếng Anh ngoài Mỹ gần Anh hơn. */

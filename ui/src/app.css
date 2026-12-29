@@ -257,7 +257,7 @@ main { flex: 1; min-height: 0; display: flex; gap: var(--gap); }
 .drive { border-radius: 16px; }
 .drive > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; padding: 7px 0; }
 .drive-name { display: flex; justify-content: space-between; gap: 8px; }
-.drive small { color: var(--mute); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.drive small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mute); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .meter { height: 5px; overflow: hidden; background: color-mix(in srgb, var(--ink) 13%, transparent); border-radius: 3px; }
 .meter span { display: block; height: 100%; background: var(--acc); border-radius: 3px; }
 .meter.full span { background: var(--vid); }
@@ -354,7 +354,8 @@ footer { flex: none; min-height: 33px; padding: 6px 18px; border-radius: var(--c
 .settings nav { padding: 18px 10px; border-inline-end: 1px solid var(--line); overflow-y: auto; }
 .settings h2 { margin-block: 0 14px; margin-inline: 10px 0; font-size: 18px; }
 .settings [role="tablist"] { display: flex; flex-direction: column; gap: 2px; }
-.settings [role="tab"] { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border-radius: 8px; white-space: nowrap; }
+.settings [role="tab"] { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 10px; border-radius: 8px; text-align: start; overflow-wrap: anywhere; }
+.settings [role="tab"] svg { flex: none; }
 .settings [role="tab"]:hover { background: var(--hover); }
 .settings [role="tab"][aria-selected="true"] { background: var(--sel); font-weight: 600; }
 .set-alert { flex: none; width: 8px; height: 8px; margin-inline-start: auto; border-radius: 50%; background: var(--vid); }
@@ -436,6 +437,7 @@ footer { flex: none; min-height: 33px; padding: 6px 18px; border-radius: var(--c
   .settings nav { padding: 12px 10px 8px; border-inline-end: 0; border-bottom: 1px solid var(--line); }
   .settings h2 { margin-bottom: 8px; }
   .settings [role="tablist"] { flex-direction: row; overflow-x: auto; }
+  .settings [role="tab"] { flex: none; white-space: nowrap; }
   .set-main > header { padding-inline-start: 16px; }
   .set-page { padding-inline: 16px; }
 }

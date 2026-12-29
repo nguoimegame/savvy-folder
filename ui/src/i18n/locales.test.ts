@@ -3,7 +3,7 @@
 import { expect, it } from "vitest";
 import { fill, LANGS as CHOICES, type Phrase, type Table, templateOf } from ".";
 import { en, patterns } from "./en";
-import { BASE, type Lang, LANGS, matchLang } from "./langs";
+import { BASE, FORMAT_LIKE, type Lang, LANGS, matchLang } from "./langs";
 
 const load = <T>(files: Record<string, T>) => new Map(Object.entries(files).map(([path, file]) => [path.replace(/^.*\/|\.\w+$/g, ""), file]));
 const locales = load(import.meta.glob<Table>("./locales/*.json", { import: "default", eager: true }));
@@ -85,4 +85,10 @@ it("dạng số nhiều chọn theo số đầu tiên", () => {
 
 it("khóa của mẫu câu Rust khớp với chính mẫu đó", () => {
   for (const [pattern] of patterns) expect(templateOf(pattern).replace(/\{\d\}/g, "7")).toMatch(pattern);
+});
+
+it.each(Object.entries(FORMAT_LIKE))("%s mượn cách viết ngày của %s: cùng thứ tự ngày, tháng, năm", (code, like) => {
+  const order = (tag: string) =>
+    new Intl.DateTimeFormat(tag, { day: "2-digit", month: "2-digit", year: "numeric" }).formatToParts(0).map((p) => p.type).filter((type) => type !== "literal");
+  expect(order(like)).toEqual(order(code));
 });
