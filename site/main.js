@@ -1,4 +1,4 @@
-// Trang vẫn đọc được khi tắt script: phần này chỉ thêm ô tìm thử, vạch so ảnh và nút chép.
+// Trang vẫn đọc được khi tắt script: phần này chỉ thêm ô tìm thử, vạch so ảnh, phần thử theme và nút chép.
 const $ = (s) => document.querySelector(s);
 
 // Nét nền giống ui/src/decor/Backdrop.tsx.
@@ -8,13 +8,24 @@ $(".lines path").setAttribute("d", Array.from({ length: 13 }, (_, i) => {
   return `M-60 ${520 + k}C${90 + k} ${n(470 + k * 0.6)} ${150 + k} ${n(690 + k * 0.3)} ${n(330 + k * 1.4)} 830M${880 - k}-20C${n(930 - k * 0.7)} ${n(70 + k * 0.5)} ${n(1080 - k * 0.3)} ${40 + k} 1230 ${130 + k}`;
 }).join(""));
 
+function svg(viewBox, ...paths) {
+  const make = (tag, attrs) => {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    return el;
+  };
+  const out = make("svg", { viewBox, "aria-hidden": "true" });
+  out.append(...paths.map((p) => make("path", p)));
+  return out;
+}
+
 const range = $(".split input");
 const slide = () => $(".split").style.setProperty("--at", `${range.value}%`);
 range.addEventListener("input", slide);
 slide();
 
 for (const row of document.querySelectorAll("tbody tr")) {
-  const cells = [...row.querySelectorAll("td")];
+  const cells = [...row.querySelectorAll("td[data-v]")];
   const max = Math.max(...cells.map((c) => +c.dataset.v));
   for (const c of cells) c.style.setProperty("--w", c.dataset.v / max);
 }
@@ -99,13 +110,27 @@ const span = (className, textContent) => Object.assign(document.createElement("s
 const box = $("#q");
 const tries = [...document.querySelectorAll(".tries button")];
 
+// Biểu tượng theo loại file, màu lấy từ theme.
+const KINDS = { doc: ["md", "txt", "pdf", "docx"], sheet: ["xlsx"], img: ["jpg", "png", "psd"], vid: ["mp4", "pptx"], folder: ["zip"] };
+const SHAPES = {
+  doc: "M4 1.8h5.2L12 4.6v9.6H4zM6 7.5h4M6 10.2h4", sheet: "M2.5 3h11v10h-11zM2.5 6.4h11M6.5 3v10", img: "M2 3h12v10H2zM4 11l3-3.6 2.2 2.2 1.4-1.3L13 11",
+  vid: "M2 3h12v10H2zM6.8 5.8v4.4L10.4 8z", folder: "M1.8 3.2h4.4l1.5 1.7h6.5v7.9H1.8zM9.5 5v1.8M9.5 8.4v1.4", app: "M3 4.5 8 2l5 2.5v7L8 14l-5-2.5zM3 4.5 8 7l5-2.5M8 7v7",
+};
+function icon(name) {
+  const ext = name.split(".").pop().toLowerCase();
+  const kind = Object.keys(KINDS).find((k) => KINDS[k].includes(ext)) ?? "app";
+  const out = svg("0 0 16 16", { d: SHAPES[kind] });
+  out.style.color = `var(--${kind})`;
+  return out;
+}
+
 function search() {
   const groups = parse(box.value);
   const texts = groups.flat().filter((a) => a.text && !a.not).map((a) => a.text);
   const found = FILES.filter((f) => groups.every((g) => g.some((a) => a.test(f) !== a.not)));
   $(".files").replaceChildren(...found.map((f) => {
     const li = document.createElement("li");
-    li.append(paint(f.name, texts), span("dir", f.dir), span("size", bytes(f.size)));
+    li.append(icon(f.name), paint(f.name, texts), span("dir", f.dir), span("size", bytes(f.size)));
     return li;
   }));
   if (!found.length) $(".files").append(Object.assign(document.createElement("li"), { className: "none", textContent: "Không có file nào khớp. Thử bớt một điều kiện." }));
@@ -117,16 +142,84 @@ for (const b of tries) b.addEventListener("click", () => { box.value = b.dataset
 $(".tries").hidden = false;
 search();
 
-const copy = $(".copy");
 if (navigator.clipboard) {
-  copy.hidden = false;
-  copy.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText($("pre code").textContent);
-      copy.textContent = "Đã chép";
-    } catch {
-      copy.textContent = "Không chép được";
-    }
-    setTimeout(() => (copy.textContent = "Chép lệnh"), 2000);
-  });
+  for (const copy of document.querySelectorAll(".copy")) {
+    const label = copy.textContent;
+    copy.hidden = false;
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText($(copy.dataset.copy).textContent);
+        copy.textContent = "Đã chép";
+      } catch {
+        copy.textContent = "Không chép được";
+      }
+      setTimeout(() => (copy.textContent = label), 2000);
+    });
+  }
 }
+
+// Thử theme: đổi biến màu của cả trang. Chưa chọn thì trang theo sáng/tối của máy.
+const root = document.documentElement;
+const reset = $(".reset button");
+const themeColor = $('meta[name="theme-color"]');
+const firstColor = themeColor.content;
+const artOf = ({ art }) => {
+  const paths = [];
+  if (art.fill) paths.push({ d: art.fill, fill: "currentColor", stroke: "none", opacity: ".45" });
+  paths.push({ d: art.line });
+  if (art.dash) paths.push({ d: art.dash, "stroke-dasharray": "4 5" });
+  const out = svg("0 0 480 40", ...paths);
+  out.setAttribute("preserveAspectRatio", "xMaxYMid slice");
+  return out;
+};
+const dark = matchMedia("(prefers-color-scheme: dark)");
+const systemTheme = () => THEMES.find((t) => t.id === (dark.matches ? "dark" : "light"));
+
+const swatches = THEMES.map((theme) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  for (const [k, v] of Object.entries(theme.tokens)) button.style.setProperty(`--${k}`, v);
+  const top = span("sw-top", "");
+  top.append(artOf(theme));
+  const body = span("sw-body", "");
+  body.append(...["folder", "doc", "img", "sheet"].map((k) => {
+    const row = span("sw-row", "");
+    row.style.setProperty("--dot", `var(--${k})`);
+    return row;
+  }));
+  button.append(top, body, span("sw-name", theme.name));
+  button.addEventListener("click", () => change(() => wear(theme), button));
+  return button;
+});
+
+function wear(theme) {
+  for (const k of Object.keys(THEMES[0].tokens)) root.style.removeProperty(`--${k}`);
+  if (theme) {
+    for (const [k, v] of Object.entries(theme.tokens)) root.style.setProperty(`--${k}`, v);
+    root.dataset.theme = theme.mode;
+  } else delete root.dataset.theme;
+  const now = theme ?? systemTheme();
+  swatches.forEach((b, i) => b.setAttribute("aria-pressed", THEMES[i] === now));
+  reset.hidden = !theme;
+  $(".demo-bar > svg")?.remove();
+  $(".demo-bar").prepend(artOf(now));
+  themeColor.content = theme ? getComputedStyle($(".hero")).backgroundColor : firstColor;
+}
+
+// Màu mới loang ra từ ô vừa bấm.
+function change(apply, from) {
+  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return apply();
+  const r = from.getBoundingClientRect();
+  const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+  const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  document.startViewTransition(apply).ready.then(() => {
+    root.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`] },
+      { duration: 650, easing: "cubic-bezier(.16, 1, .3, 1)", pseudoElement: "::view-transition-new(root)" });
+  }).catch(() => {});
+}
+
+$(".swatches").append(...swatches);
+$(".themes").hidden = false;
+reset.addEventListener("click", () => change(() => { wear(null); swatches.find((b) => b.ariaPressed === "true").focus({ preventScroll: true }); }, reset));
+dark.addEventListener("change", () => { if (!root.dataset.theme) wear(null); });
+wear(null);
