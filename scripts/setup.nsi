@@ -43,11 +43,13 @@ VIAddVersionKey LegalCopyright "Copyright (C) 2026 nguoimegame, GPL-3.0-only"
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 
-; NSIS chọn theo ngôn ngữ Windows; không có thì dùng ngôn ngữ đầu tiên. Hai câu riêng chỉ có tiếng Việt và tiếng Anh.
+; NSIS chọn theo ngôn ngữ Windows; không có thì dùng ngôn ngữ đầu tiên. Các câu riêng chỉ có tiếng Việt và tiếng Anh.
 !macro Language name
   !insertmacro MUI_LANGUAGE "${name}"
   LangString Running ${LANG_${name}} "${APP} is running. Close it, then click Retry."
   LangString Old ${LANG_${name}} "${APP} requires Windows 11."
+  LangString NoWebView ${LANG_${name}} "${APP} needs Microsoft Edge WebView2, which was not found on this PC. Without it, ${APP} cannot open.$\n$\nDownload it from Microsoft now?"
+  LangString GetWebView ${LANG_${name}} "Your browser is downloading WebView2 from Microsoft. Open the downloaded file to install it, then click OK here."
 !macroend
 !insertmacro Language "English"
 !insertmacro Language "Afrikaans"
@@ -111,6 +113,8 @@ VIAddVersionKey LegalCopyright "Copyright (C) 2026 nguoimegame, GPL-3.0-only"
 !insertmacro MUI_LANGUAGE "Vietnamese"
 LangString Running ${LANG_VIETNAMESE} "${APP} đang chạy. Hãy đóng app rồi bấm Thử lại."
 LangString Old ${LANG_VIETNAMESE} "${APP} cần Windows 11."
+LangString NoWebView ${LANG_VIETNAMESE} "${APP} cần Microsoft Edge WebView2, nhưng máy này chưa có. Thiếu nó thì ${APP} không mở được.$\n$\nTải từ Microsoft ngay bây giờ?"
+LangString GetWebView ${LANG_VIETNAMESE} "Trình duyệt đang tải WebView2 từ Microsoft. Hãy mở file vừa tải để cài, rồi bấm OK ở đây."
 
 ; File .exe đang chạy thì không mở để ghi được. Hỏi trước khi chép, để không cài dở dang.
 !macro WaitClosed name
@@ -135,6 +139,16 @@ LangString Old ${LANG_VIETNAMESE} "${APP} cần Windows 11."
   !insertmacro WaitClosed "${EXE}"
   !insertmacro WaitClosed "sfe-shell-host.exe"
   !insertmacro WaitClosed "sfe.exe"
+!macroend
+
+; Đọc đúng giá trị mà WebView2 dùng để tìm bản đã cài, và phải có file thật: registry có thể còn ghi bản đã mất.
+!define WEBVIEW "Microsoft\EdgeUpdate\ClientState\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+!macro FindWebView root key
+  ReadRegStr $1 ${root} "${key}" "EBWebView"
+  ${If} $1 != ""
+  ${AndIf} ${FileExists} "$1\msedgewebview2.exe"
+    StrCpy $0 1
+  ${EndIf}
 !macroend
 
 Function .onInit
@@ -170,6 +184,16 @@ Section
   WriteRegDWORD HKCU "${UNINSTALL}" "EstimatedSize" ${SIZE_KB}
   WriteRegDWORD HKCU "${UNINSTALL}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL}" "NoRepair" 1
+
+  ; Chỉ hỏi, không chặn: kiểm nhầm thì người dùng vẫn cài được. Cài im lặng (/S) thì không hỏi.
+  StrCpy $0 0
+  !insertmacro FindWebView HKLM "SOFTWARE\WOW6432Node\${WEBVIEW}"
+  !insertmacro FindWebView HKCU "Software\${WEBVIEW}"
+  ${If} $0 == 0
+  ${AndIf} ${Cmd} `MessageBox MB_YESNO|MB_ICONEXCLAMATION "$(NoWebView)" /SD IDNO IDYES`
+    ExecShell "open" "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
+    MessageBox MB_OK|MB_ICONINFORMATION "$(GetWebView)"
+  ${EndIf}
 SectionEnd
 
 ; Trả lại File Explorer, chỉ khi khóa đang trỏ vào đúng bản này. Khớp `write_default` trong src-tauri/src/system.rs.
