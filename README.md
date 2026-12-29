@@ -1,104 +1,96 @@
 # SavvyFolder
 
-**Tiếng Việt** | [English](README.en.md) | [savvyfolder.com](https://savvyfolder.com)
+A file explorer for Windows 11, built with Rust (Tauri 2) and React. See it at [savvyfolder.com](https://savvyfolder.com).
 
-Trình duyệt file cho Windows 11, viết bằng Rust (Tauri 2) và React. Mục tiêu là dùng thay cửa sổ File Explorer hằng ngày: mở thư mục lớn nhanh, tìm file không cần gõ dấu, và hoàn tác được khi lỡ tay.
+It aims to replace the File Explorer window for everyday use: large folders open fast, search ignores accents, and mistakes can be undone.
 
 ![SavvyFolder](docs/images/app.png)
 
-**Trạng thái:** bản 0.1.0, đang phát triển. Chỉ chạy trên Windows. Giao diện có 88 ngôn ngữ.
+**Status:** version 0.1.0, in development. Windows only. The interface comes in 88 languages.
 
-- [So với File Explorer](#so-với-file-explorer)
-- [Tính năng](#tính-năng)
-- [Cài đặt](#cài-đặt)
-- [Phím tắt](#phím-tắt)
-- [Riêng tư và an toàn](#riêng-tư-và-an-toàn)
-- [Mở rộng](#mở-rộng)
-- [Phát triển](#phát-triển)
-- [Giới hạn đã biết](#giới-hạn-đã-biết)
-- [Giấy phép](#giấy-phép)
+- [Compared with File Explorer](#compared-with-file-explorer)
+- [Features](#features)
+- [Install](#install)
+- [Shortcuts](#shortcuts)
+- [Privacy and safety](#privacy-and-safety)
+- [Extending](#extending)
+- [Development](#development)
+- [Known limits](#known-limits)
+- [License](#license)
 
-## So với File Explorer
+## Compared with File Explorer
 
-Bảy lần đo, cùng thư mục, cùng cỡ cửa sổ. Số là trung vị, trong ngoặc là lần nhanh nhất và chậm nhất.
+Seven runs, same folder, same window size. Values are medians, with the fastest and slowest runs in brackets.
 
-| Việc | App này | File Explorer | Kết quả |
+| Task | SavvyFolder | File Explorer | Result |
 |---|---|---|---|
-| Mở cửa sổ mới, thư mục 5.000 file | **609 ms** (556–623) | 673 ms (638–694) | App nhanh hơn chút ít |
-| Mở thư mục 5.000 file | 227 ms (208–258) | **187 ms** (158–271) | File Explorer nhanh hơn chút ít |
-| Mở thư mục 100.000 file | **242 ms** (224–284) | 923 ms (774–1.016) | App nhanh gấp 3,8 lần |
-| Đảo thứ tự tên, 100.000 file | **119 ms** (99–124) | 466 ms (409–485) | App nhanh gấp 3,9 lần |
-| Tìm 1 file trong 100.000 file, chưa lập chỉ mục | **98 ms** (91–128) | 2.704 ms (2.096–2.727) | App nhanh gấp 27 lần |
-| Mở ZIP 20.000 mục, lần đầu | **266 ms** (184–291) | 1.703 ms (1.350–1.851) | App nhanh gấp 6,4 lần |
-| Mở lại ZIP đó | 264 ms (198–292) | **184 ms** (168–205) | File Explorer nhanh hơn |
-| RAM khi đang mở 100.000 file (đo 1 lần) | 194 MB, 10 tiến trình | **162 MB**, 1 tiến trình | File Explorer nhẹ hơn |
+| New window, folder of 5,000 files | **609 ms** (556–623) | 673 ms (638–694) | SavvyFolder slightly faster |
+| Open a folder of 5,000 files | 227 ms (208–258) | **187 ms** (158–271) | File Explorer slightly faster |
+| Open a folder of 100,000 files | **242 ms** (224–284) | 923 ms (774–1,016) | SavvyFolder 3.8× faster |
+| Reverse name order, 100,000 files | **119 ms** (99–124) | 466 ms (409–485) | SavvyFolder 3.9× faster |
+| Find 1 file among 100,000, not indexed | **98 ms** (91–128) | 2,704 ms (2,096–2,727) | SavvyFolder 27× faster |
+| Open a ZIP with 20,000 entries, first time | **266 ms** (184–291) | 1,703 ms (1,350–1,851) | SavvyFolder 6.4× faster |
+| Open that ZIP again | 264 ms (198–292) | **184 ms** (168–205) | File Explorer faster |
+| RAM with 100,000 files open (measured once) | 194 MB, 10 processes | **162 MB**, 1 process | File Explorer lighter |
 
-Tóm lại: app hơn rõ ở thư mục lớn, tìm kiếm và ZIP. Với thư mục nhỏ, hai bên gần như nhau. File Explorer tốn ít RAM hơn.
+In short: SavvyFolder is clearly ahead on large folders, search and ZIP files. On small folders the two are about equal. File Explorer uses less RAM.
 
-**Cách đo**
+- Machine: i7-13700, 32 GB RAM, NVMe SSD, Windows 11 Pro build 26300, measured on 29 December 2026 with Windows Defender on.
+- A script captures the window from outside about every 27 ms and records when the list is complete. Treat differences under about 50 ms as a tie. File Explorer's search box could not be captured, so its list was read through UI Automation.
+- One warm-up run fills the disk cache and is not counted.
+- In folders that Windows has indexed, File Explorer search may be much faster. That case was not measured. Neither were thumbnails, copying, network drives or slower machines.
 
-- Máy: i7-13700, RAM 32 GB, SSD NVMe, Windows 11 Pro bản 26300. Đo ngày 29/12/2026, Windows Defender vẫn bật.
-- Script chụp cửa sổ liên tục từ bên ngoài, khoảng 27 ms một hình, và lấy lúc danh sách đã hiện đủ. Hai app được đo cùng một cách. Chênh lệch dưới khoảng 50 ms nên coi là ngang nhau.
-- Riêng ô tìm của File Explorer không chụp được, nên script hỏi danh sách của nó qua UI Automation.
-- Có một vòng chạy trước để làm nóng bộ đệm đĩa, không tính vào kết quả.
-
-**Đọc kết quả thế nào**
-
-- Tìm kiếm: ở thư mục Windows đã lập chỉ mục, File Explorer có thể nhanh hơn nhiều. Trường hợp đó chưa đo.
-- File Explorer chạy bằng `/separate` để không lẫn với taskbar và các cửa sổ khác. RAM của nó thay đổi nhiều giữa các lượt đo.
-- File mẫu là file văn bản nhỏ. Chưa so ảnh thu nhỏ, sao chép, ổ mạng, hay máy yếu hơn.
-
-Đo lại trên máy bạn: build bản release như mục [Tự build](#tự-build), đóng app nếu đang mở, rồi chạy lệnh dưới. Mất khoảng 6 phút, có mở và đóng vài cửa sổ.
+To repeat it, build the release version (see [Build from source](#build-from-source)), close the app and run this. It takes about 6 minutes and opens and closes some windows.
 
 ```powershell
 node scripts/bench-explorer.mjs
 ```
 
-## Tính năng
+## Features
 
-| Nhóm | Có gì |
+| Area | What you get |
 |---|---|
-| Điều hướng | Tab (kéo đổi chỗ, tách thành cửa sổ, mở lại tab vừa đóng), hai khung cạnh nhau, cột lồng nhau, ghim thư mục, cây thư mục, thanh địa chỉ có gợi ý và hiểu `%APPDATA%`, `shell:` |
-| Danh sách | 8 kiểu xem, ảnh thu nhỏ, sắp theo mọi cột, nhóm theo tên, ngày, loại hoặc dung lượng, dung lượng thư mục ngay trong danh sách, tự cập nhật khi app khác đổi file |
-| Tìm kiếm | Tìm trong mọi thư mục con, không cần gõ dấu; lọc theo đuôi, dung lượng, ngày; câu thường như "ảnh tuần trước"; tìm trong nội dung file và chữ trong ảnh, PDF; đọc trước thư mục đã chọn khi máy rảnh |
-| Bản đồ dung lượng | Thấy ngay thư mục nào chiếm chỗ, rồi xóa hoặc chuyển ngay tại đó; báo thư mục nào vừa phình ra so với lần quét trước |
-| Thao tác file | Hoàn tác và làm lại, gợi ý thư mục hay chuyển tới, đổi tên hàng loạt có xem trước (tìm/thay, regex, số thứ tự, ngày), luật tự sắp xếp thư mục (chuyển sau khi bạn duyệt), gợi ý luật từ thói quen chuyển file, gợi ý tên file theo nội dung, hàng đợi sao chép có Tạm dừng, giá tạm để gom file từ nhiều nơi |
-| Dọn dẹp | Giải phóng dung lượng ổ đĩa (file tạm, ảnh thu nhỏ, bộ đệm, Thùng rác), tìm file trùng và ảnh gần giống, gom các phiên bản của một tài liệu và so phần chữ, đề xuất dọn thư mục, tổng kết Tải xuống (bộ cài đã dùng, file trùng, bản cũ, file lâu không dùng), so sánh hai thư mục. Chỉ thay đổi file khi bạn chọn và bấm xác nhận |
-| File nén | Duyệt trong ZIP như thư mục, thả file vào ZIP, ZIP có mật khẩu; giải nén RAR, 7z, TAR |
-| Xem trước | Phím Space để xem nhanh; khung chi tiết cho biết file tải về từ trang nào; ảnh, video, âm thanh, PDF, mã nguồn có tô màu, Markdown, CSV dạng bảng, JSON dạng cây, font, ảnh HEIC, TIFF và Photoshop, ebook EPUB, mô hình 3D, SQLite, email; phần chữ của Word, Excel, PowerPoint; mã băm MD5, SHA-256 |
-| Nâng cao | Bảng lệnh, tự đổi phím tắt, lệnh tự đặt, trạng thái Git, nhãn màu, đổi định dạng ảnh hàng loạt, mở Terminal tại chỗ |
-| Giao diện | 12 theme có sẵn (6 sáng, 6 tối), tự theo Windows, hoặc tự viết theme; 88 ngôn ngữ, mặc định theo Windows |
-| Hệ thống | Menu chuột phải có lệnh của app khác, Thùng rác, ổ mạng, FTP, WSL, trạng thái OneDrive, đặt làm mặc định cho thư mục và Win E |
+| Navigation | Tabs (reorder, detach into a window, reopen closed ones), dual pane, nested columns, pinned folders, folder tree, address bar with suggestions that understands `%APPDATA%` and `shell:` |
+| File list | 8 views, thumbnails, sorting by any column, grouping by name, date, type or size, folder sizes in the list, automatic refresh when other apps change files |
+| Search | All subfolders, accent-insensitive; filters for extension, size and date; file contents and text inside images and PDFs; plain-language queries (Vietnamese only) |
+| Space map | See which folder takes up space, then delete or move it right there; shows which folders grew since the last scan |
+| File operations | Undo and redo, suggested destination folders, batch rename with preview, rules that sort folders after you approve, file name suggestions based on content, a copy queue with pause, a shelf for collecting files from several places |
+| Cleanup | Free up disk space, find duplicates and similar photos, group versions of a document and compare their text, review Downloads, compare two folders. Files change only after you choose and confirm |
+| Archives | Browse ZIP files like folders, drop files into a ZIP, password-protected ZIP; extract RAR, 7z and TAR |
+| Preview | Space for quick look; images, video, audio, PDF, highlighted source code, Markdown, CSV, JSON, fonts, HEIC, TIFF, Photoshop, EPUB, 3D models, SQLite, email; text from Word, Excel and PowerPoint; MD5 and SHA-256 |
+| Advanced | Command palette, custom shortcuts, custom commands, Git status, color labels, batch image conversion, open Terminal here |
+| Appearance | 12 built-in themes (6 light, 6 dark), can follow Windows, or write your own; 88 languages |
+| System | Right-click commands from other apps, Recycle Bin, network drives, FTP, WSL, OneDrive status, can be the default for folders and Win E |
 
-### Cú pháp tìm
+### Search syntax
 
-| Gõ | Nghĩa |
+| Type | Meaning |
 |---|---|
-| `ke hoach` | Tên có cả hai chữ, không cần gõ dấu |
-| `ext:docx;pdf` | Theo đuôi file |
-| `size:>10mb` | Lớn hơn 10 MB |
-| `dm:7days` | Sửa trong 7 ngày gần đây |
-| `"bao cao" !nhap` | Có đúng cụm này, không có chữ "nhap" |
-| `*.jpg \| *.png` | Khớp một trong hai mẫu |
+| `ke hoach` | Name contains both words, accents optional |
+| `ext:docx;pdf` | By extension |
+| `size:>10mb` | Larger than 10 MB |
+| `dm:7days` | Modified in the last 7 days |
+| `"bao cao" !nhap` | Contains this exact phrase and not "nhap" |
+| `*.jpg \| *.png` | Matches either pattern |
 
-## Cài đặt
+## Install
 
-Tải file `setup.exe` ở trang [Releases](https://github.com/nguoimegame/savvy-folder/releases) rồi bấm đúp. Cần Windows 11, không cần quyền quản trị.
+Download the `setup.exe` file from [Releases](https://github.com/nguoimegame/savvy-folder/releases) and double-click it. You need Windows 11 but not administrator rights.
 
-File chưa được ký số, nên Windows SmartScreen có thể cảnh báo: bấm **More info > Run anyway**. Mỗi bản phát hành ghi mã SHA-256 để bạn đối chiếu.
+The file is not code-signed yet, so Windows SmartScreen may warn you: choose **More info > Run anyway**. Each release lists a SHA-256 hash to check your download.
 
-- **Đặt làm mặc định:** bật trong Cài đặt của app. Ở đó cũng có nút trả lại File Explorer.
-- **Gỡ:** Cài đặt Windows > Ứng dụng. Cài bằng zip thì chạy `uninstall.ps1` trong thư mục đã cài.
+- **Make it the default:** turn it on in the app's Settings. The button to restore File Explorer is there too.
+- **Uninstall:** Windows Settings > Apps.
 
-### Tự build
+### Build from source
 
-Máy cần:
+You need:
 
-- Windows 11, có WebView2 (Windows 11 cài sẵn).
-- [Rust](https://rustup.rs) bản stable mới, kèm Visual Studio Build Tools (C++).
+- Windows 11 with WebView2 (included in Windows 11).
+- A recent stable [Rust](https://rustup.rs), with Visual Studio Build Tools (C++).
 - [Node.js](https://nodejs.org) 24.
 
-Chạy từ thư mục gốc của repo, trong PowerShell:
+From the repo root, in PowerShell:
 
 ```powershell
 npm --prefix ui ci
@@ -112,6 +104,10 @@ npm --prefix ui run build
 cargo build --release --workspace
 ```
 
+Run `target\release\savvyfolder.exe` without installing. Keep `sfe-shell-host.exe` next to it: the right-click menu and thumbnails need it.
+
+To create the installer `target\package\SavvyFolder-<version>-setup.exe`, run these two as well. The first time, the second one downloads NSIS (2.4 MB) into `target\tools`.
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/package.ps1
 ```
@@ -120,69 +116,69 @@ powershell -ExecutionPolicy Bypass -File scripts/package.ps1
 powershell -ExecutionPolicy Bypass -File scripts/setup.ps1
 ```
 
-Lệnh cuối tạo file cài `target\package\SavvyFolder-<bản>-setup.exe`, bấm đúp để cài. Lần đầu nó tải NSIS (2,4 MB) vào `target\tools`. Không muốn tải thì bỏ qua lệnh này: giải nén `target\package\SavvyFolder.zip` do lệnh trước tạo rồi chạy `install.ps1`. App được cài vào `%LOCALAPPDATA%\Programs\SavvyFolder`, không cần quyền quản trị.
+To avoid that download, skip the last command: unzip `target\package\SavvyFolder.zip` and run `install.ps1`; `uninstall.ps1` in the installed folder removes it. The app installs into `%LOCALAPPDATA%\Programs\SavvyFolder`.
 
-Chạy thử, không cài: mở `target\release\savvyfolder.exe`. Giữ `sfe-shell-host.exe` nằm cạnh, vì menu chuột phải và ảnh thu nhỏ cần nó.
+## Shortcuts
 
-## Phím tắt
-
-| Phím | Việc |
+| Key | Action |
 |---|---|
-| `Ctrl K` | Tìm trong thư mục con |
-| `Ctrl F` | Lọc thư mục đang xem |
-| `Ctrl L` | Gõ đường dẫn |
-| `Ctrl Shift P` | Bảng lệnh: gõ tên để chạy lệnh |
-| `Space` | Xem nhanh |
-| `Ctrl T`, `Ctrl W`, `Ctrl Shift T` | Mở tab, đóng tab, mở lại tab vừa đóng |
-| `Ctrl Shift D` | Hai khung cạnh nhau |
-| `Ctrl Z`, `Ctrl Y` | Hoàn tác, làm lại |
-| `Ctrl Shift V` | Dán vào hàng đợi sao chép |
-| `Ctrl Shift C` | Chép đường dẫn |
-| `Ctrl Shift 1` đến `9` (trừ `4`) | Đổi kiểu xem |
+| `Ctrl K` | Search subfolders |
+| `Ctrl F` | Filter the current folder |
+| `Ctrl L` | Type a path |
+| `Ctrl Shift P` | Command palette |
+| `Space` | Quick look |
+| `Ctrl T`, `Ctrl W`, `Ctrl Shift T` | New tab, close tab, reopen closed tab |
+| `Ctrl Shift D` | Dual pane |
+| `Ctrl Z`, `Ctrl Y` | Undo, redo |
+| `Ctrl Shift V` | Paste into the copy queue |
+| `Ctrl Shift C` | Copy path |
+| `Ctrl Shift 1` to `9` (except `4`) | Change view |
 
-Phần lớn phím của các lệnh chung đổi được trong Cài đặt, mục Phím tắt.
+Most general shortcuts can be changed in Settings.
 
-## Riêng tư và an toàn
+## Privacy and safety
 
-- **Không tự gửi gì ra ngoài.** Phần giao diện bị cắt mạng. Tìm theo nghĩa và tóm tắt bằng AI tắt sẵn; bật lên thì app chỉ gọi model chạy trên chính máy bạn (LM Studio, Ollama).
-- **Xóa thường thì vào Thùng rác** và hoàn tác được. `Shift Delete` và "Giải phóng dung lượng" xóa hẳn.
-- **Lệnh của app khác chạy ở tiến trình riêng.** Một tiện ích chuột phải bị treo thì app vẫn dùng được.
-- **Trình xem file bên thứ ba bị cách ly:** không vào được mạng, chỉ đọc file đang xem.
+- **Nothing is sent out on its own.** The interface has no network access. Semantic search and AI summaries are off by default; when on, they only call a model running on your own machine (LM Studio, Ollama).
+- **Normal deletes go to the Recycle Bin** and can be undone. `Shift Delete` and the disk cleanup tool delete permanently.
+- **Commands from other apps run in a separate process.** If a right-click extension hangs, SavvyFolder keeps working.
+- **Third-party file viewers are sandboxed:** no network, and they can read only the file being viewed.
 
-Cài đặt, theme và trình xem tự thêm nằm ở `%APPDATA%\SavvyFolder`.
+Settings, themes and your own viewers are stored in `%APPDATA%\SavvyFolder`.
 
-## Mở rộng
+## Extending
 
-| Muốn | Đọc |
+These guides are in Vietnamese.
+
+| To | Read |
 |---|---|
-| Đổi màu app bằng một file JSON | [Viết theme](docs/extending/theme.md) |
-| Xem thêm loại file | [Viết trình xem](docs/extending/viewer.md) |
-| Cho AI đọc file qua MCP | [Dùng với AI](docs/extending/ai.md) |
+| Recolor the app with one JSON file | [Writing a theme](docs/extending/theme.md) |
+| Preview more file types | [Writing a viewer](docs/extending/viewer.md) |
+| Let an AI read files through MCP | [Using with AI](docs/extending/ai.md) |
 
-Quyền AI tắt sẵn. Khi bật, AI chỉ đọc được trong những thư mục bạn chọn, không sửa hay xóa được gì. Nếu AI chạy trên đám mây thì tên và nội dung file nó đọc sẽ rời khỏi máy.
+AI access is off by default. When on, the AI can only read inside folders you choose, and cannot change or delete anything. If the AI runs in the cloud, the names and contents of the files it reads leave your machine.
 
-## Phát triển
+## Development
 
 ```
 ui (React) ──IPC──> src-tauri (app) ──> crates/shell ──> crates/core
                                         crates/cli (sfe, MCP) ──┘
 ```
 
-| Thư mục | Giữ gì |
+| Folder | Contents |
 |---|---|
-| `crates/core` | Liệt kê, tìm kiếm, bản đồ, nhật ký hoàn tác, cài đặt |
-| `crates/shell` | Mọi việc với Windows Shell, và tiến trình phụ `sfe-shell-host.exe` |
-| `src-tauri` | Nối giao diện với hai phần trên |
-| `ui` | Giao diện React |
-| `crates/cli` | `sfe.exe`: máy chủ MCP, kiểm tra theme và trình xem |
+| `crates/core` | Listing, search, space map, undo journal, settings |
+| `crates/shell` | Everything that touches the Windows Shell, and the `sfe-shell-host.exe` helper process |
+| `src-tauri` | Connects the interface to the two above |
+| `ui` | React interface |
+| `crates/cli` | `sfe.exe`: MCP server, theme and viewer checks |
 
-Chạy bản dev, sửa giao diện là thấy ngay:
+Run the dev version, where interface changes show up immediately (run `npm --prefix ui ci` once first):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/dev.ps1
 ```
 
-Chạy test (build giao diện trước, vì app nhúng `ui/dist` lúc biên dịch):
+Run the tests. Build the interface first, because the app embeds `ui/dist` at compile time:
 
 ```powershell
 npm --prefix ui test -- --run
@@ -192,22 +188,22 @@ npm --prefix ui test -- --run
 cargo test --workspace --locked
 ```
 
-Muốn gửi thay đổi thì đọc [CONTRIBUTING.md](CONTRIBUTING.md). Đọc thêm: [kiến trúc](docs/architecture.md), [danh sách tính năng](docs/feature-tracking.md), [số đo hiệu năng](docs/gates/performance.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md#contributing-in-english) to send a change. Design notes are in Vietnamese: [architecture](docs/architecture.md), [feature list](docs/feature-tracking.md), [performance](docs/gates/performance.md).
 
-## Giới hạn đã biết
+## Known limits
 
-- Giao diện mặc định theo ngôn ngữ Windows, đổi ở Cài đặt > Giao diện. Trừ tiếng Việt và tiếng Anh, bản dịch do máy làm và chưa có người bản ngữ đọc lại; sửa ở `ui/src/i18n/locales/<mã>.json`. Câu tìm kiếm tự nhiên chỉ hiểu tiếng Việt.
-- Chưa thay hộp thoại Open/Save, desktop và taskbar của Windows. Việc này nằm ngoài mục tiêu.
-- Điện thoại, máy ảnh cắm USB (MTP) hiện ở cột trái: mở, chép về Tải xuống, dán file vào. Chưa xóa hay đổi tên trên thiết bị.
-- Cắt file trong ZIP: mục chỉ rời khỏi ZIP khi dán trong app (không hoàn tác được); dán ở app khác thì ZIP giữ nguyên. RAR có mật khẩu cần máy đã cài 7-Zip hoặc WinRAR; mật khẩu RAR có dấu có thể không nhận.
-- SFTP (`sftp://tên@máy/thư-mục` ở trang Mạng) chỉ đăng nhập bằng khóa SSH; chưa xóa hay đổi tên trên máy chủ. Thư mục Dropbox, Google Drive, iCloud Drive hiện ở cột trái nếu có.
-- Chép lên FTP: sao chép file, mở máy chủ ở trang Mạng rồi bấm "Dán vào đây". Chưa có thanh tiến độ và nút Hủy; thư mục rỗng không được tạo.
-- Nhãn màu theo file khi đổi tên hay chuyển trong cùng ổ NTFS; chuyển sang ổ khác thì mất nhãn.
+- All interface languages except Vietnamese and English are machine-translated and have not been reviewed by native speakers; fix them in `ui/src/i18n/locales/<code>.json`. Plain-language search understands Vietnamese only.
+- The Windows Open/Save dialogs, desktop and taskbar are not replaced. That is out of scope.
+- Phones and cameras over USB (MTP): you can open them, copy files to Downloads and paste files in, but not delete or rename on the device.
+- Cutting files from a ZIP removes them only when you paste inside the app, and that cannot be undone. Password-protected RAR needs 7-Zip or WinRAR installed; RAR passwords with accented characters may fail.
+- SFTP (`sftp://name@host/folder` on the Network page) signs in with SSH keys only, and cannot delete or rename on the server.
+- FTP uploads have no progress bar or cancel button, and empty folders are not created.
+- Color labels survive renames and moves within one NTFS drive, but are lost when a file moves to another drive.
 
-## Giấy phép
+## License
 
 Copyright (C) 2026 nguoimegame
 
-Phát hành theo [GNU GPL phiên bản 3](LICENSE) (`GPL-3.0-only`). Bạn được dùng, sửa và chia sẻ; nếu phát hành app hay bản sửa thì phải kèm mã nguồn theo cùng giấy phép. App không có bảo hành.
+Released under the [GNU GPL version 3](LICENSE) (`GPL-3.0-only`). You may use, change and share it; if you distribute the app or a modified version, you must provide the source code under the same license. There is no warranty.
 
-Thư viện chép sẵn trong repo liệt kê ở [extensions/THIRD-PARTY.md](extensions/THIRD-PARTY.md). Gói cài kèm `THIRD-PARTY-LICENSES.txt`: giấy phép của các thư viện app dùng, do `scripts/licenses.mjs` tự gom mỗi lần đóng gói.
+Libraries bundled in this repo are listed in [extensions/THIRD-PARTY.md](extensions/THIRD-PARTY.md). The installed app includes `THIRD-PARTY-LICENSES.txt` with the licenses of every library it uses.

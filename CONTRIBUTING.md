@@ -18,7 +18,7 @@ Cảm ơn bạn đã muốn giúp. Issue và PR viết tiếng Việt hay tiến
 
 ## Sửa code
 
-1. Cài công cụ và chạy bản dev theo [README](README.md#phát-triển). Cần Windows 11.
+1. Cài công cụ và chạy bản dev theo [README](README.md#development). Cần Windows 11.
 2. Đọc [kiến trúc](docs/architecture.md): phần nào giữ gì, thêm tính năng thì sửa ở đâu.
 3. Tạo nhánh từ `main`: `feat/<ten>`, `fix/<ten>` hoặc `docs/<ten>`.
 4. Có đổi hành vi thì thêm test. Mỗi PR làm một việc.
@@ -66,7 +66,7 @@ Thanks for helping. Issues and pull requests are welcome in Vietnamese or Englis
 
 ## Code
 
-1. Install the tools and run the dev build as described in the [README](README.en.md#development). You need Windows 11.
+1. Install the tools and run the dev build as described in the [README](README.md#development). You need Windows 11.
 2. Read the [architecture notes](docs/architecture.md) (Vietnamese). Code comments are in Vietnamese too; ask in an issue if something is unclear.
 3. Branch from `main`: `feat/<name>`, `fix/<name>` or `docs/<name>`.
 4. Add tests when behaviour changes. Keep each pull request to one topic.

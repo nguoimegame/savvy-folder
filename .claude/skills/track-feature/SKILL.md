@@ -5,7 +5,7 @@ description: Use when starting, finishing or proposing a feature in this repo - 
 
 # Theo dõi tính năng
 
-Nguồn duy nhất về việc còn lại: `docs/feature-tracking.md`. Tài liệu, commit và PR viết tiếng Việt.
+Nguồn duy nhất về việc còn lại: `docs/feature-tracking.md`. Tài liệu, commit và PR viết tiếng Việt; riêng README viết tiếng Anh.
 
 | Lúc | Việc |
 |---|---|
