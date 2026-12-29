@@ -193,7 +193,7 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 ## Tính năng thông minh, đợt hai
 [Thiết kế](superpowers/specs/2026-12-29-tu-sap-xep-design.md)
 
-- [ ] **FIND-9** Chỉ mục nền cho tìm chữ trong ảnh và tìm theo nghĩa (đang làm: feat/chi-muc-nen)
+- [ ] **FIND-9** Chỉ mục nền cho tìm chữ trong ảnh và tìm theo nghĩa ([PR 66](https://github.com/nguoimegame/savvy-folder/pull/66))
 - [ ] **OPS-23** Luật tự sắp xếp thư mục
 - [ ] **OPS-24** Gợi ý tên theo nội dung
 - [ ] **VIEW-22** Thư mục nào vừa phình ra
