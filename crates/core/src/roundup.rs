@@ -50,9 +50,9 @@ pub struct Item {
 }
 
 /// Từ không nói bộ cài là của chương trình nào.
-const NOISE: [&str; 21] = [
+const NOISE: [&str; 26] = [
     "setup", "installer", "install", "win", "win32", "win64", "windows", "microsoft", "x64", "x86", "amd64", "arm64", "update", "desktop", "client", "user", "portable", "full",
-    "free", "release", "stable",
+    "free", "release", "stable", "latest", "online", "offline", "driver", "drivers",
 ];
 
 fn words(text: &str) -> Vec<String> {
@@ -61,16 +61,32 @@ fn words(text: &str) -> Vec<String> {
 
 /// Chương trình trong `programs` mang tên của bộ cài `stem`, ví dụ `ChromeSetup` và `Google Chrome`.
 fn program_of<'a>(stem: &str, programs: &'a [String]) -> Option<&'a String> {
-    let name = words(stem).into_iter().find_map(|mut word| {
+    let names: Vec<String> = words(stem).into_iter().filter_map(|mut word| {
         while let Some(shorter) = ["setup", "installer", "install"].iter().find_map(|end| word.strip_suffix(end)) {
             word.truncate(shorter.len());
         }
         (word.chars().filter(|c| c.is_alphabetic()).count() >= 4 && !NOISE.contains(&word.as_str())).then_some(word)
-    })?;
+    }).collect();
+    if names.is_empty() {
+        return None;
+    }
+    // Mọi từ đều phải có: `Google-Earth-Setup` không phải của `Google Chrome`.
     programs.iter().find(|program| {
         let words = words(program);
-        words.contains(&name) || (name.len() >= 6 && words.concat().starts_with(&name))
+        let whole = words.concat();
+        names.iter().all(|name| words.contains(name) || (name.len() >= 6 && whole.starts_with(name.as_str())))
     })
+}
+
+/// `.exe` có phải bộ cài không. Nhiều `.exe` là chương trình chạy thẳng, xóa đi là mất chương trình:
+/// chỉ nhận khi tên nói là bộ cài, hoặc mang tên một chương trình đã cài kèm số phiên bản.
+fn installs(stem: &str, program: Option<&String>) -> bool {
+    let name = fold(stem);
+    if name.contains("unins") {
+        return false;
+    }
+    let version = |word: &String| word.trim_start_matches('v').starts_with(|c: char| c.is_ascii_digit());
+    name.contains("setup") || name.contains("install") || (program.is_some() && words(stem).iter().any(version))
 }
 
 /// Xét các file nằm ngay trong `dir`. Mỗi file chỉ thuộc nhóm đầu tiên hợp với nó, và file được giữ lại
@@ -96,8 +112,13 @@ pub fn look(dir: &Path, now_ms: i64, programs: &[String]) -> std::io::Result<Vec
         if !path.extension().is_some_and(|e| is_installer_ext(&e.to_string_lossy())) {
             return true;
         }
+        let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+        let program = program_of(&stem, programs);
+        if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe")) && !installs(&stem, program) {
+            return true;
+        }
         let age = now_ms - item.got_ms;
-        item.program = program_of(&path.file_stem().unwrap_or_default().to_string_lossy(), programs).filter(|_| age > JUST_GOT_MS).cloned();
+        item.program = program.filter(|_| age > JUST_GOT_MS).cloned();
         if item.program.is_none() && age <= INSTALLER_AGE_MS {
             return true;
         }
@@ -121,6 +142,7 @@ pub fn look(dir: &Path, now_ms: i64, programs: &[String]) -> std::io::Result<Vec
             false
         });
     };
+    let mut copied: HashSet<String> = HashSet::new();
     let name_of = |path: &PathBuf| path.file_name().unwrap_or_default().to_string_lossy().into_owned();
     for group in duplicates::among(left.iter().map(|i| (DupFile { path: dir.join(&i.name), modified_ms: i.modified_ms }, i.size))) {
         let mut names: Vec<(usize, i64, String)> = group.files.iter().map(|f| (name_of(&f.path).chars().count(), f.modified_ms, name_of(&f.path))).collect();
@@ -128,6 +150,7 @@ pub fn look(dir: &Path, now_ms: i64, programs: &[String]) -> std::io::Result<Vec
         names.sort();
         let names: Vec<String> = names.into_iter().map(|n| n.2).collect();
         replaced(&mut left, Kind::Duplicate, &names[0], &names[1..]);
+        copied.insert(names[0].clone());
     }
 
     let documents: Vec<(String, i64)> = left
@@ -138,7 +161,11 @@ pub fn look(dir: &Path, now_ms: i64, programs: &[String]) -> std::io::Result<Vec
     let listed: Vec<(&str, i64)> = documents.iter().map(|(name, modified)| (name.as_str(), *modified)).collect();
     for group in versions::group(&listed) {
         let names: Vec<String> = group.iter().map(|&at| documents[at].0.clone()).collect();
-        replaced(&mut left, Kind::OldVersion, &names[0], &names[1..]);
+        // File đang được giữ thay cho bản trùng thì không kể tiếp là bản cũ: bỏ nốt nó là mất nội dung ấy.
+        let old: Vec<String> = names[1..].iter().filter(|name| !copied.contains(*name)).cloned().collect();
+        if !old.is_empty() {
+            replaced(&mut left, Kind::OldVersion, &names[0], &old);
+        }
     }
 
     found.extend(left.into_iter().filter(|i| now_ms - i.used_ms > UNUSED_MS && !kept.contains(&i.name)));
@@ -166,6 +193,8 @@ mod tests {
         assert_eq!(found("googlechromestandaloneenterprise64"), None);
         assert_eq!(found("python-3.12.1-amd64"), Some("Python 3.12.1 (64-bit)"));
         assert_eq!(found("node-v20.1.0-x64"), Some("Node.js"));
+        // Cùng hãng nhưng là chương trình khác.
+        assert_eq!(found("Google-Earth-Setup"), None);
         for other in ["setup", "Windows-Update", "VLC", "app", "12345"] {
             assert_eq!(found(other), None, "{other}");
         }

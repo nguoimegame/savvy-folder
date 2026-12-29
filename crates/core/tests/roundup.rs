@@ -97,3 +97,27 @@ fn a_file_is_only_removable_while_it_and_its_keeper_stay_the_same() {
     fs::remove_file(dir.join("a.pdf")).unwrap();
     assert!(!unchanged(dir, &item));
 }
+
+#[test]
+fn a_program_that_runs_without_installing_is_not_an_installer() {
+    let d = tempdir().unwrap();
+    for name in ["rufus-4.5.exe", "chrome.exe", "unins000.exe", "uninstall.exe"] {
+        put(d.path(), name, name, 60);
+    }
+    assert!(seen(d.path(), &["Google Chrome"]).is_empty());
+    put(d.path(), "python-3.12.1-amd64.exe", "py", 60);
+    put(d.path(), "npp.8.6.Installer.exe", "npp", 60);
+    let names: Vec<String> = seen(d.path(), &["Python 3.12.1 (64-bit)"]).into_iter().map(|i| i.0).collect();
+    assert_eq!(names, ["npp.8.6.Installer.exe", "python-3.12.1-amd64.exe"]);
+}
+
+#[test]
+fn the_copy_kept_for_a_duplicate_is_never_listed_as_an_old_version() {
+    let d = tempdir().unwrap();
+    // `a v2` mới nhất nhưng y hệt `a`; giữ `a` thì không được kể `a` là bản cũ của `a v1`.
+    put(d.path(), "a.pdf", "mới nhất", 30);
+    put(d.path(), "a v1.pdf", "cũ", 20);
+    put(d.path(), "a v2.pdf", "mới nhất", 10);
+    let names: Vec<String> = seen(d.path(), &[]).into_iter().map(|i| i.0).collect();
+    assert_eq!(names, ["a v2.pdf"]);
+}
