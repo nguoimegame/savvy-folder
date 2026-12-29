@@ -193,14 +193,14 @@ So với Files, File Pilot, OneCommander, XYplorer, Directory Opus, Total Comman
 ## Tính năng thông minh, đợt hai
 [Thiết kế](superpowers/specs/2026-12-29-tu-sap-xep-design.md)
 
-- [ ] **FIND-9** Chỉ mục nền cho tìm chữ trong ảnh và tìm theo nghĩa ([PR 66](https://github.com/nguoimegame/savvy-folder/pull/66))
-- [ ] **OPS-23** Luật tự sắp xếp thư mục ([PR 67](https://github.com/nguoimegame/savvy-folder/pull/67))
-- [ ] **OPS-24** Gợi ý tên theo nội dung ([PR 68](https://github.com/nguoimegame/savvy-folder/pull/68))
-- [ ] **VIEW-22** Thư mục nào vừa phình ra ([PR 69](https://github.com/nguoimegame/savvy-folder/pull/69))
-- [ ] **FIND-10** Tìm ảnh gần giống ([PR 70](https://github.com/nguoimegame/savvy-folder/pull/70))
-- [ ] **OPS-25** Gợi ý nơi chuyển đến ([PR 71](https://github.com/nguoimegame/savvy-folder/pull/71))
-- [ ] **FIND-11** Nhận ra các phiên bản của một tài liệu ([PR 72](https://github.com/nguoimegame/savvy-folder/pull/72))
-- [ ] **PREV-19** File này tải từ đâu ([PR 73](https://github.com/nguoimegame/savvy-folder/pull/73))
+- [x] **FIND-9** Chỉ mục nền cho tìm chữ trong ảnh và tìm theo nghĩa ([PR 66](https://github.com/nguoimegame/savvy-folder/pull/66))
+- [x] **OPS-23** Luật tự sắp xếp thư mục ([PR 67](https://github.com/nguoimegame/savvy-folder/pull/67))
+- [x] **OPS-24** Gợi ý tên theo nội dung ([PR 68](https://github.com/nguoimegame/savvy-folder/pull/68))
+- [x] **VIEW-22** Thư mục nào vừa phình ra ([PR 69](https://github.com/nguoimegame/savvy-folder/pull/69))
+- [x] **FIND-10** Tìm ảnh gần giống ([PR 70](https://github.com/nguoimegame/savvy-folder/pull/70))
+- [x] **OPS-25** Gợi ý nơi chuyển đến ([PR 71](https://github.com/nguoimegame/savvy-folder/pull/71))
+- [x] **FIND-11** Nhận ra các phiên bản của một tài liệu ([PR 72](https://github.com/nguoimegame/savvy-folder/pull/72))
+- [x] **PREV-19** File này tải từ đâu ([PR 73](https://github.com/nguoimegame/savvy-folder/pull/73))
 
 ## Không làm
 - Thay hộp thoại Open/Save, desktop, taskbar của Windows: đã loại trong [bản thiết kế gốc](superpowers/specs/2026-12-25-smart-file-explorer-design.md), mục 2.
