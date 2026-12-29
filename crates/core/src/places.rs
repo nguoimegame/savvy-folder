@@ -83,13 +83,13 @@ fn space(root: [u16; 4]) -> (Option<u64>, Option<u64>) {
     if ok != 0 { (Some(avail), Some(cap)) } else { (None, None) }
 }
 
-/// Ổ mang chữ cái này. Chỉ hỏi đúng ổ đó, không đánh thức các ổ khác.
 /// Ổ cố định hay tháo được; hỏi thư mục trên đó không phải chờ mạng hay đĩa quang.
 pub(crate) fn is_local(letter: u8) -> bool {
     let root = [u16::from(letter), u16::from(b':'), u16::from(b'\\'), 0];
     matches!(unsafe { GetDriveTypeW(root.as_ptr()) }, DRIVE_REMOVABLE | DRIVE_FIXED | DRIVE_RAMDISK)
 }
 
+/// Ổ mang chữ cái này. Chỉ hỏi đúng ổ đó, không đánh thức các ổ khác.
 pub(crate) fn drive(letter: u8) -> Drive {
     let letter = letter.to_ascii_uppercase();
     let _mode = ErrorMode::suppress_dialogs();
