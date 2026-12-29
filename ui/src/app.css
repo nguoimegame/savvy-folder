@@ -560,6 +560,7 @@ main.dual .side-pane:not(.active) [aria-selected="true"] { background-color: var
 .hashes dd { margin: 0 0 4px; font-family: monospace; overflow-wrap: anywhere; }
 .rename-many .groups { overflow: auto; display: grid; gap: 8px; }
 .rename-many .groups fieldset { display: grid; gap: 4px; border: 1px solid var(--line); border-radius: var(--corner); }
+.rename-many .groups table { min-height: 0; }
 
 /* Hàng đợi, trạng thái Git, kiểu xem cột */
 .queue { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; }
