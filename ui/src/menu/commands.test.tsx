@@ -71,7 +71,7 @@ it("ẩn Ứng dụng khác thì không hỏi lệnh của app khác", async () 
 });
 
 it("ẩn hết thì vẫn còn Menu Windows đầy đủ, ở cả vùng trống", async () => {
-  hide("open", "newTab", "newWindow", "pin", "favorite", "cut", "copy", "pasteInto", "rename", "suggestName", "compress", "extract", "delete", "properties", "others", "paste", "newFolder", "newText", "newTypes", "shortcut");
+  hide("open", "newTab", "newWindow", "pin", "favorite", "cut", "copy", "pasteInto", "moveTo", "rename", "suggestName", "compress", "extract", "delete", "properties", "others", "paste", "newFolder", "newText", "newTypes", "shortcut");
   await start();
   rightClick("f1");
   expect(labels()).toEqual(["Menu Windows đầy đủ…"]);

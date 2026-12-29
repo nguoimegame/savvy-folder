@@ -449,6 +449,8 @@ export interface Ipc {
   suggestNames(session: number, ids: number[]): Promise<NameSuggestion[]>;
   findSimilar(path: string): Promise<SimilarFound>;
   similarThumb(group: number, index: number): Promise<string | null>;
+  moveTargets(session: number, ids: number[]): Promise<string[]>;
+  moveTo(session: number, ids: number[], dest: string): Promise<OpSummary>;
   sortRules(): Promise<SortRule[]>;
   setSortRules(rules: SortRule[]): Promise<void>;
   rulesPreview(session: number): Promise<CleanupItem[]>;
@@ -612,6 +614,8 @@ export const tauriIpc: Ipc = {
   suggestNames: (session, ids) => invoke("suggest_names", { session, ids }),
   findSimilar: (path) => invoke("find_similar", { path }),
   similarThumb: (group, index) => invoke("similar_thumb", { group, index }),
+  moveTargets: (session, ids) => invoke("move_targets", { session, ids }),
+  moveTo: (session, ids, dest) => invoke("move_to", { session, ids, dest }),
   sortRules: () => invoke("sort_rules"),
   setSortRules: (rules) => invoke("set_sort_rules", { rules }),
   rulesPreview: (session) => invoke("rules_preview", { session }),
