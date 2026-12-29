@@ -1,0 +1,9 @@
+{
+  "api": 1,
+  "id": "savvy-json",
+  "name": "Cây JSON",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "extensions": ["json", "jsonl", "ndjson", "geojson"],
+  "maxBytes": 5242880
+}

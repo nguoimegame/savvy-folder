@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; height: 100%; color: var(--sfe-ink); font: 12px/1.5 "Segoe UI", sans-serif; }
+  body { display: flex; flex-direction: column; }
+  nav { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; }
+  select { flex: 0 1 260px; min-width: 0; padding: 4px 8px; border: 1px solid var(--sfe-line); border-radius: 6px; background: var(--sfe-surface); color: inherit; font: inherit; }
+  :focus-visible { outline: 2px solid var(--sfe-acc); outline-offset: 1px; }
+  nav span { white-space: nowrap; }
+  nav span, .null, small { color: var(--sfe-mute); }
+  main { flex: 1; min-height: 0; overflow: auto; }
+  table { border-collapse: separate; border-spacing: 0; }
+  th, td { max-width: 320px; padding: 3px 10px; border-bottom: 1px solid var(--sfe-line); overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+  thead th { position: sticky; top: 0; background: var(--sfe-surface); border-bottom-color: var(--sfe-mute); font-weight: 600; }
+  small { font-weight: 400; }
+  .number { text-align: right; font-variant-numeric: tabular-nums; }
+</style>
+<nav><select></select><span role="status"></span></nav>
+<main tabindex="0"></main>
+<script type="module" src="main.js"></script>

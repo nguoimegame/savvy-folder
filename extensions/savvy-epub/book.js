@@ -1,0 +1,86 @@
+// Cấu trúc của EPUB: thứ tự chương, mục lục, tên sách.
+
+const text = (bytes) => new TextDecoder(bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : "utf-8").decode(bytes);
+const all = (root, name) => [...root.getElementsByTagNameNS("*", name)];
+
+export function parseXml(bytes) {
+  const source = text(bytes);
+  const page = new DOMParser().parseFromString(source, "application/xhtml+xml");
+  // Nhiều sách có XHTML viết sai: đọc lại theo kiểu HTML, vốn bỏ qua lỗi.
+  return page.getElementsByTagName("parsererror").length ? new DOMParser().parseFromString(source, "text/html") : page;
+}
+
+/** Đường dẫn trong sách của `href` viết trong file `base`, kèm phần sau dấu #. */
+export function locate(base, href) {
+  const [path, fragment = ""] = href.split("#");
+  const decode = (value) => {
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return value;
+    }
+  };
+  if (!path) return { path: base, fragment: decode(fragment) };
+  const parts = path.startsWith("/") ? [] : base.split("/").slice(0, -1);
+  for (const part of decode(path).split("/")) {
+    if (part === "..") parts.pop();
+    else if (part && part !== ".") parts.push(part);
+  }
+  return { path: parts.join("/"), fragment: decode(fragment) };
+}
+
+function fromNav(page, base) {
+  const navs = all(page, "nav");
+  const nav = navs.find((n) => (n.getAttribute("epub:type") ?? n.getAttributeNS("http://www.idpf.org/2007/ops", "type")) === "toc") ?? navs[0];
+  if (!nav) return [];
+  return all(nav, "a").map((a) => {
+    let depth = 0;
+    for (let up = a.parentNode; up && up !== nav; up = up.parentNode) if (up.localName === "ol") depth++;
+    return { label: a.textContent.trim(), depth: Math.max(0, depth - 1), ...locate(base, a.getAttribute("href") ?? "") };
+  });
+}
+
+function fromNcx(page, base) {
+  return all(page, "navPoint").map((point) => {
+    let depth = 0;
+    for (let up = point.parentNode; up; up = up.parentNode) if (up.localName === "navPoint") depth++;
+    const [label, content] = [all(point, "text")[0], all(point, "content")[0]];
+    return { label: label?.textContent.trim() ?? "", depth, ...locate(base, content?.getAttribute("src") ?? "") };
+  });
+}
+
+/** `file(name)` trả về byte của một mục trong sách, hoặc `null`. */
+export async function readBook(file) {
+  const broken = new Error("Sách này bị hỏng hoặc không phải EPUB.");
+  const container = await file("META-INF/container.xml");
+  const opfPath = container && all(parseXml(container), "rootfile")[0]?.getAttribute("full-path");
+  const opfBytes = opfPath && (await file(opfPath));
+  if (!opfBytes) throw broken;
+  const opf = parseXml(opfBytes);
+  const items = new Map(
+    all(opf, "item").map((item) => [
+      item.getAttribute("id"),
+      { ...locate(opfPath, item.getAttribute("href") ?? ""), type: item.getAttribute("media-type") ?? "", properties: item.getAttribute("properties") ?? "" },
+    ]),
+  );
+  const spine = all(opf, "itemref").map((ref) => items.get(ref.getAttribute("idref"))?.path).filter(Boolean);
+  if (!spine.length) throw broken;
+
+  // Sách có khóa bản quyền mã hóa cả chương; mã hóa riêng font thì vẫn đọc được.
+  const locks = await file("META-INF/encryption.xml");
+  if (locks) {
+    const locked = all(parseXml(locks), "CipherReference").map((ref) => locate("", ref.getAttribute("URI") ?? "").path);
+    if (locked.some((path) => spine.includes(path))) throw new Error("Sách này có khóa bản quyền nên không xem được.");
+  }
+
+  const nav = [...items.values()].find((item) => item.properties.split(/\s+/).includes("nav"));
+  const ncx = items.get(all(opf, "spine")[0]?.getAttribute("toc")) ?? [...items.values()].find((item) => item.type === "application/x-dtbncx+xml");
+  let toc = [];
+  for (const [item, parse] of [[nav, fromNav], [ncx, fromNcx]]) {
+    if (toc.length || !item) continue;
+    const bytes = await file(item.path);
+    if (bytes) toc = parse(parseXml(bytes), item.path).filter((entry) => entry.label && spine.includes(entry.path));
+  }
+  const types = new Map([...items.values()].map((item) => [item.path, item.type]));
+  return { title: all(opf, "title")[0]?.textContent.trim() ?? "", creator: all(opf, "creator").map((c) => c.textContent.trim()).join(", "), spine, toc, types };
+}

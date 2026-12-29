@@ -24,8 +24,14 @@ it("thư viện chép trong extensions/ khớp bản khai báo ở package.json"
     ["@highlightjs/cdn-assets/es/languages/dos.min.js", "savvy-code/vendor/dos.min.js"],
     ["@highlightjs/cdn-assets/es/languages/powershell.min.js", "savvy-code/vendor/powershell.min.js"],
     ["marked/lib/marked.esm.js", "savvy-markdown/vendor/marked.esm.js"],
+    ["libheif-js/libheif-wasm/libheif-bundle.mjs", "savvy-photo/vendor/libheif.js"],
   ]) {
     expect(read(to) === lines(join(modules, from)).replace(/\n\/\/# sourceMappingURL=.*\s*$/, "\n"), `${to}: chạy node scripts/vendor-viewers.mjs`).toBe(true);
+  }
+  // Thư viện được gói lại: dòng đầu ghi phiên bản đã gói.
+  for (const [name, to] of [["three", "savvy-3d/vendor/three.js"], ["utif2", "savvy-photo/vendor/utif.js"], ["sql.js", "savvy-sqlite/vendor/sql.js"], ["postal-mime", "savvy-email/vendor/postal-mime.js"]]) {
+    const { version } = JSON.parse(lines(join(modules, name, "package.json")));
+    expect(read(to).split("\n")[0], `${to}: chạy node scripts/vendor-viewers.mjs`).toContain(` ${name} ${version} `);
   }
 });
 

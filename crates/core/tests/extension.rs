@@ -147,7 +147,7 @@ fn shipped_viewers_load_and_never_claim_the_same_format() {
     formats.sort();
     formats.dedup();
     assert_eq!(formats.len(), all, "hai trình xem có sẵn cùng khai báo một đuôi");
-    for (ext, id) in [("rs", "savvy-code"), ("md", "savvy-markdown"), ("csv", "savvy-csv"), ("woff2", "savvy-font"), ("txt", "text")] {
+    for (ext, id) in [("rs", "savvy-code"), ("md", "savvy-markdown"), ("csv", "savvy-csv"), ("woff2", "savvy-font"), ("json", "savvy-json"), ("heic", "savvy-photo"), ("epub", "savvy-epub"), ("stl", "savvy-3d"), ("db", "savvy-sqlite"), ("eml", "savvy-email"), ("txt", "text")] {
         assert_eq!(store.viewer_for(ext).unwrap().id, id);
     }
 }

@@ -1,0 +1,14 @@
+{
+  "api": 1,
+  "id": "savvy-sqlite",
+  "name": "SQLite",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "extensions": [
+    "sqlite",
+    "sqlite3",
+    "db",
+    "db3"
+  ],
+  "maxBytes": 134217728
+}

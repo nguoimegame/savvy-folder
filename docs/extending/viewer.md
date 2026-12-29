@@ -23,7 +23,7 @@ Schema: `manifest.schema.json`.
 | Trường | Ý nghĩa |
 |---|---|
 | `api` | Luôn là `1` |
-| `id` | 2 đến 40 ký tự `a-z`, `0-9`, `-`. Phải trùng tên thư mục, và khác mã có sẵn: `text`, `image`, `savvy-code`, `savvy-markdown`, `savvy-csv`, `savvy-font` |
+| `id` | 2 đến 40 ký tự `a-z`, `0-9`, `-`. Phải trùng tên thư mục, và khác mã có sẵn: `text`, `image` và các mã `savvy-*` trong thư mục `extensions` của app |
 | `name` | Tên hiển thị |
 | `version` | Ví dụ `"1.0.0"` |
 | `entry` | File HTML trong thư mục |
