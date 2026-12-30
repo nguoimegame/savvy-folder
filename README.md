@@ -6,7 +6,7 @@ It aims to replace the File Explorer window for everyday use: large folders open
 
 ![SavvyFolder](docs/images/app.png)
 
-**Status:** version 0.2.0, in development. Windows only. The interface comes in 88 languages.
+**Status:** version 1.0.0. Windows only. The interface comes in 88 languages.
 
 - [Compared with File Explorer](#compared-with-file-explorer)
 - [Features](#features)
