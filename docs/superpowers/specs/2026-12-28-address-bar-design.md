@@ -6,7 +6,7 @@ Navigate to a location via the address bar and mouse as fast as File Explorer, a
 ## Behavior
 - Autocomplete while typing: up to 10 subfolders matching by prefix; `↑` `↓` select, `Tab` completes (appending `\`), `Enter` navigates. Hidden folders appear only when "Show hidden files" is enabled or the input starts with `.`.
 - Address history: when the input just opened (nothing typed yet), show the 20 most recently typed addresses; persisted across restarts. Non-existent addresses are not saved.
-- `›` chevron: clicking opens a dropdown of subfolders of the segment to its left; the current path segment is highlighted.
+- `›` chevron: clicking opens a dropdown of subfolders of the segment to its left; the subfolder on the current path is highlighted.
 - `%VAR%` and `shell:name` resolve to real paths. Unknown variables remain untouched. Virtual locations (`shell:RecycleBinFolder`) report "cannot be viewed in this app yet".
 - Mouse buttons 4 and 5: Back, Forward.
 - Right-click Back / Forward: up to 15 entries, click to jump directly.

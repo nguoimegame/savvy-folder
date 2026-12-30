@@ -13,7 +13,7 @@ Date: 2026-12-29. The user asked to implement all 8 items in sequence until done
 | FIND-10 | Similar pictures: 64-bit dHash in a helper process, grouped when differing by ≤ 6 bits; suggests keeping the highest-pixel image. Selected discards go to the Recycle Bin. | Image recognition model (requires downloading a model). |
 | OPS-25 | Remember move destinations by file extension (`moves.json`). Context menu includes "Move to …" for the top 3 folders (frequent and recent). | Predicting with a model. |
 | FIND-11 | Group files in the same folder with the same extension whose names differ only by version suffix (`v2`, `final`, `(1)`, `bản sao`, date). Mark the newest version, diff text line by line, move older versions to the Recycle Bin. | Comparing content of every file pair (slow, error-prone). |
-| PREV-19 | Read the `Zone.Identifier` stream written by browsers: details pane shows the download site and finds files from the same site; OPS-23 rules gain a "Downloaded from site" condition. | Storing a separate download history (only exists while the app runs). |
+| PREV-19 | Read the `Zone.Identifier` stream written by browsers: details pane shows the download site and finds files from the same site; OPS-23 rules gain a "Downloaded from site" condition. | Storing a separate download history (only covers downloads made while the app is running). |
 
 ## Out of scope
 

@@ -43,8 +43,8 @@ unsafe extern "system" {
 
 const FILE_LIST_DIRECTORY: u32 = 0x1;
 /// Read, write, delete: other apps can still rename, move, or delete the root folder and
-/// anything inside it. Ancestor folders of the root cannot be renamed by Windows while the root
-/// handle stays open.
+/// anything inside it. Windows does not allow renaming the root's ancestor folders while the root
+/// stays open.
 const SHARE_ALL: u32 = 0x7;
 const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
 const FILE_FLAG_OVERLAPPED: u32 = 0x4000_0000;
@@ -150,7 +150,7 @@ impl Watch {
     /// the drive busy when the user clicks "Safely remove hardware". Acceptable trade-off: watching
     /// requires holding the handle. Switching back to List calls `suspend` and closes it immediately.
     fn open(dir: &Path) -> io::Result<Self> {
-        // Calls `CreateFileW`, which handles long paths.
+        // Calls `CreateFileW` and already handles long paths.
         let dir = OpenOptions::new()
             .access_mode(FILE_LIST_DIRECTORY)
             .share_mode(SHARE_ALL)

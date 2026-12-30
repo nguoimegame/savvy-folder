@@ -27,7 +27,7 @@ export const BASE: Partial<Record<Lang, Lang>> = { "ca-valencia": "ca", "es-MX":
 
 /**
  * WebView2 lacks (or only partially has) date and number formatting for these languages, so borrow
- * from a language with a similar script. Otherwise dates render in US format (month before day).
+ * from a language that writes them similarly. Otherwise dates render in US format (month before day).
  */
 export const FORMAT_LIKE: Partial<Record<Lang, string>> = {
   az: "de", bs: "de", is: "de", mk: "de",

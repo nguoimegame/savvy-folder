@@ -57,7 +57,7 @@ sfeViewer({
       article.replaceChildren(content.node);
       back.disabled = index === 0;
       next.disabled = index === spine.length - 1;
-      // The TOC may have multiple entries in one chapter, or none at all: pick the nearest preceding entry.
+      // A chapter may have several TOC entries or none: pick the nearest preceding entry.
       let mark = toc.findIndex((t) => t.path === path && t.fragment === fragment);
       if (mark < 0) mark = toc.findLastIndex((t) => spine.indexOf(t.path) < index || (t.path === path && !fragment));
       list.selectedIndex = mark;

@@ -80,7 +80,7 @@ Run gates one at a time, with no other builds or tests running: running concurre
 
 ## 5. Packaging
 
-After steps 1 and 2: `powershell -ExecutionPolicy Bypass -File scripts/package.ps1` produces `target\package\SavvyFolder.zip`; then `scripts/setup.ps1` produces `SavvyFolder-<version>-setup.exe`. Test the installer with `setup.ps1 -App SavvyFolderThu` and run it with `/S /D=<thư mục thử>`: separate name, shortcuts, and registry keys. `install.ps1` and the real installer install onto the user's machine: only run them when requested.
+After steps 1 and 2: `powershell -ExecutionPolicy Bypass -File scripts/package.ps1` produces `target\package\SavvyFolder.zip`; then `scripts/setup.ps1` produces `SavvyFolder-<version>-setup.exe`. Test the installer with `setup.ps1 -App SavvyFolderThu` and run it with `/S /D=<test folder>`: separate name, shortcuts, and registry keys. `install.ps1` and the real installer install onto the user's machine: only run them when requested.
 
 ## Reporting results
 

@@ -299,7 +299,7 @@ pub(crate) fn read_text(path: &Path) -> String {
     read_part(path).0
 }
 
-/// Like `read_text`; `true` if the file was truncated.
+/// Like `read_text`; `true` if more of the file remains unread.
 pub(crate) fn read_part(path: &Path) -> (String, bool) {
     let nothing = (String::new(), false);
     if sfe_core::attributes::is_cloud_only_at(path) {

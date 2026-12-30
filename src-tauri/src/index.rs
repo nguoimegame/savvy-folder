@@ -79,7 +79,7 @@ fn on_network(path: &Path) -> bool {
     }
 }
 
-/// Reads one batch. Returns whether unread files remain and whether this batch made progress.
+/// Reads one batch. Returns `true` if unread files remain and this batch made progress.
 /// An OCR failure does not block the model pass, and vice versa.
 fn pass(roots: &[PathBuf]) -> bool {
     let Ok(exe) = host_exe() else { return false };

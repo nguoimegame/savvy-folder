@@ -329,7 +329,7 @@ The SDK automatically sets `--sfe-<token>` variables and sends `shown` when `ope
 
 **Decisions:**
 - `<iframe sandbox="allow-scripts">`. Accept only messages whose `event.source` matches the iframe and whose `openId` is current.
-- Extensions cannot specify a file: `read` always refers to the currently open file. For files larger than `maxBytes`: `ctx.read` still works within that bound, `readAll` and `text` return the prefix; the viewer displays "Showing first 1 MB" using the actual figure.
+- Extensions cannot specify a file: `read` always refers to the currently open file. For files larger than `maxBytes`: `ctx.read` still works within that bound, `readAll` and `text` return the prefix; the viewer frame displays "Showing first 1 MB" using the actual figure.
 - If `shown` does not arrive within 5 seconds, unmount the iframe, show "Viewer is not responding." and a "Retry" button. If no viewer exists, show "No viewer available for .xyz files". For cloud-only files, show a "Download to preview" button without downloading automatically.
 - `text`: txt, md, log, json, csv, xml, yaml, toml, ini, js, ts, tsx, css, html, py, rs, cs, java, sql, ps1, sh. Rendered via `textContent`. `image`: png, jpg, jpeg, gif, webp, bmp, svg, rendered via `<img>` from a blob, `maxBytes` 100 MB.
 
@@ -408,7 +408,7 @@ impl Registry { pub fn standard() -> Self; pub fn specs(&self) -> Vec<ActionSpec
 
 **Produces:**
 - `sfe mcp`: MCP over stdio. Tool list comes from `Registry::specs()` with `Risk::Read`. Re-reads `settings.json` on **every** call, so revoking access takes effect immediately.
-- `sfe ext check <thư mục> [--json]`, `sfe theme check <file> [--json]`. Exit code 0 when valid, 1 on errors. JSON: `{ "ok": bool, "issues": [{ "path", "message" }] }`.
+- `sfe ext check <folder> [--json]`, `sfe theme check <file> [--json]`. Exit code 0 when valid, 1 on errors. JSON: `{ "ok": bool, "issues": [{ "path", "message" }] }`.
 - Environment variable `SFE_DATA_DIR` overrides the data folder for tests.
 
 **Decisions:** implement `rmcp`'s `ServerHandler` manually (`list_tools`, `call_tool`) instead of macros, because tools come from the registry. Verify the exact signatures at docs.rs/rmcp/3.17.0. Action errors return as error results with `code` and `message`, without dropping the connection. Logs go to stderr only.
@@ -422,7 +422,7 @@ impl Registry { pub fn standard() -> Self; pub fn specs(&self) -> Vec<ActionSpec
 ```
 and `check.rs`: both built-in extensions and both built-in themes exit 0; a broken manifest exits 1 with all `issues`; both schema files in `docs/extending` match the output generated from `schemars`.
 - [ ] **Step 2: Run** `cargo test -p sfe-cli`. Expected: FAIL. **Step 3: Implement** `mcp.rs`, `check.rs`, `main.rs`. **Step 4: Re-run.** Expected: PASS.
-- [ ] **Step 5: Implement `SettingsPanel`** and tests: includes `ThemePicker`; AI toggle off by default; turning it on with no folders prompts "Choose at least one folder."; add and remove folders; "Copy MCP config" button copies `{ "mcpServers": { "smart-file-explorer": { "command": "<đường dẫn sfe.exe>", "args": ["mcp"] } } }`. Required sentence next to the toggle: "Allow AI to read the folders below. If your AI runs in the cloud, file contents it reads will leave this PC."
+- [ ] **Step 5: Implement `SettingsPanel`** and tests: includes `ThemePicker`; AI toggle off by default; turning it on with no folders prompts "Choose at least one folder."; add and remove folders; "Copy MCP config" button copies `{ "mcpServers": { "smart-file-explorer": { "command": "<path to sfe.exe>", "args": ["mcp"] } } }`. Required sentence next to the toggle: "Allow AI to read the folders below. If your AI runs in the cloud, file contents it reads will leave this PC."
 - [ ] **Step 6: Write documentation**, each file self-contained enough to hand to an AI:
   - `viewer.md`: folder structure, manifest, SDK API, sandbox limits, a complete working example viewing CSV as a table, and the check command
   - `theme.md`: meaning of the 18 tokens, contrast rules, check command

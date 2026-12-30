@@ -123,7 +123,7 @@ fn squarify(sizes: &[u64], area: Rect) -> Vec<Rect> {
     let mut rects = Vec::with_capacity(sizes.len());
     let mut start = 0;
     while start < sizes.len() {
-        // New strip runs along the short side; keep adding tiles while the worst aspect ratio improves.
+        // New strip runs along the short side; keep adding tiles until the worst aspect ratio gets worse.
         let side = w.min(h);
         let largest = sizes[start] as f64 * scale;
         let mut sum = largest;
@@ -313,7 +313,7 @@ impl Layout<'_> {
             }
         }
         items.sort_unstable_by(larger_first);
-        // Unshown folders that do not fit count toward the grouped item count if a rest tile exists.
+        // Unmeasured folders that do not fit count toward the grouped item count if a rest tile exists.
         if rest_size > 0 {
             rest_count += overflow;
         }

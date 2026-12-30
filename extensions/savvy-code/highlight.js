@@ -21,7 +21,7 @@ export const languageOf = (name) => {
   return hljs.getLanguage(language) ? language : undefined;
 };
 
-/** Highlights `text` into `element`. Leaves existing text as-is if the language is unknown or too long. */
+/** Highlights `text` into `element`. Leaves existing text as-is if the language is unknown or `text` is too long. */
 export function highlight(element, text, name) {
   const language = languageOf(name);
   if (!language || text.length > LIMIT || LONG_RUN.test(text)) return;

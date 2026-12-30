@@ -5,8 +5,8 @@ use std::cmp::Reverse;
 
 /// Images differing by at most this many bits out of 64 are considered similar.
 const NEAR: u32 = 6;
-/// Overly flat images (solid color, near white) produce all-0 or all-1 hashes, causing false
-/// matches.
+/// Overly flat images (solid color, near white) produce nearly all-0 or all-1 hashes,
+/// causing false matches.
 const DETAIL: u32 = 6;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

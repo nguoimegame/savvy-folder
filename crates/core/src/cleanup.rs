@@ -180,7 +180,7 @@ fn split_stem_ext(name: &str) -> (&str, &str) {
     }
 }
 
-/// Strip an ASCII suffix (case-insensitive), returning it only if the remaining part is non-empty.
+/// Strip an ASCII suffix (case-insensitive) and return the rest, only if it is non-empty.
 fn strip_suffix_ci<'a>(s: &'a str, suffix: &str) -> Option<&'a str> {
     let start = s.len().checked_sub(suffix.len())?;
     (start > 0 && s.is_char_boundary(start) && s[start..].eq_ignore_ascii_case(suffix))

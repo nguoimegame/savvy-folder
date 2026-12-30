@@ -276,8 +276,8 @@ pub struct VersionsFound {
 pub struct VersionDiff {
     lines: Vec<versions::Line>,
     cut: bool,
-    /// Byte-for-byte identical. Matching text isn't enough: formatting, images, or unread parts may
-    /// differ.
+    /// Byte-for-byte identical. Matching text isn't enough: formatting, images, or uncompared parts
+    /// may differ.
     identical: bool,
 }
 
