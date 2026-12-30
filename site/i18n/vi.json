@@ -1,7 +1,7 @@
 {
   "title": "SavvyFolder: file explorer mới cho Windows 11",
-  "desc": "Đẹp hơn, nhanh hơn, nhiều tính năng hơn, thông minh hơn. Có sẵn 12 theme. Mở thư mục 100.000 file nhanh gấp 3,8 lần File Explorer. Đủ hai khung, bản đồ dung lượng, đổi tên hàng loạt. Còn biết gợi ý nơi cất file và tìm được chữ nằm trong ảnh.",
-  "og": "Đẹp hơn, nhanh hơn, nhiều tính năng hơn, thông minh hơn. Có sẵn 12 theme. Mở thư mục 100.000 file nhanh gấp 3,8 lần File Explorer. Đủ hai khung, bản đồ dung lượng, đổi tên hàng loạt. Còn biết gợi ý nơi cất file và tìm được chữ nằm trong ảnh.",
+  "desc": "Đẹp hơn, nhanh hơn, nhiều tính năng hơn, thông minh hơn. Mở thư mục 100.000 file trong chưa tới một phần tư giây. Nhìn là biết ổ đĩa đầy vì đâu, đổi tên cả trăm ảnh trong một lượt, và được gợi ý nên cất từng file vào đâu.",
+  "og": "Đẹp hơn, nhanh hơn, nhiều tính năng hơn, thông minh hơn. Mở thư mục 100.000 file trong chưa tới một phần tư giây. Nhìn là biết ổ đĩa đầy vì đâu, đổi tên cả trăm ảnh trong một lượt, và được gợi ý nên cất từng file vào đâu.",
   "skip": "Tới nội dung",
   "top": "SavvyFolder, về đầu trang",
   "nav": "Trong trang",
@@ -15,7 +15,7 @@
   "close": "Đóng",
   "h1.a": "Một file explorer mới.",
   "h1.b": "Đẹp hơn, nhanh hơn, nhiều tính năng hơn, thông minh hơn.",
-  "pitch": "Có sẵn 12 theme. Mở thư mục 100.000 file nhanh gấp 3,8 lần File Explorer. Đủ hai khung, bản đồ dung lượng, đổi tên hàng loạt. Còn biết gợi ý nơi cất file và tìm được chữ nằm trong ảnh.",
+  "pitch": "Mở thư mục 100.000 file trong chưa tới một phần tư giây. Nhìn là biết ổ đĩa đầy vì đâu, đổi tên cả trăm ảnh trong một lượt, và được gợi ý nên cất từng file vào đâu.",
   "get": "Tải cho Windows 11",
   "source": "Xem mã nguồn",
   "note": "Bản {version}, đang phát triển. File cài {size}, miễn phí, giấy phép GPL-3.0.",

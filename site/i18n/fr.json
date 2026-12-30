@@ -1,7 +1,7 @@
 {
   "title": "SavvyFolder : un nouveau gestionnaire de fichiers pour Windows 11",
-  "desc": "Plus beau, plus rapide, plus complet, plus malin. 12 thèmes inclus. Ouvre un dossier de 100 000 fichiers 3,8 fois plus vite que l’Explorateur de fichiers. Double volet, carte de l’espace disque et renommage par lot intégrés. Il suggère même où ranger vos fichiers et trouve le texte dans les images.",
-  "og": "Plus beau, plus rapide, plus complet, plus malin. 12 thèmes inclus. Ouvre un dossier de 100 000 fichiers 3,8 fois plus vite que l’Explorateur de fichiers. Double volet, carte de l’espace disque et renommage par lot intégrés. Il suggère même où ranger vos fichiers et trouve le texte dans les images.",
+  "desc": "Plus beau, plus rapide, plus complet, plus malin. Ouvrez un dossier de 100 000 fichiers en moins d’un quart de seconde. Voyez d’un coup d’œil ce qui remplit votre disque, renommez des centaines de photos en une fois et laissez-vous suggérer où ranger chaque fichier.",
+  "og": "Plus beau, plus rapide, plus complet, plus malin. Ouvrez un dossier de 100 000 fichiers en moins d’un quart de seconde. Voyez d’un coup d’œil ce qui remplit votre disque, renommez des centaines de photos en une fois et laissez-vous suggérer où ranger chaque fichier.",
   "skip": "Aller au contenu",
   "top": "SavvyFolder, retour en haut",
   "nav": "Sur cette page",
@@ -15,7 +15,7 @@
   "close": "Fermer",
   "h1.a": "Un nouveau gestionnaire de fichiers.",
   "h1.b": "Plus beau, plus rapide, plus complet, plus malin.",
-  "pitch": "12 thèmes inclus. Ouvre un dossier de 100 000 fichiers 3,8 fois plus vite que l’Explorateur de fichiers. Double volet, carte de l’espace disque et renommage par lot intégrés. Il suggère même où ranger vos fichiers et trouve le texte dans les images.",
+  "pitch": "Ouvrez un dossier de 100 000 fichiers en moins d’un quart de seconde. Voyez d’un coup d’œil ce qui remplit votre disque, renommez des centaines de photos en une fois et laissez-vous suggérer où ranger chaque fichier.",
   "get": "Télécharger pour Windows 11",
   "source": "Voir le code source",
   "note": "Version {version}, encore en développement. Installateur de {size}, gratuit, licence GPL-3.0.",

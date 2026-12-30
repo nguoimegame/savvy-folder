@@ -1,7 +1,7 @@
 {
   "title": "SavvyFolder: penjelajah file baru untuk Windows 11",
-  "desc": "Lebih indah, lebih cepat, lebih lengkap, lebih pintar. Tersedia 12 tema. Membuka folder berisi 100.000 file 3,8 kali lebih cepat daripada File Explorer. Lengkap dengan dua panel, peta ruang disk, dan ubah nama massal. Bisa menyarankan tempat menyimpan file dan menemukan teks di dalam gambar.",
-  "og": "Lebih indah, lebih cepat, lebih lengkap, lebih pintar. Tersedia 12 tema. Membuka folder berisi 100.000 file 3,8 kali lebih cepat daripada File Explorer. Lengkap dengan dua panel, peta ruang disk, dan ubah nama massal. Bisa menyarankan tempat menyimpan file dan menemukan teks di dalam gambar.",
+  "desc": "Lebih indah, lebih cepat, lebih lengkap, lebih pintar. Buka folder berisi 100.000 file dalam kurang dari seperempat detik. Lihat sekilas apa yang memenuhi drive, ubah nama ratusan foto sekaligus, dan dapatkan saran tempat menyimpan setiap file.",
+  "og": "Lebih indah, lebih cepat, lebih lengkap, lebih pintar. Buka folder berisi 100.000 file dalam kurang dari seperempat detik. Lihat sekilas apa yang memenuhi drive, ubah nama ratusan foto sekaligus, dan dapatkan saran tempat menyimpan setiap file.",
   "skip": "Langsung ke konten",
   "top": "SavvyFolder, kembali ke atas",
   "nav": "Di halaman ini",
@@ -15,7 +15,7 @@
   "close": "Tutup",
   "h1.a": "Penjelajah file baru.",
   "h1.b": "Lebih indah, lebih cepat, lebih lengkap, lebih pintar.",
-  "pitch": "Tersedia 12 tema. Membuka folder berisi 100.000 file 3,8 kali lebih cepat daripada File Explorer. Lengkap dengan dua panel, peta ruang disk, dan ubah nama massal. Bisa menyarankan tempat menyimpan file dan menemukan teks di dalam gambar.",
+  "pitch": "Buka folder berisi 100.000 file dalam kurang dari seperempat detik. Lihat sekilas apa yang memenuhi drive, ubah nama ratusan foto sekaligus, dan dapatkan saran tempat menyimpan setiap file.",
   "get": "Unduh untuk Windows 11",
   "source": "Lihat kode sumber",
   "note": "Versi {version}, masih dalam pengembangan. Penginstal {size}, gratis, lisensi GPL-3.0.",

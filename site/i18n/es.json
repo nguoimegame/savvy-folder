@@ -1,7 +1,7 @@
 {
   "title": "SavvyFolder: un nuevo gestor de archivos para Windows 11",
-  "desc": "Más bonito, más rápido, más completo, más inteligente. 12 temas incluidos. Abre una carpeta de 100.000 archivos 3,8 veces más rápido que el Explorador de archivos. Con panel doble, mapa de espacio en disco y renombrado por lotes. Además, sugiere dónde guardar los archivos y encuentra texto dentro de las imágenes.",
-  "og": "Más bonito, más rápido, más completo, más inteligente. 12 temas incluidos. Abre una carpeta de 100.000 archivos 3,8 veces más rápido que el Explorador de archivos. Con panel doble, mapa de espacio en disco y renombrado por lotes. Además, sugiere dónde guardar los archivos y encuentra texto dentro de las imágenes.",
+  "desc": "Más bonito, más rápido, más completo, más inteligente. Abre una carpeta de 100.000 archivos en menos de un cuarto de segundo. Ve de un vistazo qué llena tu disco, renombra cientos de fotos de una sola vez y recibe sugerencias de dónde guardar cada archivo.",
+  "og": "Más bonito, más rápido, más completo, más inteligente. Abre una carpeta de 100.000 archivos en menos de un cuarto de segundo. Ve de un vistazo qué llena tu disco, renombra cientos de fotos de una sola vez y recibe sugerencias de dónde guardar cada archivo.",
   "skip": "Ir al contenido",
   "top": "SavvyFolder, volver arriba",
   "nav": "En esta página",
@@ -15,7 +15,7 @@
   "close": "Cerrar",
   "h1.a": "Un nuevo gestor de archivos.",
   "h1.b": "Más bonito, más rápido, más completo, más inteligente.",
-  "pitch": "12 temas incluidos. Abre una carpeta de 100.000 archivos 3,8 veces más rápido que el Explorador de archivos. Con panel doble, mapa de espacio en disco y renombrado por lotes. Además, sugiere dónde guardar los archivos y encuentra texto dentro de las imágenes.",
+  "pitch": "Abre una carpeta de 100.000 archivos en menos de un cuarto de segundo. Ve de un vistazo qué llena tu disco, renombra cientos de fotos de una sola vez y recibe sugerencias de dónde guardar cada archivo.",
   "get": "Descargar para Windows 11",
   "source": "Ver el código",
   "note": "Versión {version}, aún en desarrollo. Instalador de {size}, gratis, licencia GPL-3.0.",

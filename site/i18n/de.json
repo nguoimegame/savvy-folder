@@ -1,7 +1,7 @@
 {
   "title": "SavvyFolder: ein neuer Dateimanager für Windows 11",
-  "desc": "Schöner, schneller, vielseitiger, schlauer. 12 Designs zur Auswahl. Öffnet einen Ordner mit 100.000 Dateien 3,8-mal so schnell wie der Datei-Explorer. Zwei Bereiche, Speicherplatzkarte und Mehrfach-Umbenennung inklusive. Schlägt sogar vor, wohin Dateien gehören, und findet Text in Bildern.",
-  "og": "Schöner, schneller, vielseitiger, schlauer. 12 Designs zur Auswahl. Öffnet einen Ordner mit 100.000 Dateien 3,8-mal so schnell wie der Datei-Explorer. Zwei Bereiche, Speicherplatzkarte und Mehrfach-Umbenennung inklusive. Schlägt sogar vor, wohin Dateien gehören, und findet Text in Bildern.",
+  "desc": "Schöner, schneller, vielseitiger, schlauer. Öffne einen Ordner mit 100.000 Dateien in weniger als einer Viertelsekunde. Sieh auf einen Blick, was dein Laufwerk füllt, benenne Hunderte Fotos auf einmal um und lass dir vorschlagen, wohin jede Datei gehört.",
+  "og": "Schöner, schneller, vielseitiger, schlauer. Öffne einen Ordner mit 100.000 Dateien in weniger als einer Viertelsekunde. Sieh auf einen Blick, was dein Laufwerk füllt, benenne Hunderte Fotos auf einmal um und lass dir vorschlagen, wohin jede Datei gehört.",
   "skip": "Zum Inhalt springen",
   "top": "SavvyFolder, nach oben",
   "nav": "Auf dieser Seite",
@@ -15,7 +15,7 @@
   "close": "Schließen",
   "h1.a": "Ein neuer Dateimanager.",
   "h1.b": "Schöner, schneller, vielseitiger, schlauer.",
-  "pitch": "12 Designs zur Auswahl. Öffnet einen Ordner mit 100.000 Dateien 3,8-mal so schnell wie der Datei-Explorer. Zwei Bereiche, Speicherplatzkarte und Mehrfach-Umbenennung inklusive. Schlägt sogar vor, wohin Dateien gehören, und findet Text in Bildern.",
+  "pitch": "Öffne einen Ordner mit 100.000 Dateien in weniger als einer Viertelsekunde. Sieh auf einen Blick, was dein Laufwerk füllt, benenne Hunderte Fotos auf einmal um und lass dir vorschlagen, wohin jede Datei gehört.",
   "get": "Für Windows 11 herunterladen",
   "source": "Quellcode ansehen",
   "note": "Version {version}, noch in Entwicklung. Installationsdatei ({size}), kostenlos, GPL-3.0-Lizenz.",

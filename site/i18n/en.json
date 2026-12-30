@@ -1,7 +1,7 @@
 {
   "title": "SavvyFolder: a new file explorer for Windows 11",
-  "desc": "Better looking, faster, more capable, smarter. 12 themes to choose from. Opens a folder of 100,000 files 3.8 times as fast as File Explorer. Dual pane, a disk space map and batch rename built in. It even suggests where files belong and finds text inside images.",
-  "og": "Better looking, faster, more capable, smarter. 12 themes to choose from. Opens a folder of 100,000 files 3.8 times as fast as File Explorer. Dual pane, a disk space map and batch rename built in. It even suggests where files belong and finds text inside images.",
+  "desc": "Better looking, faster, more capable, smarter. Open a folder of 100,000 files in under a quarter of a second. See what’s filling your drive, rename hundreds of photos in one go, and get suggestions for where each file belongs.",
+  "og": "Better looking, faster, more capable, smarter. Open a folder of 100,000 files in under a quarter of a second. See what’s filling your drive, rename hundreds of photos in one go, and get suggestions for where each file belongs.",
   "skip": "Skip to content",
   "top": "SavvyFolder, back to top",
   "nav": "On this page",
@@ -15,7 +15,7 @@
   "close": "Close",
   "h1.a": "A new file explorer.",
   "h1.b": "Better looking, faster, more capable, smarter.",
-  "pitch": "12 themes to choose from. Opens a folder of 100,000 files 3.8 times as fast as File Explorer. Dual pane, a disk space map and batch rename built in. It even suggests where files belong and finds text inside images.",
+  "pitch": "Open a folder of 100,000 files in under a quarter of a second. See what’s filling your drive, rename hundreds of photos in one go, and get suggestions for where each file belongs.",
   "get": "Download for Windows 11",
   "source": "View the source",
   "note": "Version {version}, still in development. {size} installer, free, GPL-3.0 license.",
