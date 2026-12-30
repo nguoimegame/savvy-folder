@@ -232,11 +232,11 @@ Compared against Files, File Pilot, OneCommander, XYplorer, Directory Opus, Tota
 ## Cleanup and performance
 [Design](superpowers/specs/2026-12-30-don-dep-va-hieu-nang-design.md)
 
-- [ ] **WIN-15** Clear Chrome, Edge and Firefox caches in Free up space ([#115](https://github.com/nguoimegame/savvy-folder/pull/115))
-- [ ] **VIEW-23** Size by file type in Space map ([#115](https://github.com/nguoimegame/savvy-folder/pull/115))
-- [ ] **WIN-16** Uninstall apps, largest first ([#115](https://github.com/nguoimegame/savvy-folder/pull/115))
-- [ ] **FIND-12** Find blurry or dark pictures ([#115](https://github.com/nguoimegame/savvy-folder/pull/115))
-- [ ] **SYS-27** Performance: sleeping background apps, startup apps ([#115](https://github.com/nguoimegame/savvy-folder/pull/115))
+- [x] **WIN-15** Clear Chrome, Edge and Firefox caches in Free up space ([#115](https://github.com/nguoimegame/savvy-folder/pull/115))
+- [x] **VIEW-23** Size by file type in Space map ([#115](https://github.com/nguoimegame/savvy-folder/pull/115))
+- [x] **WIN-16** Uninstall apps, largest first ([#115](https://github.com/nguoimegame/savvy-folder/pull/115))
+- [x] **FIND-12** Find blurry or dark pictures ([#115](https://github.com/nguoimegame/savvy-folder/pull/115))
+- [x] **SYS-27** Performance: sleeping background apps, startup apps ([#115](https://github.com/nguoimegame/savvy-folder/pull/115))
 
 ## Won't do
 - Replacing Windows Open/Save dialogs, desktop, or taskbar: excluded in the [original design](superpowers/specs/2026-12-25-smart-file-explorer-design.md), section 2.
