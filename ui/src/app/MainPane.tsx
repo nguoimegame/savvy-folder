@@ -2,9 +2,10 @@ import { Art } from "../decor/Art";
 import { Home } from "../home/Home";
 import { t, tm } from "../i18n";
 import { Gallery } from "../nav/Gallery";
-import { BIN, deviceOf, GALLERY, NET, parentOf } from "../nav/path";
+import { BIN, deviceOf, GALLERY, NET, parentOf, websiteOf } from "../nav/path";
 import { RecycleBin } from "../nav/RecycleBin";
 import { ShellBrowser } from "../nav/ShellBrowser";
+import { WebPage } from "../nav/WebPage";
 import { SpaceMap } from "../space/SpaceMap";
 import { ListTable } from "./ListTable";
 import { ResultsPane } from "./ResultsPane";
@@ -16,6 +17,8 @@ export function MainPane({ app }: { app: AppApi }) {
   const { path, atHome, onMap, searching, listing, rows, view, homeReload, go, tabFor, revealIn, setProblem, setBlankMenu } = explorer;
   if (atHome) {
     const page = { ipc, reload: homeReload, onError: setProblem };
+    const website = websiteOf(path);
+    if (website) return <WebPage key={path} {...page} website={website} />;
     const device = deviceOf(path);
     if (path === NET || device) return <ShellBrowser key={path} {...page} device={device} onGo={go} onNewTab={tabFor} />;
     if (path === GALLERY) return <Gallery {...page} onReveal={revealIn} />;

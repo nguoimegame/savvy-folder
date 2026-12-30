@@ -55,6 +55,8 @@ $env:SFE_DATA_DIR = "$env:TEMP\sfe-thu\data"; $env:WEBVIEW2_USER_DATA_FOLDER = "
 
 Environment variables only last for a single shell invocation, so set them in the same command as the script. To test interactions automatically, write an `.mjs` script using `launch(["--open", dir])` from `scripts/app.mjs`, following `scripts/gate-menu.mjs`. Only operate on sample files you created yourself. Only terminate processes you started (`app.close()`), never by process name.
 
+The Google Drive and OneDrive pages fail to open when `WEBVIEW2_USER_DATA_FOLDER` is set: it forces both webviews into one profile. To test them, leave it unset and build with another identifier, in its own target folder: `$env:TAURI_CONFIG = '{"identifier":"app.savvyfolder.thu"}'; $env:CARGO_TARGET_DIR = "target\thu"`.
+
 While Playwright is attached, the PDF viewer only shows a dark background; this is not an app bug. To see the PDF: schedule selecting the file in the page, call `app.browser.close()` to disconnect before the file is selected, then capture the window from Windows (`PrintWindow`, flag 2).
 
 For quick previews while editing the UI: `scripts/dev.ps1`. This skips network isolation, so do not use it to draw conclusions about sandboxing.

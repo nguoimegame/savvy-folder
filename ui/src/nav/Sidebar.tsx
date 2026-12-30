@@ -7,7 +7,7 @@ import { readStored, texts, writeStored } from "../lib/store";
 import { formatSize } from "../listing/format";
 import { type Entry, Menu, type Point } from "../menu/Menu";
 import { PromptDialog } from "../ops/ConfirmDialog";
-import { BIN, devicePath, GALLERY, GALLERY_LABEL, HOME, HOME_LABEL, NET, samePath } from "./path";
+import { BIN, devicePath, GALLERY, GALLERY_LABEL, HOME, HOME_LABEL, NET, samePath, WEBSITES } from "./path";
 import { Tree } from "./Tree";
 
 const ICONS: Record<Folder["kind"], IconName> = { downloads: "folder", documents: "doc", desktop: "app", pictures: "image", music: "audio", videos: "video", onedrive: "folder", cloud: "folder", home: "folder" };
@@ -225,6 +225,15 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
             </button>,
           ),
         ),
+      )}
+      {group(
+        "Web",
+        WEBSITES.map((w) => (
+          <button key={w.path} className="place root" {...place(w.path)}>
+            <Icon name="cloud" />
+            <span>{w.label}</span>
+          </button>
+        )),
       )}
       <button className="place root apart" {...place(NET)}>
         <Icon name="apps" />

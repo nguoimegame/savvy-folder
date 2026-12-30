@@ -402,6 +402,16 @@ export interface LoadedMenu {
 /** `canInstall`: this copy came from the installer, so it can update itself. */
 export type NewVersion = { version: string; canInstall: boolean };
 
+export type WebSite = "google" | "onedrive";
+export interface WebArea {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Corner radius. */
+  radius: number;
+}
+
 export interface Ipc {
   fileDelete(session: number, ids: number[]): Promise<OpSummary>;
   fileClipboard(session: number, ids: number[], cut: boolean): Promise<void>;
@@ -463,6 +473,11 @@ export interface Ipc {
   /** Stop the download; `installUpdate` then rejects. */
   cancelUpdate(): Promise<void>;
   openHomePage(): Promise<void>;
+  /** Place a website over the main pane, in physical pixels; opens it the first time. */
+  webShow(site: WebSite, area: WebArea): Promise<void>;
+  webHide(site: WebSite): Promise<void>;
+  webClose(site: WebSite): Promise<void>;
+  webReload(site: WebSite): Promise<void>;
   itemProps(session: number, id: number): Promise<Props | null>;
   setItemProps(session: number, id: number, props: Props): Promise<void>;
   /** Text content of docx, xlsx, and pptx files. */
@@ -665,6 +680,10 @@ export const tauriIpc: Ipc = {
   installUpdate: () => invoke("install_update"),
   cancelUpdate: () => invoke("cancel_update"),
   openHomePage: () => invoke("open_home_page"),
+  webShow: (site, area) => invoke("web_show", { site, area }),
+  webHide: (site) => invoke("web_hide", { site }),
+  webClose: (site) => invoke("web_close", { site }),
+  webReload: (site) => invoke("web_reload", { site }),
   itemProps: (session, id) => invoke("item_props", { session, id }),
   setItemProps: (session, id, props) => invoke("set_item_props", { session, id, props }),
   officeText: (session, id) => invoke("office_text", { session, id }),

@@ -15,9 +15,10 @@ import type { View } from "./ipc";
 import { useWindowEvent } from "./lib/hooks";
 import { Column } from "./listing/Column";
 import { SidePane } from "./listing/SidePane";
-import { joinPath, nameOf, parentOf } from "./nav/path";
+import { joinPath, nameOf, parentOf, WEBSITES } from "./nav/path";
 import { Sidebar } from "./nav/Sidebar";
 import { TopBar } from "./nav/TopBar";
+import { closeWebsite } from "./nav/WebPage";
 import { CommandBar } from "./ops/CommandBar";
 import { Shelf } from "./ops/Shelf";
 import { DefaultPrompt } from "./settings/DefaultPrompt";
@@ -33,6 +34,14 @@ export function App(props: AppProps) {
   useWindowEvent("pointerdown", ripple);
   const { ipc, prefs, changePrefs, settingsOpen, setSettingsOpen, theme, explorer, actions, shelf, selection } = app;
   const { path, listing, scroller, atHome, searching } = explorer;
+
+  // A website stays alive behind other tabs, and closes once no tab is on it.
+  const open = WEBSITES.filter((w) => explorer.tabs.tabs.some((tab) => tab.history.now.path === w.path)).map((w) => w.site).join();
+  const wasOpen = useRef("");
+  useEffect(() => {
+    for (const { site } of WEBSITES) if (wasOpen.current.includes(site) && !open.includes(site)) closeWebsite(ipc, site);
+    wasOpen.current = open;
+  }, [ipc, open]);
 
   // Changing folders fades the list in; refreshing the same folder keeps it still.
   const shownPath = useRef(path);

@@ -217,5 +217,10 @@ Compared against Files, File Pilot, OneCommander, XYplorer, Directory Opus, Tota
 - [x] **OPS-26** Suggest rules from file-moving habits ([PR #75](https://github.com/nguoimegame/savvy-folder/pull/75))
 - [x] **OPS-27** Folder roundup: installers, duplicate files, old versions, unused files ([PR #76](https://github.com/nguoimegame/savvy-folder/pull/76))
 
+## Cloud websites
+[Design](superpowers/specs/2026-12-30-web-drives-design.md)
+
+- [ ] **SYS-24** Google Drive and OneDrive websites inside the main pane ([PR 110](https://github.com/nguoimegame/savvy-folder/pull/110))
+
 ## Won't do
 - Replacing Windows Open/Save dialogs, desktop, or taskbar: excluded in the [original design](superpowers/specs/2026-12-25-smart-file-explorer-design.md), section 2.
