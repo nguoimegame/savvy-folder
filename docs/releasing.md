@@ -14,7 +14,7 @@ Running the `release` workflow manually only produces a build artifact for testi
 Anyone who downloads the file can verify it was built from the source code in this repo:
 
 ```powershell
-gh attestation verify SavvyFolder-0.2.0-setup.exe -R nguoimegame/savvy-folder
+gh attestation verify SavvyFolder-1.0.0-setup.exe -R nguoimegame/savvy-folder
 ```
 
 Versions 0.1.0 and 0.1.1 were built on a personal machine, so they do not have this attestation.
@@ -23,7 +23,7 @@ Versions 0.1.0 and 0.1.1 were built on a personal machine, so they do not have t
 
 ```powershell
 node scripts/winget.mjs
-winget validate target/winget/0.2.0
+winget validate target/winget/1.0.0
 ```
 
 Copy that folder into `manifests/n/nguoimegame/SavvyFolder/<version>` in a fork of [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) and open a PR. The first time, Microsoft asks the account owner to sign a CLA. Submit only after the installer is publicly released.

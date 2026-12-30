@@ -187,7 +187,7 @@ Compared against Files, File Pilot, OneCommander, XYplorer, Directory Opus, Tota
 - [x] **SYS-20** Installer notifies when WebView2 is missing and opens Microsoft's download link ([design](superpowers/specs/2026-12-29-trinh-cai-exe-design.md)) ([PR 100](https://github.com/nguoimegame/savvy-folder/pull/100))
 - [x] **SYS-21** Update notifications, off by default ([design](superpowers/specs/2026-12-30-bao-ban-moi-design.md)) ([PR 101](https://github.com/nguoimegame/savvy-folder/pull/101))
 - [x] **SYS-22** Installer built on GitHub with provenance attestation; ready for winget and code signing ([how-to](releasing.md)) ([PR 102](https://github.com/nguoimegame/savvy-folder/pull/102))
-- [ ] **SYS-23** Update from inside the app: download, verify, install, reopen ([design](superpowers/specs/2026-12-30-tu-cap-nhat-design.md)) ([PR 109](https://github.com/nguoimegame/savvy-folder/pull/109))
+- [x] **SYS-23** Update from inside the app: download, verify, install, reopen ([design](superpowers/specs/2026-12-30-tu-cap-nhat-design.md)) ([PR 109](https://github.com/nguoimegame/savvy-folder/pull/109))
 - [x] **SYS-26** Landing page leads with the tools File Explorer lacks: comparison table, batch rename demo, quick look and duplicate finder screenshots ([design](superpowers/specs/2026-12-30-trang-gioi-thieu-khac-biet-design.md)) ([PR 113](https://github.com/nguoimegame/savvy-folder/pull/113))
 - [x] **PREV-9** Source code viewer: syntax highlighting, line numbers (https://github.com/nguoimegame/savvy-folder/pull/62)
 - [x] **PREV-10** Formatted Markdown viewer (https://github.com/nguoimegame/savvy-folder/pull/62)
@@ -222,7 +222,7 @@ Compared against Files, File Pilot, OneCommander, XYplorer, Directory Opus, Tota
 [Design](superpowers/specs/2026-12-30-web-drives-design.md)
 
 - [x] **SYS-24** Google Drive and OneDrive websites inside the main pane ([PR 110](https://github.com/nguoimegame/savvy-folder/pull/110), [PR 111](https://github.com/nguoimegame/savvy-folder/pull/111))
-- [ ] **SYS-25** Dropbox, MEGA and TeraBox websites inside the main pane ([PR 112](https://github.com/nguoimegame/savvy-folder/pull/112))
+- [x] **SYS-25** Dropbox, MEGA and TeraBox websites inside the main pane ([PR 112](https://github.com/nguoimegame/savvy-folder/pull/112))
 
 ## Comparing
 [Design](superpowers/specs/2026-12-30-extension-so-sanh-design.md)
