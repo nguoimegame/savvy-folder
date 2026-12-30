@@ -1,4 +1,5 @@
-// Dựng Markdown bằng DOM. Không ghép chuỗi HTML: mọi chữ trong file đi qua text node.
+// Build Markdown via the DOM. No HTML string concatenation: all text from the file goes through
+// text nodes.
 import { lexer } from "./vendor/marked.esm.js";
 
 const parse = (html) => new DOMParser().parseFromString(html, "text/html");
@@ -6,7 +7,7 @@ const decode = (text) => text.replace(/&(#\w+|\w+);/g, (entity) => parse(entity)
 
 const BLOCK = /^(address|article|aside|blockquote|center|dd|details|div|dl|dt|figcaption|figure|footer|h[1-6]|header|hr|li|main|nav|ol|p|pre|section|summary|table|tbody|thead|tr|ul)$/;
 
-/** Chữ và ảnh trong một đoạn HTML viết thẳng trong file; mọi thẻ khác bị bỏ, mỗi khối một dòng. */
+/** Text and images from raw HTML in the file; all other tags are dropped, one block per line. */
 function plain(html, image) {
   const parts = [""];
   const say = (text) => (parts[parts.length - 1] += text);
@@ -38,7 +39,7 @@ function plain(html, image) {
 
 const slug = (text) => text.trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, "").replace(/\s/g, "-");
 
-/** Trả về nội dung đã dựng và các khối code chờ tô màu. */
+/** Returns the rendered content and code blocks awaiting syntax highlighting. */
 export function render(source) {
   const codes = [];
   const headings = new Map();
@@ -65,7 +66,7 @@ export function render(source) {
   function link({ href, tokens }) {
     const a = make("a", tokens);
     if (!href.startsWith("#")) {
-      // Khung cách ly không mở được trang ngoài: chỉ cho xem địa chỉ.
+      // The sandbox frame cannot open external pages: only show the URL.
       a.title = href;
       return a;
     }
@@ -76,7 +77,7 @@ export function render(source) {
       try {
         name = decodeURIComponent(name);
       } catch {
-        // giữ nguyên tên viết sai mã %
+        // keep malformed percent-encoded names as-is
       }
       headings.get(name.toLowerCase())?.scrollIntoView();
     });
@@ -187,9 +188,9 @@ export function render(source) {
   }
 
   const node = document.createDocumentFragment();
-  // Phần khai báo giữa hai dòng `---` ở đầu file (Jekyll, Obsidian, SKILL.md).
+  // Front matter between two `---` lines at the top of the file (Jekyll, Obsidian, SKILL.md).
   const text = source.replace(/^\ufeff/, "").replace(/\r\n?/g, "\n");
-  // Dòng đầu phải có dạng `khóa:`, nếu không thì `---` là một đường kẻ ngang.
+  // The first line must match `key:`; otherwise `---` is a horizontal rule.
   const front = /^---[ \t]*\n(?:\s*?([\p{L}\w"'-][^\n:]*:(?:[ \t][^\n]*)?\n(?:[\s\S]*?\n)?))?---[ \t]*(?:\n|$)/u.exec(text);
   if (front?.[1]) node.append(codeBlock(front[1].trimEnd(), "yaml"));
   fill(node, lexer(front ? text.slice(front[0].length) : text));

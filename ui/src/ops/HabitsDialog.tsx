@@ -33,7 +33,7 @@ function HabitForm({ habit, busy, onAccept, onDecline }: { habit: Habit; busy: b
   );
 }
 
-/** Việc chuyển file hay lặp lại, đề nghị tạo luật. App không tự tạo luật nào. */
+/** Repeated file moves, proposing new rules. The app never creates rules on its own. */
 export function HabitsDialog({ ipc, session, onChange, onClose }: { ipc: Ipc; session: number; onChange(): void; onClose(): void }) {
   const [round, setRound] = useState(0);
   const found = useLoaded(() => ipc.ruleHabits(session), [ipc, session, round]);

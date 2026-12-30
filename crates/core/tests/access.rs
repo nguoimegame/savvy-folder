@@ -9,7 +9,7 @@ use sfe_core::error::ErrorCode;
 use sfe_core::settings::AiSettings;
 use tempfile::{TempDir, tempdir};
 
-/// `docs` được phép; `docs2` trùng tiền tố nhưng không được phép.
+/// `docs` is allowed; `docs2` shares the prefix but is not allowed.
 fn tree() -> (TempDir, PathBuf, PathBuf) {
     let d = tempdir().unwrap();
     let base = d.path().canonicalize().unwrap();
@@ -62,7 +62,7 @@ fn network_paths_are_refused_without_touching_them() {
     let (_d, docs, _) = tree();
     let caller = ai(&[&docs]);
     let started = std::time::Instant::now();
-    // Máy không tồn tại: nếu có đụng tới mạng thì mất nhiều giây và trả NotFound.
+    // Nonexistent host: hitting the network would take several seconds and return NotFound.
     for path in [r"\\sfe-khong-ton-tai\share\x", r"\\.\PhysicalDrive0", r"\\?\UNC\sfe-khong-ton-tai\share"] {
         assert_eq!(caller.check(path.as_ref()).unwrap_err().code, ErrorCode::OutsideScope, "{path}");
     }

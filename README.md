@@ -154,8 +154,6 @@ Releases are not code-signed yet, so Windows SmartScreen may warn you. Compare t
 
 ## Extending
 
-These guides are in Vietnamese.
-
 | To | Read |
 |---|---|
 | Recolor the app with one JSON file | [Writing a theme](docs/extending/theme.md) |
@@ -195,7 +193,7 @@ npm --prefix ui test -- --run
 cargo test --workspace --locked
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md#contributing-in-english) to send a change. Design notes are in Vietnamese: [architecture](docs/architecture.md), [feature list](docs/feature-tracking.md), [performance](docs/gates/performance.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) to send a change. Design notes: [architecture](docs/architecture.md), [feature list](docs/feature-tracking.md), [performance](docs/gates/performance.md).
 
 ## Known limits
 

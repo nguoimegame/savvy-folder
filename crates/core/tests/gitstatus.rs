@@ -131,7 +131,7 @@ fn thu_muc_chua_theo_doi_ket_thuc_bang_dau_gach_la_untracked() {
         BTreeMap::from([("childdir".into(), State::Untracked)])
     );
 
-    // Chính thư mục hiện tại là thư mục chưa theo dõi thì không ghi thành mục con của nó.
+    // If the current folder itself is untracked, do not record it as its own child.
     let trong_newdir = parse(raw, "NewDir/");
     assert!(trong_newdir.entries.is_empty());
 }
@@ -162,17 +162,18 @@ fn thay_doi_sau_ben_trong_thu_muc_con_danh_dau_thu_muc_la_modified() {
 
 #[test]
 fn gop_trang_thai_conflicted_thang_modified_thang_cac_loai_khac() {
-    // Trong cùng một thư mục con: xung đột thắng sửa đổi bất kể thứ tự xuất hiện.
+    // Within the same subfolder, conflicted overrides modified regardless of order.
     let a = parse(b"## main\0 M src/a.rs\0UU src/b.rs\0", "");
     assert_eq!(a.entries.get("src"), Some(&State::Conflicted));
     let b = parse(b"## main\0UU src/b.rs\0 M src/a.rs\0", "");
     assert_eq!(b.entries.get("src"), Some(&State::Conflicted));
 
-    // Nhiều thay đổi không xung đột trong cùng thư mục con gộp thành Modified.
+    // Multiple non-conflicting changes in the same subfolder roll up to Modified.
     let c = parse(b"## main\0?? sub/a.txt\0A  sub/b.txt\0D  sub/c.txt\0", "");
     assert_eq!(c.entries.get("sub"), Some(&State::Modified));
 
-    // Mục con trùng tên sau khi viết thường: Modified thắng Untracked/Added/Deleted, Conflicted thắng Modified.
+    // Children colliding when lowercased: Modified beats Untracked/Added/Deleted, and Conflicted
+    // beats Modified.
     let d = parse(b"## main\0?? Foo.txt\0 M foo.txt\0", "");
     assert_eq!(d.entries.get("foo.txt"), Some(&State::Modified));
     let e = parse(b"## main\0 M Foo.txt\0?? foo.txt\0", "");
@@ -183,7 +184,7 @@ fn gop_trang_thai_conflicted_thang_modified_thang_cac_loai_khac() {
     let g = parse(b"## main\0UU Foo.txt\0 M foo.txt\0", "");
     assert_eq!(g.entries.get("foo.txt"), Some(&State::Conflicted));
 
-    // File bị xóa và có thư mục cùng tên chứa thay đổi bên trong: Modified thắng Deleted.
+    // Deleted file alongside a same-named folder with inner changes: Modified beats Deleted.
     let h = parse(b"## main\0D  muc\0?? muc/tep.txt\0", "");
     assert_eq!(h.entries.get("muc"), Some(&State::Modified));
     let i = parse(b"## main\0?? muc/tep.txt\0D  muc\0", "");
@@ -212,14 +213,15 @@ fn bo_qua_thay_doi_nam_ngoai_prefix() {
         ])
     );
 
-    // Chấp nhận cả prefix không có dấu `/` cuối hoặc kèm xuống dòng.
+    // Accept prefixes without a trailing `/` or with a trailing newline.
     assert_eq!(parse(raw.as_bytes(), "crates/core").entries, got.entries);
     assert_eq!(parse(raw.as_bytes(), "crates/core/\r\n").entries, got.entries);
 }
 
 #[test]
 fn doi_ten_luon_tieu_thu_duong_dan_goc_du_trong_hay_ngoai_prefix() {
-    // Đường dẫn gốc cố tình có dạng giống một dòng trạng thái để chắc chắn nó bị bỏ qua chứ không bị phân tích nhầm.
+    // Original path intentionally resembles a status line to ensure it is skipped rather than
+    // misparsed.
     let trong = b"## main\0R  moi.txt\0 M gia.txt\0?? sau.txt\0";
     let got = parse(trong, "");
     assert_eq!(
@@ -230,7 +232,8 @@ fn doi_ten_luon_tieu_thu_duong_dan_goc_du_trong_hay_ngoai_prefix() {
         ])
     );
 
-    // Đích đổi tên nằm ngoài prefix nhưng đường dẫn gốc lại nằm trong prefix: vẫn phải tiêu thụ đường dẫn gốc.
+    // Rename target is outside the prefix while the original path is inside: must still consume the
+    // original path.
     let ngoai = b"## main\0R  khac/moi.txt\0src/cu.txt\0 M src/that.txt\0";
     let got_ngoai = parse(ngoai, "src/");
     assert_eq!(
@@ -238,7 +241,7 @@ fn doi_ten_luon_tieu_thu_duong_dan_goc_du_trong_hay_ngoai_prefix() {
         BTreeMap::from([("that.txt".into(), State::Modified)])
     );
 
-    // Đổi tên rồi sửa tiếp trong working tree (`RM`) cũng phải tiêu thụ đường dẫn gốc.
+    // Renamed then modified in the working tree (`RM`) must also consume the original path.
     let rm = b"## main\0RM doi_va_sua.txt\0 M bo_qua.txt\0";
     let got_rm = parse(rm, "");
     assert_eq!(
@@ -305,7 +308,7 @@ fn trang_thai_kho_git_that_va_thu_muc_khong_phai_kho() {
     chay_git(d.path(), &["config", "user.name", "Tester"]);
     chay_git(d.path(), &["config", "user.email", "tester@example.com"]);
 
-    // Khi chưa có commit nào: nhánh vẫn đọc được từ `No commits yet on ...`.
+    // Before any commits exist, the branch is still parsed from `No commits yet on ...`.
     fs::write(d.path().join("README.md"), b"ban dau\n").unwrap();
     let chua_commit = status(d.path()).expect("phải đọc được trạng thái của kho mới khởi tạo");
     assert!(!chua_commit.branch.is_empty());
@@ -320,7 +323,7 @@ fn trang_thai_kho_git_that_va_thu_muc_khong_phai_kho() {
     assert!(!sach.branch.is_empty());
     assert!(sach.entries.is_empty());
 
-    // Tạo đủ loại thay đổi và đặt thêm file `git.exe` giả ngay trong thư mục đang xem.
+    // Create all kinds of changes and place a decoy `git.exe` in the viewed folder.
     fs::write(d.path().join("README.md"), b"da sua\n").unwrap();
     fs::write(d.path().join("Added.txt"), b"them moi\n").unwrap();
     chay_git(d.path(), &["add", "Added.txt"]);

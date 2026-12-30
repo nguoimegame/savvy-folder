@@ -1,28 +1,26 @@
-# Đóng góp cho SavvyFolder
+# Contributing to SavvyFolder
 
-[English below](#contributing-in-english)
+Thanks for helping. Issues and pull requests are welcome in Vietnamese or English.
 
-Cảm ơn bạn đã muốn giúp. Issue và PR viết tiếng Việt hay tiếng Anh đều được.
+## Bugs and ideas
 
-## Báo lỗi, đề xuất
+- Open an [issue](https://github.com/nguoimegame/savvy-folder/issues) using a template. Remove private file names and paths from screenshots first.
+- Security problems: **do not open an issue**, see [SECURITY.md](SECURITY.md).
+- For a large feature, open an issue to discuss it before writing code.
 
-- Mở [issue](https://github.com/nguoimegame/savvy-folder/issues) theo mẫu có sẵn. Xóa tên file và đường dẫn riêng tư khỏi ảnh chụp trước khi gửi.
-- Lỗ hổng bảo mật: **không mở issue**, xem [SECURITY.md](SECURITY.md).
-- Tính năng lớn: mở issue bàn trước khi viết code, để không mất công.
+## Good places to start
 
-## Việc dễ bắt đầu
+- **Fix a translation.** All languages except Vietnamese and English are machine-translated. Edit `ui/src/i18n/locales/<code>.json`: keep the Vietnamese keys and change only the translations.
+- **Write a theme:** [guide](docs/extending/theme.md).
+- **Write a file viewer:** [guide](docs/extending/viewer.md).
 
-- **Sửa bản dịch.** Trừ tiếng Việt và tiếng Anh, bản dịch do máy làm. Sửa `ui/src/i18n/locales/<mã>.json`: giữ nguyên khóa tiếng Việt, chỉ sửa phần dịch.
-- **Viết theme:** [hướng dẫn](docs/extending/theme.md).
-- **Viết trình xem file:** [hướng dẫn](docs/extending/viewer.md).
+## Code
 
-## Sửa code
-
-1. Cài công cụ và chạy bản dev theo [README](README.md#development). Cần Windows 11.
-2. Đọc [kiến trúc](docs/architecture.md): phần nào giữ gì, thêm tính năng thì sửa ở đâu.
-3. Tạo nhánh từ `main`: `feat/<ten>`, `fix/<ten>` hoặc `docs/<ten>`.
-4. Có đổi hành vi thì thêm test. Mỗi PR làm một việc.
-5. Chạy đủ trước khi mở PR:
+1. Install the tools and run the dev build as described in the [README](README.md#development). You need Windows 11.
+2. Read the [architecture notes](docs/architecture.md): what each part holds and where to add a feature.
+3. Branch from `main`: `feat/<name>`, `fix/<name>` or `docs/<name>`.
+4. Add tests when behaviour changes. Keep each pull request to one topic.
+5. Run all three before opening a pull request:
 
 ```powershell
 npm --prefix ui run build
@@ -36,41 +34,9 @@ npm --prefix ui test -- --run
 cargo test --workspace --locked
 ```
 
-Mã tính năng như `NAV-21` lấy từ [docs/feature-tracking.md](docs/feature-tracking.md). Không cần biết mã để gửi PR, người duy trì sẽ gắn giúp.
+Feature codes such as `NAV-21` come from [docs/feature-tracking.md](docs/feature-tracking.md). You do not need one to send a pull request; the maintainer will add it.
 
-Thêm thư viện thì giấy phép của nó phải dùng được cùng GPL-3.0.
-
-## Giấy phép
-
-Bạn giữ bản quyền phần mình viết. Khi gửi PR, bạn đồng ý phát hành phần đó theo [GPL-3.0-only](LICENSE) và xác nhận mình có quyền làm vậy.
-
-Mọi người tham gia theo [quy tắc ứng xử](CODE_OF_CONDUCT.md).
-
----
-
-# Contributing in English
-
-Thanks for helping. Issues and pull requests are welcome in Vietnamese or English.
-
-## Bugs and ideas
-
-- Open an [issue](https://github.com/nguoimegame/savvy-folder/issues) using a template. Remove private file names and paths from screenshots first.
-- Security problems: **do not open an issue**, see [SECURITY.md](SECURITY.md).
-- For a large feature, open an issue to discuss it before writing code.
-
-## Good places to start
-
-- **Fix a translation.** All languages except Vietnamese and English are machine-translated. Edit `ui/src/i18n/locales/<code>.json`: keep the Vietnamese keys and change only the translations.
-- **Write a theme:** [guide](docs/extending/theme.md) (Vietnamese).
-- **Write a file viewer:** [guide](docs/extending/viewer.md) (Vietnamese).
-
-## Code
-
-1. Install the tools and run the dev build as described in the [README](README.md#development). You need Windows 11.
-2. Read the [architecture notes](docs/architecture.md) (Vietnamese). Code comments are in Vietnamese too; ask in an issue if something is unclear.
-3. Branch from `main`: `feat/<name>`, `fix/<name>` or `docs/<name>`.
-4. Add tests when behaviour changes. Keep each pull request to one topic.
-5. Run the three commands [above](#sửa-code) before opening a pull request.
+Write code comments and documentation in English.
 
 Interface text is written in Vietnamese in the code, with English in `ui/src/i18n/en.ts`. If you don't write Vietnamese, say so in the pull request and we will help.
 

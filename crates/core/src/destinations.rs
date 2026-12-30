@@ -1,4 +1,4 @@
-//! Nhớ file loại nào hay được chuyển đi đâu, để đề xuất nơi chuyển.
+//! Remember where file types are frequently moved to suggest destinations.
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Component, Path, PathBuf, Prefix};
@@ -10,12 +10,12 @@ use crate::path::{key, long, same_place};
 use crate::places;
 use crate::sync::lock;
 
-/// Nhiều hơn thế này thì bỏ cặp lâu không dùng nhất.
+/// Beyond this count, drop the least recently used pair.
 const KEPT: usize = 500;
 const SHOWN: usize = 3;
-/// Sau chừng này một lần chuyển chỉ còn tính một nửa.
+/// After this period, a move counts for half as much.
 const HALF_MS: f64 = 30.0 * 86_400_000.0;
-/// Chuyển từ chừng này đợt mới gọi là thói quen; một đợt có thể nhiều file.
+/// This many batches establish a habit; a batch may contain multiple files.
 const HABIT_TIMES: u32 = 3;
 const HABIT_AGE_MS: i64 = 90 * 86_400_000;
 
@@ -25,22 +25,22 @@ struct Learned {
     folder: String,
     count: u32,
     last_ms: i64,
-    /// Thư mục cũ của file. Trống: bản app trước chưa ghi, hay nguồn là ổ mạng.
+    /// Previous folder of the file. Empty if recorded by an older version or from a network drive.
     #[serde(default)]
     from: String,
-    /// Số đợt chuyển.
+    /// Number of move batches.
     #[serde(default)]
     times: u32,
-    /// Người dùng không muốn được gợi ý luật cho việc này.
+    /// User dismissed rule suggestions for this pattern.
     #[serde(default)]
     declined: bool,
 }
 
-/// Loại file hay được chuyển từ một thư mục tới cùng một chỗ.
+/// File type frequently moved from one folder to the same destination.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Habit {
-    /// Các đuôi file, viết thường, không có dấu chấm.
+    /// File extensions, lowercase, without a leading dot.
     pub exts: Vec<String>,
     pub dest: String,
     pub files: u32,
@@ -53,7 +53,7 @@ fn file_of(data: &Path) -> PathBuf {
     data.join("moves.json")
 }
 
-/// `None`: có file mà đọc không được (đang bị giữ), đừng ghi đè lịch sử.
+/// `None`: the file exists but cannot be read (locked), so do not overwrite history.
 fn read(data: &Path) -> Option<Vec<Learned>> {
     match std::fs::read(file_of(data)) {
         Ok(bytes) => Some(serde_json::from_slice(&bytes).unwrap_or_default()),
@@ -64,14 +64,15 @@ fn read(data: &Path) -> Option<Vec<Learned>> {
 
 fn write(data: &Path, all: &[Learned]) {
     let temp = data.join(format!("moves.{}.tmp", std::process::id()));
-    // Ghi không được thì chỉ là lần sau thiếu một đề xuất.
+    // Failing to write only means one fewer suggestion next time.
     let _ = std::fs::create_dir_all(data);
     if serde_json::to_vec(all).ok().and_then(|bytes| std::fs::write(&temp, bytes).ok()).is_some() {
         let _ = std::fs::rename(&temp, file_of(data));
     }
 }
 
-/// Ổ mạng, kể cả ổ mạng gắn chữ cái, không nhớ và không hỏi: máy chủ mất thì menu phải chờ.
+/// Network drives, including mapped drive letters, are neither remembered nor queried: an
+/// unreachable server would stall the menu.
 fn local(folder: &Path) -> bool {
     matches!(folder.components().next(), Some(Component::Prefix(p)) if matches!(p.kind(), Prefix::Disk(letter) | Prefix::VerbatimDisk(letter) if places::is_local(letter)))
 }
@@ -80,28 +81,29 @@ fn ext_of(path: &Path) -> String {
     path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
 }
 
-/// Mở rộng tên ngắn kiểu `PROGRA~1`: lịch sử ghi tên dài, còn thư mục đang đứng có thể viết ngắn.
+/// Expand short names like `PROGRA~1`: history stores long names, while the current folder may
+/// use a short name.
 fn full(path: &Path) -> PathBuf {
     long(path).unwrap_or_else(|| path.to_path_buf())
 }
 
-/// Ghi các file vừa chuyển, mỗi mục là đường dẫn cũ và mới. Đổi tên tại chỗ không tính; ổ mạng
-/// không nhớ, vì kiểm tra nó còn đó không có thể đứng chờ.
+/// Record recently moved files as (old, new) path pairs. In-place renames do not count; network
+/// drives are skipped because checking if they still exist can block.
 pub fn record(data: &Path, moved: &[(PathBuf, PathBuf)], now_ms: i64) {
     let text = |p: &Path| p.to_string_lossy().into_owned();
-    // Khóa không kể hoa thường, kèm cách viết để lưu và số file.
+    // Case-insensitive key, alongside display casing to persist and file count.
     let mut found: BTreeMap<(String, String, String), (String, String, u32)> = BTreeMap::new();
     for (from, to) in moved {
         let (Some(source), Some(folder)) = (from.parent(), to.parent()) else { continue };
         let ext = ext_of(from);
-        // File không đuôi không nói được gì về loại của nó.
+        // Files without an extension say nothing about their type.
         if ext.is_empty() || !local(folder) || same_place(source, folder) {
             continue;
         }
         let source = if local(source) { text(&full(source)) } else { String::new() };
         found.entry((ext, key(Path::new(&source)), key(folder))).or_insert_with(|| (source, text(folder), 0)).2 += 1;
     }
-    // Không có APPDATA thì `data` là đường dẫn tương đối: đừng ghi vào thư mục đang đứng.
+    // Without APPDATA, `data` is a relative path: do not write into the current working directory.
     if found.is_empty() || !data.is_absolute() {
         return;
     }
@@ -122,7 +124,8 @@ pub fn record(data: &Path, moved: &[(PathBuf, PathBuf)], now_ms: i64) {
     write(data, &all);
 }
 
-/// Các thư mục hay nhận những file cùng loại với `files`, trừ `here`, chỉ lấy thư mục còn đó.
+/// Folders that frequently receive files of the same type as `files`, excluding `here`, limited to
+/// folders that still exist.
 pub fn suggest(data: &Path, files: &[PathBuf], here: &Path, now_ms: i64) -> Vec<PathBuf> {
     if !data.is_absolute() {
         return Vec::new();
@@ -143,8 +146,8 @@ pub fn suggest(data: &Path, files: &[PathBuf], here: &Path, now_ms: i64) -> Vec<
     scores.into_iter().map(|s| s.1).filter(|folder| local(folder) && folder.is_dir() && !same_place(&full(folder), &here)).take(SHOWN).collect()
 }
 
-/// Những việc chuyển file từ `here` đã lặp lại đủ để đáng có một luật, chỗ hay dùng nhất trước.
-/// `covered`: đuôi file đã có luật lo.
+/// Moves from `here` repeated enough to warrant a rule, most frequent first.
+/// `covered`: extensions already handled by a rule.
 pub fn habits(data: &Path, here: &Path, now_ms: i64, covered: impl Fn(&str) -> bool) -> Vec<Habit> {
     if !data.is_absolute() {
         return Vec::new();
@@ -153,11 +156,11 @@ pub fn habits(data: &Path, here: &Path, now_ms: i64, covered: impl Fn(&str) -> b
     let mine: Vec<Learned> = read(data).unwrap_or_default().into_iter().filter(|l| !l.from.is_empty() && key(Path::new(&l.from)) == here).collect();
     let mut found: Vec<Habit> = Vec::new();
     for learned in mine.iter().filter(|l| !l.declined && l.times >= HABIT_TIMES && now_ms - l.last_ms <= HABIT_AGE_MS) {
-        // Luật ngăn các đuôi bằng dấu cách, phẩy: `a.pdf cũ` sẽ thành luật cho mọi file PDF.
+        // Rules split extensions on spaces and commas: `a.pdf cũ` would become a rule for all PDF files.
         if !learned.ext.chars().all(char::is_alphanumeric) || covered(&learned.ext) {
             continue;
         }
-        // Cùng loại mà đi nhiều nơi thì đuôi file không nói lên được nó nên ở đâu.
+        // If the same type goes to many places, the extension does not indicate where it belongs.
         let all: u32 = mine.iter().filter(|l| l.ext == learned.ext).map(|l| l.count).sum();
         let folder = Path::new(&learned.folder);
         if u64::from(learned.count) * 4 < u64::from(all) * 3 || !local(folder) || !folder.is_dir() {
@@ -177,7 +180,7 @@ pub fn habits(data: &Path, here: &Path, now_ms: i64, covered: impl Fn(&str) -> b
     found
 }
 
-/// Không gợi ý luật cho việc này nữa.
+/// Stop suggesting a rule for this pattern.
 pub fn decline(data: &Path, here: &Path, dest: &Path, exts: &[String]) {
     if !data.is_absolute() {
         return;

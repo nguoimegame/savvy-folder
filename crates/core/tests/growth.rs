@@ -15,12 +15,12 @@ fn growth_is_measured_from_a_scan_at_least_a_day_old_and_names_the_deepest_folde
     let data = tempdir().unwrap();
     let root = Path::new(r"C:\gốc");
     assert_eq!(record(data.path(), root, snap(1, &[("", 100), ("a", 100)])), None);
-    // Cùng ngày: chưa so, cũng không thay mốc cũ.
+    // Same day: do not compare yet and do not replace the previous baseline.
     assert_eq!(record(data.path(), root, snap(1, &[("", 500)])), None);
     let found = record(data.path(), root, snap(3, &[("", 1100), ("a", 100), ("b", 990), (r"b\c", 980), ("nhỏ", 10)])).unwrap();
     assert_eq!(found.since_ms, DAY);
     assert_eq!(found.items, [Grown { path: r"b\c".into(), size: 980 * MB, before: 0 }]);
-    // Gốc khác thì lịch sử khác.
+    // Different roots have separate histories.
     assert_eq!(record(data.path(), Path::new(r"D:\khác"), snap(9, &[("", 1)])), None);
 }
 

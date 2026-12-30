@@ -9,7 +9,7 @@ fn parse(text: &str) -> Query {
     Query::parse(text, NOW).unwrap_or_else(|e| panic!("{text}: {}", e.message))
 }
 
-/// `path` có dạng `thư mục\tên`, tính từ thư mục đang tìm.
+/// `path` has the form `folder\name`, relative to the searched folder.
 fn hit_path(query: &str, path: &str) -> bool {
     let path = fold(path);
     let name = path.rsplit('\\').next().unwrap();
@@ -34,7 +34,7 @@ fn words_match_in_any_order_without_accents() {
     assert!(!hit("\"ke hoach\"", "Hoạch định kế.docx", 1, 0, false));
     assert!(hit("\"ke hoach\"", "Kế hoạch 2026.docx", 1, 0, false));
     assert!(hit("KẾ", "ke.txt", 1, 0, false));
-    // Chưa đóng ngoặc thì lấy tới hết câu.
+    // Unclosed quote extends to the end of the query.
     assert!(hit("\"ke ho", "Kế hoạch.txt", 1, 0, false));
     assert!(!hit("\"ke ho", "ho ke.txt", 1, 0, false));
 }
@@ -45,7 +45,7 @@ fn or_binds_before_and() {
     assert!(hit("bao cao .doc | .pdf", "báo cáo.pdf", 1, 0, false));
     assert!(!hit("bao cao .doc | .pdf", "khác.pdf", 1, 0, false));
     assert!(!hit("bao cao .doc | .pdf", "báo cáo.txt", 1, 0, false));
-    // Vế gõ dở không kéo vế sau nó vào nhóm đứng trước.
+    // An incomplete clause does not pull the following clause into the preceding group.
     assert!(!hit("bao size: | .pdf", "khác.pdf", 1, 0, false));
 }
 
@@ -77,7 +77,7 @@ fn sizes() {
     assert!(hit("size:1mb..5mb", "a", 1_048_576, 0, false) && hit("size:1mb..5mb", "a", 5_242_880, 0, false));
     assert!(!hit("size:1mb..5mb", "a", 5_242_881, 0, false));
     assert!(hit("size:>1.5kb", "a", 1_537, 0, false) && !hit("size:<0", "a", 0, 0, false));
-    // Thư mục không bao giờ khớp, kể cả khi phủ định.
+    // Folders never match, even when negated.
     assert!(!hit("size:<1mb", "a", 0, 0, true) && !hit("!size:<1mb", "a", 0, 0, true));
 }
 

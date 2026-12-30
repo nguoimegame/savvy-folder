@@ -1,34 +1,34 @@
-# Trang giới thiệu trên GitHub Pages
+# Landing page on GitHub Pages
 
-Ngày 29/12/2026. Mục tiêu: người dùng Windows 11 mở trang là hiểu SavvyFolder hơn File Explorer ở đâu, rồi sang GitHub hoặc tự build.
+2026-12-29. Goal: Windows 11 users open the page, immediately see where SavvyFolder beats File Explorer, then head to GitHub or build it themselves.
 
-| Mã | Cách làm |
+| Code | Implementation |
 |---|---|
-| SYS-12 | Trang tĩnh trong `site/` (HTML, CSS, JS thuần), `.github/workflows/pages.yml` đưa riêng thư mục này lên Pages |
+| SYS-12 | Static page in `site/` (plain HTML, CSS, JS), `.github/workflows/pages.yml` deploys only this folder to Pages |
 
-## Thiết kế
+## Design
 
-- Nhìn giống app: màu từ `themes/*.json`, nét nền từ `Backdrop.tsx`, chữ Segoe UI Variable. Theo sáng/tối của Windows.
-- Thứ tự: ảnh app có vạch kéo sáng/tối, ô tìm thử, bản đồ dung lượng, so sánh với File Explorer, an toàn, tính năng khác, cách cài.
-- Ô tìm thử là bản mô phỏng bằng JS trên 22 file mẫu, theo cú pháp của `crates/core/src/search/query.rs`. Đổi cú pháp trong app thì sửa cả đây.
-- Ảnh chụp từ bản release với file mẫu. Số đo lấy từ README, giữ cả hàng File Explorer thắng. Đo lại thì sửa cả hai nơi.
-- Không tải gì từ máy chủ khác: không font ngoài, không đo lượt xem.
+- Looks like the app: colors from `themes/*.json`, background texture from `Backdrop.tsx`, Segoe UI Variable font. Follows Windows light/dark mode.
+- Section order: app screenshot with light/dark slider, interactive search box, space map, comparison with File Explorer, safety, other features, how to install.
+- The interactive search box is a JS simulation over 22 sample files, matching the syntax in `crates/core/src/search/query.rs`. If the app syntax changes, update this too.
+- Screenshots are taken from the release build with sample files. Benchmarks come from the README, including rows where File Explorer wins. If re-measured, update both places.
+- Loads nothing from external servers: no external fonts, no analytics.
 
-## Cách khác đã xét
+## Alternatives considered
 
-- Pages từ `/docs` trên `main`: không cần workflow, nhưng đưa cả spec và plan lên web.
-- Dựng bằng Vite hoặc trình tạo trang: thêm bước build cho một trang duy nhất.
+- Pages from `/docs` on `main`: needs no workflow, but would publish specs and plans to the web.
+- Build with Vite or a static site generator: adds a build step for a single page.
 
-## Không làm
+## Out of scope
 
-- Nút tải app: chưa có bản phát hành công khai.
-- Bản tiếng Anh của trang: chưa làm.
-- Tên miền riêng: chưa mua.
+- App download button: no public release yet.
+- English version of the page: not built yet.
+- Custom domain: not purchased yet.
 
-## Đăng trang
+## Publishing
 
-Pages đã bật ngày 29/12/2026, Source là GitHub Actions. Mỗi lần `site/` đổi trên `main` thì workflow `pages` tự đăng lại; chạy tay được ở tab Actions.
+Pages was enabled on 2026-12-29 with Source set to GitHub Actions. Whenever `site/` changes on `main`, the `pages` workflow redeploys automatically; it can also be run manually from the Actions tab.
 
-Repo private vẫn đăng được, nhưng trang thì ai cũng xem được. Khi repo còn private, các link GitHub trên trang báo 404 với người ngoài.
+Private repos can still publish, but the page itself is publicly accessible. While the repo remains private, GitHub links on the page return 404 to outsiders.
 
-Địa chỉ: `https://nguoimegame.github.io/savvy-folder/`.
+URL: `https://nguoimegame.github.io/savvy-folder/`.

@@ -1,6 +1,6 @@
-//! Lệnh người dùng tự đặt: tách tham số và điền đường dẫn. Không qua shell nào.
+//! Custom user commands: split arguments and substitute paths without invoking a shell.
 
-/// Tách theo khoảng trắng; đoạn trong ngoặc kép giữ nguyên khoảng trắng.
+/// Split on whitespace; double-quoted spans preserve whitespace.
 fn split(args: &str) -> Vec<String> {
     let (mut out, mut word, mut quoted, mut open) = (Vec::new(), String::new(), false, false);
     for c in args.chars() {
@@ -24,9 +24,9 @@ fn split(args: &str) -> Vec<String> {
     out
 }
 
-/// Điền `{dir}`, `{path}` (mục đầu tiên) và `{paths}` (mỗi mục một tham số, phải đứng riêng).
-/// Tách trước, điền sau: tên file có dấu cách hay ngoặc không đổi được số tham số.
-/// `None` khi mẫu cần một mục mà chưa chọn gì.
+/// Substitute `{dir}`, `{path}` (first item), and `{paths}` (one argument per item; must stand
+/// alone). Splits first, then substitutes: spaces or quotes in file names cannot alter the
+/// argument count. Returns `None` if the template requires an item when nothing is selected.
 pub fn arguments(template: &str, dir: &str, paths: &[String]) -> Option<Vec<String>> {
     let mut out = Vec::new();
     for word in split(template) {
@@ -39,7 +39,7 @@ pub fn arguments(template: &str, dir: &str, paths: &[String]) -> Option<Vec<Stri
         }
         let mut rest = word.as_str();
         let mut filled = String::new();
-        // Một lượt từ trái sang: tên file có chữ `{path}` không bị điền tiếp.
+        // Single left-to-right pass: a file name containing `{path}` is not substituted again.
         while let Some(at) = rest.find('{') {
             filled.push_str(&rest[..at]);
             rest = &rest[at..];

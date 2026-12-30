@@ -4,18 +4,18 @@ import { expect, it } from "vitest";
 import { translate, translateMessage } from ".";
 import { en } from "./en";
 
-/** Không phải chữ giao diện: bảng dịch, bản giả của test, và bộ hiểu câu tìm tiếng Việt. */
+/** Non-UI text: translation tables, test mocks, and the Vietnamese search query parser. */
 const SKIP = [/^\.\//, /\.test\.tsx?$/, /fakeIpc\.ts$/, /test-setup\.ts$/, /search\/natural\.ts$/];
 const VIETNAMESE = /[àáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ]/i;
 
-/** Khóa là đường dẫn tính từ thư mục này: `../app/x.ts`; file cạnh nó bắt đầu bằng `./`. */
+/** Keys are paths relative to this folder: `../app/x.ts`; sibling files start with `./`. */
 const sources = Object.entries(
   import.meta.glob("../**/*.{ts,tsx}", { query: "?raw", import: "default", eager: true }) as Record<string, string>,
 ).filter(([file]) => !SKIP.some((skip) => skip.test(file)));
 
 type Node = { type: string; start: number; [key: string]: unknown };
 
-/** Chuỗi chưa đánh dấu, và các câu đã đưa vào `t()` hay `msg()`. */
+/** Unmarked strings, and strings passed to `t()` or `msg()`. */
 function scan([file, code]: [string, string]) {
   const loose: string[] = [];
   const keys: string[] = [];
@@ -38,7 +38,7 @@ function scan([file, code]: [string, string]) {
       else if (VIETNAMESE.test(value)) loose.push(`${at(n)}  ${value.trim()}`);
       return;
     }
-    // Trong `t(a ? "x" : "y")` cả hai nhánh là câu cần dịch; điều kiện thì không.
+    // In `t(a ? "x" : "y")`, both branches are translatable strings; the condition is not.
     if (n.type === "ConditionalExpression") {
       walk(n.test, false);
       walk(n.consequent, marked);

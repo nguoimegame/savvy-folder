@@ -8,7 +8,7 @@ import { Dialog, Pending } from "./Dialog";
 
 type Queue = <T>(job: () => Promise<T>) => Promise<T>;
 
-/** Mỗi ảnh nhỏ giữ một luồng chờ bên Rust, nên hỏi vài cái một lúc thôi. */
+/** Each thumbnail holds a waiting thread in Rust, so request only a few at a time. */
 function queue(lanes: number): Queue {
   let busy = 0;
   const waiting: (() => void)[] = [];
@@ -30,7 +30,7 @@ function Thumb({ ipc, ask, group, index }: { ipc: Ipc; ask: Queue; group: number
   return image ? <img src={image} alt="" width={96} height={96} style={{ objectFit: "contain" }} /> : null;
 }
 
-/** Ảnh gần giống theo nhóm. Không chọn sẵn tấm nào: người dùng phải tự nhìn rồi mới bỏ. */
+/** Similar pictures by group. None are preselected: the user must inspect them before deleting. */
 export function SimilarDialog({ ipc, path, onApply, onClose }: { ipc: Ipc; path: string; onApply(chosen: [number, number][]): void; onClose(): void }) {
   const search = useLoaded(() => ipc.findSimilar(path), [ipc, path]);
   const found = search.value;

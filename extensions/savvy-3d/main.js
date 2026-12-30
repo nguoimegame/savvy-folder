@@ -4,7 +4,8 @@ import {
   Box3, DirectionalLight, Group, GLTFLoader, HemisphereLight, Mesh, MeshStandardMaterial, OBJLoader, OrbitControls, PerspectiveCamera, Scene, STLLoader, Vector3, WebGLRenderer,
 } from "./vendor/three.js";
 
-// Bộ đọc GLB dùng `fetch` để lấy ảnh nếu có hàm này, mà khung cách ly chặn `fetch`. Không có thì nó dùng <img>.
+// The GLB loader uses `fetch` for images if available, but the sandbox frame blocks `fetch`.
+// Without it, the loader uses <img>.
 globalThis.createImageBitmap = undefined;
 
 const plain = new MeshStandardMaterial({ roughness: 0.75, metalness: 0.05, side: 2 });
@@ -13,23 +14,23 @@ let redraw = () => {};
 const readers = {
   stl(buffer) {
     const geometry = new STLLoader().parse(buffer);
-    // Nhiều phần mềm ghi hướng mặt bằng 0, nên luôn tính lại từ các đỉnh.
+    // Many tools write zero face normals, so always recompute them from the vertices.
     geometry.computeVertexNormals();
     const mesh = new Mesh(geometry, plain);
-    // Máy in 3D lấy trục Z làm chiều cao.
+    // 3D printers use the Z axis as up.
     mesh.rotation.x = -Math.PI / 2;
     return mesh;
   },
   obj(buffer) {
     const model = new OBJLoader().parse(new TextDecoder().decode(buffer));
-    // Màu nằm ở file .mtl riêng, không đọc được từ đây.
+    // Colors live in a separate .mtl file, which cannot be read from here.
     model.traverse((part) => part.isMesh && (part.material = plain));
     return model;
   },
   async glb(buffer) {
     try {
       const { scene } = await new GLTFLoader().parseAsync(buffer, "");
-      // Kim loại chỉ phản chiếu xung quanh, mà ở đây không có gì để phản chiếu nên sẽ gần như đen.
+      // Metals only reflect their surroundings, and with nothing to reflect here they look nearly black.
       scene.traverse((part) => {
         for (const material of [part.material ?? []].flat()) if (material.metalness > 0.2) material.metalness = 0.2;
       });
@@ -82,7 +83,7 @@ sfeViewer({
     canvas.ariaLabel = canvas.title = say("turn");
     main.append(canvas);
 
-    // Đưa tâm mô hình về gốc tọa độ, để nó xoay quanh chính nó.
+    // Move the model's center to the origin so it rotates around itself.
     const holder = new Group();
     model.position.sub(box.getCenter(new Vector3()));
     holder.add(model);
@@ -94,7 +95,7 @@ sfeViewer({
     scene.add(holder, camera, new HemisphereLight(0xffffff, 0x667788, 1.6));
     camera.position.set(0.9, 0.7, 1.4).setLength((reach / Math.sin((20 * Math.PI) / 180)) * 1.05);
 
-    // Chỉ vẽ khi có gì đổi, nên mô hình đứng yên thì không tốn điện.
+    // Only redraw when something changes, so an idle model uses no power.
     let waiting = false;
     redraw = () => {
       if (waiting) return;
@@ -114,7 +115,8 @@ sfeViewer({
       renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
       renderer.setSize(width, height);
       camera.aspect = width / height;
-      // Khung hẹp hơn cao thì mở góc nhìn, để mô hình không tràn hai bên.
+      // Widen the field of view when the frame is narrower than tall so the model does not clip at the
+      // sides.
       camera.fov = camera.aspect >= 1 ? 40 : (2 * Math.atan(Math.tan((20 * Math.PI) / 180) / camera.aspect) * 180) / Math.PI;
       camera.updateProjectionMatrix();
       redraw();
@@ -124,7 +126,7 @@ sfeViewer({
     const number = (value) => value.toLocaleString(ctx.lang, { maximumSignificantDigits: 4 });
     const [x, y, z] = file.ext.toLowerCase() === "stl" ? [size.x, size.z, size.y] : [size.x, size.y, size.z];
     note.textContent = say("info", [x, y, z].map(number).join(" × "), count.toLocaleString(ctx.lang));
-    // Ảnh bề mặt trong GLB có thể nạp xong sau lần vẽ đầu.
+    // Textures inside a GLB may finish loading after the first render.
     for (const wait of [200, 1000]) setTimeout(redraw, wait);
   },
   theme(theme) {

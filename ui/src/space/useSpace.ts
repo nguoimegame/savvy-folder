@@ -9,29 +9,29 @@ interface Want {
   filter: string;
 }
 
-/** Bản đồ đang vẽ, cùng câu hỏi đã sinh ra nó. */
+/** Currently rendered space map, along with the request that produced it. */
 interface Painted extends TileMap {
   asked: TileRequest;
-  /** Khóa của các ô vừa đổi vì file thay đổi. */
+  /** Keys of tiles that just changed due to file changes. */
   lit: ReadonlySet<string>;
 }
 
-/** Một lần mở. Đổi thư mục hay F5 là một lần mở khác, và mọi câu trả lời của lần cũ bị bỏ. */
+/** One open session. Changing folders or pressing F5 starts a new one, discarding old responses. */
 export interface Opening {
   session?: number;
   focus: number;
   scannedMs: number | null;
   gap: boolean;
   phase: "scanning" | "done" | "stopped";
-  /** Phiên bản mới nhất của cây mà các sự kiện đã nói tới. */
+  /** Latest tree version reported by events. */
   version: number;
   files: number;
   bytes: number;
   unreadable: number;
   stale: boolean;
-  /** Phiên bản của `changed` mới nhất mà bản đồ chưa vẽ tới; 0 là không có. */
+  /** Latest `changed` version not yet drawn on the map; 0 if none. */
   changed: number;
-  /** Có lỗi thì lần mở này kết thúc: không hỏi, không nhận gì nữa. */
+  /** On error, this open ends: no more requests or responses are accepted. */
   error?: SfeError;
   map?: Painted;
 }
@@ -54,7 +54,7 @@ const NONE: ReadonlySet<string> = new Set();
 const same = (a: TileRequest, b: TileRequest) =>
   a.focus === b.focus && a.width === b.width && a.height === b.height && a.depth === b.depth && a.filter === b.filter;
 
-/** Các ô mới hoặc đổi cỡ so với `before`. */
+/** Tiles that are new or resized compared to `before`. */
 function altered(before: Tile[], after: Tile[]): ReadonlySet<string> {
   const known = new Map(before.map((t) => [keyOf(t), t]));
   return new Set(
@@ -68,13 +68,13 @@ function altered(before: Tile[], after: Tile[]): ReadonlySet<string> {
 }
 
 interface SpaceApi {
-  /** Lần mở hiện tại. */
+  /** Current open session. */
   at: Opening;
-  /** `at` lấy lúc trước có còn là lần mở hiện tại không. */
+  /** Whether a previously captured `at` is still the current open session. */
   isCurrent(at: Opening): boolean;
-  /** Quét lại từ đầu. */
+  /** Rescan from scratch. */
   retry(): void;
-  /** Báo là lỗi trước đã hết. Bộ lọc trong ô còn sai thì lỗi của nó hiện lại. */
+  /** Clear the previous error. If the filter input is still invalid, its error reappears. */
   clearProblem(): void;
 }
 
@@ -85,14 +85,14 @@ export function useSpace(ipc: Ipc, path: string, reload: number, want: Want, onP
   store.current ??= fresh();
   const latest = useRef({ ipc, want, onProblem });
   latest.current = { ipc, want, onProblem };
-  /** Đang chờ câu trả lời, hoặc đang nghỉ sau nó. */
+  /** Waiting for a response, or cooling down after one. */
   const busy = useRef(false);
   const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
-  // Bộ lọc sai thì vẽ tiếp bằng bộ lọc đúng gần nhất.
+  // If the filter is invalid, keep rendering with the last valid filter.
   const filters = useRef<{ good: string; bad?: { text: string; message: string } }>({ good: "" });
 
-  /** Hỏi các ô nếu bản đồ đang vẽ chưa đúng ý. Mỗi lúc chỉ một câu hỏi: Rust giữ khóa cây khi
-   * chia ô, làm luồng quét phải chờ, nên sau mỗi câu trả lời nghỉ ít nhất bằng thời gian đã tốn. */
+  /** Request tiles if the rendered map is stale. Only one request at a time: Rust locks the tree
+   * while tiling, stalling the scan thread, so pause at least as long as the last response took. */
   const pump = useCallback(() => {
     const s = store.current;
     const wanted = (): TileRequest => {
@@ -115,7 +115,7 @@ export function useSpace(ipc: Ipc, path: string, reload: number, want: Want, onP
           const before = s.map;
           const lit = s.changed && before && before.asked.depth === asked.depth && before.asked.filter === asked.filter;
           s.map = { ...map, asked, lit: lit ? altered(before.tiles, map.tiles) : NONE };
-          // Câu trả lời có trước `changed` thì cái nháy còn chờ câu sau.
+          // If the response predates `changed`, wait for the next one before flashing.
           if (map.version >= s.changed) s.changed = 0;
           redraw();
         },
@@ -145,7 +145,7 @@ export function useSpace(ipc: Ipc, path: string, reload: number, want: Want, onP
     store.current = s;
     filters.current.bad = undefined;
     redraw();
-    // Chỉ F5 và Thử lại mới bỏ kết quả đã quét; đổi thư mục thì dùng lại nếu được.
+    // Only F5 and Retry discard the scan result; switching folders reuses it when possible.
     const turn = `${reload}:${nonce}`;
     const force = opened.current !== undefined && opened.current !== turn;
     opened.current = turn;
@@ -157,7 +157,7 @@ export function useSpace(ipc: Ipc, path: string, reload: number, want: Want, onP
       } else if (e.type === "stale") {
         s.stale = true;
       } else {
-        // `changed` không đổi giai đoạn: cây đã dừng vẫn là đã dừng.
+        // `changed` does not change the phase: a stopped tree stays stopped.
         if (e.type !== "changed") s.phase = e.type === "progress" ? "scanning" : e.type;
         else if (e.version > (s.map?.version ?? 0)) s.changed = e.version;
         if ("unreadable" in e) s.unreadable = e.unreadable;
@@ -183,7 +183,7 @@ export function useSpace(ipc: Ipc, path: string, reload: number, want: Want, onP
     );
   }, [ipc, path, reload, nonce, pump]);
 
-  // Mỗi lần đóng làm kết quả quét bị coi là có thể sót thay đổi, nên chỉ đóng khi rời Bản đồ.
+  // Closing marks the scan result as possibly missing changes, so only close when leaving Space map.
   useEffect(
     () => () => {
       store.current = fresh();

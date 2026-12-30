@@ -116,14 +116,14 @@ it("hiện ngay lệnh của app, lệnh của app khác thế chỗ lời đang
   screen.getByText("Đang tải…");
   await answer({ token: 7, items: [loaded(0, "", { separator: true }), loaded(0, "WinRAR", { icon: "data:image/png;base64,x", children: [loaded(12, "Nén")] })] });
   expect(screen.queryByText("Đang tải…")).toBeNull();
-  // Mở bằng phím thì con trỏ vào mục đầu ngay khi có.
+  // When opened via keyboard, focus the first item as soon as it is available.
   expect(focused()).toBe("WinRAR");
   expect(item("WinRAR").querySelector("img")!.getAttribute("src")).toContain("data:image/png");
   fireEvent.click(item("WinRAR"));
   fireEvent.click(item("Nén"));
   expect(shell.run).toHaveBeenCalledExactlyOnceWith(7, 12);
   await act(async () => {});
-  // Lệnh đã lấy menu đi, thả nữa có thể tranh mất.
+  // Command already claimed the menu; releasing again could race with it.
   expect(shell.release).not.toHaveBeenCalled();
 });
 

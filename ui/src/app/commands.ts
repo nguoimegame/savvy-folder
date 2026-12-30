@@ -1,5 +1,5 @@
-/** Các lệnh hiện ra trong menu, thanh lệnh và bảng lệnh. Chỉ nói lệnh nào, lúc nào bấm được, và gọi
-    việc nào của `app`; việc thật nằm ở các hook. */
+/** Commands shown in menus, the command bar, and the command palette. Declares which commands
+    exist, when they are enabled, and which `app` action they call; actual work lives in hooks. */
 import { msg, t } from "../i18n";
 import type { SortKey } from "../ipc";
 import { hasColumns, type Layout, LAYOUTS } from "../listing/layouts";
@@ -10,10 +10,10 @@ import { LABELS } from "../ops/labels";
 import { READABLE } from "./useActions";
 import type { AppApi } from "./useApp";
 
-/** Tên các kiểu xem, để bảng lệnh ghi rõ chúng là kiểu xem. */
+/** View names, so the command palette labels them clearly as views. */
 const LAYOUT_NAMES = new Set<string>(Object.values(LAYOUTS).map((l) => l.label));
 
-/** Đuôi file nén giải được: ZIP do app đọc, còn lại nhờ `tar.exe` của Windows. */
+/** Extractable archive extensions: ZIP is handled by the app, the rest use Windows `tar.exe`. */
 const ARCHIVES = ["zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "zst"];
 const isArchive = (ext: string) => ARCHIVES.includes(ext.toLowerCase());
 
@@ -32,10 +32,11 @@ const GROUPS: [SortKey | undefined, string][] = [
   ["size", msg("Nhóm theo Dung lượng")],
 ];
 
-/** Bấm lại cột đang sắp thì đảo chiều; cột mới thì lớn, mới đứng trước, trừ tên. */
+/** Clicking the active sort column reverses direction; a new column puts largest/newest first,
+    except Name. */
 export const sortBy = ({ explorer: { choose, view } }: AppApi, key: SortKey) => choose({ key, desc: view.key === key ? !view.desc : key !== "name" });
 
-/** Nén và giải nén. */
+/** Compress and extract. */
 function archiveEntries({ explorer: { searching, onMap, selected }, actions: { ops, inZip }, selection: { one } }: AppApi): Command[] {
   if (searching || onMap) return [];
   if (inZip) return [{ label: t("Giải nén"), run: () => ops.extract([...selected]) }];
@@ -81,7 +82,7 @@ function viewEntries(app: AppApi): Entry[] {
       keys: `Ctrl Shift ${LAYOUTS[name].digit}`,
       run: () => choose({ layout: name }),
     })),
-    // Kiểu không có hàng tiêu đề thì sắp xếp từ đây.
+    // Views without a header row sort from here.
     ...(hasColumns(layout)
       ? []
       : ([
@@ -105,7 +106,7 @@ function viewEntries(app: AppApi): Entry[] {
   ];
 }
 
-/** Các nút của thanh lệnh sau những nút có sẵn. */
+/** Command bar buttons after the built-in ones. */
 export function barEntries(app: AppApi): Command[] {
   const { prefs, changePrefs, dual, dialogs, rules, inDownloads, explorer: { searching, onMap, selected, rows }, actions } = app;
   return [
@@ -127,7 +128,7 @@ export function barEntries(app: AppApi): Command[] {
   ];
 }
 
-/** Các menu của thanh lệnh. */
+/** Command bar menus. */
 export function barMenus(app: AppApi): { label: string; entries: Entry[] }[] {
   if (app.explorer.onMap) return [];
   const sends = shareEntries(app).length ? sendEntries(app) : [];
@@ -138,7 +139,7 @@ export function barMenus(app: AppApi): { label: string; entries: Entry[] }[] {
   ];
 }
 
-/** Lệnh của app trong menu chuột phải của các mục `ids`. */
+/** App commands in the context menu for items `ids`. */
 export function itemEntries(app: AppApi, session: number, ids: number[], targets?: string[]): Entry[] {
   const { ipc, explorer: { rows, searching, tabFor, newWindow, setEditing, failed }, actions: { ops, inZip, open, withFolder, pinned, askNames } } = app;
   const one = ids.length === 1 ? rows.find(ids[0]) : undefined;
@@ -158,7 +159,7 @@ export function itemEntries(app: AppApi, session: number, ids: number[], targets
     { id: "cut", label: t("Cắt"), icon: "cut", keys: "Ctrl X", run: () => ops.copy(true, ids) },
     { id: "copy", label: t("Sao chép"), icon: "copy", keys: "Ctrl C", run: () => ops.copy(false, ids) },
     ...(one?.kind === "folder" && !searching ? [{ id: "pasteInto", label: t("Dán vào thư mục này"), icon: "paste", run: () => ops.paste(one.id) } as const] : []),
-    // Luôn có mục này từ đầu: thêm vào sau khi nạp xong thì các mục bên dưới nhảy chỗ dưới con trỏ.
+    // Always include this item upfront: adding it after loading shifts items below under the cursor.
     ...(!searching && !inZip
       ? [
           {
@@ -183,7 +184,7 @@ export function itemEntries(app: AppApi, session: number, ids: number[], targets
   ];
 }
 
-/** Mọi lệnh của bảng lệnh. */
+/** All commands for the command palette. */
 export function paletteCommands(app: AppApi): Command[] {
   const { ipc, prefs, changePrefs, setSettingsOpen, dual, labels, shelf, explorer, actions } = app;
   const {
@@ -191,7 +192,7 @@ export function paletteCommands(app: AppApi): Command[] {
     newTab, closeActiveTab, reopenTab, newWindow, up, back, forward, reload, request, go, search, show, toggleHidden, failed,
   } = explorer;
   const { ops, userCommands, canRenameMany, canTerminal, startRename, askRenameMany, askConvert, askNames, copyPaths, queuePaste, runUserCommand, terminal } = actions;
-  // Trang không nằm trên ổ nào (Trang chủ, mạng) thì là ổ C.
+  // Pages not on a drive (Home, Network) default to drive C.
   const drive = `${/^[a-z]:/i.exec(path)?.[0] ?? "C:"}\\`.toUpperCase();
   const files: Command[] = atHome
     ? []
@@ -246,7 +247,7 @@ export function paletteCommands(app: AppApi): Command[] {
     { label: t("Cài đặt"), run: () => setSettingsOpen(true) },
     { label: t("Toàn màn hình"), keys: "F11", run: () => void ipc.toggleFullscreen().catch(failed) },
   ];
-  // Phím đã đổi thì bảng lệnh ghi phím mới.
+  // If a shortcut was customized, the command palette displays the new key.
   return all.map((command) => {
     const action = ACTIONS.find(([, , standard]) => standard.replaceAll("+", " ") === command.keys);
     const mine = action && prefs.keys?.[action[0]];

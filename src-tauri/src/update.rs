@@ -1,4 +1,4 @@
-//! Hỏi trang của app xem có bản mới không. Chỉ chạy khi người dùng bật trong Cài đặt.
+//! Check the app's website for a new version. Only runs when enabled by the user in Settings.
 
 use std::io::Read;
 use std::process::Command;
@@ -12,7 +12,7 @@ use crate::support::blocking;
 
 const HOME: &str = "https://savvyfolder.com/";
 
-/// Chỉ HTTPS, dùng chứng chỉ của Windows, không theo chuyển hướng, không gửi tham số nào.
+/// HTTPS only, uses Windows certificates, does not follow redirects, sends no parameters.
 fn fetch(url: &str) -> Result<Vec<u8>, SfeError> {
     let failed = |e: &dyn std::fmt::Display| SfeError::new(ErrorCode::Io, e.to_string());
     let tls = TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build();
@@ -30,7 +30,7 @@ fn fetch(url: &str) -> Result<Vec<u8>, SfeError> {
     Ok(bytes)
 }
 
-/// Số phiên bản mới hơn bản đang chạy, nếu có.
+/// Version number newer than the running release, if any.
 #[tauri::command]
 pub async fn newer_version() -> Result<Option<String>, SfeError> {
     blocking(|| {
@@ -40,7 +40,7 @@ pub async fn newer_version() -> Result<Option<String>, SfeError> {
     .await
 }
 
-/// Mở trang của app trong trình duyệt. Địa chỉ cố định, giao diện không chọn được.
+/// Open the app's website in the browser. Fixed URL; the UI cannot choose it.
 #[tauri::command(async)]
 pub fn open_home_page() -> Result<(), SfeError> {
     Command::new("explorer.exe").arg(HOME).spawn().map(drop).map_err(|e| SfeError::from_io(&e))
@@ -55,7 +55,7 @@ mod tests {
         assert!(fetch("http://127.0.0.1:9/latest.json").is_err());
     }
 
-    /// Cần mạng: `cargo test -p savvyfolder update -- --ignored`.
+    /// Requires network: `cargo test -p savvyfolder update -- --ignored`.
     #[test]
     #[ignore]
     fn the_site_answers_over_https() {

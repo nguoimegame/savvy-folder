@@ -7,26 +7,26 @@ import { useListPage } from "./useListPage";
 interface Props {
   ipc: Ipc;
   reload: number;
-  /** Mục là thư mục thật trên đĩa thì sang Danh sách. */
+  /** If the item is a real folder on disk, switch to List view. */
   onGo(path: string): void;
   onNewTab(path: string): void;
   onError(message: string): void;
-  /** Đang xem một điện thoại hay máy ảnh thay vì Mạng. */
+  /** Viewing a phone or camera instead of Network. */
   device?: { name: string; parsing: string };
 }
 
 const onDisk = (parsing: string) => /^([a-z]:\\|\\\\[^\\]+\\[^\\]+)/i.test(parsing);
 
-/** Mạng: máy trong mạng, FTP, SFTP. */
+/** Network: network hosts, FTP, SFTP. */
 export function ShellBrowser({ ipc, reload, onGo, onNewTab, onError, device }: Props) {
-  /** Đường đi từ gốc, không tính gốc. */
+  /** Path from the root, excluding the root itself. */
   const [trail, setTrail] = useState<{ name: string; parsing: string }[]>([]);
   const [items, setItems] = useState<ShellEntry[]>();
   const [message, setMessage] = useState("");
   const [address, setAddress] = useState("");
   const fail = useCallback((e: SfeError) => onError(e.message), [onError]);
   const place = trail.at(-1)?.parsing ?? device?.parsing ?? "network";
-  /** Gốc của Mạng chỉ là danh sách máy, không dán vào được. */
+  /** The Network root is only a host list and cannot be pasted into. */
   const writable = trail.length > 0 || !!device;
   const label = device?.name ?? t("Mạng");
   useEffect(() => {
@@ -60,7 +60,7 @@ export function ShellBrowser({ ipc, reload, onGo, onNewTab, onError, device }: P
     },
   });
   const open = (item: ShellEntry) => {
-    // File trên SFTP phải tải về rồi mới mở được.
+    // Files on SFTP must be downloaded before they can be opened.
     if (!item.folder) return /^sftp:/i.test(item.parsing) ? copy([item.parsing]) : void ipc.shellOpen(item.parsing).catch(fail);
     if (onDisk(item.parsing)) return onGo(item.parsing);
     setTrail([...trail, item]);

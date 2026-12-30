@@ -27,7 +27,7 @@ it("chưa là mặc định thì nhắc, đặt xong thì chỉ cách trả lạ
   await click("Đặt làm mặc định");
   expect(await screen.findByText(/Nhấn Win E để thử/)).toBeTruthy();
   expect(set).toHaveBeenCalledWith(true);
-  // Bảng Cài đặt cùng đổi theo.
+  // The Settings panel updates too.
   expect(screen.getByText("Trả lại cho File Explorer")).toBeTruthy();
   await click("Đóng thông báo");
   expect(banner()).toBeNull();

@@ -1,4 +1,4 @@
-//! So phiên bản app với bản mới nhất ghi trên trang.
+//! Compare the app version against the latest release listed on the website.
 
 use serde::Deserialize;
 
@@ -7,7 +7,7 @@ struct Latest {
     version: String,
 }
 
-/// Chỉ nhận dạng `1.2.3`, vì chuỗi này sẽ hiện cho người dùng.
+/// Only accepts `1.2.3` format, since this string is shown to the user.
 fn parts(version: &str) -> Option<[u32; 3]> {
     let numbers: Vec<u32> = version
         .split('.')
@@ -16,7 +16,7 @@ fn parts(version: &str) -> Option<[u32; 3]> {
     numbers.try_into().ok()
 }
 
-/// Bản trong `latest.json` khi nó mới hơn `current`; `Err` khi nội dung sai dạng.
+/// Release from `latest.json` if newer than `current`; `Err` if malformed.
 pub fn newer(json: &[u8], current: &str) -> Result<Option<String>, &'static str> {
     const WRONG: &str = "latest.json không đúng dạng.";
     let latest: Latest = serde_json::from_slice(json).map_err(|_| WRONG)?;

@@ -43,7 +43,7 @@ fn tim_file_trung_de_quy_va_bo_qua_file_le_va_rong() {
     let d = tempdir().unwrap();
     fs::create_dir_all(d.path().join("con").join("sau")).unwrap();
 
-    // Nhóm 3 file giống nhau ở các cấp khác nhau.
+    // Group of 3 identical files at different depths.
     let a = d.path().join("a.txt");
     let b = d.path().join("con").join("b.txt");
     let c = d.path().join("con").join("sau").join("c.txt");
@@ -52,11 +52,11 @@ fn tim_file_trung_de_quy_va_bo_qua_file_le_va_rong() {
         dat_thoi_gian_sua(p, 1_700_000_000_000);
     }
 
-    // File cùng dung lượng nhưng khác nội dung, và file đơn lẻ: không được gom.
+    // Same-size files with different contents and unique files must not be grouped.
     fs::write(d.path().join("khac.txt"), b"noi dung khac nhau").unwrap();
     fs::write(d.path().join("don_le.txt"), b"chi mot minh").unwrap();
 
-    // File rỗng: luôn bị bỏ qua dù có nhiều file.
+    // Empty files are always skipped even when multiple exist.
     fs::write(d.path().join("rong1.txt"), b"").unwrap();
     fs::write(d.path().join("con").join("rong2.txt"), b"").unwrap();
 
@@ -80,11 +80,11 @@ fn phan_biet_file_lon_giong_64kib_dau_nhung_khac_phan_sau() {
         *byte = (i % 251) as u8;
     }
 
-    // Khác đúng tại byte thứ 65.536 (ngay sau 64 KiB đầu).
+    // Differs right at byte 65,536 (immediately after the first 64 KiB).
     let mut lech_ngay_sau_64k = goc.clone();
     lech_ngay_sau_64k[64 * 1024] ^= 0xFF;
 
-    // Khác ở byte cuối cùng của file (khối đọc cuối).
+    // Differs at the last byte of the file (final read chunk).
     let mut lech_cuoi = goc.clone();
     *lech_cuoi.last_mut().unwrap() ^= 0xFF;
 
@@ -97,7 +97,7 @@ fn phan_biet_file_lon_giong_64kib_dau_nhung_khac_phan_sau() {
     fs::write(d.path().join("lech_64k.bin"), &lech_ngay_sau_64k).unwrap();
     fs::write(d.path().join("lech_cuoi.bin"), &lech_cuoi).unwrap();
 
-    // Cũng kiểm tra trường hợp đúng tròn 64 KiB.
+    // Also check the exact 64 KiB boundary case.
     let tron_64k = vec![0x11u8; 64 * 1024];
     let mut tron_64k_khac = tron_64k.clone();
     tron_64k_khac[64 * 1024 - 1] = 0x22;
@@ -152,24 +152,24 @@ fn sap_xep_file_trong_nhom_cu_nhat_truoc_roi_theo_duong_dan() {
 fn sap_xep_nhom_theo_dung_luong_lang_phi_giam_dan() {
     let d = tempdir().unwrap();
 
-    // 2 file x 500 B => lãng phí 500 B.
+    // 2 files x 500 B => 500 B wasted.
     let du_lieu_500 = vec![1u8; 500];
     fs::write(d.path().join("n500_1.bin"), &du_lieu_500).unwrap();
     fs::write(d.path().join("n500_2.bin"), &du_lieu_500).unwrap();
 
-    // 4 file x 200 B => lãng phí 600 B (lớn hơn nhóm 500 B dù từng file nhỏ hơn).
+    // 4 files x 200 B => 600 B wasted (more than the 500 B group despite smaller individual files).
     let du_lieu_200 = vec![2u8; 200];
     for i in 1..=4 {
         fs::write(d.path().join(format!("n200_{i}.bin")), &du_lieu_200).unwrap();
     }
 
-    // 3 file x 100 B => lãng phí 200 B.
+    // 3 files x 100 B => 200 B wasted.
     let du_lieu_100 = vec![3u8; 100];
     for i in 1..=3 {
         fs::write(d.path().join(format!("n100_{i}.bin")), &du_lieu_100).unwrap();
     }
 
-    // 2 file x 1000 B => lãng phí 1000 B.
+    // 2 files x 1000 B => 1000 B wasted.
     let du_lieu_1000 = vec![4u8; 1000];
     fs::write(d.path().join("n1000_1.bin"), &du_lieu_1000).unwrap();
     fs::write(d.path().join("n1000_2.bin"), &du_lieu_1000).unwrap();
@@ -184,7 +184,7 @@ fn sap_xep_nhom_theo_dung_luong_lang_phi_giam_dan() {
 fn bo_qua_muc_an_he_thong_va_moi_thu_ben_trong() {
     let d = tempdir().unwrap();
 
-    // File thường đối chiếu với file ẩn và file hệ thống.
+    // Regular file compared against hidden and system files.
     fs::write(d.path().join("thuong_an.txt"), b"noi dung an").unwrap();
     let file_an = d.path().join("an.txt");
     fs::write(&file_an, b"noi dung an").unwrap();
@@ -195,7 +195,7 @@ fn bo_qua_muc_an_he_thong_va_moi_thu_ben_trong() {
     fs::write(&file_ht, b"noi dung he thong").unwrap();
     dat_thuoc_tinh(&file_ht, ATTR_SYSTEM);
 
-    // Thư mục ẩn và thư mục hệ thống chứa các cặp file trùng bên trong đều bị bỏ qua hoàn toàn.
+    // Hidden and system folders containing duplicate pairs are skipped completely.
     let dir_an = d.path().join("thu_muc_an");
     fs::create_dir(&dir_an).unwrap();
     fs::write(dir_an.join("x1.txt"), b"ben trong an").unwrap();
@@ -222,7 +222,7 @@ fn bo_qua_junction_va_khong_bi_lap_vo_han() {
     fs::write(d.path().join("goc").join("mot.bin"), b"du lieu duy nhat").unwrap();
     fs::write(ngoai.path().join("ban_sao.bin"), b"du lieu duy nhat").unwrap();
 
-    // Junction trỏ ra thư mục ngoài và junction trỏ vòng ngược về gốc.
+    // Junction pointing to an external folder and junction looping back to the root.
     let link_ngoai = d.path().join("link_ngoai");
     let link_vong = d.path().join("goc").join("vong_lap");
     tao_junction(&link_ngoai, ngoai.path());
@@ -252,7 +252,7 @@ fn bo_qua_file_khong_doc_duoc_trong_im_lang() {
     fs::write(&don_le, b"cap co mot file bi khoa").unwrap();
     fs::write(&khoa_le, b"cap co mot file bi khoa").unwrap();
 
-    // Mở độc quyền (share_mode = 0) để ngăn mọi lần mở đọc khác trên Windows.
+    // Open exclusively (share_mode = 0) to block all other reads on Windows.
     let giu_1 = OpenOptions::new().read(true).write(true).share_mode(0).open(&bi_khoa).unwrap();
     let giu_2 = OpenOptions::new().read(true).write(true).share_mode(0).open(&khoa_le).unwrap();
 
@@ -276,7 +276,7 @@ fn dung_khi_co_lenh_stop() {
     assert!(!found.complete);
     assert!(found.groups.is_empty());
 
-    // Kể cả thư mục trống, nếu stop đã bật thì complete vẫn phải là false.
+    // Even for an empty folder, complete must be false if stop is already set.
     let rong = tempdir().unwrap();
     let found_rong = find(rong.path(), &AtomicBool::new(true));
     assert!(!found_rong.complete);
@@ -310,7 +310,7 @@ fn duong_dan_co_dau_cham_cuoi_van_doc_duoc_va_tra_ve_dang_thuong() {
 
     let found = find(d.path(), &AtomicBool::new(false));
 
-    // Dọn thư mục tên đặc biệt bằng `exact` trước khi `TempDir` tự xóa.
+    // Clean up oddly named folder via `exact` before `TempDir` drops.
     fs::remove_file(exact(&f1)).unwrap();
     fs::remove_file(exact(&f2)).unwrap();
     fs::remove_dir(exact(&thu_muc_dac_biet)).unwrap();

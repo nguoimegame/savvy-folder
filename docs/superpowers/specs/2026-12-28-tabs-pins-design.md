@@ -1,31 +1,31 @@
-# Tab, cửa sổ mới, ghim thư mục: bản thiết kế
+# Tabs, new window, pinned folders: design
 
-Ngày 28/12/2026. Trạng thái: **đã duyệt**. Đợt 1A của `docs/feature-tracking.md` (NAV-1, 2, 3, 7).
-Mục ghi *(đề xuất)* là do Claude chọn.
+2026-12-28. Status: **approved**. Batch 1A of `docs/feature-tracking.md` (NAV-1, 2, 3, 7).
+Items marked *(proposed)* were chosen by Claude.
 
-## Mục đích
-Mở nhiều thư mục cùng lúc và quay lại nhanh chỗ hay dùng, như File Explorer.
+## Purpose
+Open multiple folders at once and jump back to frequently used locations quickly, like File Explorer.
 
-## Làm
-- **Tab:** dải tab trên thanh địa chỉ. `Ctrl T` mở tab mới ở thư mục đang xem, `Ctrl W` đóng, `Ctrl Tab` / `Ctrl Shift Tab` chuyển. Bấm chuột giữa vào thư mục (danh sách, cột trái, đường dẫn) để mở trong tab mới mà không chuyển sang. Bấm chuột giữa vào tab để đóng. Đóng tab cuối cùng thì đóng cửa sổ.
-- Mỗi tab giữ: đường dẫn, lịch sử Quay lại/Tiến, sắp xếp, hiện file ẩn, kiểu xem, bộ lọc, câu tìm, mục đang chọn và vị trí cuộn *(đề xuất)*.
-- **Menu chuột phải** trên thư mục (cả ở cột trái): "Mở trong tab mới", "Mở trong cửa sổ mới", "Ghim vào cột trái" hoặc "Bỏ ghim".
-- **Cửa sổ mới:** `Ctrl N`. Chạy thêm một bản app với `--open <thư mục>`.
-- **Ghim:** mục ghim nằm dưới các thư mục có sẵn ở cột trái, lưu trong `settings.json`. Thư mục ghim không còn thì vẫn hiện, bấm vào báo lỗi như thư mục thường *(đề xuất)*.
-- **Nhớ tab:** mở app không có `--open` thì mở lại các tab và tab đang xem. Chỉ lưu đường dẫn, sắp xếp và hiện file ẩn *(đề xuất)*. Cửa sổ mở bằng `--open` không đọc cũng không ghi danh sách này.
+## Scope
+- **Tabs:** tab strip above the address bar. `Ctrl T` opens a new tab in the current folder, `Ctrl W` closes it, `Ctrl Tab` / `Ctrl Shift Tab` switches tabs. Middle-click a folder (list, sidebar, breadcrumb) to open it in a new tab without switching to it. Middle-click a tab to close it. Closing the last tab closes the window.
+- Each tab keeps: path, Back/Forward history, sort order, show hidden files, view mode, filter, search query, selection, and scroll position *(proposed)*.
+- **Context menu** on folders (including in the sidebar): "Open in new tab", "Open in new window", "Pin to sidebar" or "Unpin".
+- **New window:** `Ctrl N`. Launches another app instance with `--open <folder>`.
+- **Pins:** pinned items appear below the built-in folders in the sidebar, stored in `settings.json`. Missing pinned folders remain visible and report an error when clicked, like regular folders *(proposed)*.
+- **Tab persistence:** launching the app without `--open` restores open tabs and the active tab. Only path, sort order, and show hidden files are saved *(proposed)*. Windows opened with `--open` neither read nor write this list.
 
-## Không làm
-Kéo đổi thứ tự tab, kéo tab ra thành cửa sổ, mở lại tab vừa đóng, kéo thả thư mục vào mục ghim.
+## Non-goals
+Dragging to reorder tabs, tearing off a tab into a window, reopening closed tabs, dragging folders into pinned items.
 
-**Coi là thất bại nếu** một lệnh (xóa, dán, đổi tên) chạy vào thư mục của tab khác, hoặc mở app chậm hơn thấy rõ.
+**Considered a failure if** a command (delete, paste, rename) runs against another tab's folder, or app startup becomes noticeably slower.
 
-## Các hướng đã cân nhắc
-| Hướng | Được | Mất |
+## Approaches considered
+| Approach | Pros | Cons |
 |---|---|---|
-| **Chỉ tab đang xem mở phiên, chuyển tab thì đọc lại (đã chọn)** | Không sửa phần phiên trong Rust, không tốn thêm RAM, danh sách luôn mới | Thư mục rất lớn phải chờ; Bản đồ và tìm kiếm có thể quét lại |
-| Giữ phiên cho từng tab | Chuyển tức thì | Sửa phần quản lý phiên, RAM tăng theo số tab |
+| **Only the active tab holds a session; switching tabs reloads (chosen)** | No changes to Rust session handling, no extra RAM, listing is always fresh | Very large folders must wait; Space map and search may re-scan |
+| Keep a session per tab | Instant switching | Must change session management, RAM grows with tab count |
 
-## Kỹ thuật *(đề xuất)*
-- Trạng thái tab nằm ở giao diện. Nhớ tab bằng `localStorage` của WebView2, không thêm lệnh Rust.
-- Ghim: `Settings.pins` và các lệnh `pin`, `unpin`; `places` trả thêm `pinned`.
-- Lệnh `new_window(path)` chạy `current_exe --open <path>`.
+## Technical notes *(proposed)*
+- Tab state lives in the UI. Tab persistence uses WebView2 `localStorage`, adding no Rust commands.
+- Pins: `Settings.pins` and `pin`, `unpin` commands; `places` also returns `pinned`.
+- `new_window(path)` command runs `current_exe --open <path>`.

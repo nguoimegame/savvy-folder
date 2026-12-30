@@ -4,13 +4,13 @@ import { App } from "./App";
 import type { SpaceEvent, SpaceOpened, SpaceRow, Tile, TileRequest } from "./ipc";
 import { fakeIpc } from "./listing/fakeIpc";
 
-/** Bấm phải rồi mở menu của Windows. */
+/** Right-click and open the Windows context menu. */
 const windowsMenu = (on: Element) => {
   fireEvent.contextMenu(on);
   fireEvent.click(screen.getByRole("menuitem", { name: "Menu Windows đầy đủ…" }));
 };
 
-// jsdom không có canvas: cho một ngữ cảnh chỉ nhận lệnh vẽ.
+// jsdom has no canvas: provide a no-op drawing context.
 beforeEach(() => {
   const ctx = new Proxy({ measureText: () => ({ width: 0 }) } as Record<string, unknown>, {
     get: (target, key: string) => target[key] ?? (() => {}),
@@ -69,7 +69,7 @@ it("Danh sách không quét", async () => {
   await screen.findByText("f1");
   expect(button("Danh sách").getAttribute("aria-pressed")).toBe("true");
   expect(button("Bản đồ").getAttribute("aria-pressed")).toBe("false");
-  // Vào thư mục con, lên cha, lọc, F5.
+  // Enter subfolder, go to parent, filter, F5.
   fireEvent.click(button("Gõ đường dẫn"));
   fireEvent.change(screen.getByRole("textbox", { name: "Đường dẫn" }), { target: { value: "C:\\x\\a\\b" } });
   fireEvent.submit(screen.getByRole("textbox", { name: "Đường dẫn" }).closest("form")!);
@@ -99,7 +99,7 @@ it("bấm Bản đồ mới quét, về Danh sách thì đóng và đọc lại 
   await toList();
   expect(s.spaceClose).toHaveBeenCalledTimes(1);
   expect(map()).toBeNull();
-  // Menu của Windows trên bản đồ có thể đã xóa, đổi tên file.
+  // The Windows context menu on the space map may have deleted or renamed files.
   expect(s.openDir.mock.calls.length).toBe(opened + 1);
   await screen.findByText("f1");
 });
@@ -110,7 +110,7 @@ it("con trỏ vào bản đồ sau khi bấm Bản đồ, nên Enter mở ô ch�
   button("Bản đồ").focus();
   await toMap();
   expect(document.activeElement).toBe(map());
-  // Bấm lại nút khi đang ở Bản đồ cũng vậy.
+  // Clicking the button again while in Space map does the same.
   button("Bản đồ").focus();
   await toMap();
   expect(document.activeElement).toBe(map());
@@ -184,7 +184,7 @@ it("F5 ở Bản đồ quét lại, không đọc lại danh sách", async () =>
   expect(s.spaceOpen).toHaveBeenCalledTimes(3);
   expect(s.spaceOpen.mock.lastCall![1]).toBe(true);
   expect(s.openDir.mock.calls.length).toBe(opened);
-  // Vào lại Bản đồ không phải là F5.
+  // Re-entering Space map is not F5.
   await toList();
   await toMap();
   expect(s.spaceOpen.mock.lastCall![1]).toBe(false);
@@ -204,7 +204,7 @@ it("lọc riêng từng kiểu xem", async () => {
   expect(filterBox().value).toBe("");
   await screen.findByText("f1");
   expect(s.setView).not.toHaveBeenCalled();
-  // Mỗi kiểu xem giữ bộ lọc của mình cho tới khi rời thư mục.
+  // Each view keeps its own filter until leaving the folder.
   await toMap();
   expect(filterBox().value).toBe("*.jpg");
   fireEvent.click(button("Lên thư mục cha"));
@@ -352,7 +352,7 @@ it("đang lọc Bản đồ thì khung chi tiết nói rõ số của thư mục
   await settle();
   expect(pane()).toContain("5,0 MB");
   expect(pane()).toContain("Tổng, không lọc");
-  // Cỡ của một file không đổi theo bộ lọc.
+  // A file's size does not change with the filter.
   await click(150);
   await settle();
   screen.getByRole("heading", { name: "a.mp4" });

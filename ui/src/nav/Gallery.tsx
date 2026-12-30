@@ -6,7 +6,7 @@ import { useLoaded } from "../lib/hooks";
 import { type Point, Menu } from "../menu/Menu";
 import { GALLERY_LABEL, joinPath } from "./path";
 
-/** Vẽ từng đợt: mỗi ảnh thu nhỏ là một lần đọc file. */
+/** Render in batches: each thumbnail requires a file read. */
 const PAGE = 60;
 
 const full = (photo: Photo) => joinPath(photo.folder, photo.name);
@@ -16,7 +16,7 @@ function Thumb({ ipc, path }: { ipc: Ipc; path: string }) {
   return image ? <img src={image} alt="" draggable={false} /> : <Icon name="image" />;
 }
 
-/** Mọi ảnh trong thư mục Ảnh, mới nhất đứng đầu. */
+/** All photos in the Pictures folder, newest first. */
 export function Gallery({ ipc, reload, onReveal, onError }: { ipc: Ipc; reload: number; onReveal(folder: string, name: string): void; onError(message: string): void }) {
   const [photos, setPhotos] = useState<Photo[]>();
   const [shown, setShown] = useState(PAGE);

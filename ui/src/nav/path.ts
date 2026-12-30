@@ -1,21 +1,21 @@
 import { lang, t } from "../i18n";
 
-/** Đường dẫn thư mục của Windows, để vẽ từng cấp và đi lên thư mục cha. */
+/** Windows folder path, for rendering breadcrumb segments and navigating up to the parent. */
 interface Crumb {
   label: string;
   path: string;
 }
 
-// Win32 đọc nhầm những tên này sang chỗ khác nếu đường dẫn thiếu tiền tố `\\?\`.
+// Win32 misresolves these names elsewhere if the path lacks the `\\?\` prefix.
 const misread = (name: string) => /[. ]$/.test(name) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(name);
 
-/** Trang Home: không phải thư mục, nhưng đi lại trong tab và lịch sử như một đường dẫn. */
+/** Home page: not a folder, but navigates through tabs and history like a path. */
 export const HOME = "sfe:home";
-/** Trang Thùng rác, cũng là trang ảo như Home. */
+/** Recycle Bin page, also a virtual page like Home. */
 export const BIN = "sfe:bin";
-/** Mạng: duyệt qua Shell của Windows. */
+/** Network: browsed through the Windows Shell. */
 export const NET = "sfe:net";
-/** Một điện thoại hay máy ảnh: tên để hiện, rồi tên Shell đọc được. */
+/** A phone or camera: display name, then the Shell parsing name. */
 const DEVICE = "sfe:dev:";
 export const devicePath = (name: string, parsing: string) => `${DEVICE}${encodeURIComponent(name)}|${parsing}`;
 export function deviceOf(path: string): { name: string; parsing: string } | undefined {
@@ -23,9 +23,9 @@ export function deviceOf(path: string): { name: string; parsing: string } | unde
   const at = path.indexOf("|");
   return { name: decodeURIComponent(path.slice(DEVICE.length, at)), parsing: path.slice(at + 1) };
 }
-/** Mọi ảnh trong thư mục Ảnh. */
+/** All photos in the Pictures folder. */
 export const GALLERY = "sfe:gallery";
-/** Bản tiếng Việt giữ hai tên này như File Explorer. */
+/** The Vietnamese locale keeps these two names as in File Explorer. */
 export const HOME_LABEL = lang === "vi" ? "Home" : t("Trang chủ");
 export const GALLERY_LABEL = lang === "vi" ? "Gallery" : t("Thư viện ảnh");
 
@@ -67,13 +67,13 @@ export function crumbs(path: string): Crumb[] {
 
 export const parentOf = (path: string): string | undefined => crumbs(path).at(-2)?.path;
 
-/** Mục `name` nằm trong `folder`. */
+/** Item `name` inside `folder`. */
 export const joinPath = (folder: string, name: string) => `${folder.replace(/\\$/, "")}\\${name}`;
 
-/** Tên cuối của đường dẫn. */
+/** Final segment of the path. */
 export const nameOf = (path: string): string => path.replace(/\\+$/, "").split("\\").pop()!;
 
 const comparable = (path: string) => path.replace(/\//g, "\\").replace(/\\+$/, "").toLowerCase();
 
-/** Hai đường dẫn cùng chỉ một thư mục, không phân biệt hoa thường, "/" và dấu "\" cuối. */
+/** Two paths refer to the same folder, ignoring case, "/" and trailing "\". */
 export const samePath = (a: string, b: string) => comparable(a) === comparable(b);

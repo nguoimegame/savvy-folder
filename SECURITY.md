@@ -1,19 +1,4 @@
-# Bảo mật / Security
-
-## Tiếng Việt
-
-Tìm thấy lỗ hổng thì **đừng mở issue công khai**. Hãy [báo riêng qua GitHub](https://github.com/nguoimegame/savvy-folder/security/advisories/new) (tab **Security > Report a vulnerability**).
-
-Nên ghi: phiên bản, các bước làm lại, kẻ xấu làm được gì. Chỉ bản phát hành mới nhất được sửa. Dự án do cá nhân duy trì nên không hứa thời hạn trả lời.
-
-Đáng báo nhất:
-
-- Trình xem file thoát khỏi khung cách ly, vào được mạng hoặc đọc file khác.
-- File, file nén hay tên file độc hại làm app chạy lệnh, hoặc ghi ra ngoài thư mục đích.
-- AI qua `sfe mcp` đọc được ngoài các thư mục đã cho phép.
-- App gửi dữ liệu ra ngoài khi người dùng không bật.
-
-## English
+# Security
 
 If you find a vulnerability, **please do not open a public issue**. [Report it privately on GitHub](https://github.com/nguoimegame/savvy-folder/security/advisories/new) (**Security > Report a vulnerability**).
 

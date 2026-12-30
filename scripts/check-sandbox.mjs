@@ -1,5 +1,5 @@
-// Mở app thật với hai extension xấu trong tests/fixtures và xác nhận không gì lọt ra ngoài.
-// Chạy sau `cargo build --release -p savvyfolder -p sfe-shell`.
+// Launch the real app with two malicious extensions in tests/fixtures and verify nothing leaks.
+// Run after `cargo build --release -p savvyfolder -p sfe-shell`.
 import { createSocket } from "node:dgram";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
@@ -16,7 +16,7 @@ for (const id of ["ext-hostile", "ext-hang"]) {
   cpSync(fileURLToPath(new URL(`../tests/fixtures/${id}`, import.meta.url)), join(data, "extensions", id), { recursive: true });
 }
 
-// Mỗi đường rò một cổng riêng, nên biết chính xác đường nào lọt.
+// Each leak vector gets its own port so we know exactly which path leaked.
 const tcpNames = ["fetch", "websocket", "beacon", "img", "script", "stylesheet", "prefetch", "preconnect", "window-open", "top-navigation", "ping", "webrtc-tcp", "self-navigation"];
 const udpNames = ["webrtc-udp"];
 const names = (list) => list.flatMap((n) => (n === "self-navigation" ? [n] : [n, `iframe-${n}`]));
@@ -58,7 +58,7 @@ try {
   console.log("Kết quả từng cách, nhìn từ trong extension:");
   for (const [name, result] of Object.entries(results)) console.log(`  ${name.padEnd(34)} ${result}`);
 
-  // Iframe con không báo cáo thì "không rò" từ nó chẳng chứng minh được gì.
+  // If the child iframe does not report in, "no leak" from it proves nothing.
   if (!Object.keys(results).some((k) => k.startsWith("iframe-con "))) problems.push("iframe con không chạy được bài thử");
 
   const settings = join(data, "settings.json");
@@ -69,13 +69,14 @@ try {
   }
   if (!page.url().startsWith("http://tauri.localhost")) problems.push("trang của app bị chuyển đi: " + page.url());
 
-  // Đối chứng: khung chính gọi được set_theme, nên nếu extension gọi được thì đã bị bắt ở trên.
+  // Control check: the main frame can call set_theme, so if an extension could, it would be caught
+  // above.
   await page.evaluate(() => window.__TAURI_INTERNALS__.invoke("set_theme", { id: "doi-chung" }));
   if (!readFileSync(settings, "utf8").includes("doi-chung")) problems.push("đối chứng hỏng: không thấy lệnh từ khung chính");
 
   await page.click("text=2.hang");
   await page.waitForSelector("iframe");
-  await sleep(1000); // trình xem đã vào vòng lặp vô hạn
+  await sleep(1000); // viewer entered an infinite loop
   const before = Date.now();
   await page.click("text=3.khac", { timeout: 4000 });
   await page.waitForSelector('[aria-selected="true"]:has-text("3.khac")', { timeout: 4000 });

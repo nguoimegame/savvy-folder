@@ -53,7 +53,7 @@ it("bấm phải trong nhóm đang chọn thì mở menu cho cả nhóm", async 
   expect(selectedRows()).toHaveLength(2);
 });
 
-/** Nhấn giữ trên một dòng rồi di chuột đi `distance` px. */
+/** Press and hold on a row, then move the pointer by `distance` px. */
 const pull = (el: Element, distance: number) => {
   fireEvent.mouseDown(el, { button: 0, buttons: 1, clientX: 50, clientY: 50 });
   fireEvent.mouseMove(el, { buttons: 1, clientX: 50 + distance, clientY: 50 });

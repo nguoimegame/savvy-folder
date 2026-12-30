@@ -4,12 +4,12 @@ import { useLatest } from "../lib/hooks";
 
 const MARK = "drop-over";
 
-/** Nơi nhận ở dưới con trỏ: dòng thư mục, chỗ ghi sẵn đường dẫn, hoặc thư mục đang mở. */
+/** Drop target under the cursor: a folder row, an element with a preset path, or the open folder. */
 function targetAt(x: number, y: number, session: number | undefined) {
   const at = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-drop-row], [data-drop], [data-drop-here], [data-pin-here]");
   if (!at) return;
   const { dropRow, drop, pinHere } = at.dataset;
-  // Khung thứ hai có phiên của riêng nó.
+  // The second pane has its own session.
   const other = at.closest<HTMLElement>("[data-drop-session]")?.dataset.dropSession;
   if (other !== undefined) session = Number(other);
   if (pinHere !== undefined) return { at, target: "pin" as const };
@@ -18,13 +18,13 @@ function targetAt(x: number, y: number, session: number | undefined) {
   return session === undefined ? undefined : { at, target: { session } };
 }
 
-/** Nhận file kéo vào cửa sổ, từ app này hay app khác, và tô sáng nơi sẽ nhận. */
+/** Accept files dropped into the window from this app or others, and highlight the drop target. */
 export function useDrop(
   ipc: Ipc,
   session: number | undefined,
   onDrop: (paths: string[], target: DropTarget) => void,
   onPin: (paths: string[]) => void,
-  /** Kéo bằng chuột phải: hỏi người dùng muốn làm gì. */
+  /** Right-click drag: ask the user what action to take. */
   onAsk: (paths: string[], target: DropTarget, at: { x: number; y: number }) => void,
 ) {
   const latest = useLatest({ session, onDrop, onPin, onAsk });
@@ -36,11 +36,11 @@ export function useDrop(
       marked?.classList.add(MARK);
     };
     let gone = false;
-    // Lúc thả thì nút đã nhả, nên phải hỏi khi còn đang kéo qua.
+    // The mouse button is already released on drop, so check it while dragging over.
     let asked = false;
     let right = false;
     const stop = ipc.onDrop(({ type, paths, x, y }) => {
-      // Hộp thoại đang mở thì không nhận gì.
+      // Ignore drops while a dialog is open.
       const found = type === "leave" || document.querySelector("[role=dialog]:not([hidden])") ? undefined : targetAt(x, y, latest.current.session);
       mark(type === "over" ? found?.at : undefined);
       if (type === "over" && !asked) {

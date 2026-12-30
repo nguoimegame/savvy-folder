@@ -1,4 +1,4 @@
-//! Mã băm của một file, để so với mã nơi tải công bố.
+//! Checksums of a file, for comparing against hashes published by the download source.
 
 use std::io::Read;
 use std::path::Path;
@@ -12,7 +12,7 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// `(MD5, SHA-256)`, đọc file một lần.
+/// `(MD5, SHA-256)`, reading the file in a single pass.
 pub fn hashes(path: &Path) -> std::io::Result<(String, String)> {
     let mut file = std::fs::File::open(exact(path))?;
     let (mut md5, mut sha) = (Md5::new(), Sha256::new());

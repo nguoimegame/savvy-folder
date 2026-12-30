@@ -1,4 +1,4 @@
-//! Phía app của tiến trình vẽ ảnh thu nhỏ.
+//! App side of the thumbnail rendering process.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -13,15 +13,15 @@ use sfe_core::error::{ErrorCode, SfeError};
 use crate::pool::Pool;
 use crate::{one_shot, wide};
 
-/// Trình vẽ lâu hơn chừng này thì coi là treo.
+/// A renderer taking longer than this is considered hung.
 const PATIENCE: Duration = Duration::from_secs(10);
-/// Số tiến trình vẽ cùng lúc, trên máy đủ nhân. Hơn nữa thì nhanh thêm không đáng với RAM.
+/// Concurrent renderer processes on machines with enough cores. More adds RAM cost for little gain.
 const AT_ONCE: usize = 4;
 pub const THUMBS: &str = "--thumbs";
 
 #[derive(Serialize, Deserialize)]
 pub struct ThumbRequest {
-    /// Mã UTF-16, để tên lạ không bị hỏng.
+    /// UTF-16 code units so unusual filenames are not corrupted.
     pub path: Vec<u16>,
     pub ask: ThumbAsk,
 }
@@ -34,28 +34,28 @@ pub enum ThumbAsk {
     WriteProps(Props),
 }
 
-/// Thuộc tính người dùng sửa được; chuỗi rỗng là không có.
+/// User-editable properties; empty string means unset.
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Props {
     pub title: String,
-    /// Các thẻ, cách nhau bằng `;`.
+    /// Tags separated by `;`.
     pub tags: String,
-    /// 0 đến 5 sao.
+    /// 0 to 5 stars.
     pub stars: u32,
     pub comment: String,
 }
 
-/// Thuộc tính Windows đọc được từ trong file; chuỗi rỗng là không có.
+/// Properties Windows reads from inside the file; empty string means absent.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Details {
     pub dimensions: String,
     pub author: String,
 }
 
-/// Trả lời cho loại yêu cầu cùng tên. `None` khi Windows không làm được.
+/// Reply for the matching request type. `None` when Windows cannot produce it.
 #[derive(Serialize, Deserialize)]
 pub enum ThumbReply {
-    /// Ảnh PNG dạng `data:`.
+    /// PNG image as a `data:` URL.
     Image(Option<String>),
     Details(Option<Details>),
     Props(Option<Props>),
@@ -75,8 +75,8 @@ impl Drop for Proc {
     }
 }
 
-/// Vẽ ảnh và đọc thuộc tính. Cả hai đều phải đọc nội dung file, nên file chỉ có trên mây thì không
-/// làm: Windows sẽ tải nó về.
+/// Renders thumbnails and reads properties. Both must read file contents, so online-only cloud
+/// files are skipped so Windows does not download them.
 pub struct ThumbHost {
     exe: PathBuf,
     procs: Pool<Proc>,
@@ -89,12 +89,12 @@ impl ThumbHost {
         Self { exe, procs: Pool::new(at_once), at_once }
     }
 
-    /// Số việc làm được cùng lúc; xin nhiều hơn thì phải chờ.
+    /// Max concurrent jobs; requesting more waits for a free slot.
     pub fn at_once(&self) -> usize {
         self.at_once
     }
 
-    /// `None` khi không vẽ được. File chỉ có trên mây thì chỉ có icon.
+    /// `None` when it cannot be rendered. Online-only cloud files only get an icon.
     pub fn image(&self, path: &Path, size: i32, icon_only: bool) -> Option<String> {
         let icon_only = icon_only || is_cloud_only_at(path);
         match self.ask(path, ThumbAsk::Image { size, icon_only })? {
@@ -128,7 +128,7 @@ impl ThumbHost {
         if is_cloud_only_at(path) { None } else { self.ask(path, ask) }
     }
 
-    /// Tiến trình vẽ lỗi hay treo thì bỏ, lần sau mở cái mới.
+    /// If a renderer fails or hangs, drop it and spawn a new one next time.
     fn ask(&self, path: &Path, ask: ThumbAsk) -> Option<ThumbReply> {
         let line = serde_json::to_string(&ThumbRequest { path: wide::encode(path), ask }).ok()?;
         let answer = self.procs.with(

@@ -1,138 +1,138 @@
-# Smart File Explorer: bản thiết kế
+# Smart File Explorer: design
 
-Ngày 25/12/2026. Trạng thái: **đã duyệt**, bổ sung mục 8 theo yêu cầu mới (theme, extension xem file, AI).
-Mockup bấm được: https://claude.ai/artifact/X6nc6jzngHqrrNthCbKMwY
+Date: 2026-12-25. Status: **approved**, section 8 added per new requirements (themes, viewer extensions, AI).
+Interactive mockup: https://claude.ai/artifact/X6nc6jzngHqrrNthCbKMwY
 
-Mục nào ghi *(đề xuất)* là do Claude chọn, chưa được xác nhận.
+Items marked *(proposed)* were chosen by Claude and have not been confirmed yet.
 
-## 1. Mục đích
+## 1. Purpose
 
-Một ứng dụng duyệt file cho Windows 11, làm được những việc hằng ngày của File Explorer, thêm các tính năng thông minh, và có giao diện tốt hơn rõ rệt.
+A Windows 11 file explorer that handles everyday File Explorer tasks, adds smart features, and delivers a noticeably better UI.
 
-**Bạn đã quyết định:** đủ tính năng của File Explorer, có tính năng thông minh, dùng Tauri (Rust + React), ưu tiên cải thiện giao diện.
+**Your decisions:** full File Explorer feature set, smart features, Tauri (Rust + React), priority on improving the UI.
 
-**Chưa rõ:** điều gì ở File Explorer làm bạn khó chịu nhất. Bản này giả định đó là tìm file chậm, lệnh bị giấu và thư mục Tải xuống bừa bộn *(đề xuất)*.
+**Still unclear:** what annoys you most about File Explorer. This doc assumes slow file search, hidden commands, and a cluttered Downloads folder *(proposed)*.
 
-## 2. Phạm vi
+## 2. Scope
 
-**Mục tiêu**
-- Dùng thay cửa sổ File Explorer cho việc hằng ngày.
-- Tìm được file khi chỉ nhớ nội dung, không nhớ tên.
-- Dọn thư mục bừa bộn mà không sợ mất file.
+**Goals**
+- Replace the File Explorer window for everyday use.
+- Find files when you only remember the content, not the name.
+- Clean up messy folders without fear of losing files.
 
-**Không làm** *(đề xuất)*
-- Thay desktop, taskbar hoặc hộp thoại Open/Save của Windows.
-- Đồng bộ đám mây riêng, bản macOS hoặc Linux.
-- Khung chat AI. Tính năng thông minh nằm ngay trong ô tìm, khung chi tiết và màn dọn dẹp.
+**Non-goals** *(proposed)*
+- Replacing the Windows desktop, taskbar, or Open/Save dialogs.
+- Custom cloud sync, or macOS/Linux builds.
+- An AI chat panel. Smart features live directly in the search box, details pane, and cleanup view.
 
-**Coi là thất bại nếu**
-- App tự di chuyển, đổi tên hoặc xóa file khi chưa được đồng ý.
-- Nội dung file rời khỏi máy khi người dùng chưa bật.
-- Duyệt file chậm hơn File Explorer thấy rõ.
+**Failure criteria**
+- The app moves, renames, or deletes files without user approval.
+- File contents leave the machine without the user enabling it.
+- Browsing files is noticeably slower than File Explorer.
 
-## 3. Các hướng đã cân nhắc
+## 3. Approaches considered
 
-| Hướng | Được | Mất |
+| Approach | Pros | Cons |
 |---|---|---|
-| **Tauri (Rust + React), đã chọn** | Làm giao diện nhanh và linh hoạt nhất | Menu chuột phải và kéo thả native tốn công; thêm RAM cho WebView2 |
-| C# + WinUI 3 | Hợp Windows nhất | Tùy biến giao diện chậm hơn |
-| C# + WPF | Ổn định, chín muồi | Phải tự làm giao diện kiểu Win 11 |
+| **Tauri (Rust + React), chosen** | Fastest and most flexible UI development | Native context menu and drag-and-drop take extra work; extra RAM for WebView2 |
+| C# + WinUI 3 | Most native to Windows | Slower UI customization |
+| C# + WPF | Stable, mature | Must build Win 11 styling from scratch |
 
-## 4. Giao diện
+## 4. UI
 
-### Khác gì File Explorer
+### Differences from File Explorer
 
-| File Explorer | App này |
+| File Explorer | This app |
 |---|---|
-| Ô địa chỉ và ô tìm tách rời | Một thanh duy nhất: đường dẫn, tìm file, hỏi bằng câu thường, gõ lệnh (Ctrl K) |
-| Hàng icon không chữ, luôn hiện dù không dùng được | Lệnh có chữ, đổi theo thứ đang chọn |
-| Menu chuột phải hai tầng, "Show more options" | Một tầng, có phím tắt; lệnh của app khác nằm nhóm cuối |
-| Cột dung lượng bỏ trống với thư mục | Có dung lượng thư mục, kèm vạch so sánh |
-| Hộp thoại chép file nằm riêng | Tiến độ nằm ở thanh trạng thái, có Tạm dừng |
-| Hoàn tác khó thấy | Nút Hoàn tác hiện ngay sau mỗi thao tác |
+| Separate address bar and search box | One unified bar: paths, file search, natural-language queries, and commands (Ctrl K) |
+| Row of unlabeled icons, always shown even when unavailable | Labeled commands that adapt to the current selection |
+| Two-level context menu, "Show more options" | Single level with keyboard shortcuts; third-party app commands grouped at the bottom |
+| Size column left blank for folders | Shows folder sizes with comparison bars |
+| Separate file copy dialog | Progress in the status bar, with Pause |
+| Hard-to-find Undo | Undo button appears right after every operation |
 
-### Bố cục
-Từ trên xuống: tab, thanh địa chỉ, rồi ba cột (vị trí 216 px, danh sách, chi tiết 304 px), cuối cùng là thanh trạng thái. Cửa sổ dưới 1080 px ẩn khung chi tiết; dưới 760 px ẩn thêm thanh bên và cột phụ.
+### Layout
+Top to bottom: tabs, address bar, three columns (locations 216 px, list, details 304 px), and status bar at the bottom. Windows narrower than 1080 px hide the details pane; narrower than 760 px also hide the sidebar and secondary columns.
 
-### Bốn màn trong mockup
-1. **Duyệt file:** bảng sắp xếp được, chọn nhiều, đổi tên tại chỗ, xem trước, tóm tắt, file liên quan.
-2. **Tìm bằng câu thường:** app hiện cách nó hiểu câu hỏi thành từng điều kiện bỏ được. Mỗi kết quả có đoạn trích giải thích vì sao khớp.
-3. **Duyệt đề xuất dọn dẹp:** mỗi dòng ghi từ đâu thành gì, có ô chọn. Không có gì thay đổi trước khi bấm Áp dụng.
-4. **Hai khung, giao diện tối:** có lệnh "Chép sang khung phải".
+### Four mockup screens
+1. **File browsing:** sortable table, multi-select, inline rename, preview, summary, related files.
+2. **Natural-language search:** the app shows how it parsed the query as removable filters. Each result includes a snippet explaining why it matched.
+3. **Review cleanup suggestions:** each row shows source and target with a checkbox. Nothing changes until you click Apply.
+4. **Dual pane, dark mode:** includes a "Copy to right pane" command.
 
-### Phong cách *(đề xuất)*
-- Nền trung tính hơi lạnh. Xanh lá đậm chỉ dùng cho mục đang chọn, nút chính và tiến độ. Màu vàng chỉ dành cho thư mục.
-- Chữ Segoe UI Variable, cỡ 13 px. Dòng cao 37 px, có chế độ thoáng 46 px.
-- Sáng hoặc tối theo Windows, đổi tay được.
-- Chuyển động chỉ để báo trạng thái, khoảng 150 ms, tắt theo cài đặt Windows.
-- Dùng được hết bằng bàn phím, tương phản chữ tối thiểu 4,5:1.
+### Visual style *(proposed)*
+- Cool neutral background. Dark green is reserved for selected items, primary buttons, and progress. Yellow is reserved for folders.
+- Segoe UI Variable font at 13 px. Row height 37 px, with a spacious 46 px mode.
+- Light or dark following Windows, with manual override.
+- Motion only indicates state changes, around 150 ms, disabled when Windows reduces motion.
+- Full keyboard accessibility, minimum 4.5:1 text contrast.
 
-### Trạng thái phải có
-Đang tải (hiện dần từng đợt), thư mục trống, không có kết quả, không có quyền, ổ bị rút, trùng tên khi chép, file đang được app khác dùng, chưa lập chỉ mục xong. Mockup mới vẽ hai trạng thái: thư mục trống và không có kết quả.
+### Required states
+Loading (streamed in batches), empty folder, no results, access denied, disconnected drive, name collision on copy, file in use by another app, indexing in progress. The mockup currently covers two states: empty folder and no results.
 
-## 5. Kỹ thuật *(đề xuất)*
+## 5. Technical design *(proposed)*
 
-**Rust giữ dữ liệu, React chỉ vẽ.** Rust đọc, sắp xếp, lọc và giữ toàn bộ danh sách. React xin từng đoạn đang nhìn thấy và chỉ vẽ các dòng đó.
+**Rust owns the data, React only renders.** Rust reads, sorts, filters, and holds the full listing. React requests only the visible slice and renders those rows.
 
-| Phần | Cách làm |
+| Component | Approach |
 |---|---|
-| Đọc thư mục | Gửi từng đợt; theo dõi thay đổi bằng `ReadDirectoryChangesW` |
-| Chép, chuyển, đổi tên, xóa | `IFileOperation` của Windows; xóa luôn vào Thùng rác |
-| Hoàn tác | Nhật ký thao tác riêng trong SQLite |
-| Menu chuột phải | Lệnh của app khác lấy qua `IContextMenu`, chạy ở tiến trình phụ để extension lỗi không làm sập app |
-| Kéo thả với app khác | OLE drag and drop, làm trong Rust |
-| Thumbnail | Cache của Windows; hủy yêu cầu khi đã cuộn qua |
-| Dung lượng thư mục | Tính nền, lưu cache, hiện khi có |
-| Tìm tên và nội dung | SQLite FTS5 |
-| Tìm theo nghĩa | Model embedding đa ngữ chạy trên máy bằng ONNX Runtime |
-| Chữ trong ảnh | OCR có sẵn của Windows |
-| Hiểu câu hỏi | Luật cho thời gian và loại file; phần còn lại dùng embedding |
-| Tóm tắt | Model nhỏ chạy trên máy; máy yếu thì ẩn mục này |
+| Directory reading | Streamed in batches; watched for changes via `ReadDirectoryChangesW` |
+| Copy, move, rename, delete | Windows `IFileOperation`; delete always sends to Recycle Bin |
+| Undo | Dedicated operation log in SQLite |
+| Context menu | Third-party commands loaded via `IContextMenu` in a helper process so faulty extensions cannot crash the app |
+| Drag and drop with other apps | OLE drag and drop, implemented in Rust |
+| Thumbnails | Windows cache; cancel requests once scrolled past |
+| Folder sizes | Computed in the background, cached, shown when ready |
+| Name and content search | SQLite FTS5 |
+| Semantic search | Local multilingual embedding model via ONNX Runtime |
+| Text in images | Built-in Windows OCR |
+| Query parsing | Rules for dates and file types; embeddings for the rest |
+| Summarization | Small local model; hidden on low-spec machines |
 
-**Lệnh của app khác trong menu:** một số extension chỉ chạy đúng trong menu native của Windows. Với các lệnh đó, app mở menu native thay vì vẽ lại.
+**Third-party commands in the context menu:** some extensions only work properly in the native Windows menu. For those, the app opens the native menu instead of re-rendering it.
 
-**Riêng tư:** chỉ lập chỉ mục các thư mục người dùng chọn, mặc định là Tải xuống, Tài liệu, Màn hình và Ảnh. AI đám mây không nằm trong phiên bản đầu.
+**Privacy:** only index user-selected folders, defaulting to Downloads, Documents, Desktop, and Pictures. Cloud AI is not in the first version.
 
-### Mục tiêu hiệu năng
+### Performance targets
 
-| Việc | Mục tiêu |
+| Task | Target |
 |---|---|
-| Hiện dòng đầu, thư mục đã có trong cache | dưới 100 ms |
-| Cuộn 100.000 file | khoảng 60 fps |
-| RAM khi rảnh, chưa tính model AI | dưới 300 MB |
+| First row visible, cached folder | under 100 ms |
+| Scrolling 100,000 files | around 60 fps |
+| Idle RAM, excluding AI models | under 300 MB |
 
-Đã đo trên máy bạn: đọc thư mục 25.085 mục mất 2.059 ms lần đầu và khoảng 45 ms các lần sau. Số này đo bằng .NET, chưa phải bằng app Tauri.
+Measured on your machine: reading a 25,085-item folder took 2,059 ms on the first run and around 45 ms on subsequent runs. This was measured with .NET, not yet with the Tauri app.
 
-## 6. Thứ tự làm
+## 6. Implementation order
 
-Đây là nhiều dự án nhỏ, mỗi giai đoạn có kế hoạch riêng và dùng được ngay khi xong.
+This is split into smaller projects; each phase has its own plan and is usable as soon as it finishes.
 
-1. **Kiểm chứng rủi ro:** danh sách 100.000 file, menu chuột phải có lệnh của app khác (thử bằng TortoiseGit vì máy này không cài 7-Zip), kéo thả ra app khác. Cùng giai đoạn này dựng luôn nền cho theme, extension xem file và AI. Không đạt thì xem lại lựa chọn Tauri trước khi đi tiếp.
-2. **Duyệt file:** màn 1 và 4, đủ thao tác file, hoàn tác, xem trước. Chưa có AI.
-3. **Tìm kiếm:** tên, nội dung, rồi tìm theo nghĩa. Màn 2.
-4. **Dọn dẹp và tóm tắt:** màn 3, tóm tắt, file liên quan.
+1. **Risk validation:** 100,000-file listing, context menu with third-party commands (tested with TortoiseGit since 7-Zip is not installed on this machine), drag-and-drop to other apps. This phase also builds the foundation for themes, viewer extensions, and AI. If it fails, revisit the Tauri choice before continuing.
+2. **File browsing:** screens 1 and 4, full file operations, undo, preview. No AI yet.
+3. **Search:** name, content, then semantic search. Screen 2.
+4. **Cleanup and summarization:** screen 3, summaries, related files.
 
-Hoãn lại *(đề xuất)*: ổ mạng nâng cao, trạng thái OneDrive, gắn thẻ, đổi tên hàng loạt theo mẫu, đặt làm trình duyệt file mặc định. Các mục này cần có trước khi gọi là đủ tính năng như File Explorer.
+Deferred *(proposed)*: advanced network drives, OneDrive status, tagging, pattern-based batch rename, setting as default file explorer. These are needed before claiming full parity with File Explorer.
 
-## 7. Để người làm tự quyết
+## 7. Left to implementer
 
-Thư viện quản lý trạng thái và danh sách ảo trong React, cách chia module Rust, model embedding cụ thể (chọn sau khi đo với tiếng Việt), định dạng tin nhắn giữa Rust và React.
+State management and virtual list libraries in React, Rust module layout, specific embedding model (chosen after benchmarking with Vietnamese), and message format between Rust and React.
 
-## 8. Kiến trúc mở rộng (bổ sung 25/12/2026)
+## 8. Extensible architecture (added 2026-12-25)
 
-**Bạn yêu cầu:** kiến trúc tối ưu, đổi được theme, thêm được extension để xem các định dạng file, AI dễ tích hợp và sử dụng. Cách làm dưới đây là *(đề xuất)*.
+**Your requirements:** optimal architecture, switchable themes, viewer extensions for additional file formats, and easy AI integration and usage. The approach below is *(proposed)*.
 
-**Nguyên tắc:** mỗi việc chỉ có một đường đi. Giao diện, ô lệnh Ctrl K và AI đều gọi chung một danh mục hành động trong Rust, nên thêm một hành động là cả ba cùng dùng được.
+**Principle:** one code path per operation. The UI, Ctrl K command bar, and AI all call the same action registry in Rust, so adding an action makes it available to all three.
 
-| Phần | Cách làm |
+| Component | Approach |
 |---|---|
-| Lõi | Crate Rust không phụ thuộc Tauri, test được riêng |
-| Theme | Một file JSON gồm 18 màu, không chứa CSS. Thả vào thư mục là dùng được; file lỗi thì giữ theme đang dùng |
-| Extension xem file | Một thư mục gồm `manifest.json` và trang HTML. Chạy trong iframe cách ly: không có mạng, không gọi được lệnh của app, chỉ đọc được file đang mở |
-| Trình xem có sẵn | Văn bản và ảnh, viết bằng đúng chuẩn extension trên |
-| AI dùng app | `sfe mcp`: máy chủ MCP, lấy công cụ từ danh mục hành động |
-| AI viết extension, theme | Tài liệu ngắn, JSON Schema, và lệnh `sfe ext check`, `sfe theme check` báo lỗi rõ để AI tự sửa |
+| Core | Rust crate with no Tauri dependency, testable standalone |
+| Themes | A single JSON file of 18 colors, no CSS. Drop it in the folder to use; invalid files keep the current theme active |
+| Viewer extensions | A folder containing `manifest.json` and an HTML page. Runs in a sandboxed iframe: no network, no access to app commands, can only read the currently open file |
+| Built-in viewers | Text and image viewers, built using the exact same extension format |
+| AI controlling the app | `sfe mcp`: MCP server exposing tools from the action registry |
+| AI authoring extensions & themes | Concise docs, JSON Schema, and `sfe ext check`, `sfe theme check` commands with clear errors so AI can self-correct |
 
-**AI và quyền riêng tư:** AI bên ngoài có thể chạy trên đám mây, nên quyền này mặc định **tắt**. Người dùng tự bật và chọn từng thư mục. Giai đoạn 1 AI chỉ đọc. Từ giai đoạn 2, AI chỉ được *đề xuất* thay đổi; đề xuất hiện ở màn dọn dẹp và người dùng bấm Áp dụng.
+**AI and privacy:** external AI may run in the cloud, so access is **off** by default. Users enable it themselves and choose individual folders. In phase 1, AI is read-only. From phase 2 onward, AI can only *propose* changes; proposals appear in the cleanup view and require the user to click Apply.
 
-**Đã cân nhắc cho extension:** nạp DLL (nhanh nhưng lỗi là sập app, đọc được mọi file), WASM (an toàn nhưng khó viết, vẫn phải tự làm phần hiển thị), iframe cách ly (chọn: an toàn, ai biết HTML hoặc dùng AI đều viết được).
+**Considered for extensions:** loading DLLs (fast, but bugs crash the app and code can read any file), WASM (safe, but hard to write and still requires custom rendering), sandboxed iframe (chosen: safe, and anyone who knows HTML or uses AI can write one).

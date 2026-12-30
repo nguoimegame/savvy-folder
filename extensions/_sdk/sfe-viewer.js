@@ -1,11 +1,12 @@
-// Thư viện cho trình xem của SavvyFolder. Xem docs/extending/viewer.md.
+// Library for SavvyFolder viewers. See docs/extending/viewer.md.
 const CHUNK = 4 * 1024 * 1024;
 
 export function decodeText(bytes, truncated) {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder("utf-16be").decode(bytes);
   try {
-    // Với file bị cắt, `stream` bỏ qua chữ dở dang ở cuối thay vì coi cả file không phải UTF-8.
+    // For truncated files, `stream` drops an incomplete trailing character instead of rejecting the
+    // whole file as non-UTF-8.
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes, { stream: truncated });
   } catch {
     return new TextDecoder("windows-1258").decode(bytes);
@@ -34,7 +35,7 @@ export function sfeViewer(viewer) {
       let at = 0;
       while (at < out.length) {
         const part = new Uint8Array(await ask(offset + at, Math.min(CHUNK, out.length - at)));
-        if (!part.length) break; // file đã ngắn lại
+        if (!part.length) break; // file shrank
         out.set(part, at);
         at += part.length;
       }
@@ -45,7 +46,7 @@ export function sfeViewer(viewer) {
   }
 
   let theme;
-  let known; // theme mà trình xem đã biết
+  let known; // theme already known to the viewer
   let opened = false;
 
   function paint(next) {
@@ -54,7 +55,7 @@ export function sfeViewer(viewer) {
     document.documentElement.style.colorScheme = next.appearance;
   }
 
-  // `theme()` chỉ được gọi sau khi `open()` xong, và chỉ khi màu thật sự khác.
+  // `theme()` is only called after `open()` finishes, and only when colors actually differ.
   function tell() {
     const now = JSON.stringify(theme);
     if (!opened || now === known) return;

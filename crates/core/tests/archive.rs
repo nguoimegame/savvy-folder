@@ -26,7 +26,7 @@ fn compresses_lists_and_extracts_without_overwriting() {
     assert_eq!(split(&zip.join("Thư mục")), Some((zip.clone(), "Thư mục".into())));
     assert_eq!(split(d.path()), None);
 
-    // Giải nén tại chỗ: tên đã có thì đặt tên khác.
+    // Extract in place: rename if the name already exists.
     let made = extract(&zip, "", &[], d.path()).unwrap();
     let names: Vec<String> = made.iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect();
     assert_eq!(names, ["Thư mục (2)", "a (2).txt"]);
@@ -41,7 +41,7 @@ fn compresses_lists_and_extracts_without_overwriting() {
 
 #[test]
 fn modified_times_survive_compressing_and_extracting() {
-    // Số chẵn giây: ZIP chỉ ghi đến 2 giây.
+    // Even seconds: ZIP timestamps have 2-second granularity.
     let when = UNIX_EPOCH + Duration::from_secs(1_600_000_000);
     let d = tempfile::tempdir().unwrap();
     let file = d.path().join("a.txt");
@@ -75,14 +75,14 @@ fn a_downloaded_zip_marks_what_it_extracts() {
     let made = extract(&zip, "", &[], &plain).unwrap();
     assert!(fs::read(mark(&made[0].join("a.exe"))).is_err());
 
-    // Dấu mà trình duyệt gắn vào file tải về.
+    // Mark-of-the-Web tag attached by browsers to downloaded files.
     let downloaded = "[ZoneTransfer]\r\nZoneId=3\r\n";
     fs::write(mark(&zip), downloaded).unwrap();
     let marked = d.path().join("tai");
     fs::create_dir(&marked).unwrap();
     let file = extract(&zip, "", &[], &marked).unwrap()[0].join("a.exe");
     assert_eq!(fs::read_to_string(mark(&file)).unwrap(), downloaded);
-    // Ghi dấu không được làm mất giờ sửa gốc.
+    // Writing the tag must not clobber the original modified time.
     assert_eq!(fs::metadata(&file).unwrap().modified().unwrap(), when);
 }
 
@@ -182,7 +182,7 @@ fn files_are_added_into_an_existing_zip() {
     extract(&zip, "thu", &[], &out).unwrap();
     assert_eq!(fs::read_to_string(out.join("a.txt")).unwrap(), "cu");
     assert_eq!(fs::read_to_string(out.join("a (2).txt")).unwrap(), "moi");
-    // Không thêm file ZIP vào chính nó, và không để lại file nháp.
+    // Do not add a ZIP file into itself, and leave no temp file behind.
     assert!(add(&zip, "", std::slice::from_ref(&zip), &Job::default()).is_err());
     assert_eq!(fs::read_dir(d.path()).unwrap().count(), 4);
 }
@@ -207,7 +207,7 @@ fn removes_entries_and_keeps_the_rest() {
     assert!(!d.path().join("g.zip.sfe-tmp").exists());
 }
 
-/// Giải nén vào một thư mục mới, trả về mã lỗi nếu hỏng.
+/// Extract into a new folder, returning an error code on failure.
 fn unpack(archive: &std::path::Path, password: Option<&str>) -> Result<String, ErrorCode> {
     let out = tempfile::tempdir().unwrap();
     extract_other(archive, out.path(), password, &Job::default()).map_err(|e| e.code)?;
@@ -232,7 +232,7 @@ fn seven_zip_with_a_password() {
 
 #[test]
 fn rar_with_a_password() {
-    // Chỉ chạy được trên máy có WinRAR: app không tự tạo được file RAR.
+    // Only runs on machines with WinRAR installed: the app cannot create RAR files itself.
     let rar = std::path::Path::new(r"C:\Program Files\WinRAR\Rar.exe");
     if !rar.is_file() {
         return;

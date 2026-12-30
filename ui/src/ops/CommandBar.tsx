@@ -4,7 +4,7 @@ import { type Command, type Entry, Menu, type Point } from "../menu/Menu";
 import type { NewType } from "../ipc";
 import type { FileOps } from "./useFileOps";
 
-/** Thanh lệnh có chữ; lệnh không dùng được thì mờ đi. */
+/** Labeled command bar; unavailable commands are dimmed. */
 export function CommandBar({ ops, onRename, menus = [], types = [], actions = [] }: { ops: FileOps; onRename(): void; menus?: { label: string; entries: Entry[] }[]; types?: NewType[]; actions?: Command[] }) {
   const [menu, setMenu] = useState<{ at: Point; label: string }>();
   const command = (label: string, enabled: boolean, run: () => void, keys: string) => (

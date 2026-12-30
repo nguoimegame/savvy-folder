@@ -1,5 +1,5 @@
-//! `sfe-shell-host.exe --thumbs`: ảnh thu nhỏ và icon thật do Windows vẽ. Trình vẽ của app khác
-//! chạy ở đây, nên nó lỗi hay treo cũng không kéo app theo.
+//! `sfe-shell-host.exe --thumbs`: real thumbnails and icons drawn by Windows. Third-party
+//! renderers run here so crashes or hangs cannot take the app down.
 
 use std::io::BufRead;
 
@@ -42,7 +42,7 @@ fn details(path: &[u16]) -> Option<Details> {
         let Ok(text) = (unsafe { item.GetString(key) }) else { return String::new() };
         let value = unsafe { text.to_string() }.unwrap_or_default();
         unsafe { CoTaskMemFree(Some(text.0.cast())) };
-        // Windows chèn dấu định hướng chữ vào số đo.
+        // Windows inserts directional formatting marks into dimension strings.
         value.chars().filter(|c| !matches!(c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}')).collect()
     };
     Some(Details { dimensions: read(&PKEY_Image_Dimensions), author: read(&PKEY_Author) })

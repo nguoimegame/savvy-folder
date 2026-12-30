@@ -25,7 +25,8 @@ import { UpdatePrompt } from "./settings/UpdatePrompt";
 import { SettingsPanel } from "./settings/SettingsPanel";
 import { TabStrip } from "./tabs/TabStrip";
 
-/** Bố cục của cửa sổ. Trạng thái và việc ở `useApp`, phím ở `useShortcuts`, lệnh ở `commands`. */
+/** Window layout. State and actions live in `useApp`, keys in `useShortcuts`, commands in
+    `commands`. */
 export function App(props: AppProps) {
   const app = useApp(props);
   useShortcuts(app);
@@ -33,7 +34,7 @@ export function App(props: AppProps) {
   const { ipc, prefs, changePrefs, settingsOpen, setSettingsOpen, theme, explorer, actions, shelf, selection } = app;
   const { path, listing, scroller, atHome, searching } = explorer;
 
-  // Đổi thư mục thì danh sách hiện dần; đọc lại cùng thư mục thì đứng yên.
+  // Changing folders fades the list in; refreshing the same folder keeps it still.
   const shownPath = useRef(path);
   useEffect(() => {
     if (listing.session === undefined || shownPath.current === path) return;
@@ -44,7 +45,7 @@ export function App(props: AppProps) {
   return (
     <div
       className="app"
-      // Menu mặc định của WebView2 có "Tải lại", không dùng được ở đây.
+      // WebView2's default context menu has "Reload", which is unusable here.
       onContextMenu={(e) => !(e.target as HTMLElement).closest("input, textarea") && e.preventDefault()}
     >
       <Bars app={app} />
@@ -79,7 +80,7 @@ export function App(props: AppProps) {
   );
 }
 
-/** Dải tab, thanh địa chỉ và thanh lệnh. */
+/** Tab strip, address bar, and command bar. */
 function Bars({ app }: { app: AppApi }) {
   const { ipc, results, setSettingsOpen, explorer, actions } = app;
   const { tabs, history, path, view, setView, searching, query, found, onMap, mode, mapFilter, setMapFilter, requests, newWindow } = explorer;
@@ -95,7 +96,7 @@ function Bars({ app }: { app: AppApi }) {
         onNew={() => explorer.newTab(path)}
         onMove={tabs.move}
         onTear={(tab) => {
-          // Chỉ một tab thì cửa sổ này đã là cửa sổ của nó.
+          // With only one tab, this window is already its own window.
           if (tabs.tabs.length < 2) return;
           newWindow(tab.history.now.path);
           explorer.closeTab(tab, true);
@@ -146,7 +147,7 @@ function Bars({ app }: { app: AppApi }) {
   );
 }
 
-/** Cột trái, khung chính, và những khung mở thêm cạnh nó. */
+/** Sidebar, main pane, and auxiliary panes opened alongside it. */
 function Panes({ app }: { app: AppApi }) {
   const { ipc, prefs, changePrefs, theme, dual, labels, selection, dialogs, explorer, actions } = app;
   const { path, atHome, onMap, searching, view, rows, go, tabFor, newWindow, setProblem } = explorer;

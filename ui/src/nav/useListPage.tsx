@@ -2,19 +2,19 @@ import { type KeyboardEvent, type MouseEvent, useRef, useState } from "react";
 import { flipped } from "../lib/sets";
 import { type Entry, Menu, type Point } from "../menu/Menu";
 
-/** Chọn bằng chuột và phím, mở và menu chuột phải cho các trang liệt kê ngoài bảng chính. */
+/** Mouse/keyboard selection, open, and context menu for list pages outside the main table. */
 export function useListPage({ keys, label, open, entries }: {
-  /** Khóa của các dòng, theo thứ tự đang hiện. */
+  /** Row keys in the currently displayed order. */
   keys: string[];
   label: string;
-  /** Enter trên các dòng đang chọn. */
+  /** Press Enter on the selected rows. */
   open?(chosen: string[]): void;
   entries(chosen: string[]): Entry[];
 }) {
   const [chosen, setChosen] = useState(new Set<string>());
   const [at, setAt] = useState<Point>();
   const table = useRef<HTMLTableElement>(null);
-  /** Dòng con trỏ đang đứng và dòng bắt đầu dải chọn. */
+  /** Focused row and selection-range anchor row. */
   const cursor = useRef<string>(undefined);
   const anchor = useRef<string>(undefined);
 
@@ -71,7 +71,7 @@ export function useListPage({ keys, label, open, entries }: {
       onContextMenu: (e: MouseEvent) => {
         e.preventDefault();
         table.current?.focus({ preventScroll: true });
-        // Bấm phải vào dòng ngoài nhóm đang chọn thì chỉ còn dòng đó.
+        // Right-clicking a row outside the current selection selects only that row.
         if (!chosen.has(key)) only(key);
         setAt({ x: e.clientX, y: e.clientY });
       },

@@ -1,4 +1,4 @@
-//! Chép nhiều file lần lượt, tạm dừng và hủy được.
+//! Copy multiple files sequentially with pause and cancel support.
 
 use std::ffi::OsStr;
 use std::fs::{File, Metadata, OpenOptions};
@@ -21,7 +21,7 @@ const FILE_WRITE_ATTRIBUTES: u32 = 0x0100;
 const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
 const MAX_NAME_RETRIES: usize = 1000;
 
-/// Điều khiển và theo dõi tiến độ một lượt chép.
+/// Control and track progress of a copy run.
 #[derive(Debug, Default)]
 pub struct Control {
     pub paused: AtomicBool,
@@ -30,7 +30,7 @@ pub struct Control {
     pub total_bytes: AtomicU64,
 }
 
-/// Kết quả sau khi lượt chép kết thúc hoặc bị hủy.
+/// Result after a copy run finishes or is canceled.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Outcome {
     pub created: Vec<PathBuf>,
@@ -38,11 +38,11 @@ pub struct Outcome {
     pub cancelled: bool,
 }
 
-/// Chép lần lượt từng file và thư mục (đệ quy) trong `sources` vào thư mục `dest`, mỗi lần 1 MiB.
-/// Không bao giờ ghi đè: tên trùng ở cấp cao nhất được đổi sang tên trống mới; file đích luôn mở
-/// bằng `create_new`. Giữ nguyên giờ sửa đổi của file nguồn. Bỏ qua liên kết (symlink, junction),
-/// bỏ qua và báo lỗi file chỉ có trên mây để không tự tải về, và từ chối chép thư mục vào chính
-/// nó hoặc thư mục con của nó.
+/// Sequentially copy files and folders (recursively) from `sources` into `dest`, 1 MiB at a time.
+/// Never overwrites: top-level collisions get a new available name; destination files always open
+/// with `create_new`. Preserves source modification times. Skips links (symlinks, junctions),
+/// skips and reports errors for online-only files to avoid auto-downloads, and refuses to copy a
+/// folder into itself or a subfolder.
 pub fn copy(sources: &[PathBuf], dest: &Path, control: &Control) -> Outcome {
     copy_with(sources, dest, control, |_, attrs| is_cloud_only(attrs))
 }
@@ -154,7 +154,8 @@ fn copy_with(
     outcome
 }
 
-/// Chờ từng bước 100 ms khi đang tạm dừng; luôn ưu tiên kiểm tra hủy. Trả về `true` nếu đã hủy.
+/// Sleep in 100 ms steps while paused; always prioritize checking cancel. Returns `true` if
+/// canceled.
 fn wait_or_cancelled(control: &Control) -> bool {
     loop {
         if control.cancelled.load(Ordering::Acquire) {
@@ -167,7 +168,7 @@ fn wait_or_cancelled(control: &Control) -> bool {
     }
 }
 
-/// Tính trước tổng dung lượng các file sẽ chép. `None` nếu bị hủy giữa chừng.
+/// Precompute total size of files to copy. `None` if canceled mid-scan.
 fn compute_total_bytes(
     sources: &[PathBuf],
     dest: &Path,
@@ -220,7 +221,7 @@ fn compute_total_bytes(
     Some(total)
 }
 
-/// Kiểm tra `dest` có trùng với `src` hoặc nằm bên trong `src` không.
+/// Check whether `dest` is `src` or lies inside `src`.
 fn is_copy_into_self(src: &Path, dest: &Path, dest_canon: Option<&Path>) -> bool {
     if let (Ok(src_real), Some(dest_real)) = (std::fs::canonicalize(exact(src)), dest_canon) {
         return is_same_or_inside(&src_real, dest_real);
@@ -230,7 +231,7 @@ fn is_copy_into_self(src: &Path, dest: &Path, dest_canon: Option<&Path>) -> bool
     is_same_or_inside(&src_norm, &dest_norm)
 }
 
-/// `dest` có bằng `src` hoặc là thư mục con của `src` theo từng thành phần đường dẫn không.
+/// Whether `dest` equals `src` or is a subfolder of `src` by path components.
 fn is_same_or_inside(src: &Path, dest: &Path) -> bool {
     let mut src_parts = src.components();
     let mut dest_parts = dest.components();
@@ -249,7 +250,7 @@ fn is_same_or_inside(src: &Path, dest: &Path) -> bool {
     }
 }
 
-/// Tạo một mục ở cấp cao nhất của `dest`. Tên vừa bị ai đó lấy mất thì thử tên khác.
+/// Create a top-level entry in `dest`. Retry with another name if someone raced and took it.
 fn create_top_level<T>(
     dest: &Path,
     name: &OsStr,
@@ -268,7 +269,7 @@ fn create_top_level<T>(
     Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("Không tìm được tên {what} trống trong thư mục đích.")))
 }
 
-/// Chọn đường dẫn đích ở cấp cao nhất trong `dest`; nếu tên đã tồn tại thì dùng `free_name`.
+/// Pick a top-level destination path in `dest`; use `free_name` if the name already exists.
 fn pick_top_level_target(dest: &Path, name: &OsStr, is_dir: bool) -> PathBuf {
     let direct = dest.join(name);
     if matches!(
@@ -294,7 +295,7 @@ enum CopyResult {
     Failed(String),
 }
 
-/// Chép một file sang chỗ mà `create` mở ra.
+/// Copy one file into the target opened by `create`.
 fn copy_file(
     src: &Path,
     meta: &Metadata,
@@ -317,7 +318,8 @@ fn copy_file(
     }
 }
 
-/// Chép từng khúc 1 MiB, xóa file đang dở nếu bị hủy hoặc lỗi, rồi đặt lại giờ sửa đổi.
+/// Copy in 1 MiB chunks, remove the partial file on cancel or error, then restore modification
+/// time.
 fn copy_stream(
     reader: &mut File,
     mut writer: File,
@@ -350,13 +352,13 @@ fn copy_stream(
         control.done_bytes.fetch_add(read as u64, Ordering::Relaxed);
     }
     if let Some(mtime) = modified {
-        // Đĩa không cho đặt giờ thì file vẫn dùng được.
+        // File is still usable if the drive rejects setting timestamps.
         let _ = writer.set_modified(mtime);
     }
     CopyResult::Copied(dst)
 }
 
-/// Chép đệ quy toàn bộ nội dung bên trong `src_dir` sang `dst_dir`. Trả về `true` nếu bị hủy.
+/// Recursively copy all contents of `src_dir` into `dst_dir`. Returns `true` if canceled.
 fn copy_dir_contents(
     src_dir: &Path,
     dst_dir: &Path,
@@ -424,7 +426,8 @@ fn copy_dir_contents(
     false
 }
 
-/// Đặt lại giờ sửa đổi cho thư mục đích; bỏ qua nếu hệ thống file không hỗ trợ.
+/// Restore modification time on the destination folder; ignore if the filesystem does not support
+/// it.
 fn set_dir_modified(dir: &Path, mtime: SystemTime) {
     if let Ok(handle) = OpenOptions::new()
         .access_mode(FILE_WRITE_ATTRIBUTES)

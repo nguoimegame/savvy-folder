@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
-/** Số thứ `ask` tìm thấy trong thư mục đang mở. `done` và `rules` đổi khi file hay luật vừa đổi. */
+/** Count of items `ask` found in the current folder. `done` and `rules` change when files or rules
+    change. */
 export function useRuleHits(ask: (session: number) => Promise<unknown[]>, session: number | undefined, done: unknown, rules: number): number {
   const [found, setFound] = useState<{ session: number; count: number }>();
   useEffect(() => {
@@ -8,7 +9,7 @@ export function useRuleHits(ask: (session: number) => Promise<unknown[]>, sessio
     let wanted = true;
     ask(session).then(
       (items) => wanted && setFound({ session, count: items.length }),
-      // Không xem được thì chỉ là không hiện nút.
+      // If unreadable, simply hide the button.
       () => wanted && setFound(undefined),
     );
     return () => {

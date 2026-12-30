@@ -8,10 +8,10 @@ it("bỏ trang của version cũ", async () => {
   ipc.holdRows = true;
   const { result, rerender } = renderHook((v) => useListing(ipc, "C:\\x", v), { initialProps: view() });
   await waitFor(() => expect(result.current.session).toBeDefined());
-  act(() => result.current.ensure(0, 1)); // yêu cầu cũ, bị giữ lại
+  act(() => result.current.ensure(0, 1)); // old request, held back
   rerender(view({ desc: true }));
   await waitFor(() => expect(result.current.version).toBe(2));
-  await act(async () => ipc.releaseRows()); // trang mới về trước, trang cũ về sau cùng
+  await act(async () => ipc.releaseRows()); // newer page arrives first, old page arrives last
   expect(result.current.row(0)?.name).toBe("b");
 });
 

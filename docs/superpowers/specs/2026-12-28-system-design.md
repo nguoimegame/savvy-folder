@@ -1,9 +1,9 @@
-# Mạng và hệ thống (nhóm 8: SYS-1 đến 6, phần còn lại của NAV-6)
+# Network and system (group 8: SYS-1 to 6, remainder of NAV-6)
 
-- Trang "Máy này" và "Mạng" duyệt qua Shell (tiến trình phụ): điện thoại, máy ảnh, máy trong mạng, FTP (gõ `ftp://`). Mở mục, chép về Tải xuống; thư mục có thật trên đĩa thì sang Danh sách. Chỉ mở/chép được mục đã liệt kê.
-- Gắn và ngắt ổ mạng bằng hộp thoại của Windows. Ổ mạng hiện dung lượng nếu máy chủ trả lời trong 1 giây.
-- Cài đặt có nút đặt app làm mặc định cho thư mục, ổ đĩa, Win E (HKCU, không cần quyền quản trị, có nút trả lại).
-- Chưa là mặc định thì hiện một dải nhắc dưới thanh địa chỉ: nói sẽ đổi gì, nút "Đặt làm mặc định", "Để sau" (im 7 ngày), "Không nhắc lại". Đặt xong thì chỉ cách thử và cách trả lại. Không tự đổi khi người dùng chưa bấm. Chọn dải thay vì hộp thoại để không chặn việc đang làm.
-- "Là mặc định" nghĩa là thư mục, ổ đĩa và Win E đều trỏ tới đúng file exe đang chạy; app khác giành lại một thứ hay app chuyển chỗ thì nhắc lại. Không đọc được registry thì không nhắc.
-- Bộ cài: `scripts/package.ps1` ra zip kèm `install.ps1`/`uninstall.ps1`. Chưa dùng `tauri bundle` vì cần cài thêm `tauri-cli` và tải NSIS.
-- Giới hạn: không tải lên điện thoại hay FTP từ trong app.
+- "This PC" and "Network" pages browse via Shell (child process): phones, cameras, network computers, FTP (type `ftp://`). Open items, copy to Downloads; real folders on disk switch to List view. Only listed items can be opened or copied.
+- Map and disconnect network drives using Windows dialogs. Network drives show size if the server responds within 1 second.
+- Settings has a button to set the app as default for folders, drives, and Win+E (HKCU, no administrator privileges needed, with a revert button).
+- When not the default, show a reminder banner below the address bar: explain what will change, with "Set as default", "Later" (snooze 7 days), and "Don't ask again" buttons. Once set, show how to try it and how to revert. Never change automatically without the user clicking. Use a banner instead of a dialog to avoid blocking current work.
+- "Is default" means folders, drives, and Win+E all point to the exact running exe; if another app takes over one of them or the app moves, prompt again. If the registry cannot be read, do not prompt.
+- Installer: `scripts/package.ps1` outputs a zip with `install.ps1`/`uninstall.ps1`. Not using `tauri bundle` yet because it requires installing `tauri-cli` and downloading NSIS.
+- Limitation: no uploading to phones or FTP from within the app.

@@ -1,4 +1,4 @@
-// Dựng lại HTML lạ bằng DOM, chỉ giữ các thẻ trình bày. Dùng chung cho Email và Ebook.
+// Rebuilds untrusted HTML via the DOM, keeping only presentation tags. Shared by Email and Ebook.
 
 const KEEP = new Set(
   "a abbr b blockquote br caption center cite code dd del div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i ins kbd li mark ol p pre q rp rt ruby s section small span strong sub sup table tbody td tfoot th thead tr u ul".split(" "),
@@ -7,9 +7,9 @@ const DROP = new Set("script style head title template iframe frame object embed
 const HIDDEN = /display\s*:\s*none|visibility\s*:\s*hidden/i;
 
 /**
- * Bản sạch của các con của `root`. Thuộc tính duy nhất được giữ là số cột, số hàng của ô bảng.
- * `image(src, alt)` trả về phần tử thay cho ảnh, hoặc `null`; `link(a, href)` gắn việc cần làm cho link.
- * `anchors` ánh xạ `id` trong file tới phần tử đã dựng.
+ * Clean copy of `root`'s children. The only attributes kept are table cell column and row spans.
+ * `image(src, alt)` returns a replacement element for images, or `null`; `link(a, href)` attaches
+ * the action for links. `anchors` maps source `id` values to rebuilt elements.
  */
 export function cleanHtml(root, { image, link }) {
   const anchors = new Map();
@@ -40,7 +40,7 @@ export function cleanHtml(root, { image, link }) {
       }
       const id = node.getAttribute("id") ?? (tag === "a" ? node.getAttribute("name") : null);
       if (id) {
-        // Thẻ bị bỏ mà có `id` thì đặt một điểm neo rỗng thay nó.
+        // If a stripped tag has an `id`, place an empty anchor in its stead.
         if (target === to) to.append((target = document.createElement("span")));
         anchors.set(id, target);
       }

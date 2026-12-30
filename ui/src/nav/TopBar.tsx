@@ -8,10 +8,10 @@ import { AddressInput } from "./AddressInput";
 import { crumbs, HOME, HOME_LABEL, parentOf, samePath } from "./path";
 import type { Place } from "./useHistory";
 
-/** Số chỗ trong menu lịch sử của nút Quay lại, Tiến tới. */
+/** Number of entries in the Back and Forward history menus. */
 const LISTED = 15;
 
-/** Kiểu xem của thư mục đang mở. */
+/** View mode of the open folder. */
 export type Mode = "list" | "map";
 
 const MODES: [Mode, IconName, string][] = [
@@ -21,25 +21,25 @@ const MODES: [Mode, IconName, string][] = [
 
 interface TopBarProps {
   path: string;
-  /** Các chỗ đã qua và sắp tới, gần nhất đứng đầu. */
+  /** Past and upcoming locations, nearest first. */
   backList: Place[];
   forwardList: Place[];
   filter: string;
   showHidden: boolean;
-  /** Không có khi đang tìm. */
+  /** Omitted while searching. */
   mode?: Mode;
-  /** Mỗi lần đổi thì mở ô gõ đường dẫn hoặc đưa con trỏ vào ô lọc (phím tắt). */
+  /** Opens the address input or focuses the filter box on each change (shortcut). */
   editRequest: number;
   filterRequest: number;
-  /** Đang tìm: ô tìm thay chỗ ô lọc. */
+  /** While searching, the search box replaces the filter box. */
   search?: Omit<SearchBoxProps, "folder">;
   onBack(): void;
   onForward(): void;
-  /** Nhảy nhiều bước trong lịch sử; số âm là về trước. */
+  /** Jump multiple steps in history; negative values go back. */
   onJump(by: number): void;
   suggest(text: string): Promise<Named[]>;
   subfolders(path: string): Promise<Named[]>;
-  /** Chữ người dùng gõ ở thanh địa chỉ, chưa đổi ra đường dẫn. */
+  /** Raw text typed in the address bar, before resolving to a path. */
   onTyped(text: string): void;
   onUp(): void;
   onGo(path: string): void;
@@ -67,7 +67,7 @@ export function TopBar(p: TopBarProps) {
   const edit = () => setEditing(true);
   useEffect(() => void (p.editRequest && edit()), [p.editRequest]);
   useEffect(() => void (p.filterRequest && filterBox.current?.select()), [p.filterRequest]);
-  // Menu chỉ đúng cho chỗ đang đứng lúc mở nó.
+  // The menu is only valid for the location active when it was opened.
   useEffect(() => {
     setEditing(false);
     setMenu(undefined);
@@ -162,7 +162,7 @@ export function TopBar(p: TopBarProps) {
         />
       )}
       {menu && <Menu {...menu} onClose={closeMenu} />}
-      {/* Home không phải thư mục: không có gì để lọc, tìm hay xem kiểu khác. */}
+      {/* Home is not a folder: nothing to filter, search, or switch views for. */}
       {p.path !== HOME && (
         <>
           <div className="modes" role="group" aria-label={t("Kiểu xem")}>
@@ -199,7 +199,7 @@ export function TopBar(p: TopBarProps) {
               </button>
             </>
           )}
-          {/* File ẩn vẫn chiếm chỗ nên Bản đồ luôn tính. */}
+          {/* Hidden files still take up space, so Space map always includes them. */}
           <Tool icon="eye" label={t("Hiện file ẩn")} aria-pressed={p.showHidden} disabled={p.mode === "map"} onClick={p.onToggleHidden} />
         </>
       )}

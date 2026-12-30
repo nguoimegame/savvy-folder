@@ -1,4 +1,4 @@
-// Cấu trúc của EPUB: thứ tự chương, mục lục, tên sách.
+// EPUB structure: chapter order, table of contents, book title.
 
 const text = (bytes) => new TextDecoder(bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : "utf-8").decode(bytes);
 const all = (root, name) => [...root.getElementsByTagNameNS("*", name)];
@@ -9,13 +9,14 @@ export function parseXml(bytes) {
   const source = text(bytes);
   const page = new DOMParser().parseFromString(source, "application/xhtml+xml");
   if (!page.getElementsByTagName("parsererror").length) return page;
-  // Nhiều sách có XHTML viết sai: đọc lại theo kiểu HTML, vốn bỏ qua lỗi. HTML không hiểu thẻ tự đóng:
-  // gặp `<title/>` nó coi cả phần còn lại là tên trang, nên phải viết đủ thẻ đóng trước.
+  // Many books have malformed XHTML: re-parse as HTML, which ignores errors. HTML does not
+  // understand self-closing tags: `<title/>` treats the rest of the document as the page title, so
+  // expand self-closing tags first.
   const closed = source.replace(/<([a-z][\w:.-]*)((?:\s[^<>]*)?)\/>/gi, (tag, name, rest) => (VOID.test(name) ? tag : `<${name}${rest}></${name}>`));
   return new DOMParser().parseFromString(closed, "text/html");
 }
 
-/** Đường dẫn trong sách của `href` viết trong file `base`, kèm phần sau dấu #. */
+/** In-book path of `href` written in file `base`, including any # fragment. */
 export function locate(base, href) {
   const [path, fragment = ""] = href.split("#");
   const decode = (value) => {
@@ -54,7 +55,7 @@ function fromNcx(page, base) {
   });
 }
 
-/** `file(name)` trả về byte của một mục trong sách, hoặc `null`. */
+/** `file(name)` returns the bytes of an entry in the book, or `null`. */
 export async function readBook(file) {
   const broken = new Error("Sách này bị hỏng hoặc không phải EPUB.");
   const container = await file("META-INF/container.xml");
@@ -68,11 +69,11 @@ export async function readBook(file) {
       { ...locate(opfPath, item.getAttribute("href") ?? ""), type: item.getAttribute("media-type") ?? "", properties: item.getAttribute("properties") ?? "" },
     ]),
   );
-  // Bỏ chương lặp lại: nút chương sau tìm theo tên file nên sẽ quay vòng.
+  // Skip duplicate chapters: the Next button looks up by filename and would loop.
   const spine = [...new Set(all(opf, "itemref").map((ref) => items.get(ref.getAttribute("idref"))?.path).filter(Boolean))];
   if (!spine.length) throw broken;
 
-  // Sách có khóa bản quyền mã hóa cả chương; mã hóa riêng font thì vẫn đọc được.
+  // DRM-protected books encrypt entire chapters; font-only encryption is still readable.
   const locks = await file("META-INF/encryption.xml");
   if (locks) {
     const locked = all(parseXml(locks), "CipherReference").map((ref) => locate("", ref.getAttribute("URI") ?? "").path);

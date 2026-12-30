@@ -18,7 +18,7 @@ fn add(root: &Path, id: &str, formats: &str) {
     fs::write(dir.join("index.html"), format!("<p>{id}</p>")).unwrap();
 }
 
-/// builtin có `text` và `_sdk`, user rỗng.
+/// Built-in dir has `text` and `_sdk`; user dir is empty.
 fn roots() -> (TempDir, std::path::PathBuf, std::path::PathBuf) {
     let d = tempdir().unwrap();
     let (builtin, user) = (d.path().join("builtin"), d.path().join("user"));

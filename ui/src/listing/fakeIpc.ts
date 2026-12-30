@@ -6,16 +6,16 @@ export const view = (over: Partial<View> = {}): View => ({ key: "name", desc: fa
 
 export const searchView = (over: Partial<SearchView> = {}): SearchView => ({ query: "", key: "name", desc: false, showHidden: false, ...over });
 
-/** Phiên tìm kiếm giả có số từ đây trở lên. */
+/** Fake search session IDs start from here. */
 const SEARCHES = 1000;
 
-/** IPC giả: giữ danh sách trong bộ nhớ, có thể giữ lại câu trả lời của rows() để thử trang về muộn. */
+/** Fake IPC: holds the list in memory and can defer rows() responses to test late pages. */
 export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: string[] } = {}) {
   const files: Row[] = names.map((name, id) => ({ id, name, ext: opts.folders?.includes(name) ? "" : name.split(".").pop()!, kind: opts.folders?.includes(name) ? "folder" : "file", size: 10, modifiedMs: 0, cloudOnly: false }));
   let order = files;
   let version = 1;
   let held: Array<() => void> = [];
-  // Kết quả tìm kiếm có danh sách và phiên bản riêng.
+  // Search results have their own list and version.
   let found: Row[] = [];
   let foundVersion = 0;
   const seek = (query: string) => {
@@ -83,7 +83,7 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     shellCopyToDownloads: async (_items: string[]) => "C:\\Users\\x\\Downloads",
     shellPaste: async (_place: string) => "Đã gửi 1 file lên máy chủ",
     mapDrive: async (_connect: boolean) => {},
-    // Đã là mặc định, để lời nhắc không xen vào các test khác.
+    // Already default so the prompt does not interfere with other tests.
     isDefaultExplorer: async () => true,
     setDefaultExplorer: async (_on: boolean) => {},
     newerVersion: async (): Promise<string | null> => null,
@@ -173,12 +173,12 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
       queueMicrotask(() => onEvent(opts.fail ? { type: "failed", error: opts.fail } : { type: "done", version, total: order.length }));
       return ipc.opened;
     },
-    /** Các lần gọi `searchOpen`. */
+    /** Recorded `searchOpen` calls. */
     searches: [] as { path: string; force: boolean; query: string }[],
-    /** Phần của `SearchOpened` cho lần mở sau. */
+    /** Partial `SearchOpened` overrides for the next open. */
     reopen: {} as Partial<SearchOpened>,
     searchEvent: (_e: SearchEvent) => {},
-    /** Phát trạng thái của phiên tìm kiếm mới nhất. */
+    /** Emit status for the latest search session. */
     searchStatus(over: Partial<SearchStatus> = {}) {
       const status = { version: foundVersion, total: found.length, hidden: 0, read: files.length, unreadable: 0, phase: "done" as const, stale: false, finishedMs: 0 };
       ipc.searchEvent({ type: "status", ...status, ...over });

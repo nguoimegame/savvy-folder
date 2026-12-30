@@ -2,7 +2,7 @@ import { useState } from "react";
 import { t, tm } from "../i18n";
 import type { Ipc, SfeError } from "../ipc";
 
-/** Mã băm của file, và ô dán mã nơi tải công bố để so. */
+/** File checksums and an input to paste a published hash for comparison. */
 export function Hashes({ ipc, session, id }: { ipc: Ipc; session: number; id: number }) {
   const [hashes, setHashes] = useState<{ md5: string; sha256: string }>();
   const [busy, setBusy] = useState(false);

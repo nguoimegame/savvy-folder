@@ -1,29 +1,29 @@
-# Trang giới thiệu: tải về trước, thử theme ngay trên trang (SYS-17)
+# Landing page: download first, try themes right on the page (SYS-17)
 
-Ngày 29/12/2026. Trang ở `site/` (SYS-12) viết trước khi có file cài `.exe` (SYS-16) và 12 theme (SYS-14), nên vẫn bảo người xem tự build và chưa nhắc tới theme.
+2026-12-29. The page in `site/` (SYS-12) was written before the `.exe` installer (SYS-16) and the 12 themes (SYS-14) existed, so it still tells visitors to build from source and does not mention themes.
 
-## Cách tiếp cận
+## Approach
 
-| Cách | Được | Mất |
+| Approach | Pros | Cons |
 |---|---|---|
-| **Giữ nhận diện, sửa chỗ yếu (chọn)** | Trang vẫn khớp với app; đổi ít | Không có diện mạo mới hẳn |
-| Thiết kế lại từ đầu | Khác biệt hơn | Bỏ phần đang tốt, dễ lệch với app |
+| **Keep identity, fix weak spots (chosen)** | Page stays consistent with the app; smaller diff | No brand-new visual identity |
+| Redesign from scratch | More distinctive | Drops working parts, easy to drift from the app |
 
-## Cách làm
+## Implementation
 
-| Phần | Cách làm |
+| Section | Approach |
 |---|---|
-| Đầu trang | Tiêu đề hai dòng, nút chính tải thẳng `SavvyFolder-0.1.0-setup.exe` |
-| Ô tìm thử | Thêm dải tab có hình của theme và biểu tượng theo loại file |
-| Theme | 12 ô thu nhỏ, bấm là đổi màu cả trang. Màu và hình chép vào `site/themes.js`; màu nền đậm của trang suy ra từ màu nhấn |
-| So sánh | Hai thanh của một việc nằm chồng nhau, thêm cột kết quả lấy từ README |
-| Cài đặt | File cài, cảnh báo SmartScreen và SHA-256 ở trên; tự build nằm trong phần mở ra |
-| Địa chỉ | `canonical` và thẻ chia sẻ dùng `https://savvyfolder.com/`, vì địa chỉ github.io đã chuyển hướng sang đó |
+| Hero | Two-line headline, primary button downloads `SavvyFolder-0.1.0-setup.exe` directly |
+| Interactive search box | Add a tab strip with theme artwork and file-type icons |
+| Themes | 12 miniature swatches; clicking changes the whole page's colors. Colors and artwork are copied into `site/themes.js`; the page's dark backdrop color is derived from the accent color |
+| Comparison | Stack each task's two bars together, add a result column taken from README |
+| Installation | Installer, SmartScreen warning, and SHA-256 on top; building from source sits inside a collapsible section |
+| URL | `canonical` and share tags use `https://savvyfolder.com/`, since the github.io address now redirects there |
 
-Tắt script thì phần theme ẩn đi, còn lại vẫn đọc được. Máy bật giảm chuyển động thì đổi màu ngay, không loang.
+With scripts disabled, the theme section is hidden and the rest remains readable. When reduced motion is enabled, colors switch immediately without a transition.
 
-## Không làm
+## Non-goals
 
-- Nhớ theme đã chọn: đây là chỗ xem thử, tải lại thì về màu theo máy.
-- Tự tìm bản phát hành mới nhất: phải gọi API của GitHub từ trang. Ra bản mới thì sửa phiên bản, dung lượng và SHA-256 trong `scripts/build-site.mjs`.
-- Tải font: trang không lấy gì từ máy chủ khác.
+- Remembering the selected theme: this is a live preview; reloading returns to the system color scheme.
+- Auto-detecting the latest release: that would require calling the GitHub API from the page. On a new release, update the version, size, and SHA-256 in `scripts/build-site.mjs`.
+- Loading web fonts: the page fetches nothing from other servers.

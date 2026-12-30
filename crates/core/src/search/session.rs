@@ -1,4 +1,5 @@
-//! Phiên tìm kiếm: giữ câu tìm và kết quả, tự cập nhật khi cây có thêm hoặc đổi.
+//! Search session: holds the query and results, updating automatically as the tree grows or
+//! changes.
 
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
@@ -19,9 +20,10 @@ use crate::space::tree::{CLOUD, DIR, Tree};
 use crate::space::{Space, SpaceEvent};
 use crate::text::extension;
 
-/// Số nút thêm vào chỉ mục mỗi lần giữ khóa của cây: khoảng vài mili giây.
+/// Number of nodes added to the index per tree lock acquisition: takes a few milliseconds.
 const STEP: usize = 16_384;
-/// Hai lượt tự cập nhật cách nhau ít nhất chừng này; lúc mới mở thì ngắn hơn, để kết quả đầu ra sớm.
+/// Minimum interval between automatic updates; shorter right after opening so initial results
+/// appear quickly.
 const PAUSE_MIN: Duration = Duration::from_millis(30);
 const PAUSE_MAX: Duration = Duration::from_millis(250);
 
@@ -35,7 +37,7 @@ pub struct SearchView {
 }
 
 impl SearchView {
-    /// Lỗi nếu câu tìm viết sai.
+    /// Error if the search query has a syntax error.
     pub fn check(&self) -> Result<(), SfeError> {
         parse(&self.query).map(drop)
     }
@@ -53,17 +55,17 @@ pub enum Phase {
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum SearchEvent {
     Status {
-        /// Đổi khi danh sách hoặc nội dung các dòng có thể đã đổi.
+        /// Changes whenever the list or row contents may have changed.
         version: u64,
-        /// Số kết quả đang hiện.
+        /// Number of currently visible results.
         total: u32,
-        /// Số mục khớp đang bị ẩn.
+        /// Number of matching items that are hidden.
         hidden: u32,
-        /// Số mục đã đọc trong thư mục đang tìm.
+        /// Number of items read in the search folder.
         read: u64,
         unreadable: u32,
         phase: Phase,
-        /// Kết quả có thể đã cũ.
+        /// Results may be outdated.
         stale: bool,
         finished_ms: Option<i64>,
     },
@@ -72,53 +74,53 @@ pub enum SearchEvent {
     },
 }
 
-/// Kết quả của một câu tìm trên phần cây đã có trong chỉ mục.
+/// Results of a query on the portion of the tree currently in the index.
 #[derive(Default)]
 struct Results {
     query: Query,
-    /// `Index::epoch` lúc tìm.
+    /// `Index::epoch` at search time.
     epoch: u64,
-    /// Đã xét mọi `id` nhỏ hơn số này.
+    /// Already evaluated all `id`s below this value.
     upto: u32,
-    /// Các mục khớp, `id` tăng dần: không ẩn, và ẩn.
+    /// Matching items in ascending `id` order: visible and hidden.
     matched: (Vec<u32>, Vec<u32>),
     show_hidden: bool,
-    /// Các mục đang hiện, theo thứ tự hiển thị.
+    /// Currently visible items in display order.
     order: Vec<u32>,
 }
 
 struct Shared {
     view: SearchView,
     query: Query,
-    /// Tăng mỗi lần đổi `view`; lượt tính cho `view` cũ thì bỏ.
+    /// Incremented on every `view` change; work for older `view`s is discarded.
     generation: u64,
-    /// `generation` của `results`.
+    /// `generation` of `results`.
     computed: u64,
     results: Arc<Results>,
     version: u64,
     event: Option<SearchEvent>,
 }
 
-/// Việc đang chờ luồng riêng.
+/// Pending work for the worker thread.
 #[derive(Default)]
 struct Wake {
     dirty: bool,
-    /// Đọc xong, dừng hoặc lỗi: không chờ hết quãng nghỉ.
+    /// Read finished, stopped, or errored: do not wait out the cooldown.
     urgent: bool,
     closed: bool,
 }
 
-/// Người gọi phải gọi `close` khi xong: luồng riêng giữ bản sao của phiên này.
+/// The caller must call `close` when done: the worker thread holds a clone of this session.
 ///
-/// Thứ tự khóa: chỉ mục của `Space`, trạng thái của `Space`, rồi `shared`. `speaking` được lấy
-/// khi không giữ khóa nào khác.
+/// Lock order: `Space`'s index, `Space`'s state, then `shared`. `speaking` is acquired while
+/// holding no other locks.
 pub struct Search {
     space: Arc<Space>,
     scope: u32,
     shared: Mutex<Shared>,
     wake: Mutex<Wake>,
     woken: Condvar,
-    /// Giữ khi phát sự kiện, để sự kiện cũ không đến sau sự kiện mới. `true` là đã đóng.
+    /// Held while emitting events so older events cannot arrive after newer ones. `true` means closed.
     speaking: Mutex<bool>,
     on_event: Box<dyn Fn(SearchEvent) + Send + Sync>,
 }
@@ -129,8 +131,8 @@ fn parse(text: &str) -> Result<Query, SfeError> {
 }
 
 impl Search {
-    /// Tìm trong nút `scope` của `space`, thay người nghe đang có của `space`. Câu tìm sai cú pháp
-    /// thì coi như trống; `set_view` mới báo lỗi. Trong `on_event` không được gọi `close`.
+    /// Searches inside `scope` of `space`, replacing `space`'s current listener. A malformed query is
+    /// treated as empty; only `set_view` reports errors. Must not call `close` from `on_event`.
     pub fn open(
         space: Arc<Space>,
         scope: u32,
@@ -147,7 +149,7 @@ impl Search {
         search
     }
 
-    /// Như `open`, nhưng không nghe `space`: người gọi phải chuyển mọi sự kiện của nó cho
+    /// Like `open`, but does not listen to `space`: the caller must forward all of its events to
     /// `space_changed`.
     pub fn detached(
         space: Arc<Space>,
@@ -177,12 +179,12 @@ impl Search {
         search
     }
 
-    /// Cây có sự kiện mới. Chỉ đánh thức luồng riêng, nên gọi được trong người nghe của `Space`.
+    /// Tree emitted a new event. Only wakes the worker thread, so safe to call from `Space`'s listener.
     pub fn space_changed(&self, event: &SpaceEvent) {
         self.wake(!matches!(event, SpaceEvent::Progress { .. } | SpaceEvent::Changed { .. }));
     }
 
-    /// Tính và phát lại trạng thái ngay.
+    /// Recomputes and emits the status immediately.
     pub fn refresh(&self) {
         self.wake(true);
     }
@@ -198,7 +200,7 @@ impl Search {
         lock(&self.wake).closed
     }
 
-    /// Chờ tới khi có việc và đã qua `ready`; `false` nếu phiên đã đóng.
+    /// Waits until there is work and `ready` has passed; returns `false` if the session is closed.
     fn wait(&self, ready: Instant) -> bool {
         let mut wake = lock(&self.wake);
         loop {
@@ -210,7 +212,7 @@ impl Search {
                 (wake.dirty, wake.urgent) = (false, false);
                 return true;
             }
-            // Chưa có việc thì chờ bao lâu cũng được.
+            // With no work pending, waiting indefinitely is fine.
             let left = if wake.dirty { left } else { Duration::from_secs(3_600) };
             wake = self.woken.wait_timeout(wake, left).unwrap_or_else(|poisoned| poisoned.into_inner()).0;
         }
@@ -224,14 +226,15 @@ impl Search {
             self.catch_up();
             self.compute();
             self.speak();
-            // Câu khớp hàng triệu mục thì mỗi lượt lâu hơn; nghỉ lâu hơn để không làm chậm việc đọc.
+            // Queries matching millions of items take longer per pass; sleep longer to avoid slowing reads.
             let pause = opened.elapsed().clamp(PAUSE_MIN, PAUSE_MAX).max(start.elapsed() * 4);
             self.prepare_order();
             ready = Instant::now() + pause;
         }
     }
 
-    /// Đánh dấu lại chỉ mục nếu nó đang theo thư mục khác, hoặc cây đã đổi chứ không chỉ thêm nút.
+    /// Re-marks the index if it tracks a different folder, or if the tree changed beyond appending
+    /// nodes.
     fn sync(&self, index: &mut Index, state: &State) {
         let reading = matches!(state.phase, scan::Phase::Scanning);
         if index.epoch() == 0 || index.scope() != self.scope || (!reading && index.tree_version != state.version) {
@@ -240,7 +243,7 @@ impl Search {
         }
     }
 
-    /// Đưa các nút mới của cây vào chỉ mục.
+    /// Adds new tree nodes into the index.
     fn catch_up(&self) {
         while !self.closed() {
             let mut index = lock(&self.space.index);
@@ -252,7 +255,7 @@ impl Search {
         }
     }
 
-    /// Tìm lại theo `view` hiện tại, dùng tiếp kết quả cũ nếu được.
+    /// Re-runs the search for the current `view`, reusing previous results when possible.
     fn compute(&self) {
         let (view, query, generation, base) = {
             let shared = lock(&self.shared);
@@ -266,13 +269,13 @@ impl Search {
         let mut matched = Default::default();
         let mut from = 0;
         let same = query == base.query;
-        // Câu trống không có kết quả nào để lọc tiếp.
+        // An empty query has no results to filter further.
         if base.epoch == index.epoch() && (same || !base.query.is_empty() && query.narrows(&base.query)) {
             from = base.upto;
             matched = if same {
                 base.matched.clone()
             } else {
-                // Lọc trong nhóm nào thì vẫn ở nhóm đó.
+                // Filtering within a group keeps items in that same group.
                 let (shown, _) = index.search(tree, &query, 0, Some(&base.matched.0));
                 let (_, hidden) = index.search(tree, &query, 0, Some(&base.matched.1));
                 (shown, hidden)
@@ -299,7 +302,7 @@ impl Search {
                 Err(SfeError::new(ErrorCode::NotFound, "Không tìm thấy thư mục hoặc file."))
             }
             scan::Phase::Stopped => Ok(Phase::Stopped),
-            // Còn mục chưa vào chỉ mục thì kết quả chưa đủ.
+            // Results are incomplete while some items are not yet in the index.
             scan::Phase::Done if index.len() == tree.len() => Ok(Phase::Done),
             _ => Ok(Phase::Reading),
         };
@@ -334,7 +337,7 @@ impl Search {
         shared.results = Arc::new(results);
     }
 
-    /// Phát trạng thái mới nhất, nếu chưa phát.
+    /// Emits the latest status if not already emitted.
     fn speak(&self) {
         let closed = lock(&self.speaking);
         let event = lock(&self.shared).event.take();
@@ -343,7 +346,8 @@ impl Search {
         }
     }
 
-    /// Đọc xong thì sắp xếp sẵn mọi tên, để câu khớp hàng triệu mục cũng ra ngay.
+    /// Once reading finishes, pre-sort all names so even queries matching millions of items return
+    /// immediately.
     fn prepare_order(&self) {
         let wanted = || {
             let index = lock(&self.space.index);
@@ -366,7 +370,8 @@ impl Search {
         lock(&self.space.index).set_name_order(order);
     }
 
-    /// Đổi câu tìm hoặc cách hiện; trả về phiên bản mới. Câu tìm sai thì giữ nguyên mọi thứ.
+    /// Changes the query or display options; returns the new revision. Invalid queries leave
+    /// everything unchanged.
     pub fn set_view(&self, view: SearchView) -> Result<u64, SfeError> {
         let query = parse(&view.query)?;
         {
@@ -400,7 +405,7 @@ impl Search {
         results.order.get(start as usize..end).unwrap_or_default().to_vec()
     }
 
-    /// Những mục còn tồn tại và đang có trong kết quả.
+    /// Items that still exist and are present in the results.
     pub fn visible(&self, ids: &[u32]) -> Vec<u32> {
         let (_, results) = self.results();
         let state = self.space.lock();
@@ -425,7 +430,7 @@ impl Search {
         &self.space
     }
 
-    /// Dừng luồng riêng; khi hàm này trả về thì không còn sự kiện nào nữa. Không đụng tới `Space`.
+    /// Stops the worker thread; no more events are emitted after this returns. Does not touch `Space`.
     pub fn close(&self) {
         lock(&self.wake).closed = true;
         self.woken.notify_all();
@@ -433,7 +438,7 @@ impl Search {
     }
 }
 
-/// Trộn hai dãy tăng dần.
+/// Merges two ascending sequences.
 fn merge(a: &[u32], b: &[u32]) -> Vec<u32> {
     let mut out = Vec::with_capacity(a.len() + b.len());
     let mut a = a.iter().copied().peekable();
@@ -447,7 +452,7 @@ fn merge(a: &[u32], b: &[u32]) -> Vec<u32> {
     out
 }
 
-/// Mục vừa bị xóa vẫn có dòng của nó cho tới lượt tìm kế tiếp, để các dòng khác không lệch chỗ.
+/// A just-deleted item keeps its row until the next search pass so other rows do not shift.
 fn row(tree: &Tree, scope: u32, id: u32) -> Row {
     let node = tree.any_node(id);
     let folder = node.flags & DIR != 0;
@@ -503,7 +508,8 @@ mod tests {
         assert_eq!(merge(&[5], &[]), [5]);
     }
 
-    /// Đổi câu tìm trong lúc luồng riêng đang tính: kết quả cuối luôn ứng với câu cuối.
+    /// Changing the query while the worker thread is running: final results always match the last
+    /// query.
     #[test]
     fn the_last_query_wins() {
         let d = tempfile::tempdir().unwrap();

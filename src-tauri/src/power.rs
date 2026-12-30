@@ -1,4 +1,4 @@
-//! Lệnh tự đặt, hàng đợi sao chép, trạng thái Git và đổi ảnh.
+//! Custom commands, copy queue, Git status, and image conversion.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -31,7 +31,7 @@ pub fn set_user_commands(commands: Vec<UserCommand>) -> Result<(), SfeError> {
     change_settings(|settings| settings.commands = commands)
 }
 
-/// Chạy lệnh đã lưu theo tên. Giao diện không gửi được dòng lệnh tùy ý ở bước này.
+/// Runs a saved command by name. The UI cannot pass arbitrary command lines here.
 #[tauri::command]
 pub async fn run_user_command(sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>, name: String) -> Result<(), SfeError> {
     let dir = sessions.shell_dir(session)?;
@@ -50,7 +50,7 @@ pub async fn run_user_command(sessions: State<'_, Sessions>, session: u32, ids: 
     .await
 }
 
-/// Hàng đợi sao chép: mỗi lúc một đợt, đợt sau chờ.
+/// Copy queue: one batch at a time; subsequent batches wait.
 #[derive(Default)]
 pub struct Queue {
     turn: Arc<Mutex<()>>,
@@ -102,7 +102,7 @@ fn said(outcome: &copyqueue::Outcome) -> String {
     parts.join(" · ")
 }
 
-/// Chép những gì đang có trên clipboard vào thư mục đang mở, qua hàng đợi.
+/// Copies clipboard items into the open folder through the queue.
 #[tauri::command]
 pub async fn queue_paste(
     queue: State<'_, Queue>,

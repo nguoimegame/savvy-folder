@@ -10,7 +10,7 @@ import { ListTable } from "./ListTable";
 import { ResultsPane } from "./ResultsPane";
 import type { AppApi } from "./useApp";
 
-/** Khung chính: một trang ảo, Bản đồ, kết quả tìm, hay danh sách của thư mục đang mở. */
+/** Main pane: a virtual page, Space map, search results, or the current folder listing. */
 export function MainPane({ app }: { app: AppApi }) {
   const { ipc, explorer, actions } = app;
   const { path, atHome, onMap, searching, listing, rows, view, homeReload, go, tabFor, revealIn, setProblem, setBlankMenu } = explorer;
@@ -22,7 +22,7 @@ export function MainPane({ app }: { app: AppApi }) {
     if (path === BIN) return <RecycleBin {...page} />;
     return <Home {...page} pins={actions.pins} onGo={go} onNewTab={tabFor} onReveal={revealIn} />;
   }
-  // Bản đồ và bảng đều nghe phím trên `window`, nên không bao giờ gắn cùng lúc.
+  // Both Space map and the table listen for keys on `window`, so never mount them together.
   if (onMap) return <MapPane app={app} />;
   if (rows.error)
     return (

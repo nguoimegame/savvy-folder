@@ -1,4 +1,5 @@
-//! Lấy phần chữ của tài liệu Office (docx, xlsx, pptx) để xem trước. Không dựng lại định dạng.
+//! Extracts text from Office documents (docx, xlsx, pptx) for preview. Does not reconstruct
+//! formatting.
 
 use std::fs::File;
 use std::io::Read;
@@ -10,12 +11,12 @@ use crate::error::{ErrorCode, SfeError};
 use crate::path::exact;
 use crate::text::extension;
 
-/// Mỗi phần bên trong chỉ đọc tới đây, để file nén bom không chiếm hết bộ nhớ.
+/// Cap how much of each internal entry is read so zip bombs cannot exhaust memory.
 const PART: u64 = 4 << 20;
-/// Phần chữ dài nhất trả về.
+/// Maximum text length returned.
 pub const MOST: usize = 100_000;
 
-/// Chữ giữa các thẻ `<text>`, xuống dòng khi đóng thẻ `line`.
+/// Text between `<text>` tags, inserting a newline when closing a `line` tag.
 fn words(xml: &str, text: &str, line: &str, out: &mut String) {
     let mut inside = false;
     for (i, piece) in xml.split('<').enumerate() {

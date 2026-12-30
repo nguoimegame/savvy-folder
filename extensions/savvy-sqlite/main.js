@@ -78,14 +78,14 @@ sfeViewer({
           { root: main, rootMargin: "600px" },
         );
         watch.observe(more);
-        // Đếm dòng của khung nhìn có thể rất lâu, nên chỉ đếm bảng.
+        // Counting rows in a view can be very slow, so only count tables.
         if (!view) status.textContent = say("rows", rowsOf(db, `SELECT count(*) FROM ${quote(name)}`)[0][0].toLocaleString(ctx.lang));
       } catch {
         main.replaceChildren(say("bad"));
       }
     }
     list.addEventListener("change", () => show(tables[list.selectedIndex]));
-    // Mở bảng đầu tiên sau khi báo đã mở: một khung nhìn nặng không làm cả file bị coi là treo.
+    // Open the first table after reporting opened so a heavy view does not look like a hang.
     setTimeout(() => show(tables[0]), 0);
   },
 });

@@ -1,13 +1,14 @@
 import { useState } from "react";
 import type { RenameItem } from "../ops/renamePlan";
 
-/** Mỗi hộp thoại và dữ liệu nó cần. Có `session` thì chỉ đúng khi bảng còn ở phiên đó. */
+/** Each dialog and its required data. When `session` is present, it is only valid while the table
+    is still on that session. */
 interface Asked {
-  /** Xóa vĩnh viễn; giữ đúng các mục lúc hỏi. */
+  /** Permanent delete; keeps the exact items from when the prompt opened. */
   destroy: { session: number; ids: number[]; what: string };
-  /** Đổi tên ô của Bản đồ: ở đó không có dòng để gõ tại chỗ. */
+  /** Rename a Space map tile: there is no inline row to edit there. */
   renameTile: { name: string };
-  /** Việc đang đợi mật khẩu của file nén. */
+  /** Job waiting for an archive password. */
   password: { retry(): void };
   cleanup: { session: number };
   names: { session: number; ids: number[] };
@@ -24,7 +25,7 @@ interface Asked {
   palette: true;
 }
 
-/** Các hộp thoại đang hỏi. Có thể nhiều cái cùng lúc: việc chạy nền có thể cần mật khẩu bất cứ khi nào. */
+/** Active dialogs. Multiple can be open at once: a background job may need a password at any time. */
 export function useDialogs(session: number | undefined, onMap: boolean) {
   const [asked, setAsked] = useState<Partial<Asked>>({});
   const current = <T extends { session: number }>(it?: T) => (it?.session === session ? it : undefined);
@@ -42,7 +43,7 @@ export function useDialogs(session: number | undefined, onMap: boolean) {
   };
   return {
     shown,
-    /** Đang hỏi: mọi thứ phía sau đứng yên. */
+    /** Prompting: everything behind stays idle. */
     asking: Object.values(shown).some(Boolean),
     ask: <K extends keyof Asked>(what: K, about: Asked[K]) => setAsked((now) => ({ ...now, [what]: about })),
     close: (what: keyof Asked) => setAsked((now) => ({ ...now, [what]: undefined })),

@@ -1,4 +1,5 @@
-//! Đọc Thùng rác: mỗi mục là một file `$R…` (dữ liệu) cùng file `$I…` ghi đường dẫn gốc và lúc xóa.
+//! Reads the Recycle Bin: each item consists of a `$R…` file (data) and a `$I…` file storing
+//! the original path and deletion time.
 
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
@@ -11,17 +12,17 @@ use crate::clock::unix_ms;
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Trashed {
-    /// Đường dẫn `$R…`, để khôi phục.
+    /// Path to `$R…`, used for restoring.
     pub id: String,
     pub name: String,
-    /// Thư mục trước khi xóa.
+    /// Original folder before deletion.
     pub from: String,
     pub deleted_ms: i64,
     pub size: u64,
     pub folder: bool,
 }
 
-/// Nội dung file `$I`: bản 2 (Windows 10 trở lên) hoặc bản 1.
+/// Contents of a `$I` file: version 2 (Windows 10 and later) or version 1.
 fn parse(data: &[u8]) -> Option<(u64, i64, PathBuf)> {
     let number = |at: usize| Some(u64::from_le_bytes(data.get(at..at + 8)?.try_into().ok()?));
     let (version, size, deleted) = (number(0)?, number(8)?, number(16)?);
@@ -37,7 +38,7 @@ fn parse(data: &[u8]) -> Option<(u64, i64, PathBuf)> {
     Some((size, unix_ms(deleted), PathBuf::from(OsString::from_wide(&wide))))
 }
 
-/// Các mục trong một thư mục Thùng rác của một người dùng.
+/// Items in one user's Recycle Bin folder.
 pub fn read_bin(dir: &Path) -> Vec<Trashed> {
     let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
     entries
@@ -59,8 +60,8 @@ pub fn read_bin(dir: &Path) -> Vec<Trashed> {
         .collect()
 }
 
-/// Thùng rác của mọi ổ; thư mục của người dùng khác thì Windows không cho đọc nên tự rơi ra.
-/// Mục xóa gần nhất đứng đầu.
+/// Recycle Bin across all drives; other users' folders are unreadable on Windows and skipped
+/// automatically. Most recently deleted items come first.
 pub fn list() -> Vec<Trashed> {
     let mut items: Vec<Trashed> = crate::places::drives()
         .into_iter()

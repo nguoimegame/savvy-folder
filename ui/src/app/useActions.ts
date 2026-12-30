@@ -13,29 +13,30 @@ import { rowPaths } from "./rowPaths";
 import type { Dialogs } from "./useDialogs";
 import type { Explorer } from "./useExplorer";
 
-/** Mở nhiều hơn thế này một lúc thường là bấm nhầm. */
+/** Opening more than this at once is usually accidental. */
 const OPEN_AT_ONCE = 15;
-/** Đuôi file app đọc được chữ bên trong. */
+/** File extensions whose text the app can extract. */
 export const READABLE = "txt md csv log json html xml rtf docx xlsx pptx png jpg jpeg bmp gif tif tiff pdf".split(" ");
 
-/** Các việc trên mục đang chọn hay thư mục đang mở. */
+/** Actions on selected items or the current folder. */
 export function useActions(ipc: Ipc, explorer: Explorer, dialogs: Dialogs, clipboardChanged: () => void) {
   const {
     path, searching, atHome, onMap, rows, listing, selected, current, editing, setEditing, deferred, spaceRow, spaceSession,
     setProblem, failed, setMode, go, tabFor, setItemMenu, rereadTo, rereadHere, markOutdated, topOf, focusGrid,
   } = explorer;
-  /** Đang xem bên trong file ZIP (thư mục tên *.zip thì phần lõi vẫn coi là thư mục thường). */
+  /** Currently browsing inside a ZIP file (a folder named *.zip is still treated as a normal folder
+      by the core). */
   const inZip = /\.zip(\\|$)/i.test(path);
 
   const newTypes = useLoaded(() => ipc.newTypes(), [ipc]).value ?? [];
   const sendTargets = useLoaded(() => ipc.sendTargets(), [ipc]).value ?? [];
   const [userCommands, setUserCommands] = useState<UserCommand[]>([]);
   useEffect(() => void ipc.userCommands().then(setUserCommands, () => {}), [ipc]);
-  /** Đổi thì cột trái và Home đọc lại các mục ghim. */
+  /** Changing this makes the sidebar and Home reload pinned items. */
   const [pins, setPins] = useState(0);
   const pinned = () => setPins((n) => n + 1);
 
-  /** Làm gì đó với đường dẫn của một dòng thư mục. */
+  /** Run an action with the path of a folder row. */
   const withFolder = (row: Row, use: (full: string) => void) => {
     const session = rows.session;
     if (session === undefined || row.kind !== "folder") return;
@@ -48,7 +49,7 @@ export function useActions(ipc: Ipc, explorer: Explorer, dialogs: Dialogs, clipb
     const session = rows.session;
     if (session === undefined) return;
     setProblem("");
-    // File ZIP mở như thư mục.
+    // ZIP files open like folders.
     if (row.kind === "folder" || row.ext.toLowerCase() === "zip")
       ipc.rowPath(session, row.id).then((full) => {
         if (current.current !== session) return;
@@ -64,9 +65,9 @@ export function useActions(ipc: Ipc, explorer: Explorer, dialogs: Dialogs, clipb
       }, failed);
     else openFile(session, row.id);
   };
-  /** Mục kế tiếp cần đổi tên, sau khi nhấn Tab trong ô đổi tên. */
+  /** Next item to rename after pressing Tab in the rename input. */
   const tabTo = useRef<string>(undefined);
-  /** Vừa thả bằng chuột phải, đang đợi người dùng chọn việc. */
+  /** Right-click drop just occurred; waiting for the user to choose an action. */
   const [dropped, setDropped] = useState<{ paths: string[]; target: DropTarget; at: Point }>();
   const ops = useFileOps({
     onPassword: (retry) => dialogs.ask("password", { retry }),
@@ -80,13 +81,13 @@ export function useActions(ipc: Ipc, explorer: Explorer, dialogs: Dialogs, clipb
     onError: setProblem,
     clipboardChanged,
     changed: (summary, from, edit) => {
-      // Kết quả tìm kiếm và Bản đồ tự cập nhật; chỉ Danh sách phía sau là có thể cũ.
+      // Search results and Space map update themselves; only the underlying List view may be stale.
       if (searching || onMap) return markOutdated();
       if (!samePath(from, path)) return;
       const again = () => {
         const next = tabTo.current;
         tabTo.current = undefined;
-        // Tab khi đổi tên: đọc lại rồi mở ô đổi tên của mục kế.
+        // Tab while renaming: refresh, then open the rename input for the next item.
         if (next !== undefined) rereadTo([next], { edit: true });
         else if (summary?.names.length) rereadTo(summary.names, { edit });
         else rereadHere();
@@ -96,7 +97,7 @@ export function useActions(ipc: Ipc, explorer: Explorer, dialogs: Dialogs, clipb
     },
   });
   useDrop(ipc, onMap || atHome || searching ? undefined : rows.session, ops.drop, (paths) => {
-    // Chỉ thư mục mới ghim được.
+    // Only folders can be pinned.
     void ipc.missingDirs(paths).then(async (missing) => {
       for (const at of paths.filter((p) => !missing.includes(p))) await ipc.pin(at);
       pinned();
@@ -104,24 +105,24 @@ export function useActions(ipc: Ipc, explorer: Explorer, dialogs: Dialogs, clipb
   }, (paths, target, at) => setDropped({ paths, target, at }));
   const startRename = () => {
     if (!ops.can.rename) return;
-    // Bản đồ không có dòng để gõ tại chỗ, nên hỏi bằng hộp thoại.
+    // Space map has no inline row to edit, so prompt with a dialog.
     if (onMap) dialogs.ask("renameTile", { name: spaceRow!.name });
     else setEditing([...selected][0]);
   };
-  /** Gõ xong tên mới; `name` là `null` khi bỏ, `next` là mục kế khi nhấn Tab. */
+  /** Finished typing a new name; `name` is `null` on cancel, `next` is the next item on Tab. */
   const finishRename = (row: Row, name: string | null, next?: Row) => {
     setEditing(undefined);
     if (next) {
-      // Không đổi gì thì sang ngay; có đổi thì đợi đổi xong, vì đọc lại đổi `id`.
+      // If unchanged, advance immediately; if changed, wait for completion because refresh changes `id`.
       if (name === null) setEditing(next.id);
       else tabTo.current = next.name;
     }
-    // Đổi tên xong thì chính lệnh đó đọc lại; bỏ thì làm nốt lần đọc đã hoãn.
+    // After rename, the command itself refreshes; on cancel, flush any deferred refresh.
     const waiting = deferred.current;
     deferred.current = undefined;
     if (name !== null) ops.rename(row.id, name);
     else waiting?.();
-    // Để phím mũi tên chạy tiếp.
+    // Keep arrow keys working.
     focusGrid();
   };
   const canRenameMany = !searching && !onMap && !atHome && selected.size > 1 && rows.session !== undefined;
@@ -137,11 +138,11 @@ export function useActions(ipc: Ipc, explorer: Explorer, dialogs: Dialogs, clipb
     const what = ids.length === 1 ? `“${rows.find(ids[0])?.name ?? t("mục đang chọn")}”` : t("{0} mục", formatCount(ids.length));
     dialogs.ask("destroy", { session, ids, what });
   };
-  /** Gợi ý tên cho các file đọc được chữ trong `ids`. */
+  /** Suggest names for text-readable files in `ids`. */
   const askNames = (ids = [...selected]) => {
     const session = rows.session;
     if (session === undefined) return;
-    // Dòng chưa tải thì chưa biết đuôi: cứ gửi, phần Rust tự lọc.
+    // Unloaded rows have unknown extensions: send them anyway and let Rust filter.
     const files = ids.filter((id) => {
       const ext = rows.find(id)?.ext.toLowerCase();
       return ext === undefined || READABLE.includes(ext);
@@ -165,11 +166,11 @@ export function useActions(ipc: Ipc, explorer: Explorer, dialogs: Dialogs, clipb
     setProblem("");
     setItemMenu({ session: rows.session, ids, at });
   };
-  /** Chờ một lệnh của Windows trên các mục `ids` rồi làm phần còn lại. */
+  /** Wait for a Windows command on items `ids`, then run the follow-up. */
   const shellCommand = (session: number, ids: number[], outcome: Promise<MenuOutcome>) => {
     setProblem("");
     outcome.then(
-      // Lệnh trong menu có thể đã đổi thư mục, nên đọc lại.
+      // A menu command may have changed the folder, so refresh.
       async (outcome) => {
         if (current.current !== session) return;
         if (outcome === "delete") return ops.remove(ids);
@@ -180,7 +181,7 @@ export function useActions(ipc: Ipc, explorer: Explorer, dialogs: Dialogs, clipb
           return ops.paste(one?.kind === "folder" ? one.id : undefined);
         }
         if (outcome !== "invoked") return;
-        // Kết quả tìm kiếm tự cập nhật; chỉ Danh sách đang mở phía sau là có thể cũ.
+        // Search results update themselves; only the open List view behind them may be stale.
         if (searching) return markOutdated();
         const names = await ipc.namesOf(session, ids).catch(() => []);
         if (current.current !== session) return;
@@ -194,7 +195,7 @@ export function useActions(ipc: Ipc, explorer: Explorer, dialogs: Dialogs, clipb
     setProblem("");
     ipc.startDrag(rows.session, ids).catch(failed);
   };
-  /** Enter trên nhiều mục: file mở bằng chương trình của nó, thư mục mở ở tab mới. */
+  /** Enter on multiple items: files open with their default app, folders open in new tabs. */
   const openSelected = () => {
     const session = rows.session;
     if (session === undefined) return;
@@ -206,7 +207,7 @@ export function useActions(ipc: Ipc, explorer: Explorer, dialogs: Dialogs, clipb
       else ipc.openItem(session, id).catch(failed);
     }
   };
-  // Terminal mở ở thư mục đang xem, kể cả lúc đang tìm.
+  // Terminal opens in the current folder, even while searching.
   const canTerminal = !atHome && !onMap && !inZip && listing.session !== undefined;
   const terminal = () => {
     setProblem("");
@@ -218,13 +219,13 @@ export function useActions(ipc: Ipc, explorer: Explorer, dialogs: Dialogs, clipb
     const ids = !searching && !onMap ? [...selected] : [];
     ipc.runUserCommand(listing.session, ids, name).catch(failed);
   };
-  /** Việc của Rust báo kết quả ở dòng trạng thái. */
+  /** Rust task that reports its result in the status bar. */
   const report = (work: Promise<string>) => {
     setProblem("");
     work.then(setProblem, failed);
   };
 
-  /** Số đợt "Dán vào hàng đợi" chưa xong. */
+  /** Number of pending "Paste to queue" batches. */
   const [queued, setQueued] = useState(0);
   const queuePaste = () => {
     if (atHome || searching || listing.session === undefined) return;

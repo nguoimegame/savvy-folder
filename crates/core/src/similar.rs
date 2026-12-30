@@ -1,10 +1,12 @@
-//! Gom ảnh gần giống theo dấu vân (dHash): cùng cảnh chụp liên tiếp, bản đã nén hay đổi cỡ.
+//! Groups similar images by perceptual hash (dHash): burst shots of the same scene, recompressed
+//! or resized copies.
 
 use std::cmp::Reverse;
 
-/// Khác nhau tối đa chừng này bit trong 64 thì coi là gần giống.
+/// Images differing by at most this many bits out of 64 are considered similar.
 const NEAR: u32 = 6;
-/// Ảnh quá phẳng (một màu, gần trắng) cho dấu vân gần như toàn 0 hay 1, so chỉ ra nhầm.
+/// Overly flat images (solid color, near white) produce all-0 or all-1 hashes, causing false
+/// matches.
 const DETAIL: u32 = 6;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -14,22 +16,25 @@ pub struct Print {
     pub height: u32,
 }
 
-/// Chênh sáng từ mức này trở xuống coi như bằng nhau: trên vùng phẳng, nén hay đổi cỡ làm bit nhảy ngẫu nhiên.
+/// Brightness differences at or below this threshold count as equal: on flat areas, compression
+/// or resizing flips bits randomly.
 const FLAT: u8 = 2;
 
-/// Dấu vân từ ảnh thu còn 9x8 điểm xám: mỗi bit là điểm bên trái có sáng hơn điểm kế bên không.
+/// Hash from an image downscaled to 9x8 grayscale pixels: each bit indicates whether a pixel is
+/// brighter than its right neighbor.
 pub fn dhash(gray: &[u8; 72]) -> u64 {
     gray.chunks(9).flat_map(|row| row.windows(2)).fold(0, |hash, pair| hash << 1 | u64::from(pair[0] > pair[1].saturating_add(FLAT)))
 }
 
-/// Cùng cảnh thì cũng cùng tỉ lệ khung (sai 5% do làm tròn khi đổi cỡ).
+/// Shots of the same scene share the same aspect ratio (within 5% for resize rounding).
 fn same_shape(a: Print, b: Print) -> bool {
     let (x, y) = (u128::from(a.width) * u128::from(b.height), u128::from(b.width) * u128::from(a.height));
     x > 0 && y > 0 && x.abs_diff(y) * 20 <= x.max(y)
 }
 
-/// Các nhóm từ hai ảnh trở lên; mỗi nhóm là chỉ số trong `items`, tấm nên giữ (nhiều điểm ảnh nhất,
-/// rồi file lớn nhất) đứng đầu. Mọi ảnh trong nhóm đều gần tấm đầu, nên không nối chuỗi ảnh khác nhau.
+/// Groups of two or more images; each group holds indices into `items`, with the image to keep
+/// (most pixels, then largest file) first. Every image in a group is close to the first, so
+/// unrelated images are never chained together.
 pub fn group(items: &[(Print, u64)]) -> Vec<Vec<usize>> {
     let plain = |p: Print| p.hash.count_ones() < DETAIL || p.hash.count_zeros() < DETAIL;
     let mut order: Vec<usize> = (0..items.len()).filter(|&i| !plain(items[i].0)).collect();

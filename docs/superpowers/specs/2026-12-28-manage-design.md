@@ -1,13 +1,13 @@
-# Đợt 3: dọn dẹp và quản lý
+# Batch 3: cleanup and management
 
-Ngày 28/12/2026. Người dùng bảo làm hết, không hỏi lại: mọi lựa chọn dưới đây là do Claude chọn.
+2026-12-28. The user asked to implement everything without asking back: all choices below were made by Claude.
 
-| Mã | Cách làm |
+| Code | Approach |
 |---|---|
-| FIND-8 | File trùng trong thư mục đang mở và thư mục con: cùng cỡ, rồi SHA-256 phần đầu, rồi cả file. Màn duyệt theo nhóm, mặc định chọn mọi bản trừ bản đầu; không bao giờ xóa hết một nhóm; vào Thùng rác, hoàn tác được. |
-| OPS-17 | So sánh hai khung theo đường dẫn tương đối (cỡ, ngày sửa). Chọn dòng rồi chép sang bên kia; ghi đè thì Windows hỏi. Không xóa gì. |
-| VIEW-16 | Sáu màu, lưu trong cài đặt của app theo đường dẫn (không ghi vào file). Đặt ở khung chi tiết và bảng lệnh; chấm màu trong danh sách; "Chỉ xem mục có nhãn" liệt kê trong thư mục đang mở. Đổi tên ngoài app thì nhãn không theo. |
-| VIEW-17 | Xem phẳng là tìm kiếm khớp mọi file (`file:`), nên chọn, chép, xóa như kết quả tìm. |
-| OPS-18 | Giá tạm trong phiên chạy, nhớ qua lần mở sau: thêm mục đang chọn, rồi chép hoặc chuyển tất cả vào thư mục đang mở. |
-| OPS-19 | Khi xóa, đổi tên, di chuyển bị lỗi: hỏi Restart Manager của Windows và ghi tên app đang giữ vào câu báo. Chỉ xét file, không xét thư mục. |
-| PREV-8 | Nút "Mã băm" ở khung chi tiết: MD5 và SHA-256, ô dán để so. |
+| FIND-8 | Duplicate files in the current folder and subfolders: same size, then partial SHA-256 of the beginning, then full file. Grouped review view with all copies except the first selected by default; never deletes an entire group; goes to the Recycle Bin and can be undone. |
+| OPS-17 | Compare two panes by relative path (size, date modified). Select rows and copy to the other side; Windows prompts on overwrite. Never deletes anything. |
+| VIEW-16 | Six colors, stored in app settings by path (not written to files). Set from the details pane and command palette; color dot in the listing; "Show labelled items only" lists labelled items in the current folder. Renaming outside the app does not carry the label over. |
+| VIEW-17 | Flat view is a search matching all files (`file:`), so selecting, copying, and deleting work just like search results. |
+| OPS-18 | Session shelf, persisted across restarts: add selected items, then copy or move all of them into the current folder. |
+| OPS-19 | When delete, rename, or move fails: query Windows Restart Manager and include the locking app's name in the error message. Applies to files only, not folders. |
+| PREV-8 | "Checksums" button in the details pane: MD5 and SHA-256, with a paste box to compare. |

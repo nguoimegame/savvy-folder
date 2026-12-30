@@ -1,23 +1,23 @@
-# Đợt tính năng thông minh thứ hai
+# Second batch of smart features
 
-Ngày 29/12/2026. Người dùng bảo làm lần lượt 8 mục cho đến khi xong: mọi lựa chọn dưới đây là do Claude chọn.
+Date: 2026-12-29. The user asked to implement all 8 items in sequence until done; all choices below were made by Claude.
 
-**Chung:** mọi thứ chạy trên máy này. App chỉ đổi file khi người dùng chọn và bấm xác nhận; di chuyển và xóa đi qua `FileOp` nên hoàn tác được. File chỉ có trên mây, mục ẩn, mục hệ thống và liên kết không bị đọc hay đụng tới.
+**Common:** everything runs locally on this machine. The app only modifies files when the user selects them and confirms; moves and deletes go through `FileOp` so they can be undone. Online-only files, hidden items, system items, and links are never read or touched.
 
-| Mã | Cách làm | Cách khác đã cân nhắc |
+| Code | Approach | Alternatives considered |
 |---|---|---|
-| FIND-9 | Chỉ mục nền, **tắt sẵn**. Người dùng chọn thư mục. Một luồng nền đọc ảnh, PDF (OCR) và tài liệu (vector, nếu đã bật model embedding) thành từng đợt nhỏ, chỉ khi máy rảnh 60 giây. Dùng chung bộ nhớ đệm `ocr.json`, `embed-*.json` với tìm kiếm; ghi thì gộp dưới khóa. Tìm kiếm chỉ còn giới hạn số file **chưa đọc**, file đã đọc thì xét hết. | Dịch vụ Windows chạy cả khi đóng app (thêm cài đặt, quyền); đọc ngay khi file đổi (phải theo dõi cả cây). |
-| OPS-23 | Luật sắp xếp trong Cài đặt: thư mục nguồn, điều kiện (đuôi, chữ trong tên, chữ trong nội dung, số ngày tuổi), đích có `{nam}`, `{thang}`. Chỉ xét file nằm ngay trong thư mục nguồn, luật đầu khớp thì lấy. Mở thư mục có file khớp thì hiện nút "N file khớp luật"; bấm ra danh sách có ô chọn. | Tự chuyển không hỏi (dễ mất file khỏi chỗ người dùng tìm). |
-| OPS-24 | "Gợi ý tên theo nội dung" cho các file đang chọn: chữ của file (văn bản, Office; ảnh và PDF qua OCR) → model chat nếu đã bật, không thì lấy ngày và dòng đầu có nghĩa. Hộp thoại sửa được từng tên; đổi qua đúng đường đổi tên hàng loạt. | Đổi thẳng không xem trước. |
-| VIEW-22 | Quét xong một thư mục ở Bản đồ thì lưu cỡ các thư mục con từ 10 MB, giữ 8 ảnh chụp, cách nhau ít nhất 1 ngày. "Cái gì vừa phình ra?" so lần quét này với ảnh chụp cũ, liệt kê chỗ tăng nhiều nhất. | Quét định kỳ ngầm (tốn đĩa). |
-| FIND-10 | Ảnh gần giống: dHash 64 bit trong tiến trình phụ, nhóm khi khác nhau ≤ 6 bit; gợi ý giữ tấm nhiều điểm ảnh nhất. Chọn tấm bỏ thì vào Thùng rác. | Model nhận dạng ảnh (phải tải model). |
-| OPS-25 | Nhớ nơi đã chuyển tới theo đuôi file (`moves.json`). Menu chuột phải có "Chuyển đến …" cho 3 thư mục hợp nhất (nhiều lần và mới). | Đoán bằng model. |
-| FIND-11 | Gom file cùng thư mục, cùng đuôi, tên chỉ khác đuôi phiên bản (`v2`, `final`, `(1)`, `bản sao`, ngày). Đánh dấu bản mới nhất, so khác biệt phần chữ theo dòng, bỏ bản cũ vào Thùng rác. | So nội dung mọi cặp file (chậm, dễ nhầm). |
-| PREV-19 | Đọc luồng `Zone.Identifier` mà trình duyệt ghi: khung chi tiết hiện trang đã tải, tìm các file cùng trang; luật OPS-23 có thêm điều kiện "tải từ trang". | Lưu lịch sử tải riêng (chỉ có từ lúc app chạy). |
+| FIND-9 | Background index, **off by default**. User picks folders. One background thread reads images, PDFs (OCR), and documents (vectors, if an embedding model is enabled) in small batches, only when the machine has been idle for 60 seconds. Shares the `ocr.json` and `embed-*.json` caches with search; writes merge under a lock. Search now only caps the number of **unread** files; already-read files are all checked. | Windows service running even when the app is closed (extra install, permissions); reading immediately on file change (requires watching the whole tree). |
+| OPS-23 | Sorting rules in Settings: source folder, conditions (extension, text in name, text in content, age in days), destination supporting `{nam}`, `{thang}`. Only considers files directly inside the source folder; first matching rule wins. Opening a folder with matching files shows a "N files match a rule" button; clicking opens a list with checkboxes. | Auto-moving without asking (easy to lose track of files). |
+| OPS-24 | "Suggest names from content" for selected files: file text (plain text, Office; images and PDFs via OCR) → chat model if enabled, otherwise date plus first meaningful line. Dialog allows editing each name; renames through the standard batch rename path. | Renaming directly without preview. |
+| VIEW-22 | After scanning a folder in Space map, save sizes of subfolders ≥ 10 MB, keeping 8 snapshots at least 1 day apart. "What just grew?" compares this scan against older snapshots and lists the biggest increases. | Periodic background scanning (disk overhead). |
+| FIND-10 | Similar pictures: 64-bit dHash in a helper process, grouped when differing by ≤ 6 bits; suggests keeping the highest-pixel image. Selected discards go to the Recycle Bin. | Image recognition model (requires downloading a model). |
+| OPS-25 | Remember move destinations by file extension (`moves.json`). Context menu includes "Move to …" for the top 3 folders (frequent and recent). | Predicting with a model. |
+| FIND-11 | Group files in the same folder with the same extension whose names differ only by version suffix (`v2`, `final`, `(1)`, `bản sao`, date). Mark the newest version, diff text line by line, move older versions to the Recycle Bin. | Comparing content of every file pair (slow, error-prone). |
+| PREV-19 | Read the `Zone.Identifier` stream written by browsers: details pane shows the download site and finds files from the same site; OPS-23 rules gain a "Downloaded from site" condition. | Storing a separate download history (only exists while the app runs). |
 
-## Không làm
+## Out of scope
 
-- Tự chuyển, đổi tên hay xóa khi người dùng chưa xác nhận.
-- Gửi nội dung hay tên file ra khỏi máy.
-- Đọc chữ trong PDF quá trang đầu: trang đầu đủ để nhận ra tài liệu.
-- Chỉ mục cho ổ mạng: đọc chậm và ổ có thể mất bất cứ lúc nào.
+- Moving, renaming, or deleting automatically without user confirmation.
+- Sending file contents or file names off the machine.
+- Reading PDF text past the first page: the first page is enough to identify the document.
+- Indexing network drives: slow reads and drives can disconnect at any time.

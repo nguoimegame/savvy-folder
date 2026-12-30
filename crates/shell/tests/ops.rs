@@ -6,7 +6,7 @@ use sfe_shell::{OpRequest, run_op};
 use sfe_core::path::plain;
 use tempfile::TempDir;
 
-/// Windows báo lại đường dẫn đầy đủ, còn thư mục tạm có thể mang tên ngắn (`RUNNER~1` trên CI).
+/// Windows reports full paths, while the temp folder may use a short name (`RUNNER~1` on CI).
 fn tempdir() -> std::io::Result<TempDir> {
     tempfile::tempdir_in(plain(&fs::canonicalize(std::env::temp_dir())?))
 }
@@ -22,13 +22,13 @@ fn run(op: FileOp) -> Report {
     report
 }
 
-/// File thông tin mà Thùng rác giữ cạnh mỗi mục.
+/// Info file the Recycle Bin keeps next to each item.
 fn info_of(bin: &Path) -> PathBuf {
     let name = bin.file_name().unwrap().to_str().unwrap().replacen("$R", "$I", 1);
     bin.with_file_name(name)
 }
 
-/// Dọn những gì test đã đưa vào Thùng rác.
+/// Cleans up what the test sent to the Recycle Bin.
 fn purge(report: &Report) {
     for done in &report.done {
         if let Done::Deleted { bin: Some(bin), .. } = done {
@@ -170,8 +170,8 @@ fn undo(report: &Report) -> Report {
     run_with(plan_undo(&report.done).ops, true)
 }
 
-/// Chọn cả thư mục lẫn file bên trong (từ kết quả tìm kiếm). Con đứng trước: cha đứng trước từng
-/// làm Windows mở hộp thoại dù đang chạy lặng.
+/// Selecting both a folder and files inside it (from search results). Children come first: putting
+/// the parent first used to make Windows open a dialog even in silent mode.
 #[test]
 fn delete_folder_and_child_then_undo_restores_both() {
     let d = tempdir().unwrap();
@@ -229,7 +229,7 @@ fn refuses_a_destination_windows_would_misread() {
     assert!(!wrong && report.error.is_some() && report.done.is_empty(), "{report:?}");
 }
 
-/// Đường dẫn mạng không có Thùng rác. Bỏ qua khi máy không mở được chia sẻ quản trị.
+/// Network paths have no Recycle Bin. Skip when the machine cannot open the admin share.
 #[test]
 fn undo_skips_only_what_has_no_recycle_bin() {
     let d = tempdir().unwrap();

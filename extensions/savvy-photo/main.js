@@ -1,14 +1,14 @@
 import { sfeViewer } from "/_sdk/sfe-viewer.js";
 import { loadWords } from "/_sdk/words.js";
 
-/** Nhiều điểm hơn thì bộ nhớ cần tới quá lớn. */
+/** More pixels than this would require too much memory. */
 const MOST = 100_000_000;
-/** Kiểu nén TIFF mà utif2 giải được. Kiểu khác thì nó trả về ảnh đen mà không báo lỗi. */
+/** TIFF compressions utif2 can decode. For others it returns a black image without error. */
 const TIFF_PACKED = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 32767, 32773, 32809, 32946, 34316, 34676, 34713, 34892]);
-/** Màu kiểu Lab: utif2 trả về ảnh trong suốt mà không báo lỗi. */
+/** Lab color space: utif2 returns a transparent image without error. */
 const TIFF_LAB = new Set([8, 9, 10]);
 
-/** Mỗi bộ đọc trả về số trang và hàm vẽ một trang: `{ width, height, data }` dạng RGBA. */
+/** Each decoder returns a page count and a page renderer: RGBA `{ width, height, data }`. */
 const readers = {
   async heic(bytes) {
     const heif = (await import("./vendor/libheif.js")).default();
@@ -27,7 +27,7 @@ const readers = {
   },
   async tiff(bytes) {
     const utif = (await import("./vendor/utif.js")).default;
-    // Trang thu nhỏ (t254 = 1) không phải là một trang của tài liệu.
+    // A thumbnail page (t254 = 1) is not a document page.
     const all = utif.decode(bytes.buffer).filter((d) => d.t256 && d.t257);
     const full = all.filter((d) => !((d.t254?.[0] ?? 0) & 1));
     const list = full.length ? full : all;
@@ -40,7 +40,7 @@ const readers = {
         if (!TIFF_PACKED.has(image.t259?.[0] ?? 1) || TIFF_LAB.has(image.t262?.[0])) throw new Error("bad");
         utif.decodeImage(bytes.buffer, image);
         const data = new Uint8ClampedArray(utif.toRGBA8(image).buffer);
-        // Không giữ các trang đã xem, để tài liệu nhiều trang không chiếm hết bộ nhớ.
+        // Do not retain viewed pages so multi-page documents do not exhaust memory.
         delete image.data;
         return { width: image.width, height: image.height, data, turn: { 3: 180, 6: 90, 8: 270 }[image.t274?.[0]] };
       },
@@ -74,7 +74,7 @@ sfeViewer({
     status.textContent = say("wait");
 
     const fail = (error) => {
-      // Câu báo của bộ đọc PSD viết bằng tiếng Việt; bản tiếng Anh dùng câu chung.
+      // PSD decoder error messages are in Vietnamese; the English UI uses a generic message.
       status.textContent = say(error?.message) ?? (ctx.lang === "vi" && /^(Chưa|File)/.test(error?.message) ? error.message : say("bad"));
       main.replaceChildren(status);
     };
@@ -98,7 +98,7 @@ sfeViewer({
       button.title = button.ariaLabel = label;
       button.addEventListener("click", () => show(at + step));
     }
-    // Ảnh điện thoại đời mới giải mã có thể quá 5 giây, nên báo đã mở rồi mới giải mã.
+    // Modern phone photos can take over 5 seconds to decode, so report opened before decoding.
     setTimeout(async () => {
       try {
         source = await readers[kinds[file.ext.toLowerCase()]](bytes);

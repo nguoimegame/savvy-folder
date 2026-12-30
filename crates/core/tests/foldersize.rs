@@ -9,7 +9,7 @@ fn adds_every_file_below_and_stops_when_told() {
     fs::write(root.join("one"), [0; 10]).unwrap();
     fs::write(root.join("a/two"), [0; 20]).unwrap();
     fs::write(root.join("a/b/three"), [0; 30]).unwrap();
-    // Junction trỏ ngược lên: đi theo là không bao giờ xong.
+    // Upward-pointing junction: following it would never terminate.
     let made = std::process::Command::new("cmd")
         .args(["/c", "mklink", "/J"])
         .arg(root.join("a").join("loop"))

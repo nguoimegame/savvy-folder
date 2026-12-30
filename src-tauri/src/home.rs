@@ -1,4 +1,4 @@
-//! Trang Home: file Yêu thích và file mở gần đây.
+//! Home page: Favorites and recently opened files.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -18,7 +18,7 @@ use crate::support::change_settings;
 use crate::window::on_a_drive;
 
 const RECENT: usize = 30;
-/// Số lối tắt mới nhất được xem để tìm đủ `RECENT` file còn đó.
+/// Number of newest shortcuts inspected to find `RECENT` existing files.
 const LOOKED_AT: usize = 200;
 
 #[derive(Serialize)]
@@ -40,7 +40,7 @@ fn file(sessions: &Sessions, path: PathBuf) -> File {
     File { name, folder, path: sessions.remember(path) }
 }
 
-/// Các lối tắt trong thư mục Recent của Windows, mới nhất đứng đầu.
+/// Shortcuts in the Windows Recent folder, newest first.
 fn newest_links(dir: &Path, limit: usize) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
     let mut links: Vec<_> = entries
@@ -60,7 +60,7 @@ pub fn home(sessions: State<'_, Sessions>) -> Home {
     let links = std::env::var_os("APPDATA")
         .map(|data| newest_links(&PathBuf::from(data).join(r"Microsoft\Windows\Recent"), LOOKED_AT))
         .unwrap_or_default();
-    // Đích ở máy khác thì không hỏi: máy đó tắt là Home đứng theo.
+    // Don't probe remote targets: if that host is offline, Home would hang.
     let recent = link_targets(&links, RECENT, |p| on_a_drive(p) && exact(p).is_file());
     Home {
         favorites: load_settings(&data_dir()).favorites.into_iter().map(|p| file(&sessions, p)).collect(),
@@ -79,7 +79,7 @@ pub fn unfavorite(path: String) -> Result<(), SfeError> {
     change_settings(|settings| settings.favorites.retain(|p| !same_place(p, Path::new(&path))))
 }
 
-/// Mở một file của trang Home bằng chương trình mặc định.
+/// Opens a Home page file with its default application.
 #[tauri::command(async)]
 pub fn open_path(
     sessions: State<'_, Sessions>,

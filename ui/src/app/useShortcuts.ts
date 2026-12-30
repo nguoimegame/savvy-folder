@@ -5,11 +5,11 @@ import { type Layout, LAYOUTS } from "../listing/layouts";
 import { translate } from "../nav/hotkeys";
 import type { AppApi } from "./useApp";
 
-/** Các kiểu xem từ nhỏ tới lớn. */
+/** Views ordered from smallest to largest. */
 const ZOOM_STEPS: Layout[] = ["content", "tiles", "compact", "details", "list", "medium", "large", "xlarge"];
 const WHEEL_NOTCH = 100;
 
-/** Phím tắt, nút bên hông chuột và Ctrl lăn chuột của cả cửa sổ. */
+/** Window-wide shortcuts, mouse side buttons, and Ctrl+wheel. */
 export function useShortcuts({ ipc, prefs, changePrefs, settingsOpen, setSettingsOpen, dialogs, dual, selection, explorer, actions }: AppApi) {
   const {
     path, atHome, onMap, searching, rows, selected, layout, choose, request, failed,
@@ -17,7 +17,7 @@ export function useShortcuts({ ipc, prefs, changePrefs, settingsOpen, setSetting
   } = explorer;
   const { ops, copyPaths, queuePaste, askDestroy, startRename } = actions;
 
-  /** Lệnh ứng với phím, nếu phím đó đang dành cho file. */
+  /** Command matching the key, if that key currently targets files. */
   const fileKey = (e: KeyboardEvent): (() => void) | undefined => {
     if (atHome || settingsOpen || e.repeat || e.defaultPrevented || e.metaKey) return;
     if (e.altKey) {
@@ -26,7 +26,7 @@ export function useShortcuts({ ipc, prefs, changePrefs, settingsOpen, setSetting
       if (e.key !== "Enter" || e.ctrlKey || onMap || session === undefined || !selected.size) return;
       return () => void ipc.fileProperties(session, [...selected]).catch(failed);
     }
-    // Trong ô nhập, hộp thoại hay khung Chi tiết thì các phím này là của chữ.
+    // Inside inputs, dialogs, or the Details pane, these keys belong to text.
     if ((e.target as HTMLElement).closest?.(`input, textarea, select, iframe, [role=dialog], [role=menu], aside[aria-label='${t("Chi tiết")}']`)) return;
     const key = e.key.toLowerCase();
     if (e.ctrlKey) {
@@ -47,7 +47,7 @@ export function useShortcuts({ ipc, prefs, changePrefs, settingsOpen, setSetting
     if (key === "f2") return startRename;
   };
 
-  // Phím tắt chung. Chặn cả phím của WebView2: F5 tải lại trang, Ctrl F mở ô tìm của trình duyệt.
+  // Global shortcuts. Also block WebView2 keys: F5 reloads the page, Ctrl+F opens browser find.
   const shortcut = (raw: KeyboardEvent) => {
     let e = raw;
     if (!settingsOpen && !dialogs.asking) {
@@ -62,12 +62,12 @@ export function useShortcuts({ ipc, prefs, changePrefs, settingsOpen, setSetting
     const key = e.key.toLowerCase();
     const target = e.target as HTMLElement;
     const typing = !!target.closest?.("input, textarea, select, [role=dialog]");
-    // Windows gửi AltGr thành Ctrl+Alt; đó là gõ ký tự, không phải phím tắt.
+    // Windows sends AltGr as Ctrl+Alt; that is character input, not a shortcut.
     const ctrl = e.ctrlKey && !e.altKey;
     const alt = e.altKey && !e.ctrlKey;
     if (dialogs.asking) {
       const inside = !!target.closest?.("[role=dialog]");
-      // Vẫn chặn phím của WebView2; con trỏ lọt ra ngoài thì không phím nào tới được phía sau.
+      // Still block WebView2 keys; if focus escapes outside, no key reaches what is behind.
       const browser = key === "f3" || key === "f5" || (ctrl && "defgklnprtw".includes(key)) || (alt && key.startsWith("arrow"));
       if (browser || !inside) e.preventDefault();
       if (inside) return;
@@ -76,13 +76,13 @@ export function useShortcuts({ ipc, prefs, changePrefs, settingsOpen, setSetting
       if (key === "tab") document.querySelector<HTMLElement>("[role=dialog] input, [role=dialog] button.secondary")?.focus();
       return;
     }
-    // Đang mở Cài đặt hay menu thì vẫn chặn phím của WebView2 nhưng không làm gì phía sau.
+    // While Settings or a menu is open, still block WebView2 keys without acting on what is behind.
     const inMenu = !!target.closest?.("[role=menu]");
     const run = (action: () => void) => {
       e.preventDefault();
       if (!settingsOpen && !inMenu) action();
     };
-    // Khung thứ hai đang được dùng thì phím file và phím đi lại là của nó.
+    // When the second pane is active, file and navigation keys belong to it.
     if (dual.shown && !typing && !inMenu && !settingsOpen && !e.metaKey) {
       if (dual.shown.active && dual.pane.current?.key(e)) return e.preventDefault();
       if (!dual.shown.active && key === "f6" && !e.ctrlKey && !e.altKey) return run(() => dual.send(e.shiftKey));
@@ -115,10 +115,10 @@ export function useShortcuts({ ipc, prefs, changePrefs, settingsOpen, setSetting
     } else if (key === "escape" && searching && !e.isComposing && (!typing || target.closest(".search"))) run(closeSearch);
     else if (key === "backspace" && !typing && !settingsOpen) run(up);
   };
-  // Bắt trước danh sách, để Esc đóng Cài đặt chứ không bỏ chọn.
+  // Capture before the list so Esc closes Settings instead of clearing selection.
   useWindowEvent("keydown", shortcut, { capture: true });
 
-  // Nút bên hông chuột.
+  // Mouse side buttons.
   const sideButton = (e: MouseEvent) => {
     if (e.button !== 3 && e.button !== 4) return;
     e.preventDefault();
@@ -127,13 +127,13 @@ export function useShortcuts({ ipc, prefs, changePrefs, settingsOpen, setSetting
   useWindowEvent("mousedown", sideButton);
   useWindowEvent("mouseup", sideButton);
 
-  // Ctrl lăn chuột: đổi cỡ như File Explorer, và không để WebView2 phóng to cả trang.
+  // Ctrl+wheel: change view size like File Explorer, and prevent WebView2 from zooming the page.
   const rolled = useRef(0);
   const zoom = (e: WheelEvent) => {
     if (!e.ctrlKey) return;
     e.preventDefault();
     if (atHome || onMap || settingsOpen || dialogs.asking) return;
-    // Bàn rê gửi nhiều nấc nhỏ: gom đủ một nấc chuột rồi mới đổi.
+    // Touchpads send many small deltas: accumulate a full mouse notch before changing.
     rolled.current += e.deltaY;
     if (Math.abs(rolled.current) < WHEEL_NOTCH) return;
     const to = ZOOM_STEPS[ZOOM_STEPS.indexOf(layout) - Math.sign(rolled.current)];

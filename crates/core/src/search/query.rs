@@ -1,4 +1,4 @@
-//! Câu tìm kiểu Everything: dấu cách là "và", `|` là "hoặc", `!` là "không".
+//! Everything-style search query: space is "and", `|` is "or", `!` is "not".
 
 use crate::error::{ErrorCode, SfeError};
 use crate::space::filter::glob_match;
@@ -7,10 +7,10 @@ use crate::win::{local_date, local_midnight_ms};
 
 const DAY_MS: i64 = 86_400_000;
 
-/// Một mục đang được xét. Tên và đường dẫn đã qua `text::fold`.
+/// An item being tested. Name and path have been passed through `text::fold`.
 pub struct Item<'a> {
     pub name: &'a str,
-    /// Đường dẫn tính từ thư mục đang tìm, gồm cả tên. Chỉ gọi khi câu tìm có `\`.
+    /// Path relative to the search folder, including the name. Called only when the query contains `\`.
     pub path: &'a dyn Fn() -> String,
     pub size: u64,
     pub modified_ms: i64,
@@ -20,9 +20,9 @@ pub struct Item<'a> {
 #[derive(Debug, Clone, PartialEq)]
 enum Cond {
     Folder(bool),
-    /// Từ, đến; tính cả hai đầu.
+    /// From, to; inclusive on both ends.
     Size(u64, u64),
-    /// Từ, đến; không tính đầu cuối.
+    /// From, to; exclusive on the upper end.
     Modified(i64, i64),
     Ext(Vec<String>),
     Name(String),
@@ -32,7 +32,7 @@ enum Cond {
 }
 
 impl Cond {
-    /// Việc rẻ làm trước.
+    /// Run cheaper checks first.
     fn cost(&self) -> u8 {
         match self {
             Cond::Folder(_) | Cond::Size(..) | Cond::Modified(..) => 0,
@@ -61,13 +61,13 @@ impl Cond {
     }
 }
 
-/// Đuôi file theo cách của `Path::extension`: `.gitignore` không có đuôi.
+/// File extension following `Path::extension` rules: `.gitignore` has no extension.
 fn extension(name: &str) -> Option<&str> {
     let (stem, ext) = name.rsplit_once('.')?;
     (!stem.is_empty()).then_some(ext)
 }
 
-/// Một vế: mọi điều kiện đều đúng, hoặc ngược lại nếu có `!`.
+/// A clause: all conditions must hold, or negated if `!` is set.
 #[derive(Debug, Clone, PartialEq)]
 struct Alt {
     negated: bool,
@@ -76,14 +76,14 @@ struct Alt {
 
 impl Alt {
     fn matches(&self, item: &Item) -> bool {
-        // Thư mục không có dung lượng, nên điều kiện dung lượng (kể cả phủ định) không nói về nó.
+        // Folders have no size, so size filters (even negated) never match them.
         if item.folder && self.conds.iter().any(|c| matches!(c, Cond::Size(..))) {
             return false;
         }
         self.conds.iter().all(|c| c.matches(item)) != self.negated
     }
 
-    /// Chuỗi tên, nếu vế này chỉ đòi có vậy.
+    /// Name substring, if this clause requires nothing else.
     fn plain_name(&self) -> Option<&str> {
         match self.conds.as_slice() {
             [Cond::Name(text)] if !self.negated => Some(text),
@@ -92,12 +92,12 @@ impl Alt {
     }
 }
 
-/// Các nhóm phải đúng hết; một nhóm đúng khi có một vế đúng.
+/// All groups must match; a group matches when any of its clauses matches.
 #[derive(Debug, Clone, Default)]
 pub struct Query {
-    /// Theo thứ tự người dùng viết.
+    /// In the order written by the user.
     groups: Vec<Vec<Alt>>,
-    /// Thứ tự xét, nhóm rẻ trước.
+    /// Evaluation order, cheapest group first.
     order: Vec<usize>,
 }
 
@@ -108,10 +108,11 @@ impl PartialEq for Query {
 }
 
 impl Query {
-    /// `now_ms` là mốc cho các điều kiện như `dm:7days`. Điều kiện gõ dở thì bỏ qua.
+    /// `now_ms` is the reference timestamp for terms like `dm:7days`. Incomplete terms are ignored.
     pub fn parse(text: &str, now_ms: i64) -> Result<Query, SfeError> {
         let mut groups: Vec<Vec<Alt>> = Vec::new();
-        // Nhóm của vế vừa đọc, để `|` biết ghép vào đâu; `None` khi vế đó gõ dở.
+        // Group of the last parsed clause so `|` knows where to attach; `None` if that clause is
+        // incomplete.
         let mut last = None;
         let mut join = None;
         for token in tokens(text) {
@@ -143,12 +144,12 @@ impl Query {
         self.order.iter().all(|&at| self.groups[at].iter().any(|alt| alt.matches(item)))
     }
 
-    /// Có điều kiện về dung lượng hay ngày sửa.
+    /// Whether the query has any size or modified-date filter.
     pub(crate) fn needs_details(&self) -> bool {
         self.groups.iter().flatten().flat_map(|alt| &alt.conds).any(|c| matches!(c, Cond::Size(..) | Cond::Modified(..)))
     }
 
-    /// Đoạn chữ dài nhất mà tên của mọi mục khớp đều phải có, để tìm nhanh trước khi xét kỹ.
+    /// Longest substring every matching item's name must contain, for fast pre-filtering.
     pub(crate) fn anchor(&self) -> Option<String> {
         let required = self.groups.iter().filter_map(|group| match group.as_slice() {
             [alt] if !alt.negated => Some(&alt.conds),
@@ -166,7 +167,7 @@ impl Query {
         texts.filter(|text| !text.is_empty()).max_by_key(String::len)
     }
 
-    /// Mọi mục khớp câu này chắc chắn khớp `older`. Có thể trả `false` dù điều đó đúng.
+    /// Every item matching this query definitely matches `older`. May return `false` even when true.
     pub fn narrows(&self, older: &Query) -> bool {
         let implies = |new: &Vec<Alt>, old: &Vec<Alt>| {
             let longer = || match (new.as_slice(), old.as_slice()) {
@@ -181,7 +182,7 @@ impl Query {
 
 enum Token {
     Or,
-    /// Từng ký tự, kèm việc nó có nằm trong ngoặc kép không.
+    /// Each character along with whether it is inside quotes.
     Term(Vec<(char, bool)>),
 }
 
@@ -210,9 +211,9 @@ fn tokens(text: &str) -> Vec<Token> {
     out
 }
 
-/// Lý do một điều kiện không dùng được.
+/// Reason a filter term cannot be used.
 enum Bad {
-    /// Người dùng còn đang gõ.
+    /// The user is still typing.
     Unfinished,
     Wrong,
 }
@@ -278,7 +279,7 @@ fn text_condition(chars: &[(char, bool)]) -> Result<Cond, Bad> {
     })
 }
 
-/// Tách dấu so sánh đứng đầu.
+/// Strips a leading comparison operator.
 fn comparison(value: &str) -> (&str, &str) {
     let len = [">=", "<=", ">", "<"].iter().find(|op| value.starts_with(**op)).map_or(0, |op| op.len());
     value.split_at(len)
@@ -300,9 +301,9 @@ fn size(value: &str) -> Result<Cond, Bad> {
         ">" => Cond::Size(amount.saturating_add(1), u64::MAX),
         ">=" => Cond::Size(amount, u64::MAX),
         "<=" => Cond::Size(0, amount),
-        // Không có gì nhỏ hơn 0: khoảng (1, 0) là rỗng.
+        // Nothing is smaller than 0: range (1, 0) is empty.
         "<" => amount.checked_sub(1).map_or(Cond::Size(1, 0), |to| Cond::Size(0, to)),
-        // Hiếm khi có file đúng từng ấy byte, nên coi là quên dấu so sánh.
+        // Files rarely match an exact byte size, so treat this as a missing comparison operator.
         _ => return Err(Bad::Wrong),
     })
 }
@@ -330,7 +331,7 @@ fn modified(value: &str, now_ms: i64) -> Result<Cond, Bad> {
         let from = if from.is_empty() { i64::MIN } else { period(from, now_ms)?.0 };
         return Ok(Cond::Modified(from, period(to, now_ms)?.1));
     }
-    // `2026-01-01.` rồi sẽ thành `2026-01-01..`.
+    // `2026-01-01.` will become `2026-01-01..`.
     if let Some(from) = value.strip_suffix('.') {
         period(from, now_ms)?;
         return Err(Bad::Unfinished);
@@ -340,7 +341,7 @@ fn modified(value: &str, now_ms: i64) -> Result<Cond, Bad> {
         return Err(Bad::Unfinished);
     }
     if let Some(ago) = age(when) {
-        // Với tuổi thì so sánh tuổi: `>7days` là sửa cách đây hơn 7 ngày.
+        // For ages, compare age: `>7days` means modified more than 7 days ago.
         let since = now_ms.saturating_sub(ago);
         return Ok(match op {
             ">" | ">=" => Cond::Modified(i64::MIN, since),
@@ -371,14 +372,14 @@ fn age(text: &str) -> Option<i64> {
     Some(count.saturating_mul(days * DAY_MS))
 }
 
-/// Khoảng thời gian của `today`, `yesterday`, `2026`, `2026-12`, `2026-12-25`: đầu, và ngay sau cuối.
+/// Time range for `today`, `yesterday`, `2026`, `2026-12`, `2026-12-25`: start, and just past end.
 fn period(text: &str, now_ms: i64) -> Result<(i64, i64), Bad> {
     let midnight = |y, m, d| local_midnight_ms(y, m, d).ok_or(Bad::Wrong);
     let day = |ms| {
         let (y, m, d) = local_date(ms);
         midnight(y, m, d)
     };
-    // Giữa ngày hôm sau luôn cách đầu ngày 36 giờ, kể cả hôm đổi giờ mùa hè.
+    // Midday tomorrow is always 36 hours from start of day, even across DST transitions.
     let next_day = |start| day(start + DAY_MS * 3 / 2);
     match text {
         "today" => {
@@ -396,7 +397,7 @@ fn period(text: &str, now_ms: i64) -> Result<(i64, i64), Bad> {
     if !text.starts_with(|c: char| c.is_ascii_digit()) || parts.len() > 3 {
         return Err(Bad::Wrong);
     }
-    // `7d` rồi sẽ thành `7days`.
+    // `7d` will become `7days`.
     let letters = text.trim_start_matches(|c: char| c.is_ascii_digit());
     if !letters.is_empty() && ["days", "weeks", "months", "years"].iter().any(|unit| unit.starts_with(letters)) {
         return Err(if age(text).is_some() { Bad::Wrong } else { Bad::Unfinished });
@@ -435,7 +436,7 @@ mod tests {
         Query::parse(query, NOW).unwrap_or_else(|e| panic!("{query}: {}", e.message)).matches(&item)
     }
 
-    /// Khớp từ `start` tới ngay trước `end`.
+    /// Matches from `start` up to just before `end`.
     fn covers(query: &str, start: i64, end: i64) {
         let edges = [start - 1, start, end - 1, end].map(|ms| at(query, ms));
         assert_eq!(edges, [false, true, true, false], "{query}");

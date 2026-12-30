@@ -1,4 +1,4 @@
-//! Các phiên đang mở. Giao diện chỉ cầm số phiên và `id` của dòng; đường dẫn thật ở lại đây.
+//! Active sessions. The UI only holds session numbers and row `id`s; real paths stay here.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -14,7 +14,7 @@ use sfe_core::sync::lock;
 use crate::space::Spaces;
 use crate::zips;
 
-/// Nơi bảng file lấy các dòng: một thư mục, hoặc kết quả tìm kiếm.
+/// Row source for the file table: a folder or search results.
 #[derive(Clone)]
 pub enum Source {
     Folder(Arc<Listing>),
@@ -57,7 +57,7 @@ impl Source {
         }
     }
 
-    /// Trong kết quả tìm kiếm thì tên không xác định được một mục.
+    /// In search results, a name alone does not uniquely identify an item.
     pub fn ids_of(&self, names: &[String]) -> Vec<u32> {
         match self {
             Source::Folder(listing) => listing.ids_of(names),
@@ -65,15 +65,15 @@ impl Source {
         }
     }
 
-    /// Kết quả tìm kiếm: xem lại các mục vừa đụng tới, không chờ Windows báo thay đổi. Thư mục thì
-    /// tự thấy.
+    /// Search results: recheck touched items immediately instead of waiting for Windows change
+    /// notifications. Folders see changes automatically.
     pub fn refresh(&self, ids: &[u32]) {
         if let Source::Found(search) = self {
             ids.iter().for_each(|&id| search.space().refresh(id));
         }
     }
 
-    /// Dừng việc đọc của phiên này. Cây mà tìm kiếm dùng thì do `Spaces` lo.
+    /// Stops reading for this session. The tree used by search is managed by `Spaces`.
     fn close(&self) {
         match self {
             Source::Folder(listing) => listing.cancel(),
@@ -84,9 +84,9 @@ impl Source {
 
 struct Open {
     source: Source,
-    /// Số thứ tự của lệnh mở, cấp bởi `Spaces::arrive`; phiên thư mục thì là 0.
+    /// Open command sequence number from `Spaces::arrive`; 0 for folder sessions.
     order: u32,
-    /// Khung đang mở phiên thư mục này: mỗi khung giữ một thư mục.
+    /// Pane that owns this folder session: each pane holds one folder.
     pane: u32,
 }
 
@@ -94,7 +94,7 @@ struct Open {
 pub struct Sessions {
     next: AtomicU32,
     open: Mutex<HashMap<u32, Open>>,
-    /// Đường dẫn có tên không biểu diễn được bằng Unicode: chuỗi hiện ra -> đường dẫn thật.
+    /// Paths with non-Unicode names: display string -> actual path.
     exotic: Mutex<HashMap<String, PathBuf>>,
 }
 
@@ -118,7 +118,7 @@ impl Sessions {
         }
     }
 
-    /// Mở một thư mục, thay thư mục đang mở; phiên tìm kiếm vẫn còn.
+    /// Opens a folder, replacing the current folder; any search session remains.
     pub fn open_folder(&self, pane: u32, dir: &Path, view: View, on_event: impl Fn(ListEvent) + Send + 'static) -> u32 {
         let source = Source::Folder(Listing::watch(dir, view, on_event));
         let mut open = lock(&self.open);
@@ -134,8 +134,8 @@ impl Sessions {
         id
     }
 
-    /// Nhận một phiên tìm kiếm, thay phiên trước; phiên thư mục vẫn còn. `None` nếu đã có phiên
-    /// của lệnh mở đến sau `order`.
+    /// Adopts a search session, replacing the previous one; folder sessions remain. Returns `None` if
+    /// a session from an open command newer than `order` is already present.
     pub fn add_found(&self, search: Arc<Search>, order: u32) -> Option<u32> {
         let mut open = lock(&self.open);
         if open.values().any(|other| other.order > order) {
@@ -153,7 +153,7 @@ impl Sessions {
         Some(id)
     }
 
-    /// Đóng một phiên. Tìm kiếm thì trả luôn cây, trừ khi đã có lệnh mở khác dùng nó.
+    /// Closes a session. Search sessions also release the tree unless another open command uses it.
     pub fn close(&self, spaces: &Arc<Spaces>, session: u32) {
         let Some(Open { source, order, .. }) = lock(&self.open).remove(&session) else { return };
         source.close();
@@ -170,7 +170,7 @@ impl Sessions {
         Ok(paths)
     }
 
-    /// Đường dẫn thật của các dòng; giao diện chỉ gửi `id`.
+    /// Actual paths for the given rows; the UI only sends `id`s.
     pub(crate) fn paths(&self, session: u32, ids: &[u32]) -> Result<Vec<PathBuf>, SfeError> {
         Self::collect_paths(&self.get(session)?, ids)
     }
@@ -185,17 +185,17 @@ impl Sessions {
         Ok(paths)
     }
 
-    /// Như `shell_paths`, cho một mục.
+    /// Like `shell_paths`, for a single item.
     pub(crate) fn shell_path(&self, session: u32, id: u32) -> Result<PathBuf, SfeError> {
         self.shell_paths(session, &[id]).map(|mut paths| paths.remove(0))
     }
 
-    /// File ZIP và thư mục bên trong nó mà phiên này đang xem.
+    /// The ZIP file and inner folder currently viewed by this session.
     pub(crate) fn zip_of(&self, session: u32) -> Option<(PathBuf, String)> {
         self.folder(session).ok()?.archive().cloned()
     }
 
-    /// Thư mục đang mở. Kết quả tìm kiếm và bên trong file ZIP không phải một thư mục.
+    /// Currently open folder. Search results and paths inside a ZIP are not folders.
     pub(crate) fn dir(&self, session: u32) -> Result<PathBuf, SfeError> {
         let listing = self.folder(session)?;
         if listing.archive().is_some() {
@@ -204,15 +204,15 @@ impl Sessions {
         Ok(plain(listing.dir()))
     }
 
-    /// Như `dir`, để đưa cho Windows hay chương trình khác.
+    /// Like `dir`, formatted to pass to Windows or external programs.
     pub(crate) fn shell_dir(&self, session: u32) -> Result<PathBuf, SfeError> {
         let dir = self.dir(session)?;
         refuse_ambiguous(std::slice::from_ref(&dir))?;
         Ok(dir)
     }
 
-    /// Đường dẫn thật của các mục, để chép và kéo đi. Mục nằm trong ZIP thì giải nén ra thư mục
-    /// tạm trước, rồi trả đường dẫn của bản đó.
+    /// Actual paths of items for copying and dragging out. Items inside a ZIP are extracted to a temp
+    /// folder first, returning the extracted paths.
     pub(crate) fn real_paths(&self, session: u32, ids: &[u32]) -> Result<Vec<PathBuf>, SfeError> {
         let source = self.get(session)?;
         let Source::Folder(listing) = &source else { return self.shell_paths(session, ids) };
@@ -224,7 +224,7 @@ impl Sessions {
         zips::unzip_to_temp(archive, inner, &names)
     }
 
-    /// Đường dẫn để mở menu của Windows: phải nằm chung một thư mục.
+    /// Paths for opening the Windows context menu: all must be in the same folder.
     pub(crate) fn menu_paths(&self, session: u32, ids: &[u32]) -> Result<Vec<PathBuf>, SfeError> {
         let paths = self.shell_paths(session, ids)?;
         if !same_folder(&paths) {
@@ -261,7 +261,7 @@ pub(crate) fn inside_zip() -> SfeError {
     SfeError::new(ErrorCode::Unsupported, "Mục nằm trong file ZIP: giải nén trước đã.")
 }
 
-/// Shell của Windows bỏ dấu chấm, dấu cách ở cuối tên: lệnh Xóa sẽ trúng file khác.
+/// Windows Shell strips trailing dots and spaces from names: Delete would hit a different file.
 pub(crate) fn refuse_ambiguous(paths: &[PathBuf]) -> Result<(), SfeError> {
     if paths.iter().any(|p| is_ambiguous(p)) {
         return Err(SfeError::new(
@@ -350,7 +350,7 @@ mod tests {
         let first = sessions.real_paths(1, &[id]).unwrap();
         assert_eq!(first[0].file_name().unwrap(), "a.txt");
         assert_eq!(std::fs::read_to_string(&first[0]).unwrap(), "nội dung");
-        // Lần chép sau vẫn giữ đúng tên, không thành "a (2).txt".
+        // Subsequent copy keeps the original name instead of becoming "a (2).txt".
         let second = sessions.real_paths(1, &[id]).unwrap();
         assert_eq!(second[0].file_name().unwrap(), "a.txt");
         assert_ne!(first, second);

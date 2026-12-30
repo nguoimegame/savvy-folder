@@ -100,7 +100,7 @@ it("Esc đóng Cài đặt mà không bỏ chọn", async () => {
   expect(rowOf("b.txt").getAttribute("aria-selected")).toBe("true");
 });
 
-/** Giữ lại câu trả lời của một lệnh IPC để trả về đúng lúc muốn. */
+/** Hold the response of an IPC command to resolve it at the desired moment. */
 function held<A extends unknown[], R>(answer: (...args: A) => Promise<R>) {
   const waiting: Array<() => Promise<void>> = [];
   const call = (...args: A) =>
@@ -139,7 +139,7 @@ it("câu trả lời lọc cũ về sau không bỏ chọn mục đang thấy", 
   fireEvent.click(await screen.findByText("b.txt"));
   const slow = held(ipc.visibleIds);
   ipc.visibleIds = slow.call;
-  // Ghi lại câu trả lời đúng tại lúc hỏi: lần đầu rỗng, lần sau có b.
+  // Capture the response at call time: empty on the first call, containing b on the next.
   const answers = [[] as number[], [1]];
   ipc.visibleIds = ((...args: [number, number[]]) => {
     const now = answers.shift() ?? [1];
@@ -163,7 +163,7 @@ it("đang mở Cài đặt thì phím tắt không tác động phía sau", asyn
   await act(async () => {});
   expect(opened).toHaveLength(1);
   expect(rowOf("b.txt").getAttribute("aria-selected")).toBe("true");
-  // F5 vẫn phải bị chặn, nếu không WebView2 tải lại cả trang.
+  // F5 must still be blocked, otherwise WebView2 reloads the entire page.
   expect(fireEvent.keyDown(document.body, { key: "F5" })).toBe(false);
 });
 

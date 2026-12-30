@@ -1,4 +1,4 @@
-//! Giải phóng dung lượng một ổ đĩa. Giao diện chỉ gửi ổ và loại rác, không gửi đường dẫn.
+//! Free up space on a drive. The UI sends only the drive and cleanup categories, never paths.
 
 use std::path::{Path, PathBuf};
 
@@ -19,9 +19,9 @@ pub struct Found {
 #[derive(Serialize)]
 pub struct FreeSpace {
     junk: Vec<Found>,
-    /// Dung lượng Thùng rác của riêng ổ này.
+    /// Recycle Bin size for this drive only.
     bin: u64,
-    /// Ổ cài Windows: có thêm phần chỉ Disk Cleanup dọn được.
+    /// Windows system drive: has extra items only Disk Cleanup can remove.
     system: bool,
 }
 
@@ -30,11 +30,11 @@ pub struct FreeSpace {
 pub struct Freed {
     bytes: u64,
     left: u64,
-    /// Thùng rác không dọn được; phần còn lại vẫn đã xóa.
+    /// Recycle Bin could not be emptied; the rest was still deleted.
     bin_error: Option<String>,
 }
 
-/// Hai đường dẫn có cùng chữ ổ không.
+/// Whether two paths share the same drive letter.
 fn same_drive(root: &Path, other: &Path) -> bool {
     let letter = |path: &Path| match path.to_string_lossy().as_bytes() {
         [letter, b':', ..] => Some(letter.to_ascii_uppercase()),
@@ -43,7 +43,7 @@ fn same_drive(root: &Path, other: &Path) -> bool {
     letter(root).is_some() && letter(root) == letter(other)
 }
 
-/// `%LOCALAPPDATA%`, nếu nó nằm ở ổ này.
+/// `%LOCALAPPDATA%`, if it resides on this drive.
 fn local_on(root: &Path) -> Option<PathBuf> {
     std::env::var_os("LOCALAPPDATA").map(PathBuf::from).filter(|local| local.is_absolute() && same_drive(root, local))
 }
@@ -63,7 +63,7 @@ pub async fn free_space_scan(path: String) -> Result<FreeSpace, SfeError> {
     .await
 }
 
-/// Xóa hẳn các loại đã chọn. Giao diện đã hỏi người dùng.
+/// Permanently deletes the selected categories. The UI has already confirmed with the user.
 #[tauri::command]
 pub async fn free_space_clean(path: String, kinds: Vec<Junk>, bin: bool) -> Result<Freed, SfeError> {
     let root = drive_root(&path)?;
@@ -90,7 +90,8 @@ pub async fn free_space_clean(path: String, kinds: Vec<Junk>, bin: bool) -> Resu
     .await
 }
 
-/// Phần cần quyền quản trị (Windows Update, bản Windows cũ…) để Disk Cleanup của Windows làm.
+/// Items needing admin privileges (Windows Update, old Windows installs…) are delegated to
+/// Windows Disk Cleanup.
 #[tauri::command]
 pub async fn free_space_system(path: String) -> Result<(), SfeError> {
     let root = drive_root(&path)?;

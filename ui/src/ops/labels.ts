@@ -9,5 +9,5 @@ export const LABELS = [
   ["purple", msg("Tím")],
 ] as const;
 
-/** Khóa nhãn trong cài đặt: đường dẫn viết thường, không có `\` ở cuối. */
+/** Label key in settings: lowercase path without a trailing `\`. */
 export const labelKey = (path: string) => path.replace(/\\+$/, "").toLowerCase();

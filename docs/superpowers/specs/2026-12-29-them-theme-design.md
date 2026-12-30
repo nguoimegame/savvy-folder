@@ -1,61 +1,61 @@
-# Thêm theme có sẵn (SYS-14)
+# Built-in themes (SYS-14)
 
-Ngày 29/12/2026. Người dùng yêu cầu: "Thêm một số theme cho savvy folder". Các lựa chọn dưới đây do Claude chọn, theo lời dặn tự quyết thiết kế.
+2026-12-29. User request: "Add some themes for savvy folder". The choices below were made by Claude, as requested to decide the design independently.
 
-**Mục tiêu:** chọn được nhiều kiểu màu ngay trong Cài đặt → Giao diện, không phải tự viết file JSON.
+**Goal:** choose from multiple color schemes directly in Settings → Appearance, without writing JSON files manually.
 
-## Cách tiếp cận
+## Approach
 
-| Cách | Được | Mất |
+| Approach | Pros | Cons |
 |---|---|---|
-| **Nhúng thêm file JSON vào app (chọn)** | Dùng lại định dạng, bộ kiểm tra và bộ chọn đã có; luôn có sẵn | Thêm mã giữ chỗ |
-| Chép file mẫu vào `%APPDATA%` khi cài | Người dùng sửa trực tiếp được | Cập nhật app không cập nhật được theme; người dùng xóa nhầm |
-| Bộ chọn màu nhấn riêng | Nhiều tổ hợp | Khó giữ đủ tương phản; là tính năng khác |
+| **Embed additional JSON files in the app (chosen)** | Reuses existing format, validator, and picker; always available | Adds reserved IDs |
+| Copy sample files to `%APPDATA%` on install | Users can edit directly | App updates cannot update themes; users can delete them by mistake |
+| Separate accent color picker | Many combinations | Hard to guarantee enough contrast; a different feature |
 
-## Cách làm
+## Implementation
 
-| Theme | Mã | Kiểu | Màu |
+| Theme | ID | Style | Colors |
 |---|---|---|---|
-| Giấy | `savvy-paper` | Sáng | Nền kem, nhấn nâu đất |
-| Biển | `savvy-sea` | Sáng | Nền xanh nhạt, nhấn xanh dương |
-| Hoa đào | `savvy-blossom` | Sáng | Nền hồng nhạt, nhấn hồng đậm |
-| Đêm xanh | `savvy-midnight` | Tối | Nền xanh đen, nhấn xanh da trời |
-| Than | `savvy-charcoal` | Tối | Nền đen hẳn cho màn hình OLED, nhấn vàng hổ phách |
-| Tím khói | `savvy-violet` | Tối | Nền tím than, nhấn tím nhạt |
-| Xuân | `savvy-spring` | Sáng | Nền xanh lộc non, nhấn xanh lá |
-| Hạ | `savvy-summer` | Sáng | Nền vàng nắng, nhấn đỏ cam |
-| Thu | `savvy-autumn` | Tối | Nền nâu gỗ, nhấn cam lá phong |
-| Đông | `savvy-winter` | Tối | Nền xám đá, nhấn xanh băng |
+| Paper | `savvy-paper` | Light | Cream background, earthy brown accent |
+| Sea | `savvy-sea` | Light | Pale blue background, blue accent |
+| Peach blossom | `savvy-blossom` | Light | Pale pink background, deep pink accent |
+| Midnight blue | `savvy-midnight` | Dark | Deep navy background, sky blue accent |
+| Charcoal | `savvy-charcoal` | Dark | True black background for OLED displays, amber accent |
+| Smoky violet | `savvy-violet` | Dark | Dark plum background, light violet accent |
+| Spring | `savvy-spring` | Light | Young-leaf green background, green accent |
+| Summer | `savvy-summer` | Light | Sunny yellow background, red-orange accent |
+| Autumn | `savvy-autumn` | Dark | Wood brown background, maple orange accent |
+| Winter | `savvy-winter` | Dark | Slate gray background, ice blue accent |
 
-- Bốn mùa thêm sau, theo yêu cầu: "Thêm 4 theme theo 4 mùa xuân hạ thu đông nữa". Hai sáng, hai tối để giữ cân bằng; Thu và Đông là tối vì bản sáng sẽ gần giống Giấy và Biển.
-- Tiền tố `savvy-` để không trùng theme người dùng đã viết.
-- Mọi theme qua bộ kiểm tra tương phản 4,5 của app. Chữ phụ trên dòng đang chọn (`mute`/`sel`) và cảnh báo (`vid`/`panel`) cũng giữ trên 4,5 dù bộ kiểm tra không bắt buộc.
-- Tên có bản tiếng Anh. Danh sách mã giữ chỗ trong schema lấy từ chính các theme nhúng.
+- The four seasons were added later, per the request: "Add 4 more themes for the 4 seasons: spring, summer, autumn, winter". Two light, two dark for balance; Autumn and Winter are dark because light versions would look too similar to Paper and Sea.
+- The `savvy-` prefix avoids colliding with user-authored themes.
+- Every theme passes the app's 4.5 contrast check. Secondary text on selected rows (`mute`/`sel`) and warnings (`vid`/`panel`) are also kept above 4.5 even though the validator does not enforce them.
+- Names have English versions. The reserved ID list in the schema is derived directly from the embedded themes.
 
-## Hình riêng của từng theme
+## Per-theme backdrop graphic
 
-Người dùng yêu cầu thêm: "Mỗi theme sẽ có 1 hình vector khác nhau".
+User added: "Each theme will have a different vector graphic".
 
-| Theme | Hình |
+| Theme | Graphic |
 |---|---|
-| Sáng | Đường cong |
-| Tối | Gợn nước |
-| Giấy | Máy bay giấy |
-| Biển | Sóng và thuyền buồm |
-| Hoa đào | Cành đào |
-| Đêm xanh | Trăng và chòm sao |
-| Than | Mạng tinh thể |
-| Tím khói | Làn khói |
-| Xuân | Cành liễu non và chim én |
-| Hạ | Mặt trời, mây và cánh diều |
-| Thu | Lá phong rơi theo gió |
-| Đông | Bông tuyết và rừng thông |
+| Light | Curves |
+| Dark | Water ripples |
+| Paper | Paper airplane |
+| Sea | Waves and sailboat |
+| Peach blossom | Peach branch |
+| Midnight blue | Moon and constellation |
+| Charcoal | Crystal lattice |
+| Smoky violet | Wisps of smoke |
+| Spring | Young willow branch and swallows |
+| Summer | Sun, clouds, and kite |
+| Autumn | Falling maple leaves in the wind |
+| Winter | Snowflakes and pine forest |
 
-- Hình SVG vẽ bằng mã trong `ui/src/decor/Backdrop.tsx`, tô bằng màu `acc`. Trước đây mọi theme chung một hình đường cong phủ cả cửa sổ, nhưng kính mờ che gần hết; hình mới nằm ở chỗ trống của dải tab, giữa nút + và nút cửa sổ. Mở nhiều tab thì hình hẹp dần rồi hết, không chạy sau tên tab.
-- Thẻ chọn theme trong Cài đặt cũng hiện hình đó.
-- Theme tự viết dùng đường cong. Không thêm hình vào file theme: định dạng cố ý chỉ nhận màu, để theme lạ không chèn được gì vào giao diện.
+- SVG graphics are drawn in code in `ui/src/decor/Backdrop.tsx`, colored with `acc`. Previously every theme shared a single curved shape covering the whole window, which frosted glass mostly hid; the new graphic sits in the empty space of the tab bar, between the + button and the window controls. Opening many tabs narrows it down until it disappears, never running behind tab labels.
+- Theme cards in Settings also display that graphic.
+- Custom themes use the curves graphic. Graphics are not added to the theme file format: the format intentionally accepts colors only, so untrusted themes cannot inject anything into the UI.
 
-## Không làm
+## Non-goals
 
-- Đổi cặp sáng/tối mà "Theo Windows" dùng: vẫn là Sáng và Tối, vì cần thêm cài đặt mới, chưa ai yêu cầu.
-- Đổi định dạng theme: 18 màu đã đủ.
+- Changing the light/dark pair used by "Match Windows": stays Light and Dark, since that would require a new setting and no one has asked for it.
+- Changing the theme format: 18 colors are enough.

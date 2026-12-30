@@ -1,5 +1,6 @@
-//! `http://sfe-file.localhost/<phiên>/<id>`: PDF, video, âm thanh của mục đang chọn, để khung chi
-//! tiết phát thẳng. Chỉ phục vụ đúng các loại này, nên không file nào chạy được mã trong app.
+//! `http://sfe-file.localhost/<session>/<id>`: PDF, video, and audio for the selected item, so the
+//! details pane can play it directly. Only these types are served, so no file can execute code
+//! inside the app.
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -9,9 +10,9 @@ use tauri::http::{Request, Response, StatusCode, header};
 
 use crate::sessions::Sessions;
 
-/// Mỗi lần trả lời một đoạn chừng này; trình phát tự xin đoạn kế.
+/// Responds with a chunk of about this size; the player requests the next chunk.
 const CHUNK: u64 = 4 << 20;
-/// PDF được đọc trọn một lần.
+/// PDFs are read in full in one request.
 const WHOLE: u64 = 256 << 20;
 
 fn mime(path: &Path) -> Option<&'static str> {
@@ -33,7 +34,7 @@ fn empty(status: StatusCode) -> Response<Vec<u8>> {
     Response::builder().status(status).body(Vec::new()).expect("phản hồi rỗng luôn hợp lệ")
 }
 
-/// `bytes=a-b` hoặc `bytes=a-`.
+/// `bytes=a-b` or `bytes=a-`.
 fn range(value: &str, len: u64) -> Option<(u64, u64)> {
     let (from, to) = value.strip_prefix("bytes=")?.split_once('-')?;
     let from: u64 = from.parse().ok()?;
@@ -42,7 +43,7 @@ fn range(value: &str, len: u64) -> Option<(u64, u64)> {
     (from <= last).then_some((from, last))
 }
 
-/// Trả lời cho `/<phiên>/<id>`.
+/// Response for `/<session>/<id>`.
 pub fn serve(sessions: &Sessions, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     let mut parts = request.uri().path().trim_start_matches('/').split('/').map(|part| part.parse().ok());
     let (Some(session), Some(id)) = (parts.next().flatten(), parts.next().flatten()) else {

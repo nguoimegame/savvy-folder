@@ -1,14 +1,15 @@
-//! Nhận ra các phiên bản của một tài liệu qua tên, và so phần chữ theo dòng.
+//! Detect versions of a document by name and diff their text line by line.
 
 use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-/// Loại file người ta hay lưu thành nhiều phiên bản.
+/// File types commonly saved as multiple versions.
 pub const DOCUMENTS: [&str; 17] = ["doc", "docx", "docm", "xls", "xlsx", "xlsm", "ppt", "pptx", "odt", "ods", "odp", "pdf", "txt", "md", "rtf", "csv", "psd"];
 const WORDS: [&str; 9] = ["final", "draft", "copy", "cuoi", "cuối", "moi", "mới", "sua", "sửa"];
 const NUMBERED: [&str; 5] = ["v", "ver", "version", "rev", "lần"];
-/// Quá chừng này dòng thì chỉ so phần đầu, vì bảng so là tích số dòng hai bên.
+/// Beyond this many lines, compare only the beginning, since the diff table size is the product
+/// of both line counts.
 const LINES: usize = 2000;
 const CONTEXT: usize = 2;
 
@@ -21,12 +22,12 @@ fn marker(token: &str) -> bool {
     WORDS.contains(&word) || (word.len() < token.len() && NUMBERED.contains(&word))
 }
 
-/// `yyyymmdd` hay `ddmmyyyy` viết liền.
+/// `yyyymmdd` or `ddmmyyyy` without separators.
 fn date(token: &str) -> bool {
     token.len() == 8 && digits(token) && (token.starts_with("20") || token[4..].starts_with("20"))
 }
 
-/// Số từ cuối tên là dấu phiên bản; 0 là không còn gì để cắt.
+/// Number of trailing tokens that are version markers; 0 means nothing left to strip.
 fn tail(tokens: &[&str]) -> usize {
     let [.., last] = tokens else { return 0 };
     if let [.., a, b, c] = tokens
@@ -39,7 +40,7 @@ fn tail(tokens: &[&str]) -> usize {
         if matches!((*a, *b), ("bản", "sao") | ("sao", "chép")) || (NUMBERED.contains(a) && digits(b)) {
             return 2;
         }
-        // `v1.2`: số lẻ sau dấu chấm đi theo `v1`.
+        // `v1.2`: minor number after the dot attaches to `v1`.
         if digits(b) && b.len() <= 2 && marker(a) {
             return 2;
         }
@@ -47,22 +48,22 @@ fn tail(tokens: &[&str]) -> usize {
     usize::from(marker(last) || date(last))
 }
 
-/// Tên (không đuôi) đã bỏ các dấu phiên bản ở cuối, viết thường.
+/// Stem (without extension) with trailing version markers stripped, lowercased.
 pub fn stem(name: &str) -> String {
     let mut name = name.trim().to_lowercase();
-    // `(2)` do Windows thêm khi trùng tên.
+    // `(2)` appended by Windows on name collision.
     while let Some(open) = name.strip_suffix(')').and_then(|rest| rest.rfind('(').filter(|&at| digits(&rest[at + 1..]) && !rest[..at].trim().is_empty())) {
         name.truncate(open);
         name.truncate(name.trim_end().len());
     }
     let mut tokens: Vec<&str> = name.split(|c: char| " _-.[]".contains(c)).filter(|t| !t.is_empty()).collect();
-    // Tên chỉ toàn dấu ngăn thì không gom với nhau.
+    // Do not group names consisting solely of separators.
     if tokens.is_empty() {
         return name;
     }
     loop {
         let cut = tail(&tokens);
-        // Cắt hết thì tên chỉ toàn dấu phiên bản (`final.docx`): giữ nguyên.
+        // If stripping leaves nothing, the name is all version markers (`final.docx`): keep as is.
         if cut == 0 || cut >= tokens.len() {
             return tokens.join(" ");
         }
@@ -70,7 +71,8 @@ pub fn stem(name: &str) -> String {
     }
 }
 
-/// Các nhóm từ hai file cùng tên gốc và đuôi; mỗi nhóm là chỉ số trong `files`, mới sửa nhất đứng đầu.
+/// Groups of two or more files sharing the same base name and extension; each group holds indices
+/// into `files`, most recently modified first.
 pub fn group(files: &[(&str, i64)]) -> Vec<Vec<usize>> {
     let mut found: BTreeMap<(String, String), Vec<usize>> = BTreeMap::new();
     for (at, (name, _)) in files.iter().enumerate() {
@@ -89,12 +91,13 @@ pub fn group(files: &[(&str, i64)]) -> Vec<Vec<usize>> {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Line {
-    /// `+` thêm, `-` bỏ, khoảng trắng giữ nguyên, `…` đoạn giống nhau được lược.
+    /// `+` added, `-` removed, space unchanged, `…` elided matching span.
     pub mark: char,
     pub text: String,
 }
 
-/// Các dòng đem so, và còn dòng nào phía sau không. Dòng cuối của phần chữ bị cắt có thể chỉ là nửa dòng.
+/// Lines to compare and whether more lines follow. The last line of truncated text may be a
+/// partial line.
 fn head((text, more): (&str, bool)) -> (Vec<&str>, bool) {
     let mut lines: Vec<&str> = text.lines().take(LINES + 1).collect();
     let long = lines.len() > LINES;
@@ -104,11 +107,12 @@ fn head((text, more): (&str, bool)) -> (Vec<&str>, bool) {
     (lines, more || long)
 }
 
-/// Khác biệt theo dòng từ `old` sang `new`, chỉ kèm vài dòng quanh chỗ khác. Rỗng khi giống nhau.
-/// Mỗi bên là phần chữ đọc được và file còn phần sau hay không. `true`: mới so phần đầu.
+/// Line diff from `old` to `new` with a few lines of surrounding context; empty if identical.
+/// Each side provides the text read and whether more remains in the file. `true` means only the
+/// beginning was compared.
 pub fn diff_lines(old: (&str, bool), new: (&str, bool)) -> (Vec<Line>, bool) {
     let ((a, a_more), (b, b_more)) = (head(old), head(new));
-    // `rest[i][j]`: số dòng chung dài nhất của `a[i..]` và `b[j..]`.
+    // `rest[i][j]`: length of the longest common subsequence of `a[i..]` and `b[j..]`.
     let mut rest = vec![vec![0u16; b.len() + 1]; a.len() + 1];
     for i in (0..a.len()).rev() {
         for j in (0..b.len()).rev() {
@@ -129,7 +133,7 @@ pub fn diff_lines(old: (&str, bool), new: (&str, bool)) -> (Vec<Line>, bool) {
             j += 1;
         }
     }
-    // Một bên hết phần đọc được trước: các dòng cuối của bên kia có thể vẫn còn ở phần chưa đọc.
+    // One side ran out of read text first: the other's trailing lines may exist in the unread tail.
     let tail = all.iter().rposition(|line| line.0 == ' ').map_or(0, |at| at + 1);
     if tail > 0 && ((b_more && all[tail..].iter().all(|line| line.0 == '-')) || (a_more && all[tail..].iter().all(|line| line.0 == '+'))) {
         all.truncate(tail);

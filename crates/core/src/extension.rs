@@ -17,7 +17,8 @@ pub struct Manifest {
     pub entry: String,
     pub extensions: Vec<String>,
     pub max_bytes: u64,
-    /// Lệnh đề xuất. App không tự chạy: người dùng xem rồi thêm vào lệnh của mình.
+    /// Suggested command. The app never runs it automatically: the user reviews and adds it to their
+    /// commands.
     pub commands: Vec<UserCommand>,
 }
 
@@ -36,8 +37,8 @@ fn is_id(id: &str) -> bool {
     (2..=40).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
-/// File `rel` nằm trong `dir`. Từ chối `..`, đường dẫn tuyệt đối, ổ đĩa, luồng ADS
-/// và cả đường vòng qua junction hay liên kết mềm.
+/// File `rel` inside `dir`. Rejects `..`, absolute paths, drive prefixes, ADS streams, and escapes
+/// through junctions or symlinks.
 fn resolve(dir: &Path, rel: &str) -> Option<PathBuf> {
     if rel.split(['/', '\\']).any(|part| matches!(part, "" | "." | "..") || part.contains(':')) {
         return None;
@@ -47,7 +48,7 @@ fn resolve(dir: &Path, rel: &str) -> Option<PathBuf> {
     (target.starts_with(&base) && target.is_file()).then_some(target)
 }
 
-/// Đọc và kiểm tra `manifest.json`, trả về mọi lỗi cùng lúc.
+/// Read and validate `manifest.json`, returning all errors at once.
 pub fn check_extension(dir: &Path) -> Result<Manifest, Vec<Issue>> {
     let json = std::fs::read_to_string(dir.join("manifest.json"))
         .map_err(|_| vec![issue("manifest.json", "Không đọc được file này.")])?;
@@ -75,7 +76,7 @@ pub fn check_extension(dir: &Path) -> Result<Manifest, Vec<Issue>> {
         issues.push(issue("version", "Cần số phiên bản, ví dụ \"1.0.0\"."));
     }
     let commands = commands(&root["commands"], &mut issues);
-    // Extension chỉ đề xuất lệnh thì không cần trình xem.
+    // Extensions that only suggest commands do not need a viewer.
     let viewer = commands.is_empty() || ["entry", "extensions", "maxBytes"].iter().any(|key| !root[*key].is_null());
     let entry = root["entry"].as_str().unwrap_or_default();
     if viewer && resolve(dir, entry).is_none() {
@@ -100,7 +101,7 @@ pub fn check_extension(dir: &Path) -> Result<Manifest, Vec<Issue>> {
     Ok(Manifest { api: 1, id: id.into(), name: name.into(), version: version.into(), entry: entry.into(), extensions, max_bytes, commands })
 }
 
-/// Mục `commands`: mỗi lệnh có `name`, `program` và `args` (không bắt buộc).
+/// `commands` section: each command has `name`, `program`, and optional `args`.
 fn commands(value: &Value, issues: &mut Vec<Issue>) -> Vec<UserCommand> {
     if value.is_null() {
         return Vec::new();
@@ -118,7 +119,7 @@ fn commands(value: &Value, issues: &mut Vec<Issue>) -> Vec<UserCommand> {
     found
 }
 
-/// Thư mục extension có sẵn: cạnh file chạy, hoặc trong mã nguồn khi chạy bản build tại chỗ.
+/// Built-in extensions folder: next to the executable, or in the source tree for local builds.
 pub fn builtin_dir(exe: &Path) -> PathBuf {
     let beside = exe.with_file_name("extensions");
     if beside.is_dir() { beside } else { PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../extensions")) }
@@ -128,7 +129,8 @@ fn taken(id: &str) -> Vec<Issue> {
     vec![issue("id", format!("Mã \"{id}\" đã được extension có sẵn dùng."))]
 }
 
-/// Như `check_extension`, cộng điều app kiểm tra khi nạp: không trùng mã của extension có sẵn.
+/// Like `check_extension`, plus the load-time check: must not collide with a built-in extension
+/// ID.
 pub fn check_install(dir: &Path, builtin: &Path) -> Result<Manifest, Vec<Issue>> {
     let manifest = check_extension(dir)?;
     let shipped = builtin.join(&manifest.id);
@@ -144,13 +146,13 @@ struct Installed {
 }
 
 pub struct ExtensionStore {
-    /// Của người dùng trước, có sẵn sau; trong mỗi nhóm xếp theo `id`.
+    /// User extensions first, built-in second; sorted by `id` within each group.
     installed: Vec<Installed>,
     sdk: PathBuf,
     problems: Vec<(PathBuf, Vec<Issue>)>,
 }
 
-/// Các thư mục con theo thứ tự tên; tên bắt đầu bằng "_" là thư viện dùng chung.
+/// Subfolders in name order; names starting with "_" are shared libraries.
 fn folders(root: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(root) else { return Vec::new() };
     let mut dirs: Vec<PathBuf> = entries
@@ -162,7 +164,7 @@ fn folders(root: &Path) -> Vec<PathBuf> {
 }
 
 impl ExtensionStore {
-    /// Một extension hỏng không ảnh hưởng extension khác.
+    /// A broken extension does not affect other extensions.
     pub fn load(builtin: &Path, user: &Path) -> Self {
         let mut problems = Vec::new();
         let mut read = |root: &Path, shipped: &[Installed]| {
@@ -189,7 +191,7 @@ impl ExtensionStore {
         self.installed.iter().map(|i| &i.manifest).find(|m| m.extensions.contains(&ext))
     }
 
-    /// File của extension `id` (hoặc của `_sdk`), không bao giờ ra ngoài thư mục đó.
+    /// File belonging to extension `id` (or `_sdk`), never escaping that folder.
     pub fn asset(&self, id: &str, rel: &str) -> Result<Asset, SfeError> {
         let missing = || SfeError::new(ErrorCode::NotFound, "Extension không có file này.");
         let dir = match id {
@@ -201,7 +203,7 @@ impl ExtensionStore {
         Ok(Asset { bytes, mime: mime(&path) })
     }
 
-    /// Lệnh do các extension đề xuất, tên kèm tên extension.
+    /// Commands suggested by extensions, prefixed with the extension name.
     pub fn commands(&self) -> Vec<UserCommand> {
         self.installed
             .iter()
@@ -233,8 +235,8 @@ fn mime(path: &Path) -> &'static str {
     }
 }
 
-/// JSON Schema của `manifest.json`. Trùng tên thư mục và file `entry` có thật thì
-/// chỉ `sfe ext check` kiểm tra được.
+/// JSON Schema for `manifest.json`. Matching folder name and verifying `entry` exists can only be
+/// checked by `sfe ext check`.
 pub fn schema() -> Value {
     json!({
         "$schema": "https://json-schema.org/draft/2020-12/schema",

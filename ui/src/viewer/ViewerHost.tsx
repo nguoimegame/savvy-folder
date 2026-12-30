@@ -13,7 +13,7 @@ interface Props {
   theme?: Theme;
 }
 
-/** Khung xem một file. Đổi file thì mọi trạng thái bắt đầu lại. */
+/** Viewer for a single file. Switching files resets all state. */
 export function ViewerHost(props: Props) {
   return <Viewer key={`${props.session}:${props.row.id}`} {...props} />;
 }
@@ -57,7 +57,10 @@ function Viewer({ ipc, session, row, theme }: Props) {
 let opens = 0;
 const noTheme: Theme = { id: "", name: "", appearance: "light", tokens: {} };
 
-/** Iframe cách ly của extension và đầu dây phía app. Extension không chọn được file: chỉ đọc file đang mở. */
+/**
+ * Sandboxed extension iframe and the app-side bridge. Extensions cannot choose files: they can
+ * only read the currently open file.
+ */
 function Frame({ ipc, session, row, theme, manifest, onFail }: Props & { manifest: Manifest; onFail(message: string): void }) {
   const [openId] = useState(() => ++opens);
   const [ready, setReady] = useState(false);
@@ -67,8 +70,8 @@ function Frame({ ipc, session, row, theme, manifest, onFail }: Props & { manifes
   const latest = useLatest(theme);
 
   useEffect(() => {
-    // Hạn chỉ tính thời gian của trình xem: lúc app đang đọc file (có thể đang tải từ
-    // đám mây) thì đồng hồ dừng. Đọc đi đọc lại mãi vẫn hết hạn, vì phần đã dùng được giữ.
+    // The timeout only counts viewer time: the clock pauses while the app reads the file (which may be
+    // downloading from the cloud). Repeated reads still time out because elapsed time is preserved.
     let left = TIMEOUT_MS;
     let since = 0;
     let reading = 0;

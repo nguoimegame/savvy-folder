@@ -4,8 +4,8 @@ import { type ListingApi, type PageSource, usePages } from "./usePages";
 
 export { type ListingApi, MAX_BLOCKS, RETRY_MS } from "./usePages";
 
-/** Các mục nằm ngay trong một thư mục. */
-/** `path` là `undefined` thì không mở gì. */
+/** Direct items inside a folder. */
+/** Opens nothing when `path` is `undefined`. */
 export function useListing(ipc: Ipc, path: string | undefined, view: View, pane = 0): ListingApi {
   const source = useMemo<PageSource<View, undefined, undefined>>(
     () => ({
@@ -19,7 +19,7 @@ export function useListing(ipc: Ipc, path: string | undefined, view: View, pane 
       },
       setView: (session, view) => ipc.setView(session, view),
       resend: (view) => view.key === "dimensions" || view.key === "author",
-      // Thư mục tự đọc lại: giữ các dòng cũ tới khi có trang mới, để bảng không chớp.
+      // Folder auto-refreshed: keep old rows until new pages arrive to avoid flicker.
       keepRows: true,
     }),
     [ipc, pane],

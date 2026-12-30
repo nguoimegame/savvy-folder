@@ -3,7 +3,7 @@ import { t, tm } from "../i18n";
 import type { Ipc, ModelSettings, SfeError } from "../ipc";
 import { Group, Switch } from "./parts";
 
-/** Máy chủ model chạy trên máy này: app chỉ gọi `127.0.0.1`, không tải model giúp. */
+/** Local model server on this machine: the app only calls `127.0.0.1` and never downloads models. */
 export function ModelPage({ ipc }: { ipc: Ipc }) {
   const [model, setModel] = useState<ModelSettings>();
   const [problem, setProblem] = useState("");

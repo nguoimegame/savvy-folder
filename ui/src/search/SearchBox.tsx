@@ -3,14 +3,14 @@ import { t, tm } from "../i18n";
 import { Icon } from "../Icon";
 
 export interface SearchBoxProps {
-  /** Tên thư mục đang tìm. */
+  /** Name of the folder being searched. */
   folder: string;
   query: string;
   error?: string;
-  /** Khác 0 thì đưa con trỏ vào ô, mỗi lần đổi. */
+  /** When non-zero, focuses the input on each change. */
   focusRequest: number;
   onQuery(query: string): void;
-  /** Sang kết quả đầu tiên. */
+  /** Jump to the first result. */
   onDown(): void;
   onClose(): void;
 }
@@ -38,7 +38,8 @@ export function SearchBox({ folder, query, error, focusRequest, onQuery, onDown,
         autoComplete="off"
         onChange={(e) => onQuery(e.target.value)}
         onKeyDown={(e) => {
-          // Đang ghép chữ thì mũi tên là của bộ gõ. Esc do App xử lý, vì nó chạy cả khi con trỏ ở danh sách.
+          // While composing text, arrow keys belong to the IME. App handles Esc so it works even when focus
+          // is in the list.
           if (e.key !== "ArrowDown" || e.nativeEvent.isComposing) return;
           e.preventDefault();
           onDown();

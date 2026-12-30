@@ -1,4 +1,4 @@
-//! Tìm file trùng nội dung.
+//! Find duplicate files by content.
 
 use std::collections::HashMap;
 use std::fs::File;
@@ -14,9 +14,9 @@ use crate::attributes::{is_cloud_only, is_hidden_or_system, is_link};
 use crate::clock::unix_ms;
 use crate::path::exact;
 
-/// Số byte đầu dùng để băm lọc nhanh trước khi đọc cả file.
+/// Leading bytes hashed as a quick filter before reading the full file.
 const PARTIAL_BYTES: usize = 64 * 1024;
-/// Quét quá số file này thì dừng và đánh dấu kết quả chưa đầy đủ.
+/// Stop scanning past this file count and mark results incomplete.
 const MAX_FILES: usize = 200_000;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -41,7 +41,7 @@ pub struct Found {
 }
 
 enum PrefixHash {
-    /// Mã băm 64 KiB đầu và cờ cho biết đã đọc tới hết file hay chưa.
+    /// Hash of the first 64 KiB and a flag indicating whether EOF was reached.
     Hash([u8; 32], bool),
     Unreadable,
     Stopped,
@@ -53,9 +53,9 @@ enum FullHash {
     Stopped,
 }
 
-/// Quét đệ quy bên dưới `root` để tìm các nhóm file có cùng nội dung.
-/// Bỏ qua liên kết (symlink, junction), mục ẩn, mục hệ thống (và mọi thứ bên trong),
-/// file chỉ có trên mây và file rỗng. File không đọc được bị bỏ qua lặng lẽ.
+/// Recursively scan under `root` for groups of files with identical content.
+/// Skips links (symlinks, junctions), hidden items, system items (and their contents), online-only
+/// files, and empty files. Unreadable files are silently skipped.
 pub fn find(root: &Path, stop: &AtomicBool) -> Found {
     find_with_limit(root, stop, MAX_FILES)
 }
@@ -69,7 +69,7 @@ fn find_with_limit(root: &Path, stop: &AtomicBool, max_files: usize) -> Found {
     compare(by_size, complete, stop)
 }
 
-/// Các nhóm trùng nội dung trong số `files` (kèm cỡ); file rỗng thì bỏ qua.
+/// Content-duplicate groups among `files` (with sizes); empty files are skipped.
 pub fn among(files: impl IntoIterator<Item = (DupFile, u64)>) -> Vec<Group> {
     let mut by_size: HashMap<u64, Vec<DupFile>> = HashMap::new();
     for (file, size) in files.into_iter().filter(|f| f.1 > 0) {
@@ -95,7 +95,7 @@ fn compare(by_size: HashMap<u64, Vec<DupFile>>, mut complete: bool, stop: &Atomi
             break;
         }
 
-        // Bước 1: gom theo mã băm SHA-256 của 64 KiB đầu tiên.
+        // Step 1: group by SHA-256 hash of the first 64 KiB.
         let mut by_prefix: HashMap<[u8; 32], (Vec<DupFile>, bool)> = HashMap::new();
         for file in candidates {
             match hash_prefix(&file.path, &mut buf, stop) {
@@ -112,7 +112,7 @@ fn compare(by_size: HashMap<u64, Vec<DupFile>>, mut complete: bool, stop: &Atomi
             }
         }
 
-        // Bước 2: với các nhóm trùng 64 KiB đầu, băm toàn bộ file nếu chưa đọc hết ở bước 1.
+        // Step 2: for groups matching the first 64 KiB, hash the full file unless already read in step 1.
         for (_, (mut matched, all_eof)) in by_prefix {
             if matched.len() < 2 {
                 continue;
@@ -158,7 +158,7 @@ fn compare(by_size: HashMap<u64, Vec<DupFile>>, mut complete: bool, stop: &Atomi
     Found { groups, complete }
 }
 
-/// Duyệt đệ quy `root` và gom các file không rỗng theo dung lượng.
+/// Recursively walk `root` and group non-empty files by size.
 fn collect_by_size(root: &Path, stop: &AtomicBool, max_files: usize) -> (HashMap<u64, Vec<DupFile>>, bool) {
     let mut by_size: HashMap<u64, Vec<DupFile>> = HashMap::new();
     let mut pending = vec![root.to_path_buf()];
@@ -179,7 +179,7 @@ fn collect_by_size(root: &Path, stop: &AtomicBool, max_files: usize) -> (HashMap
             let Ok(entry) = entry else { continue };
             let Ok(meta) = entry.metadata() else { continue };
             let attrs = meta.file_attributes();
-            // Thư mục ẩn hoặc của hệ thống thì bỏ cả nội dung bên dưới.
+            // Skip hidden or system folders along with everything beneath them.
             if is_link(&meta) || is_hidden_or_system(attrs) {
                 continue;
             }
@@ -210,7 +210,7 @@ fn collect_by_size(root: &Path, stop: &AtomicBool, max_files: usize) -> (HashMap
     (by_size, complete)
 }
 
-/// Băm SHA-256 tối đa `buf.len()` byte đầu tiên của file.
+/// SHA-256 hash of up to the first `buf.len()` bytes of a file.
 fn hash_prefix(path: &Path, buf: &mut [u8], stop: &AtomicBool) -> PrefixHash {
     if stop.load(Ordering::Relaxed) {
         return PrefixHash::Stopped;
@@ -242,7 +242,7 @@ fn hash_prefix(path: &Path, buf: &mut [u8], stop: &AtomicBool) -> PrefixHash {
     PrefixHash::Hash(finish(hasher), eof)
 }
 
-/// Băm SHA-256 toàn bộ file theo từng khối nhỏ, không nạp cả file vào bộ nhớ.
+/// SHA-256 hash of an entire file in small chunks without loading it into memory.
 fn hash_full(path: &Path, buf: &mut [u8], stop: &AtomicBool) -> FullHash {
     if stop.load(Ordering::Relaxed) {
         return FullHash::Stopped;
@@ -280,12 +280,12 @@ fn finish(hasher: Sha256) -> [u8; 32] {
     out
 }
 
-/// Trong một nhóm: file sửa cũ nhất lên trước, bằng giờ thì theo đường dẫn.
+/// Within a group: oldest modified file first, ties broken by path.
 fn sort_files(files: &mut [DupFile]) {
     files.sort_by(|a, b| a.modified_ms.cmp(&b.modified_ms).then_with(|| a.path.cmp(&b.path)));
 }
 
-/// Dung lượng bị chiếm thừa: `size * (n - 1)`.
+/// Wasted space: `size * (n - 1)`.
 fn wasted_bytes(group: &Group) -> u128 {
     u128::from(group.size) * group.files.len().saturating_sub(1) as u128
 }

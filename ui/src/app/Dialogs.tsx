@@ -20,7 +20,8 @@ import type { AppApi } from "./useApp";
 const freedText = ({ bytes, left, binError }: Freed) =>
   [t("Đã giải phóng {0}.", formatSize(bytes)), left && t("{0} file đang được dùng nên còn lại.", formatCount(left)), binError && tm(binError)].filter(Boolean).join(" ");
 
-/** Mọi hộp thoại đang hỏi. Trả lời hay bỏ thì đóng trước, rồi mới làm việc. */
+/** All active dialogs. Confirming or dismissing closes the dialog first before running the
+    action. */
 export function Dialogs({ app }: { app: AppApi }) {
   const { ipc, dialogs, actions: { ops, report, pinned }, explorer: { setProblem, failed } } = app;
   const { destroy, renameTile, password, cleanup, names, rules, habits, roundup, renameMany, images, duplicates, similar, versions, freeSpace, compare, palette } = dialogs.shown;
@@ -165,7 +166,7 @@ export function Dialogs({ app }: { app: AppApi }) {
           }}
           onApply={(kinds, bin) => {
             dialogs.close("freeSpace");
-            // Đọc lại cột trái để thấy chỗ trống mới.
+            // Refresh the sidebar to show the updated free space.
             report(ipc.freeSpaceClean(freeSpace.path, kinds, bin).then(freedText).finally(pinned));
             setProblem(t("Đang giải phóng dung lượng…"));
           }}

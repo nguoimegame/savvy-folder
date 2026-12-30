@@ -5,13 +5,13 @@ import { type ListingApi, type PageSource, usePages } from "../listing/usePages"
 export interface SearchApi extends ListingApi {
   status?: SearchStatus;
   opened?: SearchOpened;
-  /** Câu tìm viết sai; các dòng đang hiện là của câu đúng gần nhất. */
+  /** Invalid search query; displayed rows are from the last valid query. */
   queryError?: string;
-  /** Ngừng đọc, giữ phần đã có. */
+  /** Stop reading while keeping results already collected. */
   stop(): void;
 }
 
-/** Kết quả tìm trong `path` và mọi cấp bên dưới. `path` là `undefined` khi không tìm. */
+/** Search results inside `path` and all subfolders. `path` is `undefined` when not searching. */
 export function useSearch(ipc: Ipc, path: string | undefined, view: SearchView): SearchApi {
   const source = useMemo<PageSource<SearchView, SearchStatus, SearchOpened>>(
     () => ({
@@ -32,7 +32,7 @@ export function useSearch(ipc: Ipc, path: string | undefined, view: SearchView):
   const { listing, locate, extra, opened, viewError } = usePages(ipc, path, view, source);
   const { session } = listing;
   const stop = () => {
-    if (session !== undefined) ipc.searchStop(session).catch(() => {}); // phiên vừa đóng thì đã ngừng rồi
+    if (session !== undefined) ipc.searchStop(session).catch(() => {}); // session just closed, already stopped
   };
   return { ...listing, locate, status: extra, opened, queryError: viewError?.message, stop };
 }

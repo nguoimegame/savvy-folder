@@ -1,4 +1,4 @@
-//! Thả file vào một thư mục: chép, dời hay tạo lối tắt.
+//! Drop files into a folder: copy, move, or create shortcuts.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -14,7 +14,7 @@ use super::zip::add_to_zip;
 use crate::sessions::{Sessions, refuse_ambiguous};
 use crate::support::blocking;
 
-/// Việc người dùng chọn khi thả bằng chuột phải.
+/// Action chosen by the user on a right-button drop.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum DropEffect {
@@ -23,13 +23,15 @@ pub enum DropEffect {
     Link,
 }
 
-/// Kéo thả không giữ phím nào: cùng ổ thì dời, khác ổ thì chép, như File Explorer.
+/// Plain drag-and-drop with no modifiers: move on the same drive, copy across drives, like File
+/// Explorer.
 fn moves(paths: &[PathBuf], dest: &Path, ctrl: bool, shift: bool) -> bool {
     let volume = |p: &Path| plain(p).components().next().map(|c| c.as_os_str().to_string_lossy().to_lowercase());
     !ctrl && (shift || paths.iter().all(|p| volume(p) == volume(dest)))
 }
 
-/// Tạo lối tắt trong `dir` trỏ tới từng mục, đặt tên theo `link_name` (`{0}` là tên mục); Ctrl Z xóa được.
+/// Create a shortcut in `dir` for each item, named via `link_name` (`{0}` is the item name);
+/// undoable with Ctrl+Z.
 fn link_into(journal: &Mutex<Journal>, paths: &[PathBuf], dir: &Path, link_name: &str) -> Result<OpSummary, SfeError> {
     let mut made = Vec::new();
     for target in paths {
@@ -44,7 +46,7 @@ fn link_into(journal: &Mutex<Journal>, paths: &[PathBuf], dir: &Path, link_name:
     Ok(created(journal, &made, format!("Đã tạo {} lối tắt", made.len())))
 }
 
-/// Thả file vào một thư mục: `id` là thư mục trong bảng đang hiện, không thì `path`.
+/// Drop files into a folder: `id` is a folder in the current listing, otherwise `path`.
 #[tauri::command]
 pub async fn file_drop(
     window: WebviewWindow,
@@ -57,7 +59,7 @@ pub async fn file_drop(
     effect: Option<DropEffect>,
     link_name: String,
 ) -> Result<OpSummary, SfeError> {
-    // Đọc phím ngay lúc nhận, trước khi người dùng kịp nhả.
+    // Read modifier keys immediately on drop, before the user releases them.
     let (ctrl, shift) = (held(0x11), held(0x10));
     if let (Some(session), None, None) = (session, id, &path)
         && let Some((archive, inner)) = sessions.zip_of(session)
@@ -70,13 +72,13 @@ pub async fn file_drop(
         (Some(session), None, None) => sessions.shell_dir(session)?,
         _ => return Ok(OpSummary::only("")),
     };
-    // Thả một thư mục lên chính nó hay vào bên trong nó thì không làm gì.
+    // Dropping a folder onto itself or inside itself is a no-op.
     if paths.iter().any(|p| plain(&dest).starts_with(plain(p))) {
         return Ok(OpSummary::only(""));
     }
     let operator = files.operator(&window);
     blocking(move || {
-        // Đã chọn từ menu chuột phải thì không đoán theo phím và ổ đĩa nữa.
+        // Action already picked from the right-drag menu: skip modifier and drive inference.
         let cut = match effect {
             Some(effect) => effect == DropEffect::Move,
             None => moves(&paths, &dest, ctrl, shift),
@@ -86,7 +88,7 @@ pub async fn file_drop(
         if effect == Some(DropEffect::Link) {
             return link_into(&operator.journal, &paths, &dir, &link_name);
         }
-        // Thả lại đúng chỗ cũ là kéo nhầm: im lặng.
+        // Dropping back into the same location is an accidental drag: ignore silently.
         if cut && paths.iter().all(|p| p.parent().is_some_and(|parent| same_path(parent, &dir))) {
             return Ok(OpSummary::only(""));
         }
@@ -101,10 +103,10 @@ unsafe extern "system" {
     fn GetSystemMetrics(index: i32) -> i32;
 }
 
-/// Nút chuột phải có đang được giữ không.
+/// Whether the right mouse button is currently held down.
 #[tauri::command]
 pub fn right_held() -> bool {
-    // Đổi nút chuột (SM_SWAPBUTTON) thì nút "phải" là nút vật lý bên trái.
+    // When mouse buttons are swapped (SM_SWAPBUTTON), the logical right button is the physical left.
     let swapped = unsafe { GetSystemMetrics(23) } != 0;
     held(if swapped { 0x01 } else { 0x02 })
 }

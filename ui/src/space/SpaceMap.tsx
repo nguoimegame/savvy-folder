@@ -17,20 +17,20 @@ export interface SpaceMapProps {
   ipc: Ipc;
   path: string;
   filter: string;
-  /** Đổi thì vẽ lại theo màu mới; màu được đọc từ các biến mà `applyTheme` đặt. */
+  /** Changing this redraws with new colors read from CSS variables set by `applyTheme`. */
   theme?: Theme;
-  /** Tăng lên là quét lại từ đầu (F5). */
+  /** Incrementing triggers a full rescan (F5). */
   reload: number;
-  /** Con trỏ vào canvas lúc gắn vào và mỗi lần số này đổi. */
+  /** Focuses the canvas on mount and whenever this number changes. */
   focus?: number;
-  /** Lệnh người dùng đã ẩn khỏi menu. */
+  /** Commands the user has hidden from the context menu. */
   menuHidden?: readonly MenuCommand[];
   onGo(path: string): void;
-  /** Ô đang chọn, hoặc không có gì; ô gộp và ô còn trống cũng là không có gì. */
+  /** Selected tile, or none; grouped and free-space tiles count as none. */
   onSelect(row?: SpaceRow, session?: number): void;
-  /** Lệnh chọn trong menu mà app phải tự chạy. */
+  /** Context menu command that the app itself must execute. */
   onCommand?(outcome: MenuOutcome | "cut" | "copy", at: { session: number; id: number }): void;
-  /** Lỗi cần báo; chuỗi rỗng nghĩa là lỗi trước đã hết. */
+  /** Error to display; empty string clears any previous error. */
   onProblem(message: string): void;
 }
 
@@ -48,22 +48,22 @@ function status(at: Opening): string {
   const missing = at.unreadable ? t(", {0} thư mục không đọc được", formatCount(at.unreadable)) : "";
   if (at.phase === "scanning") return t("Đang quét… {0}, {1} file", formatSize(at.bytes), formatCount(at.files));
   if (at.phase === "stopped") return `${t("Đã dừng ở {0}", formatSize(at.bytes))}${missing}`;
-  // Cây có thể rộng hơn thư mục đang xem, nên lấy số của chính thư mục ấy.
+  // The tree may cover more than the viewed folder, so read the counts for that folder itself.
   const [size, files] = at.map ? [at.map.focus.size, at.map.focus.files] : [at.bytes, at.files];
   return `${t("{0}, {1} file", formatSize(size), formatCount(files))}${missing}`;
 }
 
-/** Vì sao bản đồ có thể không còn đúng. */
+/** Why the space map may no longer be up to date. */
 function age({ gap, scannedMs, stale }: Opening): string {
   const scanned = gap && scannedMs !== null ? t("Quét lúc {0}", formatClock(scannedMs)) : "";
   if (stale) return scanned ? t("{0}. Có thể đã cũ, F5 để quét lại", scanned) : t("Có thể đã cũ, F5 để quét lại");
   return scanned ? t("{0}, F5 để quét lại", scanned) : "";
 }
 
-/** Lời thay cho bản đồ không có ô nào. */
+/** Placeholder when the space map has no tiles. */
 function emptiness({ map, phase, version }: Opening): string {
   if (!map || phase === "scanning" || map.version < version || map.tiles.length || map.focus.size) return "";
-  // File chỉ có trên đám mây tính là 0: vẫn khớp bộ lọc, chỉ là không chiếm chỗ.
+  // Online-only files count as 0: they still match the filter, just take no disk space.
   if (map.asked.filter && !map.focus.files) return t("Không có file nào khớp “{0}”", map.asked.filter);
   if (map.focus.unreadable) return t("Không đọc được thư mục này");
   return phase === "done" ? t("Thư mục này không chiếm dung lượng") : "";
@@ -77,7 +77,7 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, 
   const { at, isCurrent, retry, clearProblem } = useSpace(ipc, path, reload, { width: frame.width, height: frame.height, depth, filter }, onProblem);
   const { map, session } = at;
 
-  // Con trỏ ở nút chuyển kiểu xem thì Enter sẽ bấm nút đó thay vì mở ô.
+  // If focus is on the view toggle button, Enter activates that button instead of opening a tile.
   useEffect(() => canvas.current!.focus(), [focus]);
 
   useEffect(() => {
@@ -89,14 +89,14 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, 
       });
     measure();
     const watcher = new ResizeObserver(measure);
-    // Đo theo điểm ảnh thật, để kéo cửa sổ sang màn hình có tỉ lệ khác cũng được báo.
+    // Measure in physical pixels so dragging the window to a different DPI display is detected.
     watcher.observe(el, { box: "device-pixel-content-box" });
     return () => watcher.disconnect();
   }, []);
 
   const [picked, setPicked] = useState<string>();
   const tile = useMemo(() => (picked === undefined ? undefined : map?.tiles.find((t) => keyOf(t) === picked)), [map, picked]);
-  /** Lần chọn mới nhất; chi tiết của lần chọn cũ về muộn thì bỏ. */
+  /** Latest selection token; discard stale details arriving late from earlier selections. */
   const asked = useRef(0);
   const read = (t: Tile) => {
     const turn = ++asked.current;
@@ -113,7 +113,7 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, 
     onSelect(undefined);
   };
 
-  // id chỉ có nghĩa trong một lần mở, và ô có thể biến mất hay đổi cỡ sau mỗi lần chia.
+  // id is only valid within one open session, and tiles may disappear or resize after each layout.
   const held = useRef<{ at: Opening; tile?: Tile }>({ at });
   useEffect(() => {
     const before = held.current;
@@ -139,12 +139,12 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, 
 
   const shown = !!map?.tiles.length;
   useEffect(() => {
-    // Mốc đo của scripts/gate-space.mjs.
+    // Measurement marker for scripts/gate-space.mjs.
     if (shown) requestAnimationFrame(() => performance.mark("sfe:first-tile"));
   }, [at, shown]);
 
   const failed = (e: SfeError) => isCurrent(at) && onProblem(e.message);
-  /** Lần mở mới nhất; đường dẫn của lần bấm trước về muộn thì bỏ. */
+  /** Latest open token; discard stale paths arriving late from earlier clicks. */
   const going = useRef(0);
   const open = (t: Tile | undefined) => {
     if (!t || !isItem(t) || session === undefined) return;
@@ -165,7 +165,7 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, 
       clearProblem();
       outcome.then(command, failed);
     };
-    // Thư mục đang xem thì không cắt, chép, xóa: ô của nó là cả bản đồ.
+    // Never cut, copy, or delete the viewed folder: its tile is the entire space map.
     const disabled = target.id === map?.focus.id;
     return (
       <ItemMenu
@@ -209,7 +209,7 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, 
   const deeper = (by: number) => setDepth((d) => Math.min(MAX_DEPTH, Math.max(MIN_DEPTH, d + by)));
   const keys = (e: KeyboardEvent) => {
     if (taken(e)) return;
-    // Không chặn thì Ctrl A bôi đen chữ của cả trang.
+    // Without blocking, Ctrl A selects text across the whole page.
     if (e.ctrlKey && e.key.toLowerCase() === "a") e.preventDefault();
     if (e.ctrlKey) return;
     if (e.key.startsWith("Arrow")) {
@@ -225,14 +225,15 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, 
 
   const [growth, setGrowth] = useState<{ session: number; found: Growth }>();
   const [listing, setListing] = useState(false);
-  // Quét xong thì so với lần trước và nhớ lần này. Cây quét lại có phiên mới.
+  // When scanning finishes, diff against the previous scan and save this one. Rescans get a new
+  // session.
   useEffect(() => {
     setListing(false);
     if (at.phase !== "done" || session === undefined) return;
     let stale = false;
     ipc.spaceGrowth(session).then(
       (found) => !stale && setGrowth(found?.items.length ? { session, found } : undefined),
-      // Không so được thì chỉ là không hiện nút.
+      // If comparison fails, simply omit the button.
       () => {},
     );
     return () => {
@@ -282,12 +283,13 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, 
           tabIndex={0}
           role="application"
           aria-label={t("Bản đồ dung lượng")}
-          // Cú bấm thứ hai của bấm đúp không chọn lại: khi đang quét, ô khác có thể vừa trôi tới dưới chuột.
+          // Do not re-select on the second click of a double-click: during a scan, another tile may have
+          // shifted under the cursor.
           onClick={(e) => e.detail < 2 && pick(under(e))}
           onDoubleClick={() => open(tile)}
           onContextMenu={(e) => {
             e.preventDefault();
-            // Phím Menu và Shift+F10 bắn sự kiện không kèm nút phải: dùng ô đang chọn.
+            // Menu key and Shift+F10 fire without the right mouse button: use the selected tile.
             const touch = (e.nativeEvent as PointerEvent).pointerType === "touch";
             if (e.button !== 2 && !touch) {
               const { left, top } = canvas.current!.getBoundingClientRect();

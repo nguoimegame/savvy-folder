@@ -1,6 +1,6 @@
 {
   "identifier": "main",
-  "description": "Chỉ cửa sổ chính được gọi lệnh của app.",
+  "description": "Only the main window may call app commands.",
   "windows": ["main"],
   "permissions": ["core:default", "core:window:allow-start-dragging", "core:window:allow-internal-toggle-maximize"]
 }

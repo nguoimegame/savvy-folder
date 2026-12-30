@@ -1,5 +1,5 @@
-//! Chạy lệnh, ghi nhật ký, hoàn tác và làm lại. Không biết gì về Tauri: `run` là việc gọi tiến trình
-//! phụ, nên test thay được nó.
+//! Run file operations, log history, undo, and redo. Tauri-agnostic: `run` invokes the helper
+//! process so tests can substitute it.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -17,7 +17,7 @@ use crate::sessions::refuse_ambiguous;
 #[serde(rename_all = "camelCase")]
 pub struct OpSummary {
     pub message: String,
-    /// Tên các mục mới nằm trong thư mục đích, để giao diện chọn chúng.
+    /// Names of newly created items in the destination folder, so the UI can select them.
     pub names: Vec<String>,
     pub undoable: bool,
 }
@@ -38,14 +38,14 @@ pub(super) enum Verb {
     Redo,
 }
 
-/// Câu báo, các phần nối bằng dấu "·".
+/// Status message, with parts joined by "·".
 pub(super) fn sentence(parts: &[(u32, String)], first: String) -> String {
     let rest = parts.iter().filter(|(n, _)| *n > 0).map(|(_, text)| text.clone());
     std::iter::once(first).chain(rest).filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" · ")
 }
 
 fn summarize(report: &Report, verb: Verb, dest: Option<&Path>) -> OpSummary {
-    // Mục nằm trong một thư mục cũng vừa được xử lý thì không đếm riêng.
+    // Do not count an item separately if its parent folder was also processed in the same batch.
     let top: Vec<&Done> = report
         .done
         .iter()
@@ -87,7 +87,7 @@ fn summarize(report: &Report, verb: Verb, dest: Option<&Path>) -> OpSummary {
     OpSummary { message, names, undoable: top.len() > permanent }
 }
 
-/// Xóa, đổi tên, di chuyển không xong: chương trình nào đang giữ các file còn lại.
+/// Incomplete delete, rename, or move: which programs are locking the remaining files.
 fn held_by(ops: &[FileOp], done: &[Done]) -> Vec<String> {
     let left: Vec<PathBuf> = ops
         .iter()
@@ -98,7 +98,7 @@ fn held_by(ops: &[FileOp], done: &[Done]) -> Vec<String> {
     sfe_shell::holders(&left)
 }
 
-/// Chạy một lệnh và ghi nhật ký những gì đã xong. Không giữ khóa nhật ký trong lúc chạy.
+/// Run an operation and log what succeeded. Do not hold the history lock while it runs.
 pub(super) fn execute(
     journal: &Mutex<Journal>,
     ops: Vec<FileOp>,
@@ -113,25 +113,25 @@ pub(super) fn execute(
     if !held.is_empty() {
         summary.message = sentence(&[(1, format!("Đang được giữ bởi: {}", held.join(", ")))], summary.message);
     }
-    // Xóa vĩnh viễn không hoàn tác được: để Ctrl Z vẫn là lệnh trước đó.
+    // Permanent deletion cannot be undone: keep Ctrl+Z pointing at the previous operation.
     if !matches!(request.ops.first(), Some(FileOp::Destroy { .. })) {
         lock(journal).record(request.ops, report.done);
     }
     Ok(summary)
 }
 
-/// Cùng một chỗ, kể cả khi một bên viết bằng tên ngắn kiểu `RUNNER~1`.
+/// Same location, even if one side uses an 8.3 short name like `RUNNER~1`.
 pub(super) fn same_path(a: &Path, b: &Path) -> bool {
-    // Mục không còn trên đĩa thì không mở rộng được: so như đang viết.
+    // Items no longer on disk cannot be expanded: compare as written.
     let full = |p: &Path| long(p).unwrap_or_else(|| p.to_path_buf());
     same_place(&full(a), &full(b))
 }
 
-/// Số mục được yêu cầu mà Windows không báo đã làm: bị bỏ qua trong hộp thoại, bị chặn, hay đã mất.
+/// Requested items Windows did not report as done: skipped in a dialog, blocked, or missing.
 pub(super) fn missing(ops: &[FileOp], done: &[Done]) -> u32 {
     let asked: Vec<&Path> = ops.iter().flat_map(FileOp::leaving).collect();
     let did: Vec<&Path> = done.iter().map(|d| d.left().unwrap_or(d.result())).collect();
-    // Mỗi việc đã làm chỉ trả cho một mục được yêu cầu.
+    // Each completed operation accounts for at most one requested item.
     let mut used = vec![false; did.len()];
     asked
         .iter()
@@ -145,8 +145,8 @@ pub(super) fn missing(ops: &[FileOp], done: &[Done]) -> u32 {
         .count() as u32
 }
 
-/// Hoàn tác lệnh mới nhất. Bản thân việc hoàn tác không vào nhật ký. `view`: thư mục đang xem, chỉ
-/// tên của mục nằm trong đó được trả về để giao diện chọn.
+/// Undo the most recent operation. Undo itself is not logged. `view` is the current folder; only
+/// names of items inside it are returned for the UI to select.
 pub(super) fn undo_last(
     journal: &Mutex<Journal>,
     undoing: &Mutex<()>,
@@ -180,7 +180,7 @@ pub(super) fn undo_last(
             .filter_map(|p| Some(p.file_name()?.to_string_lossy().into_owned()))
             .collect();
     }
-    // Chỉ làm lại được khi hoàn tác trọn vẹn; nửa vời thì làm lại dễ sai chỗ.
+    // Only allow redo after a complete undo; redoing a partial undo could target wrong paths.
     if clean {
         lock(journal).redo_push(ran);
     }
@@ -196,7 +196,7 @@ pub(super) fn undo_last(
     Ok(OpSummary { message, names, undoable: false })
 }
 
-/// Chạy lại lệnh vừa hoàn tác.
+/// Redo the most recently undone operation.
 pub(super) fn redo_last(
     journal: &Mutex<Journal>,
     undoing: &Mutex<()>,
@@ -219,8 +219,8 @@ pub(super) fn redo_last(
     Ok(summary)
 }
 
-/// Chép file đã giải nén tạm ra `dest`, không ghi đè và không vào nhật ký: hoàn tác sẽ xóa bản duy
-/// nhất còn lại sau khi mục đã rời khỏi ZIP. Trả thêm: mọi mục đã tới nơi hay chưa.
+/// Copy temporarily extracted files to `dest` without overwriting or logging: undo would delete
+/// the only remaining copy after items leave the ZIP. Also returns whether all items arrived.
 pub(super) fn paste_out(
     paths: Vec<PathBuf>,
     dest: &Path,
@@ -236,7 +236,7 @@ pub(super) fn paste_out(
     Ok((summary, arrived))
 }
 
-/// Dán những gì đang có trên clipboard vào `dest`. Trả thêm: có cần xóa clipboard không.
+/// Paste clipboard contents into `dest`. Also returns whether the clipboard should be cleared.
 pub(super) fn paste(
     journal: &Mutex<Journal>,
     held: Option<(Vec<PathBuf>, bool)>,
@@ -261,7 +261,7 @@ pub(super) fn paste(
     Ok((summary, cut && complete))
 }
 
-/// Ghi các mục mới do app tự tạo (không qua Windows) để còn hoàn tác được.
+/// Record new items created directly by the app (not via Windows) so they can be undone.
 pub(super) fn created(journal: &Mutex<Journal>, paths: &[PathBuf], message: String) -> OpSummary {
     let done: Vec<Done> = paths
         .iter()
@@ -273,7 +273,7 @@ pub(super) fn created(journal: &Mutex<Journal>, paths: &[PathBuf], message: Stri
     OpSummary { message, names, undoable }
 }
 
-/// Ghi những mục hàng đợi đã chép, để Ctrl Z bỏ được.
+/// Record items copied by the queue so Ctrl+Z can remove them.
 pub(crate) fn record_copies(journal: &Mutex<Journal>, created: &[PathBuf]) {
     let done: Vec<Done> = created
         .iter()
@@ -367,12 +367,12 @@ mod tests {
         assert_eq!(second.message, "Không còn gì để hoàn tác");
     }
 
-    /// Một mục đã xóa mà "Thùng rác" là một file có thật.
+    /// A deleted item whose "Recycle Bin" is a real file.
     fn deleted(from: &str) -> Done {
         Done::Deleted { from: from.into(), bin: Some(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml").into()) }
     }
 
-    /// Kết quả như khi Windows làm xong mọi mục được yêu cầu.
+    /// Result representing Windows completing every requested item.
     fn all_done(request: &OpRequest) -> Report {
         let items = request.ops.iter().flat_map(|op| match op {
             FileOp::Move { items } => items.clone(),
@@ -406,7 +406,7 @@ mod tests {
         assert_eq!(summary.names, ["a"]);
     }
 
-    /// Lần thứ hai phải đợi lần thứ nhất xong rồi mới xét mục của mình.
+    /// The second call must wait for the first to finish before inspecting its own items.
     #[test]
     fn two_undos_run_one_after_the_other() {
         let (journal, gate) = (Arc::new(Mutex::<Journal>::default()), Arc::new(Mutex::default()));
@@ -431,7 +431,7 @@ mod tests {
         threads.into_iter().for_each(|t| assert_eq!(t.join().unwrap().message, "Đã hoàn tác"));
     }
 
-    /// Windows báo đường dẫn đầy đủ, còn thư mục đang mở có thể mang tên ngắn (`RUNNER~1`).
+    /// Windows reports full paths, while the open folder may use a short name (`RUNNER~1`).
     #[test]
     fn a_folder_opened_by_its_short_name_still_selects_new_items() {
         let d = tempfile::tempdir().unwrap();
@@ -443,7 +443,7 @@ mod tests {
             .unwrap();
         let name = String::from_utf8_lossy(&out.stdout).trim().to_owned();
         if !name.is_ascii() || !name.contains('~') {
-            return; // Ổ này không tạo tên ngắn.
+            return; // This drive does not generate short names.
         }
         let short = long.with_file_name(name);
         let done = report(vec![copied(long.join("moi.txt").to_str().unwrap(), false)]);

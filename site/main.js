@@ -1,10 +1,11 @@
-// Trang vẫn đọc được khi tắt script: phần này chỉ thêm ô tìm thử, vạch so ảnh, phần thử theme và nút chép.
+// The page stays readable without JS: this only adds the demo search, image comparison slider,
+// theme preview, and copy buttons.
 const $ = (s) => document.querySelector(s);
-// Chữ theo ngôn ngữ của trang, do scripts/build-site.mjs đặt vào.
+// Localized strings for the page, injected by scripts/build-site.mjs.
 const WORDS = JSON.parse($("#words").textContent);
 const fill = (s, values) => s.replace(/\{(\w+)\}/g, (_, k) => values[k]);
 
-// Nét nền giống ui/src/decor/Backdrop.tsx.
+// Backdrop pattern matching ui/src/decor/Backdrop.tsx.
 const n = Math.round;
 $(".lines path").setAttribute("d", Array.from({ length: 13 }, (_, i) => {
   const k = i * 26;
@@ -33,15 +34,16 @@ for (const row of document.querySelectorAll("tbody tr")) {
   for (const c of cells) c.style.setProperty("--w", c.dataset.v / max);
 }
 
-// Ô tìm thử: tên, thư mục, dung lượng (byte), số ngày từ lần sửa cuối.
+// Demo search box: name, folder, size (bytes), days since last modified.
 const FILES = WORDS.files.map(([name, dir, size, days]) => ({ name: name.normalize("NFC"), dir, size, days }));
 
-// Mỗi ký tự ra đúng một ký tự, để vị trí khớp dùng lại được khi tô tên gốc.
+// Each character maps to exactly one character so match indices can highlight the original name.
 const fold = (s) => [...s.normalize("NFC").toLowerCase()].map((c) => (c === "đ" ? "d" : c.normalize("NFD")[0])).join("");
 const UNIT = { "": 1, b: 1, kb: 1e3, mb: 1e6, gb: 1e9 };
 const SPAN = { day: 1, week: 7, month: 30, year: 365 };
 
-// Một điều kiện; null khi gõ dở, giống app: bỏ qua thay vì báo lỗi.
+// Single filter clause; null while typing an incomplete token, matching the app (ignore, don't
+// error).
 function cond(term) {
   let m;
   if ((m = /^ext:(.*)$/.exec(term))) {
@@ -65,7 +67,7 @@ function cond(term) {
   return term ? { text: term, test: (f) => fold(f.name).includes(term) } : null;
 }
 
-// Dấu cách là "và"; "|" ghép với vế ngay trước nó.
+// Space means "and"; "|" binds to the term immediately before it.
 function parse(query) {
   const groups = [];
   let join = false;
@@ -105,7 +107,7 @@ const span = (className, textContent) => Object.assign(document.createElement("s
 const box = $("#q");
 const tries = [...document.querySelectorAll(".tries button")];
 
-// Biểu tượng theo loại file, màu lấy từ theme.
+// Icons by file type, colored from the active theme.
 const KINDS = { doc: ["md", "txt", "pdf", "docx"], sheet: ["xlsx"], img: ["jpg", "png", "psd"], vid: ["mp4", "pptx"], folder: ["zip"] };
 const SHAPES = {
   doc: "M4 1.8h5.2L12 4.6v9.6H4zM6 7.5h4M6 10.2h4", sheet: "M2.5 3h11v10h-11zM2.5 6.4h11M6.5 3v10", img: "M2 3h12v10H2zM4 11l3-3.6 2.2 2.2 1.4-1.3L13 11",
@@ -153,7 +155,7 @@ if (navigator.clipboard) {
   }
 }
 
-// Chọn ngôn ngữ: đóng danh sách khi bấm ra ngoài hoặc nhấn Esc.
+// Language picker: close the menu on outside click or Esc.
 const langs = $(".langs");
 document.addEventListener("click", (e) => { if (!langs.contains(e.target)) langs.open = false; });
 langs.addEventListener("keydown", (e) => {
@@ -162,10 +164,11 @@ langs.addEventListener("keydown", (e) => {
   langs.querySelector("summary").focus();
 });
 
-// Người xem không khai tiếng của trang trong trình duyệt thì mời sang trang tiếng của họ, không tự chuyển. Đã chọn hoặc đã đóng thì thôi.
+// If the browser's languages exclude the page language, suggest their language instead of
+// auto-redirecting. Skip if they already chose or dismissed it.
 const CHOSE = "savvy-lang";
 const chose = () => { try { return localStorage.getItem(CHOSE); } catch { return null; } };
-const choose = () => { try { localStorage.setItem(CHOSE, "1"); } catch { /* trình duyệt chặn lưu thì lần sau mời lại */ } };
+const choose = () => { try { localStorage.setItem(CHOSE, "1"); } catch { /* if the browser blocks storage, prompt again next time */ } };
 const tongue = (tag) => tag.toLowerCase().split("-")[0];
 for (const a of langs.querySelectorAll("a")) a.addEventListener("click", choose);
 
@@ -186,7 +189,7 @@ function offer() {
 }
 offer();
 
-// Thử theme: đổi biến màu của cả trang. Chưa chọn thì trang theo sáng/tối của máy.
+// Theme preview: override page color variables. Before any selection, follow system light/dark.
 const root = document.documentElement;
 const reset = $(".reset button");
 const themeColor = $('meta[name="theme-color"]');
@@ -234,7 +237,7 @@ function wear(theme) {
   themeColor.content = theme ? getComputedStyle($(".hero")).backgroundColor : firstColor;
 }
 
-// Màu mới loang ra từ ô vừa bấm.
+// Ripple the new theme outward from the clicked swatch.
 function change(apply, from) {
   if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return apply();
   const r = from.getBoundingClientRect();

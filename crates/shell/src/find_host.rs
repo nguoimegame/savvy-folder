@@ -1,4 +1,5 @@
-//! Phía app của `sfe-shell-host --find`: chạy một lần tìm, lấy kết quả tới khi xong hoặc hết giờ.
+//! App-side client for `sfe-shell-host --find`: run a search and collect results until completion
+//! or timeout.
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -13,14 +14,15 @@ pub const FIND: &str = "--find";
 
 #[derive(Serialize, Deserialize)]
 pub struct FindRequest {
-    /// Câu tìm theo cú pháp của File Explorer.
+    /// Query in File Explorer search syntax.
     pub query: String,
-    /// Mã UTF-16 của thư mục tìm; `None` là cả máy.
+    /// UTF-16 code units of the search folder, or `None` for the entire PC.
     pub scope: Option<Vec<u16>>,
     pub limit: u32,
 }
 
-/// Chữ thường thì tìm cả trong tên lẫn nội dung; câu có `thuộc_tính:` giữ nguyên cú pháp của Windows.
+/// Plain text searches both names and contents; queries with `property:` keep Windows syntax
+/// as is.
 pub fn aqs(text: &str) -> String {
     if text.contains(':') {
         return text.to_string();
@@ -34,7 +36,7 @@ pub fn aqs(text: &str) -> String {
     words.join(" ")
 }
 
-/// Trả về các đường dẫn và việc đã tìm xong hay bị cắt vì hết giờ.
+/// Returns the matching paths and whether the search completed or timed out.
 pub fn find(exe: &Path, request: &FindRequest, patience: Duration) -> Result<(Vec<PathBuf>, bool), SfeError> {
     let mut found = Vec::new();
     let ended = one_shot::run(exe, FIND, request, Stdio::piped(), Some(patience), |path: Vec<u16>| found.push(wide::decode(&path)))?;

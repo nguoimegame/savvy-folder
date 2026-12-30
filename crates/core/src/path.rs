@@ -1,5 +1,5 @@
-//! Win32 bỏ dấu chấm và dấu cách ở cuối tên, và coi vài tên là thiết bị. Một đường dẫn thường
-//! chứa tên như vậy sẽ trỏ sang file khác; chỉ dạng `\\?\` mới giữ nguyên.
+//! Win32 strips trailing dots and spaces from names and treats certain names as devices. A normal
+//! path containing such a name points to a different file; only the `\\?\` form preserves it.
 
 use std::ffi::OsString;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
@@ -10,7 +10,7 @@ const DEVICES: [&str; 22] = [
     "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
 ];
 
-/// Đường dẫn thường này có bị Win32 hiểu thành chỗ khác không.
+/// Whether Win32 would resolve this normal path to a different target.
 pub fn is_ambiguous(path: &Path) -> bool {
     path.components().any(|component| match component {
         Component::Normal(name) => {
@@ -26,7 +26,7 @@ unsafe extern "system" {
     fn GetLongPathNameW(short: *const u16, long: *mut u16, len: u32) -> u32;
 }
 
-/// Dạng đầy đủ của một đường dẫn có tên ngắn kiểu `PROGRA~1`. `None` khi không có gì ở đó.
+/// Full form of a path containing short names like `PROGRA~1`. `None` if nothing exists there.
 pub fn long(path: &Path) -> Option<PathBuf> {
     let short: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
     let mut wide = vec![0u16; 32_768];
@@ -34,7 +34,7 @@ pub fn long(path: &Path) -> Option<PathBuf> {
     (len > 0 && len < wide.len()).then(|| PathBuf::from(OsString::from_wide(&wide[..len])))
 }
 
-/// Đường dẫn để đọc ghi: thêm `\\?\` khi cần, còn lại giữ nguyên.
+/// Path for I/O: adds `\\?\` when needed, otherwise unchanged.
 pub fn exact(path: &Path) -> PathBuf {
     let Some(Component::Prefix(prefix)) = path.components().next() else { return path.to_path_buf() };
     if !is_ambiguous(path) {
@@ -46,12 +46,12 @@ pub fn exact(path: &Path) -> PathBuf {
         _ => return path.to_path_buf(),
     };
     let mut wide: Vec<u16> = head.encode_utf16().collect();
-    // Dạng `\\?\` không đổi "/" thành "\" hộ.
+    // The `\\?\` form does not automatically convert "/" to "\".
     wide.extend(path.as_os_str().encode_wide().skip(skip).map(|c| if c == u16::from(b'/') { u16::from(b'\\') } else { c }));
     PathBuf::from(OsString::from_wide(&wide))
 }
 
-/// Bỏ tiền tố `\\?\`, để hiện ra và nhận lại được từ AI.
+/// Strips the `\\?\` prefix for display and for round-tripping with AI.
 pub fn plain(path: &Path) -> PathBuf {
     let Some(text) = path.to_str() else { return path.to_path_buf() };
     if let Some(share) = text.strip_prefix(r"\\?\UNC\") {
@@ -60,8 +60,8 @@ pub fn plain(path: &Path) -> PathBuf {
     PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(text))
 }
 
-/// Khóa để so hai đường dẫn: Windows không phân biệt hoa thường, và `\\?\` hay dấu `\` cuối không
-/// đổi chỗ được trỏ tới.
+/// Key for comparing two paths: Windows is case-insensitive, and `\\?\` or a trailing `\` does
+/// not change the target.
 pub fn key(path: &Path) -> String {
     plain(path).to_string_lossy().replace('/', "\\").trim_end_matches('\\').to_lowercase()
 }
@@ -73,8 +73,8 @@ pub fn same_place(a: &Path, b: &Path) -> bool {
 pub const MIXED_FOLDERS: &str =
     "Các mục đang chọn nằm ở nhiều thư mục. Chọn các mục trong cùng một thư mục để dùng menu.";
 
-/// Các mục có chung một thư mục cha không. So đúng từng chữ: `a` và `A` có thể là hai thư mục khác nhau,
-/// và các mục của cùng một lần đọc luôn viết thư mục cha giống nhau.
+/// Whether the items share the same parent folder. Exact string match: `a` and `A` may be
+/// different folders, and items from the same read always format their parent path identically.
 pub fn same_folder(paths: &[PathBuf]) -> bool {
     let folder = |path: &PathBuf| -> Vec<u16> {
         plain(path).parent().map(|dir| dir.as_os_str().encode_wide().collect()).unwrap_or_default()

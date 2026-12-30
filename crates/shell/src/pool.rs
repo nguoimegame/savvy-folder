@@ -1,4 +1,4 @@
-//! Vài tiến trình phụ cùng loại, mở khi cần và dùng lại.
+//! Small pool of helper processes of the same kind, spawned on demand and reused.
 
 use std::sync::{Condvar, Mutex};
 
@@ -6,7 +6,7 @@ use sfe_core::sync::lock;
 
 struct Slots<T> {
     idle: Vec<T>,
-    /// Số đang có, kể cả đang bận.
+    /// Current total count, including busy ones.
     open: usize,
 }
 
@@ -21,8 +21,8 @@ impl<T> Pool<T> {
         Self { most, slots: Mutex::new(Slots { idle: Vec::new(), open: 0 }), returned: Condvar::new() }
     }
 
-    /// Mượn một cái đang rảnh để làm `work`, chưa có thì mở bằng `make`; đã đủ số thì chờ.
-    /// `work` trả `None` nghĩa là cái đó hỏng: bỏ đi, lần sau mở cái mới.
+    /// Borrows an idle process to run `work`, spawning one with `make` if needed, or waits when at
+    /// capacity. Returning `None` from `work` marks it broken: drop it and spawn a new one next time.
     pub(crate) fn with<R>(&self, make: impl FnOnce() -> Option<T>, work: impl FnOnce(&mut T) -> Option<R>) -> Option<R> {
         let idle = {
             let mut slots = lock(&self.slots);
@@ -37,7 +37,7 @@ impl<T> Pool<T> {
                 slots = self.returned.wait(slots).unwrap_or_else(|poisoned| poisoned.into_inner());
             }
         };
-        // Mở và làm khi không giữ khóa, để cái chậm không giữ các cái khác.
+        // Spawn and run outside the lock so a slow process does not stall the others.
         let mut item = idle.or_else(make);
         let done = item.as_mut().and_then(work);
         let mut slots = lock(&self.slots);
@@ -108,7 +108,7 @@ mod tests {
         let pool = Pool::new(1);
         assert_eq!(pool.with(|| Some(1), |_| None::<()>), None);
         assert_eq!(pool.with(|| Some(2), |n| Some(*n)), Some(2));
-        // Mở không được thì chỗ đó vẫn còn cho lần sau.
+        // If spawning fails, the slot remains free for next time.
         let pool = Pool::new(1);
         assert_eq!(pool.with(|| None::<i32>, |n| Some(*n)), None);
         assert_eq!(pool.with(|| Some(3), |n| Some(*n)), Some(3));

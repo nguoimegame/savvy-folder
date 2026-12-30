@@ -7,7 +7,7 @@ import { Understood } from "../search/Understood";
 import { ListTable } from "./ListTable";
 import type { AppApi } from "./useApp";
 
-/** Khung kết quả tìm kiếm. */
+/** Search results pane. */
 export function ResultsPane({ app }: { app: AppApi }) {
   const { ipc, results, explorer } = app;
   const { query, path, found, history, setView, go, revealIn, setProblem } = explorer;

@@ -1,23 +1,23 @@
-# Phát hành
+# Releasing
 
-## Ra bản mới
+## Publishing a new release
 
-1. Nâng phiên bản trong `Cargo.toml`, `src-tauri/tauri.conf.json`, dòng **Status** của README và `.github/ISSUE_TEMPLATE/bug.yml`. Merge vào `main`.
-2. Đẩy tag `savvyfolder-<bản>` vào đúng commit đó. Workflow `release` build file cài trên máy của GitHub, rồi tạo bản phát hành **nháp** kèm mã SHA-256.
-3. Tải file từ bản nháp, thử trên máy sạch: `scripts/sandbox/start.ps1 -Setup <file>` ([hướng dẫn](gates/may-sach.md)).
-4. Viết ghi chú, bấm phát hành.
-5. Sửa `RELEASE` trong `scripts/build-site.mjs` (phiên bản, số MB, SHA-256) và merge. Trang giới thiệu đổi nút tải, `latest.json` báo cho người đã bật nhắc bản mới. **Làm sau bước 4**, không thì trang trỏ vào file chưa có.
-6. Gửi gói winget (dưới đây).
+1. Bump the version in `Cargo.toml`, `src-tauri/tauri.conf.json`, the **Status** line of the README, and `.github/ISSUE_TEMPLATE/bug.yml`. Merge into `main`.
+2. Push tag `savvyfolder-<version>` on that exact commit. The `release` workflow builds the installer on GitHub's runner and creates a **draft** release with SHA-256 hashes.
+3. Download the file from the draft release and test on a clean machine: `scripts/sandbox/start.ps1 -Setup <file>` ([guide](gates/may-sach.md)).
+4. Write release notes and publish.
+5. Update `RELEASE` in `scripts/build-site.mjs` (version, size in MB, SHA-256) and merge. The website updates the download button, and `latest.json` notifies users who enabled update checks. **Do this after step 4**, otherwise the site points to a file that does not exist yet.
+6. Submit the winget package (below).
 
-Chạy tay workflow `release` thì chỉ ra file để thử, không tạo bản phát hành.
+Running the `release` workflow manually only produces a build artifact for testing and does not create a release.
 
-Ai tải file về cũng kiểm được nó ra từ mã nguồn trong repo này:
+Anyone who downloads the file can verify it was built from the source code in this repo:
 
 ```powershell
 gh attestation verify SavvyFolder-0.2.0-setup.exe -R nguoimegame/savvy-folder
 ```
 
-Bản 0.1.0 và 0.1.1 build trên máy cá nhân, nên không có chứng nhận này.
+Versions 0.1.0 and 0.1.1 were built on a personal machine, so they do not have this attestation.
 
 ## winget
 
@@ -26,25 +26,25 @@ node scripts/winget.mjs
 winget validate target/winget/0.2.0
 ```
 
-Chép thư mục đó vào `manifests/n/nguoimegame/SavvyFolder/<bản>` trong bản fork của [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) rồi mở PR. Lần đầu Microsoft yêu cầu chủ tài khoản ký CLA. Chỉ gửi sau khi file cài đã phát hành công khai.
+Copy that folder into `manifests/n/nguoimegame/SavvyFolder/<version>` in a fork of [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) and open a PR. The first time, Microsoft asks the account owner to sign a CLA. Submit only after the installer is publicly released.
 
-## Ký số
+## Code signing
 
-Chưa ký. Hướng chọn là [SignPath Foundation](https://signpath.org), miễn phí cho dự án mã nguồn mở.
+Not signed yet. The chosen path is [SignPath Foundation](https://signpath.org), which is free for open source projects.
 
-| Điều kiện của SignPath | Hiện trạng |
+| SignPath requirement | Current status |
 |---|---|
-| Giấy phép mở, không kèm phần đóng | GPL-3.0-only |
-| Đã phát hành, có trang mô tả | Có |
-| Build tự động từ mã nguồn, kiểm chứng được | Workflow `release` |
-| Mọi file `.exe` ghi cùng tên và phiên bản | `scripts/package.ps1` kiểm |
-| Trang chính có mục "Code signing policy" | Có trong README, chưa ghi tên SignPath vì chưa được duyệt |
-| Bật xác thực hai lớp cho GitHub và SignPath | Chủ repo tự làm |
-| Người phụ trách duyệt tay từng lần ký | Chủ repo tự làm |
+| Open license, no closed components | GPL-3.0-only |
+| Released, with a project website | Yes |
+| Automated, verifiable builds from source | `release` workflow |
+| Every `.exe` has the same name and version | Checked by `scripts/package.ps1` |
+| Main page has a "Code signing policy" section | In README; does not name SignPath yet pending approval |
+| Two-factor authentication enabled for GitHub and SignPath | Repo owner handles this |
+| Maintainer manually approves each signing request | Repo owner handles this |
 
-Nộp đơn ở [signpath.org/apply](https://signpath.org/apply). Được duyệt thì:
+Apply at [signpath.org/apply](https://signpath.org/apply). Once approved:
 
-- Thêm bước ký vào `release.yml`: ký ba file `.exe` trước khi đóng gói, rồi ký file cài. Chứng nhận nguồn gốc và SHA-256 phải tính **sau** khi ký.
-- Thêm vào README câu SignPath yêu cầu: "Free code signing provided by SignPath.io, certificate by SignPath Foundation".
+- Add a signing step to `release.yml`: sign the three `.exe` files before packaging, then sign the installer. Provenance attestation and SHA-256 must be computed **after** signing.
+- Add the sentence SignPath requires to the README: "Free code signing provided by SignPath.io, certificate by SignPath Foundation".
 
-Chữ ký ghi tên SignPath Foundation, không phải tên người làm app. Ký rồi SmartScreen vẫn có thể cảnh báo trong thời gian đầu.
+The signature displays SignPath Foundation, not the author's name. Even after signing, SmartScreen may still warn initially.

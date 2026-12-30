@@ -6,7 +6,7 @@ publish.workspace = true
 license.workspace = true
 
 [features]
-# Bật mặc định để `cargo build` nhúng giao diện đã build, không cần máy chủ dev.
+# Enabled by default so `cargo build` embeds the built UI without needing a dev server.
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
 

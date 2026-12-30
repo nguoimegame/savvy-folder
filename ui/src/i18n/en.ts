@@ -1,4 +1,4 @@
-/** Bảng dịch: khóa là câu tiếng Việt đúng như trong mã. */
+/** Translation table: keys are the exact Vietnamese strings from the code. */
 export const en: Record<string, string> = {
   // Common actions & chrome
   "Mở": "Open",
@@ -841,7 +841,7 @@ export const en: Record<string, string> = {
   "{0}: {1} file, {2}": "{0}: {1} files, {2}",
 };
 
-/** Câu của phần Rust có phần thay đổi: `(\d+)` hay `(.+)` thành `{0}`, `{1}`. */
+/** Dynamic messages from Rust: `(\d+)` or `(.+)` become `{0}`, `{1}`. */
 export const patterns: [RegExp, string][] = [
   [/^Đã xóa vĩnh viễn (\d+) mục, không hoàn tác được$/, "Permanently deleted {0} items (cannot be undone)"],
   [/^Đã xóa (\d+) mục$/, "Deleted {0} items"],

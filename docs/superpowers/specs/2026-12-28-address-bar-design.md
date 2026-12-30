@@ -1,19 +1,19 @@
-# Thanh địa chỉ, lịch sử, lối tắt (đợt 1B: NAV-8 đến NAV-13)
+# Address bar, history, shortcuts (batch 1B: NAV-8 to NAV-13)
 
-## Ý định
-Đi tới một chỗ bằng thanh địa chỉ và chuột nhanh như File Explorer, và không bị văng khỏi app khi bấm đúp lối tắt thư mục. Đã duyệt ngày 2026-12-28.
+## Intent
+Navigate to a location via the address bar and mouse as fast as File Explorer, and avoid bouncing out of the app when double-clicking a folder shortcut. Approved 2026-12-28.
 
-## Hành vi
-- Gợi ý khi gõ: tối đa 10 thư mục con khớp đầu tên; `↑` `↓` chọn, `Tab` điền (thêm `\`), `Enter` đi. Thư mục ẩn chỉ hiện khi đang bật "Hiện file ẩn" hoặc chữ gõ bắt đầu bằng `.`.
-- Lịch sử địa chỉ: ô vừa mở (chưa gõ gì) thì hiện 20 địa chỉ đã gõ gần nhất; nhớ sau khi tắt app. Địa chỉ không tồn tại thì không nhớ.
-- Dấu `›`: bấm thì xổ thư mục con của cấp bên trái; cấp đang đi qua được đánh dấu.
-- `%BIẾN%` và `shell:tên` được đổi ra đường dẫn thật. Biến lạ giữ nguyên. Chỗ ảo (`shell:RecycleBinFolder`) báo "chưa xem được trong app".
-- Nút chuột 4, 5: Quay lại, Tiến tới.
-- Chuột phải vào Quay lại / Tiến tới: tối đa 15 chỗ, chọn để nhảy thẳng.
-- Lối tắt tới thư mục mở trong app; lối tắt khác mở như cũ.
+## Behavior
+- Autocomplete while typing: up to 10 subfolders matching by prefix; `↑` `↓` select, `Tab` completes (appending `\`), `Enter` navigates. Hidden folders appear only when "Show hidden files" is enabled or the input starts with `.`.
+- Address history: when the input just opened (nothing typed yet), show the 20 most recently typed addresses; persisted across restarts. Non-existent addresses are not saved.
+- `›` chevron: clicking opens a dropdown of subfolders of the segment to its left; the current path segment is highlighted.
+- `%VAR%` and `shell:name` resolve to real paths. Unknown variables remain untouched. Virtual locations (`shell:RecycleBinFolder`) report "cannot be viewed in this app yet".
+- Mouse buttons 4 and 5: Back, Forward.
+- Right-click Back / Forward: up to 15 entries, click to jump directly.
+- Shortcuts to folders open inside the app; other shortcuts open as before.
 
-## Ngoài phạm vi
-Bấm giữa vào lối tắt, lối tắt trên Bản đồ, gợi ý đường dẫn mạng chưa gõ tới tên chia sẻ.
+## Out of scope
+Middle-clicking shortcuts, shortcuts in Space map, autocomplete for network paths before the share name is typed.
 
-## Cách làm
-Một cách hợp lý: backend lo phần cần Windows (đổi địa chỉ, liệt kê thư mục con, đọc đích lối tắt), UI dùng lại `Menu` sẵn có; lịch sử địa chỉ cất ở `localStorage` như tab. Đọc lối tắt chỉ lấy đường dẫn đã ghi, không gọi `Resolve` (tránh hộp thoại và chờ tìm kiếm).
+## Approach
+One clean design: the backend handles Windows-specific work (expanding addresses, listing subfolders, reading shortcut targets), and the UI reuses the existing `Menu`; address history is stored in `localStorage` like tabs. Reading shortcuts only extracts the recorded target path without calling `Resolve` (avoiding dialogs and search stalls).

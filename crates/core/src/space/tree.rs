@@ -1,5 +1,5 @@
-//! Cây dung lượng: mọi nút nằm chung một mảng, tên UTF-16 nằm chung một bộ đệm,
-//! để một triệu file tốn dưới khoảng 120 MB.
+//! Size tree: all nodes share one array and UTF-16 names share one buffer, keeping one million
+//! files under roughly 120 MB.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ffi::OsString;
@@ -13,24 +13,24 @@ use crate::text::extension;
 use crate::win::same_name_ignoring_case;
 
 pub(crate) const ROOT: u32 = 0;
-/// Không có nút: cha của gốc, hoặc hết danh sách con.
+/// No node: parent of the root, or end of a child list.
 pub(crate) const NONE: u32 = u32::MAX;
 
 pub(crate) const DIR: u8 = 1;
-/// Thư mục đọc không được, hoặc đọc dở.
+/// Folder could not be read, or was read incompletely.
 pub(crate) const UNREADABLE: u8 = 2;
-/// Đã gỡ khỏi cây. Nút vẫn nằm trong mảng để `id` không bị dùng lại, nhưng không tra ra nữa.
+/// Removed from the tree. Kept in the array so `id` is never reused, but no longer looked up.
 const REMOVED: u8 = 4;
 pub(crate) const HIDDEN: u8 = 8;
-/// Junction hoặc liên kết mềm: có trong cây để tìm được, nhưng không đi vào và không tính.
+/// Junction or symlink: present in the tree for search, but neither traversed nor counted.
 pub(crate) const LINK: u8 = 16;
-/// File chỉ có trên đám mây: không chiếm chỗ trên ổ.
+/// Online-only file: takes no space on disk.
 pub(crate) const CLOUD: u8 = 32;
-/// Các cờ đọc được từ ổ đĩa cùng với tên.
+/// Flags read from disk alongside the name.
 pub(crate) const ATTRIBUTES: u8 = HIDDEN | LINK | CLOUD;
 
-/// Một thư mục hoặc file. `id` là vị trí trong mảng: không đổi, và con luôn lớn hơn cha,
-/// nên duyệt từ cuối mảng là đi từ con lên cha.
+/// A folder or file. `id` is its array index: stable, and children always have higher IDs than
+/// parents, so iterating backward visits children before parents.
 pub(crate) struct Node {
     pub(crate) parent: u32,
     pub(crate) first_child: u32,
@@ -38,10 +38,10 @@ pub(crate) struct Node {
     name_start: u32,
     name_len: u16,
     pub(crate) flags: u8,
-    /// Số file trong cả cây con; file tính chính nó.
+    /// File count across the entire subtree; a file counts itself.
     pub(crate) files: u32,
     pub(crate) size: u64,
-    /// Ngày sửa của chính mục này, không cộng dồn.
+    /// Modification time of this item itself, not aggregated.
     pub(crate) modified_ms: i64,
 }
 
@@ -62,14 +62,14 @@ pub(crate) struct Tree {
     nodes: Vec<Node>,
     names: Vec<u16>,
     removed: usize,
-    /// Độ dài thật của các file `CLOUD`; trong nút thì chúng là 0. Để riêng vì thường có rất ít.
+    /// Logical length of `CLOUD` files; stored as 0 in the node. Kept separate since few exist.
     cloud_sizes: HashMap<u32, u64>,
-    /// Số thư mục đọc không được, hoặc đọc dở, còn trong cây.
+    /// Number of unreadable or incompletely read folders still in the tree.
     unreadable: u32,
 }
 
 impl Tree {
-    /// Cây chỉ có thư mục gốc.
+    /// Tree containing only the root folder.
     pub(crate) fn new(root_name: &[u16]) -> Self {
         let mut tree = Self {
             nodes: Vec::new(),
@@ -100,8 +100,8 @@ impl Tree {
         id
     }
 
-    /// Thêm con vào đầu danh sách của `parent`. File cộng `size` vào nó và mọi cấp trên; liên kết
-    /// thì không, file `CLOUD` thì chỉ tính số file.
+    /// Prepends a child to `parent`. Files add `size` to themselves and all ancestors; links do not,
+    /// and `CLOUD` files only increment the file count.
     pub(crate) fn add(&mut self, parent: u32, name: &[u16], flags: u8, size: u64, modified_ms: i64) -> u32 {
         let id = self.push(parent, name, flags, modified_ms);
         self.nodes[id as usize].next_sibling = self.nodes[parent as usize].first_child;
@@ -119,7 +119,7 @@ impl Tree {
         id
     }
 
-    /// Chỗ mà file này chiếm trên ổ; ghi lại độ dài thật nếu nó chỉ có trên đám mây.
+    /// Space this file occupies on disk; records the logical length if it is online-only.
     fn space_taken(&mut self, id: u32, flags: u8, size: u64) -> u64 {
         if flags & CLOUD == 0 {
             self.cloud_sizes.remove(&id);
@@ -129,8 +129,8 @@ impl Tree {
         0
     }
 
-    /// Chừa chỗ cho chừng này nút và ký tự tên. Chỉ xin dư một ít, vì sau khi quét xong bộ nhớ
-    /// đã được thu gọn, và để `Vec` tự xin thì nó xin gấp đôi.
+    /// Reserves space for this many nodes and name code units. Requests only a small margin because
+    /// memory is shrunk after scanning and `Vec` growth doubles capacity.
     pub(crate) fn reserve(&mut self, nodes: usize, units: usize) {
         fn grow<T>(vec: &mut Vec<T>, more: usize) {
             if vec.capacity() - vec.len() < more {
@@ -141,7 +141,7 @@ impl Tree {
         grow(&mut self.names, units);
     }
 
-    /// Ghi các cờ `ATTRIBUTES` mới đọc được, và với file thì cả độ dài.
+    /// Writes newly read `ATTRIBUTES` flags, and for files also the length.
     pub(crate) fn update(&mut self, id: u32, attributes: u8, size: u64) {
         let flags = &mut self.nodes[id as usize].flags;
         *flags = *flags & !ATTRIBUTES | attributes;
@@ -151,7 +151,7 @@ impl Tree {
         }
     }
 
-    /// Đổi cỡ một file, sửa luôn tổng của mọi cấp trên.
+    /// Updates a file's size and adjusts totals on all ancestors.
     fn resize(&mut self, id: u32, size: u64) {
         let old = self.nodes[id as usize].size;
         let mut at = id;
@@ -162,7 +162,8 @@ impl Tree {
         }
     }
 
-    /// Gỡ các con này của `parent` cùng mọi thứ bên dưới, trừ chúng khỏi mọi cấp trên.
+    /// Removes these children of `parent` and everything beneath them, subtracting them from all
+    /// ancestors.
     pub(crate) fn remove(&mut self, parent: u32, gone: &HashSet<u32>) {
         if gone.is_empty() {
             return;
@@ -189,14 +190,14 @@ impl Tree {
         self.discard(gone.iter().copied().collect());
     }
 
-    /// Gỡ cả cây, kể cả gốc.
+    /// Removes the entire tree, including the root.
     pub(crate) fn clear(&mut self) {
         self.discard(vec![ROOT]);
         let root = &mut self.nodes[ROOT as usize];
         (root.size, root.files) = (0, 0);
     }
 
-    /// Đánh dấu các nút này và mọi nút bên dưới là đã gỡ.
+    /// Marks these nodes and all nodes beneath them as removed.
     fn discard(&mut self, mut stack: Vec<u32>) {
         while let Some(id) = stack.pop() {
             stack.extend(self.all_children(id));
@@ -208,12 +209,12 @@ impl Tree {
         }
     }
 
-    /// Số nút đã gỡ mà còn chiếm bộ nhớ.
+    /// Number of removed nodes still occupying memory.
     pub(crate) fn removed(&self) -> usize {
         self.removed
     }
 
-    /// Nút này, hoặc cấp trên gần nhất còn trong cây nếu nó đã bị gỡ.
+    /// This node, or the nearest ancestor still in the tree if it was removed.
     pub(crate) fn living(&self, id: u32) -> Option<u32> {
         let mut at = id;
         while self.nodes.get(at as usize)?.flags & REMOVED != 0 {
@@ -222,7 +223,7 @@ impl Tree {
         Some(at)
     }
 
-    /// Tổng dung lượng và số file của cả cây.
+    /// Total size and file count of the entire tree.
     pub(crate) fn totals(&self) -> (u64, u32) {
         let root = &self.nodes[ROOT as usize];
         (root.size, root.files)
@@ -232,7 +233,7 @@ impl Tree {
         self.unreadable
     }
 
-    /// Ghi nhận thư mục này đọc được hay không; trả về `true` nếu có thay đổi.
+    /// Records whether this folder is readable; returns `true` if the state changed.
     pub(crate) fn set_unreadable(&mut self, id: u32, on: bool) -> bool {
         let flags = &mut self.nodes[id as usize].flags;
         if (*flags & UNREADABLE != 0) == on {
@@ -251,7 +252,7 @@ impl Tree {
         self.nodes[id as usize].modified_ms = modified_ms;
     }
 
-    /// Số nút, kể cả gốc và nút đã gỡ; mọi `id` đều nhỏ hơn số này.
+    /// Node count, including the root and removed nodes; every `id` is smaller than this.
     pub(crate) fn len(&self) -> usize {
         self.nodes.len()
     }
@@ -261,38 +262,38 @@ impl Tree {
         self.nodes.capacity() * size_of::<Node>() + self.names.capacity() * 2 + self.cloud_sizes.capacity() * 24
     }
 
-    /// `None` nếu không có nút này, hoặc nó đã bị gỡ.
+    /// `None` if the node does not exist or was removed.
     pub(crate) fn node(&self, id: u32) -> Option<&Node> {
         self.nodes.get(id as usize).filter(|n| n.flags & REMOVED == 0)
     }
 
-    /// Tên của một nút có thật.
+    /// Name of an existing node.
     pub(crate) fn name(&self, id: u32) -> &[u16] {
         let node = &self.nodes[id as usize];
         &self.names[node.name_start as usize..][..node.name_len as usize]
     }
 
-    /// Một nút có thật, kể cả nút đã gỡ.
+    /// An existing node, even if removed.
     pub(crate) fn any_node(&self, id: u32) -> &Node {
         &self.nodes[id as usize]
     }
 
-    /// Cha của một nút có thật, kể cả nút đã gỡ.
+    /// Parent of an existing node, even if removed.
     pub(crate) fn parent(&self, id: u32) -> u32 {
         self.nodes[id as usize].parent
     }
 
-    /// Nút có thật này là thư mục, kể cả khi đã gỡ.
+    /// Whether this existing node is a folder, even if removed.
     pub(crate) fn is_folder(&self, id: u32) -> bool {
         self.nodes[id as usize].flags & DIR != 0
     }
 
-    /// Các con được tính dung lượng, tức là trừ liên kết.
+    /// Children counted toward size, i.e., excluding links.
     pub(crate) fn children(&self, id: u32) -> impl Iterator<Item = u32> + '_ {
         self.all_children(id).filter(|&at| self.nodes[at as usize].flags & LINK == 0)
     }
 
-    /// Mọi con, kể cả liên kết.
+    /// All children, including links.
     pub(crate) fn all_children(&self, id: u32) -> impl Iterator<Item = u32> + '_ {
         let first = self.node(id).map_or(NONE, |n| n.first_child);
         std::iter::successors((first != NONE).then_some(first), |&at| {
@@ -301,28 +302,28 @@ impl Tree {
         })
     }
 
-    /// Độ dài thật của file, kể cả file chỉ có trên đám mây.
+    /// Logical length of the file, including online-only files.
     pub(crate) fn full_size(&self, id: u32) -> u64 {
         let node = &self.nodes[id as usize];
         if node.flags & CLOUD == 0 { node.size } else { self.cloud_sizes.get(&id).copied().unwrap_or(0) }
     }
 
-    /// Con mang tên này, không phân biệt hoa thường. Ưu tiên tên trùng hệt, vì thư mục
-    /// bật phân biệt hoa thường có thể chứa cả "a" lẫn "A".
+    /// Child with this name, case-insensitive. Prefers an exact match because a case-sensitive
+    /// folder may contain both "a" and "A".
     pub(crate) fn child(&self, parent: u32, name: &[u16]) -> Option<u32> {
         self.children(parent)
             .find(|&id| self.name(id) == name)
             .or_else(|| self.children(parent).find(|&id| same_name_ignoring_case(self.name(id), name)))
     }
 
-    /// Cỡ của gốc và mọi thư mục từ `least` byte trở lên, theo đường dẫn tính từ gốc.
+    /// Sizes of the root and every folder of at least `least` bytes, keyed by path relative to root.
     pub(crate) fn folder_sizes(&self, least: u64) -> BTreeMap<String, u64> {
         let mut found = BTreeMap::from([(String::new(), self.nodes[ROOT as usize].size)]);
         let mut pending = vec![(ROOT, String::new())];
         while let Some((id, path)) = pending.pop() {
-            // Thư mục con không thể lớn hơn thư mục chứa nó, nên nhánh nhỏ thì bỏ cả nhánh.
+            // A subfolder cannot be larger than its parent, so prune any branch below the threshold.
             for child in self.children(id).filter(|&c| self.is_folder(c) && self.nodes[c as usize].size >= least) {
-                // Tên không viết được thành chuỗi thì không mở lại được từ đó: bỏ cả nhánh.
+                // Names that cannot be represented as a string cannot be reopened from there: skip the branch.
                 let Ok(name) = String::from_utf16(self.name(child)) else { continue };
                 let below = if path.is_empty() { name } else { format!("{path}\\{name}") };
                 found.insert(below.clone(), self.nodes[child as usize].size);
@@ -352,7 +353,7 @@ impl Tree {
         })
     }
 
-    /// Đường dẫn của nút, ghép từ đường dẫn của gốc. Chưa thêm `\\?\`.
+    /// Path of the node, joined from the root path. Without `\\?\`.
     pub(crate) fn path(&self, root: &Path, id: u32) -> Option<PathBuf> {
         self.node(id)?;
         let mut chain = Vec::new();
@@ -371,7 +372,7 @@ impl Tree {
         Some(OsString::from_wide(&wide).into())
     }
 
-    /// Trả lại phần bộ nhớ dư sau khi quét xong.
+    /// Releases excess memory after scanning finishes.
     pub(crate) fn shrink(&mut self) {
         self.nodes.shrink_to_fit();
         self.names.shrink_to_fit();
@@ -380,7 +381,7 @@ impl Tree {
 
 #[cfg(test)]
 impl Tree {
-    /// Số chỗ đã xin mà chưa dùng.
+    /// Allocated capacity not currently used.
     pub(crate) fn spare(&self) -> usize {
         self.nodes.capacity() - self.nodes.len() + self.names.capacity() - self.names.len()
     }

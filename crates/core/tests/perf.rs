@@ -10,7 +10,7 @@ use sfe_core::space::{Space, SpaceEvent, TileRequest};
 
 const COUNT: usize = 100_000;
 
-/// Tạo một lần rồi dùng lại, nằm cạnh thư mục build.
+/// Created once and reused, stored next to the build directory.
 fn fixtures() -> PathBuf {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).parent().unwrap().join("fixtures").join("100k");
     let done = dir.parent().unwrap().join("100k.done");
@@ -32,7 +32,7 @@ fn fixtures() -> PathBuf {
     dir
 }
 
-/// Trả về (thời gian đến kết quả đầu, đến khi xong).
+/// Returns (time to first result, time to completion).
 fn read_once(dir: &Path) -> (std::sync::Arc<Listing>, Duration, Duration) {
     let (tx, rx) = mpsc::channel();
     let start = Instant::now();
@@ -58,7 +58,7 @@ fn read_once(dir: &Path) -> (std::sync::Arc<Listing>, Duration, Duration) {
 #[ignore = "tạo 100.000 file; chạy với --release"]
 fn hundred_thousand_files() {
     let dir = fixtures();
-    read_once(&dir); // làm ấm cache của Windows
+    read_once(&dir); // warm up the Windows cache
     let (listing, first_progress, done) = read_once(&dir);
     let start = Instant::now();
     listing.set_view(View { key: SortKey::Modified, desc: true, ..View::default() });
@@ -100,7 +100,7 @@ fn list_a_zip_of_twenty_thousand_files() {
         zip.start_file(format!("trong/Tài liệu báo cáo {i}.docx"), zip::write::SimpleFileOptions::default()).unwrap();
     }
     zip.finish().unwrap();
-    sfe_core::archive::list(&path, "trong").unwrap(); // làm ấm cache của Windows
+    sfe_core::archive::list(&path, "trong").unwrap(); // warm up the Windows cache
     let start = Instant::now();
     let items = sfe_core::archive::list(&path, "trong").unwrap();
     let time = start.elapsed();
@@ -109,7 +109,7 @@ fn list_a_zip_of_twenty_thousand_files() {
     assert!(time < Duration::from_millis(60), "{time:?}");
 }
 
-/// Trả về cây đã quét xong và thời gian quét.
+/// Returns the scanned tree and elapsed scan time.
 fn scan_once(dir: &Path) -> (std::sync::Arc<Space>, Duration) {
     let (tx, rx) = mpsc::channel();
     let start = Instant::now();
@@ -132,11 +132,11 @@ fn scan_once(dir: &Path) -> (std::sync::Arc<Space>, Duration) {
 #[ignore = "tạo 100.000 file; chạy với --release"]
 fn space_map_hundred_thousand_files() {
     let dir = fixtures();
-    scan_once(&dir); // làm ấm cache của Windows
+    scan_once(&dir); // warm up the Windows cache
     let (space, scan_time) = scan_once(&dir);
     println!("scan={scan_time:?}");
-    // File mẫu dài 0 byte nên không có ô: đây là phần duyệt cây và lọc tên.
-    // Phần chia ô được đo ở `layout.rs` trên cây có dung lượng.
+    // Sample files are 0 bytes so there are no tiles: this measures tree traversal and name filtering.
+    // Tile layout is benchmarked in `layout.rs` on a tree with non-zero sizes.
     for filter in ["", "*.docx"] {
         let request = TileRequest { focus: 0, width: 1200.0, height: 700.0, depth: 3, filter: filter.into() };
         let start = Instant::now();

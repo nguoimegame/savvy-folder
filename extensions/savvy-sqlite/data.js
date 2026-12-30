@@ -1,16 +1,17 @@
-// Phần đọc cơ sở dữ liệu, không đụng tới trang.
+// Database reader logic, with no DOM interaction.
 
 export const quote = (name) => `"${name.replaceAll('"', '""')}"`;
 
-/** Mở một bản sao trong bộ nhớ; file gốc không bao giờ bị ghi. */
+/** Open an in-memory copy; the original file is never written to. */
 export function openDatabase(sql, bytes) {
   if (new TextDecoder().decode(bytes.subarray(0, 15)) !== "SQLite format 3") throw new Error("File này không phải cơ sở dữ liệu SQLite, hoặc đã được mã hóa.");
-  // Chế độ WAL cần file -wal, -shm bên cạnh. Đổi hai byte này trong bản sao để mở được một mình file chính.
+  // WAL mode needs companion -wal and -shm files. Patch these two bytes in the copy so the main
+  // file can be opened standalone.
   if (bytes[18] === 2) bytes[18] = bytes[19] = 1;
   return new sql.Database(bytes);
 }
 
-/** Mọi dòng của một câu lệnh. Số nguyên lớn giữ đủ chữ số nhờ BigInt. */
+/** All rows of a query. Large integers keep full precision via BigInt. */
 export function rowsOf(db, query, params = []) {
   const statement = db.prepare(query, params);
   try {

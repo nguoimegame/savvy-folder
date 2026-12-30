@@ -21,13 +21,14 @@ fn lists_standard_commands() {
     fs::write(&file, b"x").unwrap();
     let items = host().list(&[file]).unwrap();
     let all = titles(&items);
-    // Mọi file đều có Copy và Properties, dù Windows đặt ngôn ngữ nào thì menu cũng nhiều mục.
+    // Every file has Copy and Properties, so regardless of Windows language the menu has many items.
     assert!(all.len() >= 5, "{all:?}");
 }
 
-/// Windows nạp extension kiểu mới (WinRAR, VS Code...) ở nền, nên menu đầu tiên từng bị thiếu mục.
-/// Máy không cài extension kiểu đó thì test này luôn đạt. Không đòi hai menu giống hệt nhau:
-/// khi máy bận, Windows đôi lúc hiện hai lần một mục có cả kiểu cũ và mới (Notepad++).
+/// Windows loads modern shell extensions (WinRAR, VS Code, etc.) in the background, so the first
+/// menu used to miss items. On machines without such extensions this test always passes. Do not
+/// require the two menus to be identical: under load, Windows occasionally duplicates an item that
+/// registers both old and new handlers (Notepad++).
 #[test]
 fn first_menu_is_as_complete_as_later_ones() {
     let d = tempdir().unwrap();
@@ -41,7 +42,7 @@ fn first_menu_is_as_complete_as_later_ones() {
     assert!(missing.is_empty(), "menu đầu thiếu {missing:?}");
 }
 
-/// Chỉ chạy khi đặt SFE_EXPECT_MENU, ví dụ TortoiseGit.
+/// Only runs when SFE_EXPECT_MENU is set, e.g. TortoiseGit.
 #[test]
 fn lists_third_party_commands() {
     let Ok(expected) = std::env::var("SFE_EXPECT_MENU") else {
@@ -74,7 +75,7 @@ fn missing_file_is_not_found() {
 
 #[test]
 fn a_stuck_host_reports_busy_instead_of_queueing() {
-    // `sort.exe` chờ hết stdin mới in gì đó, nên giống một host đang treo.
+    // `sort.exe` waits for EOF on stdin before printing anything, mimicking a hung host.
     let host = std::sync::Arc::new(ShellHost::new(PathBuf::from(r"C:\Windows\System32\sort.exe")));
     let first = host.clone();
     std::thread::spawn(move || first.list(&[PathBuf::from(r"C:\Windows")]));
@@ -89,7 +90,7 @@ fn a_stuck_host_reports_busy_instead_of_queueing() {
 #[test]
 fn opens_a_file_with_its_default_program() {
     let d = tempdir().unwrap();
-    // File .cmd tự ghi dấu, để biết Windows đã chạy nó thật.
+    // The .cmd file writes a marker so we know Windows actually ran it.
     let script = d.path().join("open-me.cmd");
     fs::write(&script, "@echo ok> \"%~dp0ran.txt\"\r\n").unwrap();
     let host = host();
@@ -105,7 +106,8 @@ fn opens_a_file_with_its_default_program() {
     assert_eq!(host.open(&d.path().join("không có.txt")).unwrap_err().code, ErrorCode::NotFound);
 }
 
-/// Windows gọi menu theo một thư mục: mục của thư mục khác sẽ thành file trùng tên trong thư mục đầu.
+/// Windows queries menus by a single folder: items from another folder would become same-named
+/// files in the first folder.
 #[test]
 fn rejects_items_from_different_folders() {
     let d = tempdir().unwrap();
@@ -123,7 +125,7 @@ fn rejects_items_from_different_folders() {
     assert!(!host().list(&[files[0].clone(), other]).unwrap().is_empty());
 }
 
-/// Cần `CMF_CANRENAME`. Windows ngôn ngữ khác thì tên mục khác, nên bỏ qua.
+/// Requires `CMF_CANRENAME`. Other Windows languages use different item labels, so skip.
 #[test]
 fn menu_offers_rename() {
     let d = tempdir().unwrap();
@@ -160,7 +162,7 @@ fn loads_only_commands_the_app_lacks() {
     assert!(icons.iter().all(|i| i.starts_with("data:image/png;base64,")));
 }
 
-/// Windows ngôn ngữ khác thì tên mục khác, nên bỏ qua.
+/// Other Windows languages use different item labels, so skip.
 #[test]
 fn runs_a_loaded_command() {
     let d = tempdir().unwrap();
@@ -180,7 +182,7 @@ fn runs_a_loaded_command() {
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
     assert!(made());
-    // Đã chạy rồi thì menu đó hết dùng được.
+    // Once run, that menu can no longer be used.
     assert_eq!(host.invoke(menu.token, link.id).unwrap_err().code, ErrorCode::NotFound);
 }
 
@@ -192,13 +194,13 @@ fn refuses_a_released_or_replaced_menu() {
     let first = host.load(std::slice::from_ref(&file)).unwrap();
     let second = host.load(&[file]).unwrap();
     assert_eq!(host.invoke(first.token, 1).unwrap_err().code, ErrorCode::NotFound);
-    // Thả menu cũ không đụng tới menu mới; thả menu mới thì nó hết dùng được.
+    // Releasing the old menu does not touch the new one; releasing the new one invalidates it.
     host.release(first.token).unwrap();
     host.release(second.token).unwrap();
     assert_eq!(host.invoke(second.token, 1).unwrap_err().code, ErrorCode::NotFound);
 }
 
-/// Bấm phải liên tiếp nhiều chỗ thì chỉ nạp cho chỗ cuối.
+/// Rapid consecutive right-clicks only load the menu for the last location.
 #[test]
 fn skips_loads_nobody_waits_for() {
     let d = tempdir().unwrap();
@@ -225,7 +227,7 @@ fn properties_of_a_missing_file_is_not_found() {
     assert_eq!(host().properties(&[missing.clone(), missing]).unwrap_err().code, ErrorCode::NotFound);
 }
 
-/// Host nạp menu mất cả giây lúc mới mở app; mở file không được chờ theo.
+/// The menu host takes a full second on app startup; opening files must not wait on it.
 #[test]
 fn opening_does_not_wait_for_the_menu() {
     let d = tempdir().unwrap();
@@ -236,7 +238,7 @@ fn opening_does_not_wait_for_the_menu() {
         move || (host.load(&[file]).is_ok(), std::time::Instant::now())
     });
     std::thread::sleep(std::time::Duration::from_millis(50));
-    // Mục không có vẫn phải đi hết đường tới host, mà không mở chương trình nào.
+    // A missing item still has to travel all the way to the host without opening any program.
     assert_eq!(host.open(&d.path().join("không có")).unwrap_err().code, ErrorCode::NotFound);
     let answered = std::time::Instant::now();
     let (loaded, at) = loading.join().unwrap();

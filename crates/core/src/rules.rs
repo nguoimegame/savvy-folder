@@ -1,4 +1,4 @@
-//! Luật tự sắp xếp: file nào trong một thư mục nên chuyển đi đâu. Chỉ đề xuất, không đụng vào file.
+//! Sorting rules: which files in a folder should move where. Only suggests, never touches files.
 
 use std::os::windows::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
@@ -18,22 +18,23 @@ const DAY_MS: i64 = 86_400_000;
 #[serde(rename_all = "camelCase", default)]
 pub struct SortRule {
     pub name: String,
-    /// Chỉ xét file nằm ngay trong thư mục này.
+    /// Only inspects files directly in this folder.
     pub folder: PathBuf,
-    /// Đuôi file, cách nhau bằng `;`. Trống: mọi đuôi.
+    /// File extensions separated by `;`. Empty: all extensions.
     pub ext: String,
     pub name_has: String,
-    /// Chữ có trong nội dung, không kể dấu và hoa thường.
+    /// Text contained in file contents, ignoring accents and case.
     pub text_has: String,
-    /// Sửa từ ít nhất chừng này ngày trước. 0: không xét.
+    /// Modified at least this many days ago. 0: ignored.
     pub older_days: u32,
-    /// Tên miền mà file được tải từ đó, ví dụ `github.com`.
+    /// Domain the file was downloaded from, e.g. `github.com`.
     pub from_site: String,
-    /// Thư mục đích, đầy đủ hoặc tính từ `folder`; `{nam}`, `{thang}` theo ngày sửa của file.
+    /// Destination folder, full or relative to `folder`; `{nam}` and `{thang}` use the file's
+    /// modified date.
     pub dest: String,
 }
 
-/// Một file nên chuyển đi.
+/// A file that should be moved.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Planned {
     pub name: String,
@@ -46,18 +47,19 @@ fn extensions(rule: &SortRule) -> impl Iterator<Item = &str> {
     rule.ext.split([';', ',', ' ']).map(|e| e.trim().trim_start_matches("*.").trim_start_matches('.')).filter(|e| !e.is_empty())
 }
 
-/// Luật này đã nói rõ phải làm gì với file đuôi `ext`.
+/// Whether this rule explicitly specifies what to do with files having extension `ext`.
 pub fn names_ext(rule: &SortRule, ext: &str) -> bool {
     extensions(rule).any(|e| e.to_lowercase() == ext.to_lowercase())
 }
 
-/// Thư mục đích của một file sửa vào tháng `month` năm `year`.
+/// Destination folder for a file modified in `month` of `year`.
 fn target(rule: &SortRule, year: i32, month: u32) -> PathBuf {
     let dest = rule.dest.replace("{nam}", &year.to_string()).replace("{thang}", &format!("{month:02}"));
     rule.folder.join(dest.trim().replace('/', "\\"))
 }
 
-/// Luật phải có tên, thư mục đầy đủ, ít nhất một điều kiện, và đích không đi ngược lên trên.
+/// A rule must have a name, a full folder path, at least one condition, and a destination that
+/// does not traverse upward.
 pub fn check(rule: &SortRule) -> Result<(), SfeError> {
     let bad = |why: &str| Err(SfeError::new(ErrorCode::Invalid, why));
     if rule.name.trim().is_empty() {
@@ -73,15 +75,15 @@ pub fn check(rule: &SortRule) -> Result<(), SfeError> {
         return bad("Tên trang tải về không hợp lệ.");
     }
     let dest = Path::new(rule.dest.trim());
-    // Tên như `a.` hay `CON`: Windows tạo ra thư mục khó xóa, hoặc hiểu thành chỗ khác.
+    // Names like `a.` or `CON`: Windows creates hard-to-delete folders or resolves them elsewhere.
     if is_ambiguous(&rule.folder) || is_ambiguous(&target(rule, 2000, 1)) {
         return bad("Thư mục đích không hợp lệ.");
     }
-    // Ký tự Windows không cho đặt tên: báo ngay lúc lưu, đừng để tới lúc chuyển mới hỏng.
+    // Characters disallowed in Windows filenames: fail on save rather than at move time.
     if dest.components().any(|c| matches!(c, Component::Normal(name) if name.to_string_lossy().contains(['<', '>', ':', '"', '|', '?', '*']))) {
         return bad("Thư mục đích không hợp lệ.");
     }
-    // `\x` và `C:x` phụ thuộc ổ hay thư mục hiện hành.
+    // `\x` and `C:x` depend on the current drive or working directory.
     let half = !dest.is_absolute() && dest.components().any(|c| matches!(c, Component::RootDir | Component::Prefix(_)));
     if rule.dest.trim().is_empty() || half || dest.components().any(|c| matches!(c, Component::ParentDir | Component::CurDir)) || same_place(&target(rule, 2000, 1), &rule.folder) {
         return bad("Thư mục đích không hợp lệ.");
@@ -89,13 +91,13 @@ pub fn check(rule: &SortRule) -> Result<(), SfeError> {
     Ok(())
 }
 
-/// Để tìm một cụm từ dù nó bị ngắt qua hai dòng.
+/// Allows matching a phrase even when broken across two lines.
 fn one_line(text: &str) -> String {
     fold(text).split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Các file ngay trong `dir` khớp một luật của thư mục ấy; luật đứng trước được ưu tiên.
-/// `text` chỉ được gọi khi mọi điều kiện khác đã khớp, vì đọc nội dung tốn thời gian.
+/// Direct files in `dir` matching a rule for that folder; earlier rules take priority. `text` is
+/// only called after all other conditions match, since reading file contents is expensive.
 pub fn plan(dir: &Path, rules: &[SortRule], now_ms: i64, mut text: impl FnMut(&Path) -> String) -> std::io::Result<Vec<Planned>> {
     let rules: Vec<&SortRule> = rules.iter().filter(|r| check(r).is_ok() && same_place(&r.folder, dir)).collect();
     if rules.is_empty() {
@@ -110,7 +112,7 @@ pub fn plan(dir: &Path, rules: &[SortRule], now_ms: i64, mut text: impl FnMut(&P
         }
         let Ok(name) = entry.file_name().into_string() else { continue };
         let path = dir.join(&name);
-        // Shell cắt dấu chấm, dấu cách cuối: chuyển `a.txt.` có thể thành chuyển nhầm `a.txt`.
+        // The shell strips trailing dots and spaces: moving `a.txt.` could mistakenly move `a.txt`.
         if is_ambiguous(Path::new(&name)) {
             continue;
         }
@@ -130,7 +132,7 @@ pub fn plan(dir: &Path, rules: &[SortRule], now_ms: i64, mut text: impl FnMut(&P
         if let Some(rule) = found {
             let (year, month, _) = local_date(modified);
             let to = target(rule, year, month);
-            // Thư mục theo năm mà đang đứng đúng trong đó thì không có gì để chuyển.
+            // If already inside the target year folder, there is nothing to move.
             if !same_place(&to, dir) {
                 planned.push(Planned { name, rule: rule.name.clone(), to, size: meta.len() });
             }

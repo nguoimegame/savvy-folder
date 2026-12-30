@@ -1,7 +1,7 @@
-# Nhóm, cột, nhớ kiểu xem (đợt 2C: VIEW-6, 8, 9, 10)
+# Grouping, columns, per-folder view memory (batch 2C: VIEW-6, 8, 9, 10)
 
-- Nhóm theo Tên, Ngày sửa, Loại, Dung lượng. Lõi xếp theo nhóm trước rồi mới tới cột đang sắp và trả số mục mỗi nhóm. Chưa thu gọn nhóm được.
-- Cột: bấm phải hàng tiêu đề để bật/tắt Sửa lần cuối, Ngày tạo, Loại, Dung lượng, Kích thước ảnh, Tác giả; kéo cạnh trái để đổi rộng; kéo tiêu đề này thả lên tiêu đề kia để đổi chỗ. Cột chung cho mọi thư mục. Kéo bằng sự kiện chuột vì Tauri trên Windows chặn kéo-thả HTML5.
-- Kích thước ảnh và Tác giả đọc từng dòng đang hiện (trong tiến trình vẽ ảnh), nên không sắp theo được. File chỉ có trên mây bỏ trống để không bị tải về.
-- Mỗi thư mục nhớ kiểu xem, cách sắp, cách nhóm (localStorage, 500 thư mục gần nhất). Thư mục chưa đổi gì thì dùng mặc định, như File Explorer.
-- Kết quả tìm kiếm giữ ba cột cũ và không nhóm.
+- Group by Name, Date modified, Type, Size. The core sorts by group first, then by the active sort column, and returns the item count per group. Collapsing groups is not supported yet.
+- Columns: right-click the header row to toggle Date modified, Date created, Type, Size, Dimensions, Authors; drag the left edge to resize; drag one header onto another to reorder. Column settings are global across folders. Dragging uses mouse events because Tauri on Windows blocks HTML5 drag-and-drop.
+- Dimensions and Authors are read per visible row (in the thumbnail renderer process), so they cannot be sorted by. Online-only files are left blank to avoid downloading them.
+- Each folder remembers its view mode, sort order, and grouping (localStorage, last 500 folders). Folders without custom changes use the defaults, like File Explorer.
+- Search results keep the original three columns and do not group.

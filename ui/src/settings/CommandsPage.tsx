@@ -5,7 +5,7 @@ import { Group } from "./parts";
 
 const EMPTY: UserCommand = { name: "", program: "", args: "" };
 
-/** Lệnh người dùng tự đặt; chạy thẳng chương trình, không qua shell. */
+/** User-defined commands; run the program directly without a shell. */
 export function CommandsPage({ ipc, commands, onChange }: { ipc: Ipc; commands: UserCommand[]; onChange(commands: UserCommand[]): void }) {
   const [draft, setDraft] = useState(EMPTY);
   const [problem, setProblem] = useState("");

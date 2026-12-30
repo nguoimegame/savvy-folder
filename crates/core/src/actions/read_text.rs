@@ -14,7 +14,7 @@ use crate::action::{Action, ActionSpec, Risk};
 use crate::error::{ErrorCode, SfeError};
 
 const MAX_BYTES: u32 = 262_144;
-/// Phần đầu file dùng để đoán bảng mã và nhận ra file nhị phân.
+/// Leading chunk of the file used to guess encoding and detect binary files.
 const HEAD: u64 = 8192;
 
 #[derive(Deserialize, JsonSchema)]
@@ -40,14 +40,14 @@ fn guess(head: &[u8]) -> &'static Encoding {
         [0xfe, 0xff, ..] => UTF_16BE,
         _ => match std::str::from_utf8(head) {
             Ok(_) => UTF_8,
-            // Lỗi ở cuối chỉ vì phần đầu cắt ngang một chữ.
+            // Error at the end only because the leading chunk split a character.
             Err(e) if e.error_len().is_none() => UTF_8,
             Err(_) => WINDOWS_1258,
         },
     }
 }
 
-/// Số byte cuối đoạn thuộc về một chữ UTF-8 bị cắt ngang.
+/// Number of trailing bytes belonging to a truncated UTF-8 character.
 fn incomplete_tail(bytes: &[u8]) -> usize {
     for back in 1..=bytes.len().min(3) {
         let byte = bytes[bytes.len() - back];
@@ -65,8 +65,8 @@ fn incomplete_tail(bytes: &[u8]) -> usize {
     0
 }
 
-/// Giải mã một đoạn cắt ra từ file. Trả thêm số byte đã dùng: chữ dở dang ở cuối để dành
-/// cho lần đọc sau (`more` cho biết phía sau còn gì không).
+/// Decode a slice read from a file. Also returns bytes consumed: any incomplete trailing character
+/// is saved for the next read (`more` indicates whether more data follows).
 fn decode(encoding: &'static Encoding, offset: u64, bytes: &[u8], more: bool) -> (String, usize) {
     let mut start = 0;
     let mut end = bytes.len();
@@ -82,7 +82,7 @@ fn decode(encoding: &'static Encoding, offset: u64, bytes: &[u8], more: bool) ->
     } else if encoding == UTF_16LE || encoding == UTF_16BE {
         start = end.min(if offset == 0 { 2 } else { (offset % 2) as usize });
         end = start + ((end - start) & !1);
-        // Nửa đầu của một cặp surrogate phải đi cùng nửa sau.
+        // The leading half of a surrogate pair must stay with its trailing half.
         if more && end >= start + 2 {
             let pair = [bytes[end - 2], bytes[end - 1]];
             let unit = if encoding == UTF_16LE { u16::from_le_bytes(pair) } else { u16::from_be_bytes(pair) };
@@ -128,7 +128,7 @@ impl Action for ReadText {
 
         file.seek(SeekFrom::Start(offset)).map_err(failed)?;
         let mut bytes = Vec::new();
-        // Ít nhất 4 byte, đủ một chữ dài nhất, để lần đọc nào cũng tiến lên.
+        // At least 4 bytes (one longest character) so every read makes forward progress.
         file.take(max_bytes.clamp(4, MAX_BYTES).into()).read_to_end(&mut bytes).map_err(failed)?;
         let size = meta.len();
         let more = offset.saturating_add(bytes.len() as u64) < size;

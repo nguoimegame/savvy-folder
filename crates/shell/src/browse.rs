@@ -1,5 +1,5 @@
-//! `sfe-shell-host --browse`: duyệt những nơi chỉ Shell của Windows đọc được (mạng, FTP), mở và chép
-//! mục ở đó, gắn hay ngắt ổ mạng.
+//! `sfe-shell-host --browse`: browse Windows Shell-only locations (network, FTP), open and copy
+//! items there, and map or disconnect network drives.
 
 use sfe_shell::{BrowseRequest, ShellEntry};
 use windows::Win32::NetworkManagement::WNet::{RESOURCETYPE_DISK, WNetConnectionDialog, WNetDisconnectDialog};
@@ -80,7 +80,7 @@ unsafe fn handle(request: BrowseRequest) -> windows::core::Result<()> {
     }
 }
 
-/// Thiết bị cắm ngoài trong This PC mà không phải ổ đĩa: tên Shell của chúng trỏ tới bộ lái WPD.
+/// External devices in This PC that are not drives: their Shell names point to the WPD driver.
 pub(crate) fn is_device(parsing: &str) -> bool {
     let parsing = parsing.to_ascii_lowercase();
     parsing.contains(r"\\?\usb#") || parsing.contains(r"\\?\swd#wpdbusenum")

@@ -4,7 +4,7 @@ import type { Ipc } from "../ipc";
 import { useLoaded } from "../lib/hooks";
 import { Dialog, Pending } from "./Dialog";
 
-/** Tên gợi ý, sửa được từng dòng. Để trống thì file giữ tên cũ. */
+/** Suggested names, editable per row. Leaving one blank keeps the original filename. */
 export function NamesDialog({ ipc, session, ids, onApply, onClose }: { ipc: Ipc; session: number; ids: number[]; onApply(ids: number[], names: string[]): void; onClose(): void }) {
   const found = useLoaded(() => ipc.suggestNames(session, ids), [ipc, session, ids]);
   const [typed, setTyped] = useState<Record<number, string>>({});

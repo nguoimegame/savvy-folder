@@ -61,7 +61,7 @@ impl Action for FindByName {
         let mut stopped_early = false;
         let mut folders = VecDeque::from([start]);
         'search: while let Some(folder) = folders.pop_front() {
-            // Thư mục con không được mở thì bỏ qua.
+            // Skip unreadable subfolders.
             let Ok(entries) = std::fs::read_dir(&folder) else { continue };
             for entry in entries.flatten() {
                 if Instant::now() > deadline {
@@ -79,7 +79,7 @@ impl Action for FindByName {
                         break 'search;
                     }
                 }
-                // Junction và symlink không được tính là thư mục ở đây, nên không bị đi theo.
+                // Junctions and symlinks are not counted as folders here, so they are not followed.
                 if meta.is_dir() {
                     folders.push_back(exact(&entry.path()));
                 }

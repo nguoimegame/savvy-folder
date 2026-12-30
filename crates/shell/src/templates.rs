@@ -1,11 +1,11 @@
-//! Các loại file trong menu "Mới", theo khóa `ShellNew` mà Windows và các app đăng ký.
+//! File types in the "New" menu, based on `ShellNew` keys registered by Windows and apps.
 
 use std::path::PathBuf;
 
 use windows::Win32::System::Registry::{HKEY_CLASSES_ROOT, RRF_RT_REG_SZ, RegGetValueW};
 use windows::core::PCWSTR;
 
-/// Loại hay dùng; hiện loại nào máy có đăng ký `ShellNew`.
+/// Common types; shows whichever ones have `ShellNew` registered on this PC.
 const KNOWN: [(&str, &str); 6] = [
     ("docx", "Tài liệu Word"),
     ("xlsx", "Bảng tính Excel"),
@@ -19,11 +19,11 @@ const KNOWN: [(&str, &str); 6] = [
 pub struct Template {
     pub ext: &'static str,
     pub label: &'static str,
-    /// File mẫu để chép; `None` là tạo file rỗng.
+    /// Template file to copy; `None` creates an empty file.
     pub source: Option<PathBuf>,
 }
 
-/// Giá trị chuỗi trong `HKCR\key`; `name` rỗng là giá trị mặc định.
+/// String value in `HKCR\key`; empty `name` reads the default value.
 fn read(key: &str, name: &str) -> Option<String> {
     let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
     let (key, name) = (wide(key), wide(name));
@@ -47,7 +47,7 @@ fn read(key: &str, name: &str) -> Option<String> {
     Some(String::from_utf16_lossy(&data[..len]))
 }
 
-/// File mẫu được ghi bằng đường dẫn đầy đủ, hay chỉ tên nằm trong thư mục `ShellNew`.
+/// Template file may be a full path or just a filename inside the `ShellNew` folder.
 fn find(name: &str) -> Option<PathBuf> {
     let path = PathBuf::from(name);
     if path.is_absolute() {

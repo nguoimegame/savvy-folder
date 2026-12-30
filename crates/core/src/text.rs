@@ -1,4 +1,4 @@
-//! Sắp xếp theo kiểu Windows tiếng Việt và so khớp không dấu.
+//! Vietnamese Windows-style sorting and accent-insensitive matching.
 
 use std::ffi::c_void;
 use std::path::Path;
@@ -26,14 +26,14 @@ const SORT_DIGITSASNUMBERS: u32 = 0x0000_0008;
 const LCMAP_SORTKEY: u32 = 0x0000_0400;
 const LOCALE: [u16; 6] = [b'v' as u16, b'i' as u16, b'-' as u16, b'V' as u16, b'N' as u16, 0];
 
-/// Khóa sắp xếp: so byte là ra đúng thứ tự "file2 trước file10".
+/// Sort key: byte comparison yields natural order ("file2 before file10").
 pub fn sort_key(name: &[u16]) -> Box<[u8]> {
     let mut key = Vec::new();
     push_sort_key(name, &mut key);
     key.into_boxed_slice()
 }
 
-/// Nối khóa sắp xếp của tên này vào cuối `out`.
+/// Appends the sort key for this name to `out`.
 pub(crate) fn push_sort_key(name: &[u16], out: &mut Vec<u8>) {
     if name.is_empty() {
         return;
@@ -54,7 +54,7 @@ pub(crate) fn push_sort_key(name: &[u16], out: &mut Vec<u8>) {
         )
     };
     let start = out.len();
-    // Thường là đủ; không đủ thì hỏi Windows cần bao nhiêu.
+    // Usually large enough; if not, ask Windows for the required size.
     let guess = name.len() * 4 + 32;
     out.resize(start + guess, 0);
     let mut size = call(out[start..].as_mut_ptr(), guess as i32);
@@ -66,12 +66,12 @@ pub(crate) fn push_sort_key(name: &[u16], out: &mut Vec<u8>) {
     out.truncate(start + size as usize);
 }
 
-/// Đuôi file viết thường, không có dấu chấm; rỗng khi không có.
+/// Lowercase file extension without the leading dot; empty if none.
 pub fn extension(name: impl AsRef<Path>) -> String {
     name.as_ref().extension().map(|ext| ext.to_string_lossy().to_lowercase()).unwrap_or_default()
 }
 
-/// Bỏ dấu và hoa thường, để "hop dong" khớp "Hợp đồng".
+/// Strips accents and folds case so "hop dong" matches "Hợp đồng".
 pub fn fold(s: &str) -> String {
     s.nfd()
         .filter(|c| !is_combining_mark(*c))

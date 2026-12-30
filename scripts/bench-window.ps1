@@ -1,5 +1,6 @@
-﻿# Phần nhìn cửa sổ của bench-explorer.mjs: nhận lệnh JSON từng dòng, trả JSON từng dòng.
-# Hai app được đo cùng một cách: chụp cửa sổ liên tục, rồi tìm lúc vùng danh sách đã giống hình cuối.
+﻿# Window observer for bench-explorer.mjs: reads line-delimited JSON commands, writes JSON lines.
+# Both apps are measured the same way: capture continuously, then find when the list matches the
+# final frame.
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 [Console]::InputEncoding = [Text.Encoding]::UTF8
@@ -19,19 +20,19 @@ public static class Win {
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
   [DllImport("kernel32.dll")] static extern void GetSystemTimePreciseAsFileTime(out long t);
   public struct Box { public int L, T, R, B; }
-  /// Giờ Unix tính bằng ms, cùng gốc với Date.now() của Node.
+  /// Unix time in ms, on the same epoch as Date.now() in Node.
   public static double Now() { long t; GetSystemTimePreciseAsFileTime(out t); return t / 10000.0 - 11644473600000.0; }
   static string Class(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
   public static List<IntPtr> Tops() { var l = new List<IntPtr>(); EnumWindows((h, x) => { if (IsWindowVisible(h)) l.Add(h); return true; }, IntPtr.Zero); return l; }
   public static bool Is(IntPtr h, string name) { return Class(h) == name; }
-  /// Vùng danh sách của File Explorer, tính từ góc cửa sổ.
+  /// File Explorer's list area, relative to the window corner.
   public static int[] List(IntPtr top) {
     int[] found = null; Box w; GetWindowRect(top, out w);
     EnumChildWindows(top, (h, x) => { Box r; if (Class(h) == "SHELLDLL_DefView" && IsWindowVisible(h)) { GetWindowRect(h, out r); if (found == null || r.R - r.L > found[2]) found = new[] { r.L - w.L, r.T - w.T, r.R - r.L, r.B - r.T }; } return true; }, IntPtr.Zero);
     return found;
   }
 }
-/// Chụp một cửa sổ ở luồng riêng cho tới khi hình đứng yên đủ lâu.
+/// Captures a window on its own thread until the image has been still long enough.
 public class Watcher {
   class Shot { public double At; public int W, H; public byte[] Gray; }
   readonly List<Shot> shots = new List<Shot>(); readonly Thread thread; volatile bool stop; IntPtr window;
@@ -44,7 +45,7 @@ public class Watcher {
       if (w < 200 || h < 200) { Thread.Sleep(1); continue; }
       if (b == null || b.Width != w || b.Height != h) { b = new Bitmap(w, h, PixelFormat.Format32bppRgb); g = Graphics.FromImage(b); }
       var dc = g.GetHdc(); Win.PrintWindow(window, dc, 2); g.ReleaseHdc(dc);
-      double at = Win.Now(); // sau khi chụp xong: không bao giờ báo sớm hơn thật
+      double at = Win.Now(); // taken after the capture: never reports earlier than reality
       var d = b.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
       var line = new byte[d.Stride]; var gray = new byte[(w / 2) * (h / 2)];
       for (int y = 0; y < h / 2; y++) { Marshal.Copy(d.Scan0 + y * 2 * d.Stride, line, 0, line.Length); for (int x = 0; x < w / 2; x++) gray[y * (w / 2) + x] = (byte)((line[x * 8] + line[x * 8 + 1] * 2 + line[x * 8 + 2]) / 4); }
@@ -52,7 +53,7 @@ public class Watcher {
       lock (shots) shots.Add(new Shot { At = at, W = w / 2, H = h / 2, Gray = gray });
     }
   }
-  /// Hình cuối, để xem vì sao không đo được. Chỉ có vùng danh sách.
+  /// Final image, to see why a measurement failed. List area only.
   void Dump(int[] r) {
     if (shots.Count == 0) return; var s = shots[shots.Count - 1]; int w = Math.Min(r[2] / 2, s.W - r[0] / 2), h = Math.Min(r[3] / 2, s.H - r[1] / 2); if (w < 1 || h < 1) return;
     using (var b = new Bitmap(w, h)) { for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int v = s.Gray[(y + r[1] / 2) * s.W + x + r[0] / 2]; b.SetPixel(x, y, Color.FromArgb(v, v, v)); } b.Save(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "sfe-bench-loi.png")); }
@@ -64,14 +65,14 @@ public class Watcher {
     int back = 0; for (int i = 1; i < 256; i++) if (count[i] > count[back]) back = i;
     return all.FindAll(i => Math.Abs(s.Gray[i] - back) > 40);
   }
-  /// Các điểm đã đổi từ hình đầu tới hình cuối.
+  /// Pixels that changed between the first and final images.
   static List<int> Changed(Shot a, Shot b, int[] r) {
     var all = new List<int>(); if (a.W != b.W || a.H != b.H) return all;
     for (int y = r[1] / 2; y < Math.Min(b.H, (r[1] + r[3]) / 2); y++) for (int x = r[0] / 2; x < Math.Min(b.W, (r[0] + r[2]) / 2); x++) { int i = y * b.W + x; if (Math.Abs(a.Gray[i] - b.Gray[i]) > 40) all.Add(i); }
     return all;
   }
-  /// Chờ vùng `r` đứng yên `quiet` ms và có ít nhất `ink` điểm chữ, rồi trả lúc nó đạt 95% hình cuối.
-  /// Cửa sổ đã mở (`changed`) thì cả những điểm vừa đổi cũng phải đạt 95%, và phải có điểm đổi.
+  /// Waits until area `r` is still for `quiet` ms with at least `ink` text pixels, then returns when it reached 95% of the final image.
+  /// For an already open window (`changed`), the changed pixels must also reach 95%, and some must have changed.
   public string Finish(int[] r, double quiet, double most, int ink, bool changed) {
     double from = Win.Now(); double at = -1; int n = 0; List<int> marks = null, diff = null;
     while (Win.Now() - from < most) {
@@ -93,10 +94,10 @@ $shell = New-Object -ComObject Shell.Application
 $watch = $null
 $opened = @{}
 function Get-Folder($hwnd) {
-    # Cửa sổ vừa đóng có thể còn trong danh sách và báo lỗi khi hỏi.
+    # A freshly closed window may still appear in the list and error when queried.
     foreach ($w in @($shell.Windows())) { try { if ($w.HWND -eq $hwnd) { return $w } } catch { } }
 }
-# Cửa sổ vừa mở thì vùng danh sách có thể chưa được tạo, hoặc chưa dàn xong.
+# On a freshly opened window, the list area may not be created or laid out yet.
 function Get-List($hwnd) {
     for ($i = 0; $i -lt 100; $i++) {
         $was = "$r"; $r = [Win]::List([IntPtr]$hwnd)
@@ -138,9 +139,8 @@ while ($line = [Console]::In.ReadLine()) {
             'watch' { $script:watch = New-Object Watcher ([IntPtr]$c.hwnd); while ($watch.Count -lt 2) { Start-Sleep -Milliseconds 5 }; Send-Reply @{ ok = $true } }
             'go' { $folder = Get-Folder $c.hwnd; $from = [Win]::Now(); $folder.Navigate2($c.to); Send-Reply @{ from = $from } }
             'sort' { $view = (Get-Folder $c.hwnd).Document; $from = [Win]::Now(); $view.SortColumns = $c.by; Send-Reply @{ from = $from } }
-            # Cùng việc với gõ vào ô tìm của cửa sổ.
-            # Cùng việc với gõ vào ô tìm của cửa sổ. PrintWindow không chụp được khung kết quả tìm,
-            # nên hỏi UI Automation tới khi thấy dòng tên `name`.
+            # Same as typing into the window's search box. PrintWindow cannot capture the search results pane,
+            # so query UI Automation until a row named `name` appears.
             'find' {
                 $all = [Windows.Automation.AutomationElement]
                 $row = New-Object Windows.Automation.AndCondition (New-Object Windows.Automation.PropertyCondition $all::ControlTypeProperty, ([Windows.Automation.ControlType]::ListItem)), (New-Object Windows.Automation.PropertyCondition $all::NameProperty, $c.name)
@@ -156,9 +156,9 @@ while ($line = [Console]::In.ReadLine()) {
                 Send-Reply @{ from = $from; at = $at }
             }
             'finish' { $r = if ($c.region) { [int[]]$c.region } else { Get-List $c.hwnd }; $r[2] = [Math]::Min($r[2], $c.w); $r[3] = [Math]::Min($r[3], $c.h); [Console]::Out.WriteLine($watch.Finish($r, $c.quiet, $c.most, $c.ink, [bool]$c.changed)) ; [Console]::Out.Flush() }
-            # Đo hỏng giữa chừng cũng không để lại cửa sổ nào.
+            # Leave no stray windows behind even if a run fails midway.
             'end' { foreach ($hwnd in @($opened.Keys)) { $left = Get-Folder $hwnd; if ($left) { $left.Quit() } }; Send-Reply @{ ok = $true } }
-            # Chỉ đóng cửa sổ do script này mở.
+            # Only close windows opened by this script.
             'close' { if ($opened[[int64]$c.hwnd]) { (Get-Folder $c.hwnd).Quit() }; Send-Reply @{ ok = $true } }
         }
     } catch { Send-Reply @{ error = "$_ $($_.ScriptStackTrace)" } }

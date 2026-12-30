@@ -4,7 +4,7 @@ const ground = <ellipse cx="110" cy="137" rx="78" ry="6" className="art-shadow" 
 const plus = (x: number, y: number, r: number) => <path d={`M${x} ${y - r}v${2 * r}M${x - r} ${y}h${2 * r}`} className="art-acc" />;
 
 const ARTS = {
-  /** Thư mục mở, tờ giấy còn ít chữ. */
+  /** Open folder, sheet of paper with a few lines of text. */
   empty: (
     <>
       {ground}
@@ -16,7 +16,7 @@ const ARTS = {
       {plus(30, 52, 4)}
     </>
   ),
-  /** Kính lúp trên tờ giấy. */
+  /** Magnifying glass over a sheet of paper. */
   nomatch: (
     <>
       {ground}
@@ -29,7 +29,7 @@ const ARTS = {
       {plus(182, 40, 5)}
     </>
   ),
-  /** Thư mục đứt làm đôi. */
+  /** Folder split in two. */
   error: (
     <>
       {ground}
@@ -38,7 +38,7 @@ const ARTS = {
       <path d="M108 14v12M88 20l6 9M128 20l-6 9" className="art-warn" />
     </>
   ),
-  /** Con trỏ chọn một thẻ. */
+  /** Cursor selecting a card. */
   pick: (
     <>
       {ground}
@@ -51,7 +51,7 @@ const ARTS = {
   ),
 } satisfies Record<string, ReactNode>;
 
-/** Hình minh họa cho chỗ không có gì để hiện. Chữ bên cạnh đã nói đủ, nên trình đọc màn hình bỏ qua. */
+/** Illustration for empty states. Adjacent text says enough, so screen readers ignore it. */
 export function Art({ name }: { name: keyof typeof ARTS }) {
   return (
     <svg className={`art art-${name}`} viewBox="0 0 220 150" aria-hidden="true">

@@ -5,7 +5,7 @@ import type { DefaultExplorer } from "./useDefaultExplorer";
 const KEY = "sfe.defaultPrompt";
 const LATER_MS = 7 * 86_400_000;
 
-/** `never`, hoặc thời điểm được nhắc lại. */
+/** `never`, or the timestamp when prompting is allowed again. */
 function muted(): boolean {
   try {
     const saved = localStorage.getItem(KEY);
@@ -19,11 +19,11 @@ function mute(until: string) {
   try {
     localStorage.setItem(KEY, until);
   } catch {
-    // đầy hoặc bị chặn: lần mở sau nhắc lại
+    // storage full or blocked: prompt again next launch
   }
 }
 
-/** Nhắc và hướng dẫn đặt app làm trình duyệt file mặc định, khi nó chưa phải. */
+/** Prompt and guide for setting the app as the default file explorer when it is not. */
 export function DefaultPrompt({ explorer }: { explorer: DefaultExplorer }) {
   const [hidden, setHidden] = useState(muted);
   const [done, setDone] = useState(false);

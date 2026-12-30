@@ -1,4 +1,4 @@
-//! Tổng dung lượng một thư mục, để hiện ngay trong danh sách.
+//! Total size of a folder, displayed inline in the listing.
 
 use std::os::windows::fs::MetadataExt;
 use std::path::Path;
@@ -6,8 +6,8 @@ use std::path::Path;
 use crate::attributes::is_cloud_only;
 use crate::path::exact;
 
-/// Cộng mọi file bên dưới `root`. Không đi theo junction, symlink; file chỉ có trên mây tính là 0;
-/// thư mục không đọc được thì bỏ qua. `None` khi `stop` bảo dừng.
+/// Sum all files under `root`. Does not follow junctions or symlinks; online-only files count as
+/// 0; unreadable folders are skipped. `None` if `stop` requests cancellation.
 pub fn folder_size(root: &Path, stop: impl Fn() -> bool) -> Option<u64> {
     let mut total = 0u64;
     let mut pending = vec![exact(root)];

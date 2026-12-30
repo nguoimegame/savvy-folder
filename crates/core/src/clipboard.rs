@@ -1,4 +1,5 @@
-//! File trên clipboard, cùng định dạng với File Explorer: `CF_HDROP` và `Preferred DropEffect`.
+//! Files on the clipboard, in the same format as File Explorer: `CF_HDROP` and
+//! `Preferred DropEffect`.
 
 use std::ffi::{OsString, c_void};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
@@ -46,10 +47,10 @@ const GMEM_MOVEABLE: u32 = 2;
 const HWND_MESSAGE: isize = -3;
 const EFFECT_MOVE: u32 = 2;
 const EFFECT_COPY_OR_LINK: u32 = 5;
-/// Cỡ của `DROPFILES`: chỗ bắt đầu danh sách, điểm thả, rồi hai cờ.
+/// Size of `DROPFILES`: offset to file list, drop point, then two flags.
 const HEADER: usize = 20;
 
-/// Khối `CF_HDROP`: phần đầu, rồi các đường dẫn UTF-16 kết thúc bằng 0, thêm một số 0 ở cuối.
+/// `CF_HDROP` block: header, null-terminated UTF-16 paths, and a trailing null terminator.
 fn encode(paths: &[PathBuf]) -> Vec<u8> {
     let mut out = Vec::new();
     for field in [HEADER as u32, 0, 0, 0, 1] {
@@ -60,7 +61,7 @@ fn encode(paths: &[PathBuf]) -> Vec<u8> {
     out
 }
 
-/// `None` khi khối thiếu phần hoặc không phải danh sách UTF-16.
+/// `None` if the block is truncated or is not a UTF-16 list.
 fn decode(bytes: &[u8]) -> Option<Vec<PathBuf>> {
     let field = |at: usize| Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?));
     if field(16)? == 0 {
@@ -87,7 +88,7 @@ fn failed() -> SfeError {
     SfeError::new(ErrorCode::Io, "Không dùng được clipboard. Đóng app đang giữ nó rồi thử lại.")
 }
 
-/// Clipboard đang mở. Cần một cửa sổ làm chủ, nếu không `SetClipboardData` có thể bị từ chối.
+/// Open clipboard handle. Needs an owner window, otherwise `SetClipboardData` may be rejected.
 struct Open(isize);
 
 impl Open {
@@ -96,7 +97,7 @@ impl Open {
         let window = unsafe {
             CreateWindowExW(0, class.as_ptr(), std::ptr::null(), 0, 0, 0, 0, 0, HWND_MESSAGE, 0, 0, std::ptr::null())
         };
-        // App khác có thể đang mở clipboard trong chốc lát.
+        // Another app may briefly hold the clipboard open.
         for _ in 0..20 {
             if unsafe { OpenClipboard(window) } != 0 {
                 return Ok(Self(window));
@@ -135,7 +136,7 @@ fn put(format: u32, bytes: &[u8]) -> Result<(), SfeError> {
         }
         std::ptr::copy_nonoverlapping(bytes.as_ptr(), target, bytes.len());
         GlobalUnlock(memory);
-        // Nhận rồi thì clipboard giữ vùng nhớ, không được giải phóng.
+        // Once accepted, the clipboard owns the memory block; do not free it.
         if SetClipboardData(format, memory) == 0 {
             GlobalFree(memory);
             return Err(failed());
@@ -169,7 +170,7 @@ pub fn write(paths: &[PathBuf], cut: bool) -> Result<(), SfeError> {
     put(drop_effect(), &(if cut { EFFECT_MOVE } else { EFFECT_COPY_OR_LINK }).to_le_bytes())
 }
 
-/// File đang có trên clipboard và có phải đang cắt không. `None` khi không có file nào.
+/// Files currently on the clipboard and whether they are cut. `None` if no files are present.
 pub fn read() -> Option<(Vec<PathBuf>, bool)> {
     let _open = Open::new().ok()?;
     let paths = decode(&get(CF_HDROP)?)?;
@@ -177,15 +178,15 @@ pub fn read() -> Option<(Vec<PathBuf>, bool)> {
     (!paths.is_empty()).then_some((paths, cut))
 }
 
-/// Số đổi mỗi lần clipboard có nội dung mới.
+/// Sequence number that increments whenever clipboard contents change.
 pub fn sequence() -> u32 {
     unsafe { GetClipboardSequenceNumber() }
 }
 
-/// Xóa clipboard nếu nó vẫn là nội dung lúc đọc `seen`; đã có thứ mới thì để yên.
+/// Clear the clipboard if it still holds the content seen at `seen`; leave it alone if changed.
 pub fn clear_if(seen: u32) -> Result<(), SfeError> {
     let _open = Open::new()?;
-    // So trong lúc đang mở: không ai chen vào được giữa so và xóa.
+    // Compare while open: nothing can slip in between the check and the clear.
     if sequence() != seen {
         return Ok(());
     }
@@ -209,7 +210,7 @@ mod tests {
     fn decode_rejects_truncated_bytes() {
         let bytes = encode(&paths());
         for len in 0..bytes.len() - 1 {
-            // Không panic; thiếu dấu kết thúc thì không nhận.
+            // Do not panic; reject blocks missing a null terminator.
             assert_eq!(decode(&bytes[..len]), None, "{len}");
         }
     }
@@ -221,7 +222,7 @@ mod tests {
             write(&paths(), cut).unwrap();
             assert_eq!(read(), Some((paths(), cut)));
         }
-        // Đã có thứ khác được chép từ lúc đọc thì không được xóa.
+        // Do not clear if something else was copied since reading.
         let seen = sequence();
         write(&paths(), false).unwrap();
         clear_if(seen).unwrap();

@@ -1,4 +1,4 @@
-//! Nén, giải nén, và thêm file vào một file ZIP đang mở.
+//! Compress, extract, and add files to an open ZIP archive.
 
 use std::path::{Path, PathBuf};
 
@@ -13,7 +13,7 @@ use crate::sessions::Sessions;
 use crate::support::blocking;
 use crate::zips::{Running, is_staged, password};
 
-/// Nén các mục đang chọn thành một file ZIP cạnh chúng.
+/// Compresses the selected items into a ZIP file next to them.
 #[tauri::command]
 pub async fn zip_compress(files: State<'_, Files>, sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>) -> Result<OpSummary, SfeError> {
     let dir = sessions.shell_dir(session)?;
@@ -29,7 +29,7 @@ pub async fn zip_compress(files: State<'_, Files>, sessions: State<'_, Sessions>
     .await
 }
 
-/// Một thư mục mới mang tên file ZIP, nằm cạnh nó.
+/// A new folder named after the ZIP file, placed next to it.
 fn beside(archive: &Path) -> Result<PathBuf, SfeError> {
     let dir = archive.parent().ok_or_else(|| SfeError::new(ErrorCode::Invalid, "Không có thư mục chứa."))?;
     let out = dir.join(free_name(dir, &archive.file_stem().unwrap_or_default().to_string_lossy(), ""));
@@ -37,7 +37,8 @@ fn beside(archive: &Path) -> Result<PathBuf, SfeError> {
     Ok(out)
 }
 
-/// Giải nén một file nén vào thư mục mới `out`. ZIP dùng kiểu nén lạ thì nhờ `tar.exe` của Windows.
+/// Extracts an archive into a new folder `out`. Falls back to Windows `tar.exe` for unusual ZIP
+/// compression methods.
 fn unpack(archive: &Path, inner: &str, only: &[String], out: &Path, job: &Job) -> Result<(), SfeError> {
     if is_other_archive(archive) {
         return extract_other(archive, out, password().as_deref(), job);
@@ -52,7 +53,7 @@ fn unpack(archive: &Path, inner: &str, only: &[String], out: &Path, job: &Job) -
     }
 }
 
-/// Giải nén: các file nén đang chọn, hoặc (đang ở trong ZIP) các mục đang chọn; `ids` rỗng là tất cả.
+/// Extracts selected archives, or selected items when inside a ZIP; empty `ids` means all.
 #[tauri::command]
 pub async fn zip_extract(files: State<'_, Files>, sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>) -> Result<OpSummary, SfeError> {
     let listing = sessions.folder(session)?;
@@ -68,7 +69,8 @@ pub async fn zip_extract(files: State<'_, Files>, sessions: State<'_, Sessions>,
         for (archive, inner, only) in jobs {
             let out = beside(&archive)?;
             if let Err(e) = unpack(&archive, &inner, &only, &out, &running.0) {
-                // Hủy hay sai mật khẩu thì dọn thư mục vừa tạo; lỗi khác giữ phần đã ra để Ctrl Z dọn được.
+                // On cancel or wrong password, remove the new folder; on other errors, keep extracted files so
+                // Ctrl Z can clean them up.
                 if matches!(e.code, ErrorCode::Password | ErrorCode::Cancelled) {
                     let _ = std::fs::remove_dir_all(&out);
                 } else {
@@ -92,9 +94,9 @@ pub async fn zip_extract(files: State<'_, Files>, sessions: State<'_, Sessions>,
     .await
 }
 
-/// Thêm file, thư mục vào thư mục đang mở bên trong một file ZIP.
+/// Adds files and folders to the currently open folder inside a ZIP archive.
 pub(super) async fn add_to_zip(archive: PathBuf, inner: String, paths: Vec<PathBuf>) -> Result<OpSummary, SfeError> {
-    // Kéo nhầm trong cùng file ZIP chỉ tạo ra bản trùng.
+    // Accidental drag within the same ZIP only creates duplicates.
     if paths.iter().all(|p| is_staged(p)) {
         return Ok(OpSummary::only(""));
     }

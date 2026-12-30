@@ -1,8 +1,8 @@
-﻿# Gỡ bản đã cài. Chỉ xóa những gì trình cài đã chép vào.
+﻿# Uninstall the installed build. Only remove files copied by the installer.
 $ErrorActionPreference = 'Stop'
 $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'SavvyFolder.lnk'
 if (Test-Path $link) { Remove-Item -Force $link }
-# Gỡ việc đặt làm trình duyệt file mặc định, nếu đã bật.
+# Revert the default file explorer setting, if enabled.
 $classes = 'HKCU:\Software\Classes'
 foreach ($kind in 'Directory', 'Drive') {
     $shell = "$classes\$kind\shell"

@@ -25,7 +25,7 @@ fn every_condition_has_to_match_and_only_direct_files_count() {
     r.name_has = "Hóa Đơn".into();
     r.text_has = "tien dien".into();
     assert_eq!(names(d.path(), &[r.clone()], FAR), ["hoa don 1.txt"]);
-    // Chưa đủ cũ thì chưa đề xuất.
+    // Not old enough yet, so do not suggest.
     r.older_days = 30;
     assert!(names(d.path(), &[r], 0).is_empty());
 }

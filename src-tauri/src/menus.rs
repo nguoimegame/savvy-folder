@@ -1,4 +1,4 @@
-//! Menu và các lệnh của Windows trên mục đang chọn. Tất cả chạy trong tiến trình phụ.
+//! Windows menus and commands for selected items. All run in a helper process.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -11,7 +11,7 @@ use crate::sessions::Sessions;
 use crate::support::on_shell;
 use crate::zips::unzip_to_temp;
 
-/// Chạy ngoài luồng chính vì menu đứng chờ người dùng.
+/// Runs off the main thread because the menu blocks waiting for the user.
 #[tauri::command]
 pub async fn show_context_menu(
     sessions: State<'_, Sessions>,
@@ -37,7 +37,7 @@ pub async fn show_folder_menu(sessions: State<'_, Sessions>, shell: State<'_, Ar
     on_shell(shell, move |shell| shell.background_menu(&dir)).await
 }
 
-/// Các lệnh của app khác cho menu mà app tự vẽ.
+/// Third-party app commands for the custom-drawn menu.
 #[tauri::command]
 pub async fn menu_load(
     sessions: State<'_, Sessions>,
@@ -49,7 +49,8 @@ pub async fn menu_load(
     on_shell(shell, move |shell| shell.load(&paths)).await
 }
 
-/// Chạy một lệnh của menu đã nạp. File là file lúc nạp; `ids` chỉ để biết mục nào cần xem lại.
+/// Runs a command from the loaded menu. Target files come from load time; `ids` only tells
+/// which items to refresh.
 #[tauri::command]
 pub async fn menu_run(
     sessions: State<'_, Sessions>,
@@ -91,7 +92,7 @@ fn send_to_dir() -> Option<PathBuf> {
     Some(PathBuf::from(std::env::var_os("APPDATA")?).join(r"Microsoft\Windows\SendTo"))
 }
 
-/// Tên các đích trong thư mục SendTo của người dùng.
+/// Names of targets in the user's SendTo folder.
 #[tauri::command(async)]
 pub fn send_targets() -> Vec<String> {
     let Some(entries) = send_to_dir().and_then(|d| std::fs::read_dir(d).ok()) else { return Vec::new() };
@@ -106,7 +107,7 @@ pub fn send_targets() -> Vec<String> {
 #[tauri::command]
 pub async fn send_to(sessions: State<'_, Sessions>, shell: State<'_, Arc<ShellHost>>, session: u32, ids: Vec<u32>, target: String) -> Result<(), SfeError> {
     let paths = sessions.menu_paths(session, &ids)?;
-    // Chỉ nhận đúng tên đã liệt kê, không nhận đường dẫn tùy ý.
+    // Accept only listed names, never arbitrary paths.
     let dir = send_to_dir().filter(|_| send_targets().contains(&target));
     let target = dir.ok_or_else(|| SfeError::new(ErrorCode::NotFound, "Đích này không còn nữa."))?.join(target);
     on_shell(shell, move |shell| shell.send_to(&target, &paths)).await
@@ -123,7 +124,7 @@ pub async fn file_properties(
     on_shell(shell, move |shell| shell.properties(&paths)).await
 }
 
-/// Bấm đúp một file.
+/// Double-clicks a file.
 #[tauri::command]
 pub async fn open_item(
     sessions: State<'_, Sessions>,
@@ -136,7 +137,7 @@ pub async fn open_item(
         Some((archive, inner, listing.names_of(&[id]).pop()?))
     });
     if let Some((archive, inner, name)) = inside {
-        // Mở file trong ZIP: giải nén ra thư mục tạm rồi mở bản đó.
+        // Opening a file inside a ZIP: extract to a temp folder first and open that copy.
         return on_shell(shell, move |shell| {
             let made = unzip_to_temp(&archive, &inner, &[name])?;
             made.first().map_or(Ok(()), |path| shell.open(path))
@@ -147,7 +148,7 @@ pub async fn open_item(
     on_shell(shell, move |shell| shell.open(&path)).await
 }
 
-/// Đẩy ổ tháo lắp hay mở hộp thoại Format của Windows.
+/// Ejects a removable drive or opens the Windows Format dialog.
 #[tauri::command]
 pub async fn drive_command(shell: State<'_, Arc<ShellHost>>, path: String, verb: WinVerb) -> Result<(), SfeError> {
     let root = crate::places::drive_root(&path)?;

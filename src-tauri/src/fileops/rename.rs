@@ -1,4 +1,4 @@
-//! Đổi tên một mục, nhiều mục theo một tên, hay mỗi mục một tên.
+//! Rename a single item, multiple items using one base name, or each item to its own name.
 
 use std::sync::Arc;
 
@@ -36,7 +36,7 @@ pub async fn file_rename(
     .await
 }
 
-/// Đổi tên nhiều mục theo một tên; `first` là mục đang gõ tên.
+/// Renames multiple items using one base name; `first` is the item being edited.
 #[tauri::command]
 pub async fn file_rename_many(
     window: WebviewWindow,
@@ -51,7 +51,7 @@ pub async fn file_rename_many(
     let paths = sessions.shell_paths(session, &ids)?;
     let edited = sessions.shell_path(session, first)?;
     let dir = sessions.shell_dir(session)?;
-    // Gõ kèm đuôi của file đang sửa thì đuôi đó không thành một phần của tên chung.
+    // If the edited file's extension is typed too, don't make it part of the shared base name.
     let base = edited
         .extension()
         .and_then(|ext| name.strip_suffix(&format!(".{}", ext.to_string_lossy())))
@@ -70,7 +70,7 @@ pub struct RenameItem {
     modified_ms: i64,
 }
 
-/// Các mục sắp đổi tên, theo thứ tự đang hiện.
+/// Items to be renamed, in display order.
 #[tauri::command(async)]
 pub fn rename_items(sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>) -> Result<Vec<RenameItem>, SfeError> {
     let ids = sessions.folder(session)?.in_order(&ids);
@@ -84,7 +84,7 @@ pub fn rename_items(sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>) 
         .collect()
 }
 
-/// Đổi mỗi mục thành tên ở cùng vị trí trong `names`, hoàn tác một lần là về hết.
+/// Renames each item to the name at the same index in `names`; one undo reverts all of them.
 #[tauri::command]
 pub async fn file_rename_list(
     window: WebviewWindow,

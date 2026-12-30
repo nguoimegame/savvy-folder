@@ -1,4 +1,4 @@
-//! Tìm chữ trong ảnh, tìm theo nghĩa và tóm tắt. Mọi thứ chạy trên máy này.
+//! Image text search (OCR), semantic search, and summarization. Everything runs locally.
 
 use std::collections::HashMap;
 use std::io::Read;
@@ -22,13 +22,13 @@ use crate::found::{Found, FoundFile};
 use crate::sessions::Sessions;
 use crate::support::{blocking, change_settings, host_exe};
 
-/// Đọc quá nhiều file một lần thì người dùng chờ không nổi; lần sau đọc tiếp nhờ bộ nhớ đệm.
+/// Reading too many files at once takes too long; subsequent runs continue from the cache.
 const IMAGES: usize = 500;
 const DOCUMENTS: usize = 300;
-/// Thư mục khổng lồ thì dừng duyệt ở đây.
+/// Stop traversing huge folders at this limit.
 pub(crate) const WALKED: usize = 50_000;
 const TEXT_BYTES: u64 = 200_000;
-/// Phần đầu file đưa cho model là đủ biết nó nói về gì.
+/// The beginning of the file is enough for the model to tell what it's about.
 const EMBED_CHARS: usize = 2000;
 
 pub(crate) struct Doc {
@@ -37,7 +37,8 @@ pub(crate) struct Doc {
     pub(crate) modified_ms: i64,
 }
 
-/// File bên dưới `root` có đuôi thuộc `wanted`, mới sửa nhất trước. `true`: còn file chưa được xét.
+/// Files under `root` with extensions in `wanted`, most recently modified first. `true`: more
+/// files were left unchecked.
 pub(crate) fn collect(root: &Path, wanted: &[&str], most: usize, deep: bool) -> (Vec<Doc>, bool) {
     let mut docs = Vec::new();
     let mut pending = vec![root.to_path_buf()];
@@ -47,7 +48,8 @@ pub(crate) fn collect(root: &Path, wanted: &[&str], most: usize, deep: bool) -> 
         for entry in entries.flatten() {
             walked += 1;
             let Ok(meta) = entry.metadata() else { continue };
-            // Mục ẩn hay của hệ thống không phải thứ người dùng đi tìm; file trên mây thì đọc là tải về.
+            // Hidden and system items aren't what users search for; reading cloud-only files triggers a
+            // download.
             if meta.file_type().is_symlink() || is_off_limits(meta.file_attributes()) {
                 continue;
             }
@@ -71,7 +73,7 @@ pub(crate) fn collect(root: &Path, wanted: &[&str], most: usize, deep: bool) -> 
 }
 
 impl Doc {
-    /// Một file cụ thể; file trên mây hay không đọc được thì bỏ qua.
+    /// A single specific file; online-only or unreadable files are skipped.
     fn of(path: &Path) -> Option<Doc> {
         let meta = std::fs::metadata(exact(path)).ok()?;
         (meta.is_file() && !sfe_core::attributes::is_cloud_only(meta.file_attributes())).then(|| Doc { path: path.to_path_buf(), size: meta.len(), modified_ms: modified_ms(&meta) })
@@ -95,15 +97,15 @@ struct Cached<T> {
     value: T,
 }
 
-/// Kết quả đã tính, theo đường dẫn; file đổi cỡ hay ngày sửa thì tính lại.
+/// Computed results keyed by path; recomputed if file size or modified time changes.
 pub(crate) struct Cache<T> {
     file: PathBuf,
     map: HashMap<String, Cached<T>>,
-    /// Khóa của những mục tính ở lần này, chưa ghi ra đĩa.
+    /// Keys of entries computed in this run, not yet flushed to disk.
     fresh: Vec<String>,
 }
 
-/// Tìm kiếm và chỉ mục nền cùng ghi một bộ nhớ đệm, nên ghi lần lượt.
+/// Search and background indexing share one cache, so writes are serialized.
 static SAVING: Mutex<()> = Mutex::new(());
 
 impl<T: Serialize + for<'de> Deserialize<'de> + Clone> Cache<T> {
@@ -116,7 +118,7 @@ impl<T: Serialize + for<'de> Deserialize<'de> + Clone> Cache<T> {
         Self { file, map, fresh: Vec::new() }
     }
 
-    /// `None`: có file mà không đọc được, đừng ghi đè lên nó. File sai định dạng thì tính lại.
+    /// `None`: file exists but couldn't be read—do not overwrite it. Malformed files are rebuilt.
     fn read(file: &Path) -> Option<HashMap<String, Cached<T>>> {
         match std::fs::read(file) {
             Ok(bytes) => Some(serde_json::from_slice(&bytes).unwrap_or_default()),
@@ -135,8 +137,8 @@ impl<T: Serialize + for<'de> Deserialize<'de> + Clone> Cache<T> {
         self.map.insert(key, Cached { size: doc.size, modified_ms: doc.modified_ms, value });
     }
 
-    /// Thêm các mục mới vào bản trên đĩa, để không xóa mất phần nơi khác vừa ghi.
-    /// Ghi không được thì lần sau tính lại, không phải lỗi.
+    /// Merges new entries into the on-disk copy so concurrent writes from elsewhere aren't lost.
+    /// Write failures are non-fatal; entries will just be recomputed next time.
     pub(crate) fn save(&mut self) {
         if self.fresh.is_empty() {
             return;
@@ -151,7 +153,7 @@ impl<T: Serialize + for<'de> Deserialize<'de> + Clone> Cache<T> {
         if let Some(dir) = self.file.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-        // Mỗi cửa sổ là một tiến trình, nên file tạm mang số tiến trình.
+        // Each window is a separate process, so include the PID in the temp filename.
         let temp = self.file.with_extension(format!("{}.tmp", std::process::id()));
         if serde_json::to_vec(&all).is_ok_and(|bytes| std::fs::write(&temp, bytes).is_ok()) && std::fs::rename(&temp, &self.file).is_ok() {
             self.fresh.clear();
@@ -159,7 +161,7 @@ impl<T: Serialize + for<'de> Deserialize<'de> + Clone> Cache<T> {
     }
 }
 
-/// Đọc chữ của tối đa `most` ảnh chưa có trong bộ nhớ đệm. Trả về số ảnh còn chưa đọc.
+/// Runs OCR on up to `most` uncached images. Returns the number of unread images remaining.
 pub(crate) fn read_images(exe: &Path, docs: &[Doc], cache: &mut Cache<String>, most: usize, patience: Duration) -> Result<usize, SfeError> {
     let unread: Vec<&Doc> = docs.iter().filter(|d| cache.get(d).is_none()).collect();
     let batch: Vec<PathBuf> = unread.iter().take(most).map(|d| d.path.clone()).collect();
@@ -174,7 +176,7 @@ pub(crate) fn read_images(exe: &Path, docs: &[Doc], cache: &mut Cache<String>, m
             got += 1;
         }
     });
-    // Hết giờ mà chưa xong ảnh nào: ảnh đầu quá nặng, bỏ qua nó để không thử lại mãi.
+    // Timed out with zero progress: first image is too heavy, skip it so we don't retry forever.
     if matches!(in_time, Ok(false)) && got == 0 {
         cache.put(unread[0], String::new());
     }
@@ -183,12 +185,13 @@ pub(crate) fn read_images(exe: &Path, docs: &[Doc], cache: &mut Cache<String>, m
     Ok(docs.iter().filter(|d| cache.get(d).is_none()).count())
 }
 
-/// Mỗi model cho một không gian vector riêng, nên bộ nhớ đệm cũng riêng.
+/// Each model produces its own vector space, so each has its own cache.
 pub(crate) fn vectors(settings: &ModelSettings) -> Cache<Vec<f32>> {
     Cache::open(&format!("embed-{}.json", settings.embed.replace(|c: char| !c.is_alphanumeric(), "_")))
 }
 
-/// Tính vector của tối đa `most` tài liệu chưa có, trong chừng `patience`. Trả về số còn chưa tính.
+/// Computes embeddings for up to `most` uncached documents within `patience`. Returns how many
+/// remain uncomputed.
 pub(crate) fn embed_docs(settings: &ModelSettings, docs: &[Doc], cache: &mut Cache<Vec<f32>>, most: usize, patience: Duration) -> Result<usize, SfeError> {
     let started = std::time::Instant::now();
     let mut done = 0;
@@ -214,11 +217,11 @@ pub(crate) fn embed_docs(settings: &ModelSettings, docs: &[Doc], cache: &mut Cac
     Ok(docs.iter().filter(|d| cache.get(d).is_none()).count())
 }
 
-/// PDF thì đọc trang đầu: đủ để nhận ra tài liệu.
+/// For PDFs, read only the first page—enough to identify the document.
 pub(crate) const PICTURES: [&str; 8] = ["png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff", "pdf"];
 pub(crate) const OCR_CACHE: &str = "ocr.json";
 
-/// Mọi chữ đã gõ đều có trong chữ đọc được, không kể dấu và hoa thường.
+/// All typed terms appear in the extracted text, accent- and case-insensitively.
 fn says(text: &str, query: &str) -> bool {
     let text = fold(text);
     let query = fold(query);
@@ -244,8 +247,8 @@ fn no_model(what: &str) -> SfeError {
     SfeError::new(ErrorCode::Unsupported, format!("Chưa bật {what}. Mở Cài đặt, mục “Model trên máy”, để bật."))
 }
 
-/// Gọi máy chủ model trên máy này. Địa chỉ cố định là `127.0.0.1`, không qua proxy, không theo
-/// chuyển hướng: nội dung file không được rời máy.
+/// Calls the local model server. Hardcoded to `127.0.0.1` with no proxy and no redirects:
+/// file contents must never leave this PC.
 fn ask(port: u16, path: &str, body: &serde_json::Value) -> Result<serde_json::Value, SfeError> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .proxy(None)
@@ -291,12 +294,12 @@ pub(crate) fn is_picture(path: &Path) -> bool {
     path.extension().is_some_and(|e| PICTURES.iter().any(|p| e.eq_ignore_ascii_case(p)))
 }
 
-/// Phần chữ của một tài liệu; file không đọc được, hay chỉ có trên mây, thì rỗng.
+/// Text content of a document; empty if unreadable or online-only.
 pub(crate) fn read_text(path: &Path) -> String {
     read_part(path).0
 }
 
-/// Như `read_text`; `true` khi file còn phần sau chưa đọc.
+/// Like `read_text`; `true` if the file was truncated.
 pub(crate) fn read_part(path: &Path) -> (String, bool) {
     let nothing = (String::new(), false);
     if sfe_core::attributes::is_cloud_only_at(path) {
@@ -305,7 +308,7 @@ pub(crate) fn read_part(path: &Path) -> (String, bool) {
     let office = path.extension().is_some_and(|e| ["docx", "xlsx", "pptx"].iter().any(|o| e.eq_ignore_ascii_case(o)));
     if office {
         let text = sfe_core::office::text(path).unwrap_or_default();
-        // Chữ được cắt ở ranh giới ký tự, nên có thể hụt vài byte.
+        // Text is sliced on a char boundary, so it may be a few bytes short.
         let more = text.len() + 4 > sfe_core::office::MOST;
         return (text, more);
     }
@@ -321,7 +324,7 @@ pub(crate) fn model() -> ModelSettings {
     load_settings(&data_dir()).model
 }
 
-/// Tìm file có nội dung gần nghĩa với câu hỏi nhất, bằng model embedding trên máy.
+/// Finds files whose content is semantically closest to the query using a local embedding model.
 #[tauri::command]
 pub async fn meaning_search(sessions: State<'_, Sessions>, query: String, path: String) -> Result<Found, SfeError> {
     let root = sessions.resolve(&path);
@@ -346,7 +349,7 @@ pub async fn meaning_search(sessions: State<'_, Sessions>, query: String, path: 
 #[serde(rename_all = "camelCase")]
 pub struct Summary {
     lines: Vec<String>,
-    /// `false`: app tự trích câu, không phải model viết.
+    /// `false`: sentences were extracted by the app, not generated by a model.
     by_model: bool,
 }
 
@@ -366,7 +369,7 @@ fn summary_of(text: &str, settings: &ModelSettings) -> Result<Summary, SfeError>
             ],
         }))?;
         let said = answer["choices"][0]["message"]["content"].as_str().unwrap_or_default();
-        // Model kiểu suy luận chèn phần nghĩ vào trước câu trả lời.
+        // Reasoning models prepend their thinking block before the final answer.
         let said = said.rsplit_once("</think>").map_or(said, |(_, after)| after);
         let lines: Vec<String> = said.lines().map(|l| l.trim_start_matches(['-', '*', '•', ' ']).trim().to_string()).filter(|l| !l.is_empty()).collect();
         if !lines.is_empty() {
@@ -382,7 +385,7 @@ pub async fn summarize_item(sessions: State<'_, Sessions>, session: u32, id: u32
     blocking(move || summary_of(&read_text(&path), &model())).await
 }
 
-/// Các file cùng thư mục nói về cùng chuyện, so theo từ khóa.
+/// Files in the same folder about the same topic, matched by keywords.
 fn related_to(path: &Path) -> Vec<FoundFile> {
     let words = |p: &Path| {
         let name = p.file_stem().unwrap_or_default().to_string_lossy().replace(['_', '-', '.'], " ");
@@ -402,19 +405,19 @@ pub async fn related_items(sessions: State<'_, Sessions>, session: u32, id: u32)
     blocking(move || Ok(related_to(&path))).await
 }
 
-/// Đọc chữ nhiều file một lần thì người dùng chờ không nổi.
+/// Reading text from too many files at once takes too long for the user to wait.
 const NAMED: usize = 40;
 
 #[derive(Serialize)]
 pub struct NameSuggestion {
     id: u32,
     name: String,
-    /// `None`: không đọc được gì đủ để đặt tên.
+    /// `None`: not enough readable text to suggest a name.
     suggested: Option<String>,
 }
 
-/// Tên (không đuôi) cho một file: model chat nếu đã bật, không thì theo luật.
-/// `model_down`: máy chủ model đã không trả lời ở file trước, đừng chờ nó thêm lần nào nữa.
+/// Suggested stem (no extension) for a file: chat model if enabled, otherwise rule-based.
+/// `model_down`: model server failed on a previous file; don't wait on it again.
 fn name_for(text: &str, settings: &ModelSettings, model_down: &mut bool) -> Option<String> {
     if text.trim().is_empty() {
         return None;
@@ -430,7 +433,7 @@ fn name_for(text: &str, settings: &ModelSettings, model_down: &mut bool) -> Opti
                 { "role": "user", "content": part },
             ],
         }));
-        // Model hỏng thì vẫn đặt được tên theo luật.
+        // If the model fails, fall back to rule-based naming.
         *model_down = answer.is_err();
         if let Ok(answer) = answer {
             let said = answer["choices"][0]["message"]["content"].as_str().unwrap_or_default();
@@ -449,7 +452,7 @@ fn names_for(files: &[(u32, PathBuf)], settings: &ModelSettings, scans: &HashMap
     files
         .iter()
         .map(|(id, path)| {
-            // Ảnh, PDF chỉ đọc bằng OCR: đọc thô một PDF sẽ ra cú pháp của nó.
+            // Read images and PDFs only via OCR: reading raw PDF bytes yields PDF syntax.
             let text = scans.get(path).cloned().unwrap_or_else(|| if is_picture(path) { String::new() } else { read_text(path) });
             NameSuggestion {
                 id: *id,
@@ -466,7 +469,7 @@ fn is_readable(path: &Path) -> bool {
 
 #[tauri::command]
 pub async fn suggest_names(sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>) -> Result<Vec<NameSuggestion>, SfeError> {
-    // Hỏi từng mục: mục đang bị lọc bị bỏ ra, hỏi cả loạt thì `id` lệch sang file khác.
+    // Query item by item: filtered items are omitted, so a batch query would misalign `id`s.
     let files: Vec<(u32, PathBuf)> = ids
         .into_iter()
         .filter_map(|id| Some((id, sessions.shell_path(session, id).ok()?)))
@@ -477,7 +480,7 @@ pub async fn suggest_names(sessions: State<'_, Sessions>, session: u32, ids: Vec
     blocking(move || {
         let docs: Vec<Doc> = files.iter().filter(|(_, p)| is_picture(p)).filter_map(|(_, p)| Doc::of(p)).collect();
         let mut cache: Cache<String> = Cache::open(OCR_CACHE);
-        // Máy thiếu gói OCR thì ảnh không có gợi ý, tài liệu chữ vẫn có.
+        // Without an OCR pack, images get no suggestions while text documents still do.
         let _ = read_images(&exe, &docs, &mut cache, NAMED, Duration::from_secs(60));
         let scans = docs.iter().filter_map(|d| Some((d.path.clone(), cache.get(d)?.clone()))).collect();
         Ok(names_for(&files, &model(), &scans))
@@ -500,7 +503,7 @@ mod tests {
     use super::*;
     use std::io::{BufRead, BufReader, Write};
 
-    /// Máy chủ giả: trả `body` cho một lần hỏi.
+    /// Mock server: returns `body` for a single request.
     fn serve(body: &'static str) -> u16 {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();

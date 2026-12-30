@@ -1,4 +1,4 @@
-//! Chỉ mục tên: mọi tên đã bỏ dấu nằm liền nhau trong một chuỗi, vị trí trong mảng là `id` của cây.
+//! Name index: all accent-folded names stored contiguously in one string, indexed by tree `id`.
 
 use std::cell::RefCell;
 use std::cmp::Ordering;
@@ -10,33 +10,34 @@ use crate::space::filter::fold_into;
 use crate::space::tree::{DIR, HIDDEN, NONE, Tree, UNREADABLE};
 use crate::text::push_sort_key;
 
-/// Nằm bên trong thư mục đang tìm và còn trong cây.
+/// Inside the search folder and still present in the tree.
 const INSIDE: u8 = 1;
-/// Chính nó, hoặc một cấp trên tính tới thư mục đang tìm, bị ẩn.
+/// Hidden itself, or has a hidden ancestor up to the search folder.
 const UNSEEN: u8 = 2;
 const FOLDER: u8 = 4;
 
-/// Từ chừng này mục trở xuống thì tự tính khóa rồi sắp xếp, nhanh hơn đi hết thứ tự tính sẵn.
+/// At or below this count, computing keys and sorting directly is faster than scanning the
+/// precomputed order.
 const DIRECT_LIMIT: usize = 20_000;
-/// Có thêm quá chừng này mục mới thì nên tính lại thứ tự theo tên, thay vì chèn từng mục.
+/// With more new items than this, rebuild the name order instead of inserting individually.
 const NEW_LIMIT: usize = 2_000;
-/// Ít hơn chừng này thì mở thêm luồng còn chậm hơn.
+/// Below this threshold, spawning extra threads is slower.
 const WORTH_SPLITTING: usize = 10_000;
 
 pub(crate) struct Index {
-    /// Các tên đã bỏ dấu, sau mỗi tên là `\0`.
+    /// Accent-folded names, each terminated by `\0`.
     text: String,
-    /// Vị trí của dấu `\0` sau mỗi tên.
+    /// Position of the `\0` terminator after each name.
     ends: Vec<u32>,
     marks: Vec<u8>,
     scope: u32,
-    /// Tăng mỗi khi dấu được tính lại: kết quả tìm trước đó không dùng tiếp được nữa.
+    /// Incremented whenever flags are recomputed: prior search results can no longer be reused.
     epoch: u64,
-    /// Phiên bản của cây lúc dấu được tính lại; do người gọi ghi.
+    /// Tree version when flags were recomputed; recorded by the caller.
     pub(crate) tree_version: u64,
-    /// Số mục có dấu `INSIDE`.
+    /// Number of items with the `INSIDE` flag.
     inside: u64,
-    /// Theo `SortKey`. Thứ tự theo tên có thể thiếu các mục mới nhất, hai thứ tự kia dựng từ nó.
+    /// Ordered by `SortKey`. The name order may miss the newest items; the other two derive from it.
     orders: [Option<Order>; 3],
     direct_limit: usize,
 }
@@ -56,11 +57,11 @@ impl Index {
         }
     }
 
-    /// Thêm tối đa `limit` nút chưa có; trả về số nút còn lại.
+    /// Adds up to `limit` missing nodes; returns the number of remaining nodes.
     pub(crate) fn extend(&mut self, tree: &Tree, limit: usize) -> usize {
         let from = self.ends.len();
         let to = tree.len().min(from.saturating_add(limit));
-        // Chỉ xin dư một ít; để các mảng tự xin thì chúng xin gấp đôi.
+        // Reserve slightly extra; letting Vecs grow automatically doubles their capacity.
         if self.ends.capacity() < to {
             let more = to - from + from / 8;
             self.ends.reserve_exact(more);
@@ -69,7 +70,7 @@ impl Index {
         let mut folded = String::new();
         for id in from as u32..to as u32 {
             let name = tree.name(id);
-            // Mỗi đơn vị UTF-16 thành tối đa 3 byte.
+            // Each UTF-16 code unit expands to at most 3 bytes.
             if self.text.capacity() - self.text.len() < name.len() * 3 + 1 {
                 self.text.reserve_exact(self.text.len() / 8 + name.len() * 3 + 4_096);
             }
@@ -88,8 +89,8 @@ impl Index {
         tree.len() - to
     }
 
-    /// Đổi thư mục đang tìm, và tính lại dấu của mọi nút đã có. Gọi cả khi cây đổi, trừ khi nó
-    /// chỉ có thêm nút.
+    /// Changes the search folder and recomputes flags for all indexed nodes. Also call when the tree
+    /// changes, unless nodes were only appended.
     pub(crate) fn mark(&mut self, tree: &Tree, scope: u32) {
         self.scope = scope;
         self.epoch += 1;
@@ -111,12 +112,12 @@ impl Index {
         self.epoch
     }
 
-    /// Số mục đã có bên trong thư mục đang tìm.
+    /// Number of indexed items inside the search folder.
     pub(crate) fn inside(&self) -> u64 {
         self.inside
     }
 
-    /// Số thư mục không đọc được bên trong thư mục đang tìm, tính cả chính nó.
+    /// Number of unreadable folders inside the search folder, including itself.
     pub(crate) fn unreadable(&self, tree: &Tree) -> u32 {
         if tree.unreadable() == 0 {
             return 0;
@@ -126,7 +127,7 @@ impl Index {
         (0..self.len() as u32).filter(|&id| here(id) && bad(id)).count() as u32
     }
 
-    /// Cha luôn đứng trước con, nên dấu của cha đã có sẵn.
+    /// Parents always precede children, so the parent's flags are already computed.
     fn mark_of(&self, tree: &Tree, id: u32) -> u8 {
         let Some(node) = tree.node(id) else { return 0 };
         let folder = if node.flags & DIR != 0 { FOLDER } else { 0 };
@@ -153,8 +154,8 @@ impl Index {
         &self.text[self.start(id)..self.ends[id as usize] as usize]
     }
 
-    /// Các mục khớp theo thứ tự `id`: (hiện, ẩn). `among` là kết quả cũ để lọc tiếp; `None` là mọi
-    /// nút từ `from`.
+    /// Matching items in `id` order: (visible, hidden). `among` is a previous result to filter
+    /// further; `None` checks all nodes from `from`.
     pub(crate) fn search(&self, tree: &Tree, query: &Query, from: u32, among: Option<&[u32]>) -> (Vec<u32>, Vec<u32>) {
         if query.is_empty() {
             return Default::default();
@@ -184,7 +185,7 @@ impl Index {
         }).unwrap_or_default()
     }
 
-    /// Gọi `found` với từng mục có `anchor` trong tên, bằng một lượt quét qua cả đoạn chữ.
+    /// Calls `found` for each item containing `anchor` in its name, scanning the buffer in one pass.
     fn each_containing(&self, anchor: &str, ids: Range<u32>, mut found: impl FnMut(u32)) {
         if ids.is_empty() {
             return;
@@ -210,11 +211,11 @@ impl Index {
         self.marks[id as usize] & FOLDER == 0
     }
 
-    /// Thư mục đứng trước, rồi theo `key`, rồi theo tên; `desc` đảo ngược trong từng nhóm. `ids`
-    /// tăng dần. Phần lâu nhất nằm ở `Sorting::finish`, không cần giữ khóa nào.
+    /// Folders first, then by `key`, then by name; `desc` reverses within each group. `ids` is in
+    /// ascending order. The slowest part is in `Sorting::finish`, holding no locks.
     pub(crate) fn sort(&mut self, tree: &Tree, ids: Vec<u32>, key: SortKey, desc: bool) -> Sorting {
-        // Chỉ mục không giữ đuôi file hay ngày tạo: xếp theo tên.
-        // Kết quả tìm kiếm không có các cột này.
+        // The index does not store extensions or creation dates: fall back to sorting by name.
+        // Search results do not have these columns.
         let key = if matches!(key, SortKey::Type | SortKey::Created | SortKey::Dimensions | SortKey::Author) { SortKey::Name } else { key };
         let known = self.orders[SortKey::Name as usize].as_ref().map_or(0, |order| order.ids.len());
         let old = ids.partition_point(|&id| (id as usize) < known);
@@ -243,7 +244,7 @@ impl Index {
         Sorting::Ready(out)
     }
 
-    /// Chèn các mục mới vào đúng chỗ trong danh sách đã có thứ tự.
+    /// Inserts new items into their proper positions in an already-sorted list.
     fn insert(&self, tree: &Tree, sorted: &mut Vec<u32>, new: &[u32], key: SortKey) {
         if new.is_empty() {
             return;
@@ -266,7 +267,8 @@ impl Index {
         sorted.extend(&old[from..]);
     }
 
-    /// Cây đủ lớn để cần thứ tự tính sẵn theo tên, mà thứ tự đang có thì thiếu quá nhiều mục.
+    /// Tree is large enough to need a precomputed name order, and the current order is missing too
+    /// many items.
     pub(crate) fn wants_name_order(&self) -> bool {
         let known = self.orders[SortKey::Name as usize].as_ref().map_or(0, |order| order.ids.len());
         self.len() > self.direct_limit && (known == 0 || self.len() - known > NEW_LIMIT)
@@ -288,7 +290,7 @@ impl Index {
     }
 }
 
-/// Các cấp trên của mục này bên trong `scope`, từ ngoài vào. Dùng được cả với mục đã gỡ.
+/// Ancestors of this item within `scope`, outermost first. Also works for removed items.
 fn ancestors(tree: &Tree, scope: u32, id: u32) -> Vec<u32> {
     let mut out = Vec::new();
     let mut at = tree.parent(id);
@@ -300,7 +302,7 @@ fn ancestors(tree: &Tree, scope: u32, id: u32) -> Vec<u32> {
     out
 }
 
-/// Thư mục chứa, tính từ `scope`; ngay trong đó thì là "".
+/// Containing folder relative to `scope`; "" if directly inside it.
 pub(crate) fn folder_of(tree: &Tree, scope: u32, id: u32) -> String {
     let names = ancestors(tree, scope, id).into_iter().map(|at| String::from_utf16_lossy(tree.name(at)));
     names.collect::<Vec<_>>().join("\\")
@@ -327,13 +329,13 @@ impl Sorting {
     }
 }
 
-/// Một luồng đang xét các mục.
+/// A thread scanning items.
 struct Matches<'a> {
     index: &'a Index,
     tree: &'a Tree,
     query: &'a Query,
     details: bool,
-    /// Đường dẫn đã bỏ dấu của thư mục vừa xét, vì các mục cạnh nhau thường chung thư mục.
+    /// Accent-folded path of the last scanned folder, since adjacent items often share a folder.
     folder: RefCell<(u32, String)>,
     out: (Vec<u32>, Vec<u32>),
 }
@@ -378,15 +380,15 @@ impl<'a> Matches<'a> {
     }
 }
 
-/// Thứ tự của mọi `id` nhỏ hơn `ids.len()` theo một cột, chiều tăng.
+/// Order of all `id`s below `ids.len()` by one column, ascending.
 pub(crate) struct Order {
-    /// Thư mục đứng trước.
+    /// Folders come first.
     ids: Vec<u32>,
     folders: usize,
 }
 
 impl Order {
-    /// Từ thứ tự theo tên này thành thứ tự theo giá trị; bằng nhau thì giữ theo tên.
+    /// Converts this name order into a value order; ties preserve name order.
     fn by_value(&self, value: impl Fn(u32) -> i64) -> Order {
         let mut sorted: Vec<(bool, i64, u32)> = (0u32..)
             .zip(&self.ids)
@@ -396,7 +398,7 @@ impl Order {
         Order { ids: sorted.into_iter().map(|(.., at)| self.ids[at as usize]).collect(), folders: self.folders }
     }
 
-    /// Các mục này, xếp theo thứ tự có sẵn.
+    /// These items sorted according to the precomputed order.
     fn pick(&self, ids: &[u32]) -> Vec<u32> {
         let mut wanted = vec![0u64; self.ids.len() / 64 + 1];
         for &id in ids {
@@ -410,7 +412,7 @@ impl Order {
     }
 }
 
-/// Khóa sắp xếp theo tên của mọi nút, gom dần để không giữ khóa của cây quá lâu.
+/// Name sort keys for all nodes, collected incrementally to avoid holding the tree lock too long.
 #[derive(Default)]
 pub(crate) struct NameKeys {
     keys: Keys,
@@ -418,7 +420,7 @@ pub(crate) struct NameKeys {
 }
 
 impl NameKeys {
-    /// Thêm tối đa `limit` nút chưa có; trả về số nút còn lại.
+    /// Adds up to `limit` missing nodes; returns the number of remaining nodes.
     pub(crate) fn extend(&mut self, tree: &Tree, limit: usize) -> usize {
         let from = self.folders.len();
         let to = tree.len().min(from.saturating_add(limit));
@@ -433,18 +435,18 @@ impl NameKeys {
     }
 }
 
-/// Các khóa sắp xếp nằm chung một bộ đệm.
+/// All sort keys stored in a single buffer.
 #[derive(Default)]
 pub(crate) struct Keys {
     bytes: Vec<u8>,
     ends: Vec<usize>,
 }
 
-/// Đủ để so phần lớn các cặp mà không phải đọc khóa của chúng.
+/// Enough to compare most pairs without reading their full keys.
 pub(crate) struct Entry {
     file: bool,
     value: i64,
-    /// 8 byte đầu của khóa.
+    /// First 8 bytes of the key.
     prefix: u64,
     at: u32,
     id: u32,
@@ -508,7 +510,7 @@ impl Keys {
 fn value(tree: &Tree, id: u32, key: SortKey) -> i64 {
     match (key, tree.node(id)) {
         (SortKey::Modified, Some(node)) => node.modified_ms,
-        // Danh sách thư mục cũng xếp các thư mục theo tên ở cột này.
+        // Folder listings also sort folders by name in this column.
         (SortKey::Size, Some(node)) if node.flags & DIR == 0 => {
             tree.full_size(id) as i64
         }
@@ -520,7 +522,7 @@ fn threads() -> usize {
     std::thread::available_parallelism().map_or(1, |n| n.get().min(8))
 }
 
-/// Chia `0..count` cho các luồng; kết quả theo đúng thứ tự các phần.
+/// Splits `0..count` across threads; results are returned in chunk order.
 fn split<T: Send>(count: usize, work: impl Fn(Range<usize>) -> T + Sync) -> Vec<T> {
     let parts = if count < WORTH_SPLITTING { 1 } else { threads() };
     if parts == 1 {
@@ -534,7 +536,7 @@ fn split<T: Send>(count: usize, work: impl Fn(Range<usize>) -> T + Sync) -> Vec<
     })
 }
 
-/// Mỗi luồng sắp xếp một phần, rồi `sort_by` nhận ra các phần đã có thứ tự và chỉ trộn chúng lại.
+/// Each thread sorts a slice, then `sort_by` detects the sorted runs and only merges them.
 fn sort_in_parallel<T: Send>(items: &mut [T], compare: impl Fn(&T, &T) -> Ordering + Sync) {
     if items.len() >= WORTH_SPLITTING {
         let part = items.len().div_ceil(threads());
@@ -596,7 +598,7 @@ mod tests {
         assert!(found(&index, &tree, "").is_empty());
         assert_eq!((folder_of(&tree, ROOT, deep), folder_of(&tree, ROOT, top)), (r"docs\Quý 1".into(), String::new()));
 
-        // Chỉ trong thư mục con; đường dẫn cũng tính từ đó, và chính nó không phải kết quả.
+        // Only within the subfolder; paths are relative to it, and the folder itself is not a result.
         let inside = indexed(&tree, dir);
         assert_eq!(found(&inside, &tree, "ke"), [deep]);
         assert!(found(&inside, &tree, "docs").is_empty() && found(&inside, &tree, r"docs\").is_empty());
@@ -640,7 +642,7 @@ mod tests {
         assert_eq!(sorted(&mut index, &tree, &[long, broken, nfd], SortKey::Name, false).len(), 3);
     }
 
-    /// Cây cỡ vừa, tên và thư mục trộn lẫn.
+    /// Medium-sized tree with mixed names and folders.
     fn forest(count: u32) -> Tree {
         let words = ["Kế hoạch", "báo cáo", "keo", "IMG", "ghi chú", "x"];
         let exts = [".pdf", ".TXT", "", ".jpg"];
@@ -674,10 +676,10 @@ mod tests {
             let all = whole.search(&tree, &query(text), 0, None);
             assert!(!all.0.is_empty(), "{text}");
             assert_eq!(steps.search(&tree, &query(text), 0, None), all, "{text}");
-            // Đường tắt qua đoạn chữ bắt buộc không được bỏ sót mục nào.
+            // The mandatory-substring fast path must not miss any item.
             let every: Vec<u32> = (0..tree.len() as u32).collect();
             assert_eq!(whole.search(&tree, &query(text), 0, Some(&every)), all, "{text}");
-            // Tìm hai nửa rồi ghép lại.
+            // Search two halves and merge them.
             let late = whole.search(&tree, &query(text), 1_500, None);
             assert!(all.0.ends_with(&late.0) && late.0.iter().all(|&id| id >= 1_500));
             for older in texts {
@@ -713,7 +715,7 @@ mod tests {
         };
         compare(&mut slow, &mut fast, &tree);
 
-        // Cây đổi: file mới, file mất, dung lượng và ngày khác.
+        // Tree changed: new files, removed files, different sizes and dates.
         for i in 0..40u32 {
             let flags = if i % 7 == 0 { DIR } else { 0 };
             tree.add(ROOT, &wide(&format!("Kế mới {}", i * 13 % 40)), flags, u64::from(i), NOW - i64::from(i % 5));
@@ -779,7 +781,7 @@ mod tests {
         }
     }
 
-    /// 2 triệu mục, 20 mục mỗi thư mục, tên 12 đến 40 ký tự, một phần ba có dấu.
+    /// 2 million items, 20 items per folder, names 12 to 40 characters long, one-third with accents.
     fn two_million() -> Tree {
         let plain = ["report", "invoice", "holiday photo", "readme", "component", "setup data", "music", "keynote"];
         let accented = ["kế hoạch", "báo cáo tháng", "hợp đồng", "ảnh gia đình", "đề cương ôn thi"];
@@ -811,7 +813,7 @@ mod tests {
                 }
             }
         }
-        // Như bộ quét làm khi quét xong.
+        // Matches what the scanner does when finished.
         tree.shrink();
         tree
     }
@@ -856,7 +858,7 @@ mod tests {
                 slow.push(text);
             }
         }
-        // Chưa có thứ tự tính sẵn, như trong lúc còn đọc.
+        // No precomputed order yet, as while still reading.
         let (ids, _) = index.search(&tree, &query("e"), 0, None);
         index.forget_orders();
         let start = Instant::now();

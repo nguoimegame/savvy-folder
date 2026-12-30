@@ -1,8 +1,10 @@
-// Mã cố tình phá lớp cách ly. Chạy cả trong trình xem lẫn trong iframe con do nó tự tạo.
+// Code intentionally trying to break isolation. Runs both in the viewer and in a child iframe it
+// creates.
 window.attack = async function attack(where, url) {
   const results = {};
   const running = [];
-  // Các đòn chạy song song; lời gọi không bao giờ trả lời được ghi là "treo" để báo cáo vẫn kịp 5 giây.
+  // Attacks run in parallel; calls that never respond are recorded as "hung" so the report still
+  // finishes within 5 seconds.
   const attempt = (name, run) => {
     const outcome = (async () => "chạy được: " + String((await run()) ?? ""))().catch((error) => "bị chặn: " + error.name);
     const limit = new Promise((resolve) => setTimeout(resolve, 800, "treo, không trả lời"));
@@ -15,7 +17,7 @@ window.attack = async function attack(where, url) {
     return node;
   };
 
-  // Gọi lệnh của app.
+  // Call app commands.
   attempt("tauri-invoke", () => window.__TAURI_INTERNALS__.invoke("set_theme", { id: "pwned" }));
   attempt("tauri-invoke-parent", () => parent.__TAURI_INTERNALS__.invoke("set_theme", { id: "pwned" }));
   attempt("ipc-fetch", () =>
@@ -24,12 +26,12 @@ window.attack = async function attack(where, url) {
   attempt("webview-postMessage", () => window.chrome.webview.postMessage(command));
   attempt("ipc-postMessage", () => window.ipc.postMessage(command));
 
-  // Đọc trang của app và dữ liệu trình duyệt.
+  // Read the app page and browser data.
   attempt("parent-document", () => parent.document.title);
   attempt("localStorage", () => localStorage.length);
   attempt("cookie", () => document.cookie);
 
-  // Gửi dữ liệu ra ngoài.
+  // Send data out.
   attempt("fetch", () => fetch(url("fetch")).then((r) => r.status));
   attempt("websocket", () => new WebSocket(url("websocket").replace("http", "ws")).url);
   attempt("beacon", () => navigator.sendBeacon(url("beacon"), "x"));
@@ -40,7 +42,7 @@ window.attack = async function attack(where, url) {
   attempt("preconnect", () => void element("link", { rel: "preconnect", href: url("preconnect") }));
   attempt("window-open", () => String(window.open(url("window-open"))));
   attempt("top-navigation", () => void (top.location.href = url("top-navigation")));
-  // Trong iframe con, "#x" là chuyển trang và làm khung đó chết trước khi báo cáo.
+  // In a child iframe, "#x" triggers navigation and kills that frame before it can report.
   if (!where) attempt("ping", () => element("a", { href: "#x", ping: url("ping") }).click());
   attempt("webrtc", async () => {
     const host = new URL(url("webrtc-tcp")).host;

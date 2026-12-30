@@ -1,5 +1,5 @@
-﻿# Chạy app ở chế độ dev: sửa trong ui/src là app cập nhật ngay. Sửa Rust thì đóng app rồi chạy lại.
-# Đóng cửa sổ app (hoặc Ctrl+C) thì Vite do script này mở cũng dừng.
+﻿# Run the app in dev mode: edits in ui/src update live. For Rust changes, close and restart.
+# Closing the app window (or Ctrl+C) also stops the Vite server started by this script.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $port = 1420
@@ -8,16 +8,17 @@ $vite = $null
 
 Push-Location $root
 try {
-    # Cổng đã có người nghe thì dùng luôn Vite đang chạy.
+    # Reuse the running Vite server if the port is already in use.
     if (-not (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)) {
         $vite = Start-Process npm.cmd -ArgumentList 'run', 'dev' -WorkingDirectory (Join-Path $root 'ui') -NoNewWindow -PassThru
     }
 
-    # sfe-shell-host và sfe phải nằm cạnh app.
+    # sfe-shell-host and sfe must sit next to the app.
     cargo build --workspace --exclude savvyfolder
     if ($LASTEXITCODE) { throw 'cargo build lỗi' }
 
-    # Cấu hình gốc chặn mọi kết nối mạng, kể cả tới Vite: bản dev này lấy nguyên cửa sổ gốc rồi bỏ phần chặn.
+    # The base config blocks all network connections, including Vite: this dev config clones the
+    # base window and drops the block.
     $window = (Get-Content -Raw -Encoding UTF8 'src-tauri\tauri.conf.json' | ConvertFrom-Json).app.windows[0]
     $window.title += ' (dev)'
     $window.additionalBrowserArgs = "$($window.additionalBrowserArgs -split ' ' | Where-Object { $_ -like '--disable-features=*' })"
@@ -29,7 +30,7 @@ try {
 }
 finally {
     $env:TAURI_CONFIG = $old
-    # npm sinh tiến trình con, nên dừng cả cây.
+    # npm spawns child processes, so terminate the whole process tree.
     if ($vite -and -not $vite.HasExited) { taskkill /T /F /PID $vite.Id | Out-Null }
     Pop-Location
 }

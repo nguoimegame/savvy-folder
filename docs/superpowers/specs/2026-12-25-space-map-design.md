@@ -1,93 +1,93 @@
-# Bản đồ dung lượng: bản thiết kế
+# Space map: design doc
 
-Ngày 25/12/2026. Bổ sung cho `2026-12-25-smart-file-explorer-design.md` và `2026-12-25-browse-ui-design.md`.
-Tham khảo: SpaceSniffer, https://www.uderzo.it/main_products/space_sniffer/
+2026-12-25. Addendum to `2026-12-25-smart-file-explorer-design.md` and `2026-12-25-browse-ui-design.md`.
+Reference: SpaceSniffer, https://www.uderzo.it/main_products/space_sniffer/
 
-**Bạn đã chọn:** bản đồ là kiểu xem thứ hai của thư mục đang mở, và **chỉ quét khi chuyển sang kiểu xem này**. Mục ghi *(đề xuất)* là do Claude chọn.
+**Your choice:** the space map is a second view mode for the current folder, and **only scans when switching to this view**. Items marked *(proposed)* were chosen by Claude.
 
-## Mục đích
-Nhìn một lần là thấy thứ gì đang chiếm ổ đĩa *(đề xuất, suy từ yêu cầu "giống SpaceSniffer")*. Mỗi thư mục, file là một ô; ô càng to thì càng tốn chỗ.
+## Purpose
+See at a glance what is taking up disk space *(proposed, inferred from the "like SpaceSniffer" requirement)*. Each folder or file is a tile; the larger the tile, the more space it uses.
 
-## Không làm
-- Gắn thẻ màu, xuất báo cáo, luồng dữ liệu ẩn NTFS, kéo thả từ bản đồ, cửa sổ riêng, chọn nhiều ô, công cụ dung lượng cho AI.
-- App không tự xóa hay sửa file. Việc xóa đi qua menu chuột phải của Windows.
+## Non-goals
+- Color tagging, report export, NTFS alternate data streams, drag and drop from the space map, separate window, multi-tile selection, disk space tools for AI.
+- The app does not delete or modify files itself. Deletion goes through the Windows context menu.
 
-**Coi là thất bại nếu** mở app hoặc duyệt ở Danh sách bị chậm đi vì bản đồ.
+**Failure condition:** opening the app or browsing in List view becomes slower because of the space map.
 
-## Các hướng đã cân nhắc
-| Hướng | Được | Mất |
+## Approaches considered
+| Approach | Pros | Cons |
 |---|---|---|
-| **Kiểu xem thứ hai, quét khi chuyển sang (đã chọn)** | Dùng chung đường dẫn, khung chi tiết; Danh sách không tốn gì thêm | Lần đầu mở bản đồ phải chờ quét |
-| Kiểu xem thứ hai, quét ngầm sẵn | Mở bản đồ là có ngay | Tốn ổ đĩa và RAM cả khi không dùng |
-| Cửa sổ riêng như SpaceSniffer | Xem song song được | Phải làm thêm điều hướng riêng |
+| **Second view mode, scan on switch (chosen)** | Shares address path and details pane; zero overhead in List view | First time opening Space map requires waiting for the scan |
+| Second view mode, pre-scan in background | Instant when opening Space map | Uses disk and RAM even when unused |
+| Separate window like SpaceSniffer | Can view side by side | Requires separate navigation |
 
-## Khi nào quét
-| Lúc | App làm gì |
+## When scanning happens
+| Event | App behavior |
 |---|---|
-| Mở app, duyệt ở Danh sách | Không quét, không theo dõi. App luôn mở ở Danh sách, không nhớ kiểu xem lần trước *(đề xuất)* |
-| Bấm **Bản đồ** | Quét thư mục đang mở và mọi cấp bên dưới |
-| Đi vào thư mục con trong vùng đã quét | Dùng lại kết quả, không quét lại |
-| Đi ra ngoài vùng đã quét (kể cả lên cha) | Dừng lần quét cũ, quét thư mục mới |
-| Bấm **Dừng** | Giữ phần đã quét, ghi "Đã dừng" |
-| F5 | Quét lại từ đầu |
-| Về **Danh sách** | Dừng quét và ngừng theo dõi ngay. Kết quả quét xong được giữ 5 phút rồi trả RAM; quét dở thì bỏ *(đề xuất)* |
-| Quay lại Bản đồ trong 5 phút | Hiện kết quả cũ kèm "Quét lúc 10:32, F5 để quét lại" |
+| Open app, browse in List view | No scanning, no watching. App always opens in List view, does not remember previous view mode *(proposed)* |
+| Click **Space map** | Scan the current folder and all levels below it |
+| Enter a subfolder inside the scanned area | Reuse existing results, do not rescan |
+| Go outside the scanned area (including up to parent) | Stop the old scan, scan the new folder |
+| Click **Stop** | Keep partial results, show "Stopped" |
+| F5 | Rescan from scratch |
+| Return to **List** | Stop scanning and watching immediately. Completed scan results are kept for 5 minutes before freeing RAM; partial scans are discarded *(proposed)* |
+| Return to Space map within 5 minutes | Show previous results with "Scanned at 10:32, press F5 to rescan" |
 
-Luồng quét chạy ở mức ưu tiên thấp, dùng nửa số lõi, tối đa 8 luồng.
+Scan threads run at low priority, using half the CPU cores, up to 8 threads.
 
-## Giao diện
+## UI
 ```
-[←][→][↑]  D: › WorkSpace     [Danh sách | Bản đồ]  [*.mp4;>100mb]
-Đang quét… 182 GB, 120.400 file   [Dừng]          Số cấp [−] 3 [+]
+[←][→][↑]  D: › WorkSpace     [List | Space map]  [*.mp4;>100mb]
+Scanning… 182 GB, 120,400 files   [Stop]          Depth [−] 3 [+]
 ┌ Video 96 GB ─────────┬ node_modules 41 GB ┐
 │ phim.mkv │ quay.mp4  │                    │
-│          ├───────────┼ Ảnh 22 GB ─────────┤
+│          ├───────────┼ Pictures 22 GB ────┤
 └──────────┴───────────┴────────────────────┘
 ```
-- **Chuột:** bấm để chọn, bấm đúp để vào thư mục hoặc mở file, chuột phải ra menu Windows. Rê chuột hiện tên và dung lượng.
-- **Bàn phím:** mũi tên sang ô kế bên, Enter mở, `+` `-` đổi số cấp, Esc bỏ chọn. Quay lại, Lên cha, Ctrl L, Ctrl F như ở Danh sách.
-- **Số cấp:** mặc định 3, từ 1 đến 8.
-- **Ô quá nhỏ** gộp thành một ô "N mục nhỏ" trong từng thư mục.
-- **Màu** theo loại file, lấy từ theme đang dùng.
-- **Khung chi tiết:** tên, loại, dung lượng, số file, ngày sửa. Bản đầu chưa có xem trước nội dung ở Bản đồ *(đề xuất)*.
-- **Hiện file ẩn** không áp dụng: file ẩn vẫn chiếm chỗ nên luôn được tính, nút này tắt đi.
+- **Mouse:** click to select, double-click to enter folder or open file, right-click for Windows context menu. Hover shows name and size.
+- **Keyboard:** arrow keys move to adjacent tile, Enter opens, `+` `-` change depth, Esc clears selection. Back, Up, Ctrl L, Ctrl F work as in List view.
+- **Depth:** default 3, range 1 to 8.
+- **Tiny tiles** are grouped into a single "N small items" tile within each folder.
+- **Colors** by file type, taken from the active theme.
+- **Details pane:** name, type, size, file count, date modified. First version has no content preview in Space map *(proposed)*.
+- **Show hidden files** does not apply: hidden files still take up space so they are always counted, and this toggle is disabled.
 
-## Lọc
-Dùng chung ô lọc. Khi ở Bản đồ, ô nhận cú pháp kiểu SpaceSniffer, ghép bằng `;`:
+## Filtering
+Shares the filter input. In Space map, it accepts SpaceSniffer-style syntax, separated by `;`:
 
-| Viết | Nghĩa |
+| Syntax | Meaning |
 |---|---|
-| `*.jpg;*.png` | File khớp một trong các mẫu |
-| `bao cao` | Tên có chứa chữ này, không phân biệt dấu |
-| `\|*.jpg` | Bỏ các file này |
-| `>1mb` `<500kb` | Dung lượng (b, kb, mb, gb, tb; 1 kb = 1024 byte) |
-| `>2years` `<3months` | Sửa lần cuối cách đây hơn, chưa tới (days, weeks, months, years) |
+| `*.jpg;*.png` | File matches one of the patterns |
+| `bao cao` | Name contains this text, accent-insensitive |
+| `\|*.jpg` | Exclude these files |
+| `>1mb` `<500kb` | Size (b, kb, mb, gb, tb; 1 kb = 1024 bytes) |
+| `>2years` `<3months` | Last modified more than / less than ago (days, weeks, months, years) |
 
-Mẫu tên ghép kiểu "hoặc", các điều kiện còn lại phải đúng hết. Viết sai thì báo lỗi và giữ bản đồ đang hiện. Lọc không quét lại.
+Name patterns combine with OR; all other conditions must match. Invalid syntax shows an error and keeps the current map displayed. Filtering does not rescan.
 
-## Cập nhật khi file thay đổi
-Chỉ chạy khi đang ở Bản đồ. Gom thay đổi mỗi 500 ms, đọc lại đúng thư mục bị đổi, ô đổi cỡ và nháy nhẹ (không nháy khi Windows tắt hiệu ứng). Thay đổi quá dồn dập hoặc ổ không hỗ trợ thì ghi "Có thể đã cũ, F5 để quét lại".
+## Live updates on file changes
+Active only while in Space map. Debounces changes every 500 ms, re-reads only the modified folder, resizes tiles with a brief flash (no flash when Windows animations are disabled). If changes arrive too fast or the drive is unsupported, show "May be outdated, press F5 to rescan".
 
-## Cách tính số
-- Dung lượng là độ dài file. File nén hoặc sparse của NTFS thực tế có thể chiếm ít hơn.
-- File chỉ có trên đám mây tính là 0 và không bị tải về. Thư mục OneDrive vẫn được đi vào.
-- Không đi theo junction và symlink.
-- File có nhiều liên kết cứng (nhiều nhất trong `C:\Windows\WinSxS`) bị tính nhiều lần, nên tổng của ổ C có thể cao hơn thực tế.
-- Thư mục không có quyền đọc có ô gạch chéo, tổng số ghi ở dòng trạng thái.
-- Ở gốc ổ, khi không lọc, có ô "Còn trống".
+## How sizes are counted
+- Size is logical file length. NTFS compressed or sparse files may occupy less space on disk.
+- Cloud-only files count as 0 and are not downloaded. OneDrive folders are still traversed.
+- Junctions and symlinks are not followed.
+- Hard-linked files (most common in `C:\Windows\WinSxS`) are counted multiple times, so the C: drive total may exceed actual disk usage.
+- Unreadable folders show a hatched tile, with the total count shown in the status bar.
+- At a drive root, when unfiltered, a "Free space" tile is shown.
 
-## Kỹ thuật
-Rust giữ cả cây và tính vị trí từng ô; React chỉ nhận các ô nhìn thấy (tối đa 4.000) và vẽ lên một canvas. Không thêm gói phụ thuộc mới.
+## Architecture
+Rust holds the entire tree and computes tile layout; React receives only visible tiles (up to 4,000) and draws them on a single canvas. No new dependencies.
 
-## Mục tiêu
-| Việc | Mục tiêu |
+## Targets
+| Metric | Target |
 |---|---|
-| Danh sách | Giữ nguyên: dòng đầu dưới 100 ms, cuộn p95 tối đa 20 ms |
-| Ô đầu tiên sau khi bấm Bản đồ, thư mục đã có trong cache | dưới 500 ms |
-| Tính lại các ô với cây 100.000 file | dưới 50 ms |
-| RAM rảnh 5 phút sau khi rời Bản đồ | dưới 300 MB |
+| List view | Unchanged: first row under 100 ms, scroll p95 at most 20 ms |
+| First tile after clicking Space map, cached folder | under 500 ms |
+| Recompute layout for a 100,000-file tree | under 50 ms |
+| Idle RAM 5 minutes after leaving Space map | under 300 MB |
 
-Chưa đo tốc độ quét cả ổ; sẽ đo ở bước cuối.
+Full-drive scan speed is not yet measured; will be measured in the final step.
 
-## Để người làm tự quyết
-Cấu trúc cây trong bộ nhớ, cách chia việc giữa các luồng, chi tiết vẽ canvas.
+## Left to the implementer
+In-memory tree structure, work distribution across threads, canvas rendering details.

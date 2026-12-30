@@ -1,4 +1,5 @@
-//! Danh mục hành động: giao diện, ô lệnh và AI cùng gọi một chỗ, cùng một bước kiểm tra quyền.
+//! Action catalog: UI, command palette, and AI all call the same entry point with the same
+//! permission check.
 
 use serde::Serialize;
 use serde_json::Value;
@@ -28,7 +29,7 @@ pub trait Action: Send + Sync {
     fn run(&self, caller: &Caller, input: Value) -> Result<Value, SfeError>;
 }
 
-/// Một danh mục dùng chung cho giao diện, ô lệnh và AI.
+/// Shared catalog for the UI, command palette, and AI.
 pub struct Registry {
     actions: Vec<(ActionSpec, Box<dyn Action>)>,
 }

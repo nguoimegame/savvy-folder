@@ -1,6 +1,6 @@
-# File ZIP (đợt 5A: WIN-1, WIN-3)
+# ZIP files (batch 5A: WIN-1, WIN-3)
 
-- File ZIP mở như thư mục (liệt kê bằng crate `zip`); mở file bên trong thì giải nén ra thư mục tạm.
-- Nút và mục menu "Nén" (ra `<tên>.zip` cạnh mục chọn), "Giải nén" (ra thư mục mang tên file ZIP; đang ở trong ZIP thì giải nén mục đang chọn).
-- Không ghi đè; tên trong ZIP thoát ra ngoài (`..`, ổ đĩa) bị bỏ; không đi theo junction khi nén. Hoàn tác được.
-- Chưa làm: sửa nội dung file ZIP, ZIP có mật khẩu, 7z/rar.
+- ZIP files open like folders (listed via the `zip` crate); opening an inner file extracts it to a temp directory.
+- "Compress" button and menu item (creates `<name>.zip` next to the selection), and "Extract" (to a folder named after the ZIP file; when inside a ZIP, extracts the selected items).
+- Never overwrites; archive entries escaping the target path (`..`, drive letters) are skipped; does not follow junctions when compressing. Undoable.
+- Not yet supported: editing ZIP contents, password-protected ZIPs, 7z/rar.

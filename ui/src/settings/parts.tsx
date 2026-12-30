@@ -1,6 +1,6 @@
 import { type ReactNode, useId } from "react";
 
-/** Một nhóm cài đặt có tên. */
+/** A named settings group. */
 export function Group({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
   const id = useId();
   return (
@@ -12,7 +12,7 @@ export function Group({ title, note, children }: { title: string; note?: ReactNo
   );
 }
 
-/** Một dòng: tên và lời giải thích bên trái, nút bên phải. */
+/** A row: label and description on the left, control on the right. */
 export function Line({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
   return (
     <div className="set-line">
@@ -25,7 +25,7 @@ export function Line({ title, note, children }: { title: string; note?: ReactNod
   );
 }
 
-/** Dòng bật tắt; bấm vào đâu trên dòng cũng được. */
+/** Toggle row; clicking anywhere on the row toggles it. */
 export function Switch({ title, note, checked, onChange }: { title: string; note?: ReactNode; checked: boolean; onChange(on: boolean): void }) {
   const id = useId();
   return (

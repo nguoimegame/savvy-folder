@@ -12,21 +12,21 @@ import { DEFAULT_VIEW, type FolderView, folderView, rememberView } from "../sett
 import { type Saved, save } from "../tabs/saved";
 import { type Kept, type Tab, useTabs } from "../tabs/useTabs";
 
-/** Việc cần làm lại khi thư mục `path` đọc xong ở một lần mở mới. */
+/** Action to replay once folder `path` finishes loading in a new session. */
 interface Restore {
   path: string;
   session?: number;
   names: string[];
-  /** Vị trí cuộn cần giữ; không có thì cuộn tới mục được chọn. */
+  /** Scroll position to preserve; if unset, scroll to the selected item. */
   top?: number;
-  /** Vào đổi tên mục đầu tiên, sau khi tạo mới. */
+  /** Enter rename mode on the first item, after creating a new one. */
   edit?: boolean;
 }
 
-/** Phiên đóng trong lúc hỏi thì câu trả lời không còn cần nữa. */
+/** If the session closes while querying, the response is no longer needed. */
 const ignore = () => {};
 
-/** Chỗ đang đứng trong Danh sách. */
+/** Current position in List view. */
 interface Left {
   session?: number;
   ids: number[];
@@ -37,13 +37,14 @@ interface ExplorerOptions {
   ipc: Ipc;
   initialPath: string;
   saved?: Saved;
-  /** Nhớ các tab cho lần mở sau. */
+  /** Persist tabs for the next launch. */
   keepTabs?: boolean;
   showSystem: boolean;
 }
 
-/** Chỗ đang đứng: tab, đường dẫn, cách xem, lựa chọn, và việc đi lại giữa chúng. Mọi thứ ở đây đổi
-    cùng nhau: đi chỗ khác hay đọc lại đều phải trả đúng lựa chọn và chỗ cuộn, nên không tách nhỏ hơn. */
+/** Current location: tabs, path, view mode, selection, and navigation between them. Everything
+    here changes together: navigating or refreshing must restore exact selection and scroll
+    position, so it is not split further. */
 export function useExplorer({ ipc, initialPath, saved, keepTabs, showSystem }: ExplorerOptions) {
   const tabs = useTabs(initialPath, saved);
   const { history } = tabs;
@@ -58,51 +59,53 @@ export function useExplorer({ ipc, initialPath, saved, keepTabs, showSystem }: E
   const [selected, setSelected] = useState(new Set<number>());
   const [reveal, setReveal] = useState<{ at: number; version: number }>();
   const scroller = useRef<HTMLDivElement>(null);
-  // Danh sách vẫn mở trong lúc tìm, để đóng tìm kiếm là thấy ngay.
-  // Home, Mạng và Thùng rác là trang ảo: không có danh sách, thanh lệnh hay cột chi tiết.
+  // List view stays open during search so closing search shows it immediately.
+  // Home, Network, and Recycle Bin are virtual pages: no listing, command bar, or details pane.
   const atHome = path.startsWith("sfe:");
   const listing = useListing(ipc, atHome ? undefined : path, { ...view, showSystem });
   const found = useSearch(ipc, searching ? path : undefined, { query, key: view.key, desc: view.desc, showHidden: view.showHidden });
   const rows: ListingApi = searching ? found : listing;
 
-  /** `id` của mục duy nhất đang chọn. */
+  /** `id` of the single selected item. */
   const only = selected.size === 1 ? [...selected][0] : undefined;
 
-  /** Lần mở, mục đang chọn và vị trí cuộn của Danh sách lúc sang Bản đồ hay tìm kiếm. */
+  /** Session, selection, and scroll position of List view when switching to Space map or search. */
   const left = useRef<Left>({ ids: [], top: 0 });
-  /** Chỗ của Danh sách cần trả lại khi đóng tìm kiếm mà không phải đọc lại. */
+  /** List view position to restore when closing search without refreshing. */
   const stay = useRef<Left>(undefined);
 
-  // id chỉ có nghĩa trong một lần mở.
+  // id is only meaningful within a single session.
   useEffect(() => {
     const kept = stay.current?.session === rows.session ? stay.current : undefined;
     stay.current = undefined;
     setSelected(new Set(kept?.ids));
     setReveal(undefined);
     setEditing(undefined);
-    deferred.current = undefined; // phiên mới đã đọc lại rồi
+    deferred.current = undefined; // the new session already refreshed
     if (kept && scroller.current) scroller.current.scrollTop = kept.top;
   }, [rows.session]);
 
-  /** Lần đọc lại phải đợi vì người dùng đang gõ tên: đọc lại ngay sẽ làm mất ô đổi tên. */
+  /** Refresh deferred while the user is typing a name: refreshing immediately would drop the rename
+      input. */
   const deferred = useRef<() => void>(undefined);
-  /** `id` của mục đang đổi tên tại chỗ. */
+  /** `id` of the item being renamed inline. */
   const [editing, setEditing] = useState<number>();
   const [blankMenu, setBlankMenu] = useState<Point>();
-  /** Menu của các mục `ids`; chỉ đúng khi bảng còn ở phiên `session`. */
+  /** Menu for items `ids`; valid only while the table is still on `session`. */
   const [itemMenu, setItemMenu] = useState<{ session: number; ids: number[]; at: Point }>();
   const closeBlankMenu = useCallback(() => setBlankMenu(undefined), []);
-  /** Tăng lên là con trỏ cần nhảy vào chỗ đó. */
+  /** Incrementing this signals that focus should move there. */
   const [requests, setRequests] = useState({ address: 0, filter: 0, search: 0, map: 0 });
   const request = (what: keyof typeof requests) => setRequests((r) => ({ ...r, [what]: r[what] + 1 }));
 
   const [problem, setProblem] = useState("");
   const [homeReload, setHomeReload] = useState(0);
 
-  // Chỉ Bản đồ mới quét, nên app luôn mở ở Danh sách và không nhớ kiểu xem.
+  // Only Space map scans, so the app always opens in List view and does not remember the view.
   const [mode, setMode] = useState<Mode>("list");
   const [layout, setLayout] = useState<Layout>(() => folderView(path)?.layout ?? tabs.kept.layout);
-  // Sang thư mục khác trong cùng tab thì dùng kiểu xem thư mục đó đã nhớ; đổi tab thì `switchTo` lo.
+  // Moving to another folder in the same tab uses its saved view; tab switches are handled by
+  // `switchTo`.
   const [shownAt, setShownAt] = useState({ tab: tabs.active, path });
   if (shownAt.tab !== tabs.active || shownAt.path !== path) {
     setShownAt({ tab: tabs.active, path });
@@ -112,40 +115,40 @@ export function useExplorer({ ipc, initialPath, saved, keepTabs, showSystem }: E
       setView((v) => ({ ...v, key: to.key, desc: to.desc, group: to.group }));
     }
   }
-  /** Người dùng đổi cách xem: áp dụng và nhớ cho thư mục này. */
+  /** User changes the view: apply and remember it for this folder. */
   const choose = (change: Partial<FolderView>) => {
     const next: FolderView = { layout, key: view.key, desc: view.desc, group: view.group, ...change };
     setLayout(next.layout);
     setView((v) => ({ ...v, key: next.key, desc: next.desc, group: next.group }));
     if (!history.search) rememberView(path, next);
   };
-  // Tìm kiếm phủ lên kiểu xem đang dùng: Bản đồ phải đóng, để hai màn không cùng giữ một cây.
+  // Search overlays the active view: Space map must close so two screens do not hold a tree at once.
   const onMap = mode === "map" && !searching && !atHome;
-  // Mỗi kiểu xem một bộ lọc: cú pháp của Bản đồ không phải lọc theo tên.
+  // One filter per view: Space map syntax is not a name filter.
   const [mapFilter, setMapFilter] = useState("");
   const [spaceRow, setSpaceRow] = useState<SpaceRow>();
-  /** Phiên của Bản đồ cho ô đang chọn; không có khi ô đó không nhận lệnh. */
+  /** Space map session for the selected tile; absent when that tile does not accept commands. */
   const [spaceSession, setSpaceSession] = useState<number>();
   const [mapReload, setMapReload] = useState(0);
-  /** Phiên của bảng và của Danh sách ở lần vẽ mới nhất, để bỏ câu trả lời về muộn. */
+  /** Table and List view sessions from the latest render, to discard stale responses. */
   const current = useLatest(rows.session);
   const listed = useLatest(listing.session);
   const restore = useRef<Restore>(undefined);
-  /** Phiên của Danh sách mà một lệnh trong menu của kết quả tìm kiếm có thể đã làm cũ. */
+  /** List view session that a search-results context menu command may have made stale. */
   const outdated = useRef<number>(undefined);
 
-  /** Rời thư mục đang xem: ô lọc chỉ có nghĩa cho thư mục đó. */
+  /** Leaving the current folder: the filter box only applies to that folder. */
   const leave = () => {
     setProblem("");
-    setRequests((r) => ({ ...r, search: 0 })); // Quay lại tìm kiếm thì con trỏ không nhảy vào ô tìm
+    setRequests((r) => ({ ...r, search: 0 })); // Returning to search does not move focus into the search box
     if (searching) history.update({ query, top: scroller.current?.scrollTop, id: only, tree: found.opened?.tree });
-    // Danh sách chưa kịp trả chỗ cũ mà đã đổi thư mục trên Bản đồ: chỗ cũ không còn nghĩa.
+    // List view had not restored its old position before Space map changed folders: it is now invalid.
     if (onMap) restore.current = undefined;
     setView((v) => (v.filter ? { ...v, filter: "" } : v));
     setMapFilter("");
     setSpaceRow(undefined);
   };
-  /** Đọc lại thư mục đang xem mà vẫn chọn các mục `ids` và cuộn ở `top`. */
+  /** Refresh the current folder while keeping items `ids` selected and scroll at `top`. */
   const reread = (ids: number[], top: number) => {
     const session = listing.session;
     const again = () => listing.reload();
@@ -165,7 +168,7 @@ export function useExplorer({ ipc, initialPath, saved, keepTabs, showSystem }: E
     if (onMap) return setMapReload((n) => n + 1);
     reread([...selected], scroller.current?.scrollTop ?? 0);
   };
-  // Bảng bị gỡ khi sang chỗ khác, nên phải nhớ chỗ đang đứng từ trước.
+  // The table unmounts when switching views, so save the current position beforehand.
   const remember = () => {
     left.current = { session: listing.session, ids: [...selected], top: scroller.current?.scrollTop ?? 0 };
   };
@@ -188,12 +191,13 @@ export function useExplorer({ ipc, initialPath, saved, keepTabs, showSystem }: E
     if (searching) history.update(undefined);
     if (next === "map") return;
     const session = listing.session;
-    // Menu của Windows trên Bản đồ hay kết quả tìm kiếm có thể đã xóa, đổi tên file, nên về là đọc lại.
+    // A Windows menu action in Space map or search results may have deleted or renamed files, so
+    // refresh on return.
     const changed = mode === "map" || (outdated.current !== undefined && outdated.current === session);
     outdated.current = undefined;
     const pending = restore.current;
     if (pending?.path === path) {
-      // Lần đọc lại trước chưa kịp trả chỗ cũ: để lần này trả.
+      // The previous refresh did not finish restoring the old position: let this one restore it.
       pending.session = session;
       listing.reload();
     } else if (session === left.current.session) {
@@ -225,21 +229,21 @@ export function useExplorer({ ipc, initialPath, saved, keepTabs, showSystem }: E
     history.forward();
   };
 
-  /** Đi tới chữ gõ ở thanh địa chỉ. */
+  /** Navigate to text entered in the address bar. */
   const goTyped = (text: string) => {
     setProblem("");
     if (text.toLowerCase() === "home") return go(HOME);
     const arrive = (path: string) => {
       latestGo.current(path);
-      // Chỗ không có thì không đáng nhớ.
+      // Non-existent locations are not worth remembering.
       void ipc.missingDirs([path]).then((missing) => missing.length || rememberTyped(text), ignore);
     };
-    // Đường dẫn thường thì đi ngay, khỏi hỏi Windows.
+    // Regular paths navigate directly without asking Windows.
     if (!text.includes("%") && !/^shell:/i.test(text)) return arrive(text);
     const tab = tabs.active;
     ipc.resolveAddress(text).then((path) => activeTab.current === tab && arrive(path), failed);
   };
-  // Câu trả lời về sau một lần vẽ khác, nên phải đọc tab và `go` mới nhất.
+  // The response arrives after another render, so read the latest tab and `go`.
   const latestGo = useLatest(go);
   const activeTab = useLatest(tabs.active);
 
@@ -248,19 +252,19 @@ export function useExplorer({ ipc, initialPath, saved, keepTabs, showSystem }: E
     history.jump(by);
   };
 
-  // Đọc lại sau một lệnh trong menu không được làm người dùng mất chỗ đang đứng.
+  // Refreshing after a menu command must not lose the user's position.
   useEffect(() => {
     const kept = restore.current;
     const session = listing.session;
-    // Ở Bản đồ hay tìm kiếm không có bảng để trả vị trí cuộn; `show` lo việc đó lúc về.
+    // Space map and search have no table to restore scroll position; `show` handles it on return.
     if (mode !== "list" || searching || !kept || !listing.done || session === undefined || session === kept.session) return;
     restore.current = undefined;
     if (kept.path !== path) return;
     if (scroller.current && kept.top !== undefined) scroller.current.scrollTop = kept.top;
     if (!kept.names.length) return;
-    // id đổi sau khi đọc lại, nên chọn lại theo tên.
+    // id changes after refresh, so reselect by name.
     const { version } = listing;
-    // Mục đang bị ẩn hay bị lọc mất (ví dụ lên cha từ thư mục ẩn) thì không được chọn.
+    // Items that are hidden or filtered out (e.g., going up from a hidden folder) must not be selected.
     void ipc.findIds(session, kept.names).then(async (found) => {
       const ids = await ipc.visibleIds(session, found);
       if (current.current !== session) return;
@@ -273,7 +277,7 @@ export function useExplorer({ ipc, initialPath, saved, keepTabs, showSystem }: E
     }).catch(ignore);
   }, [listing.done, listing.session]);
 
-  // Quay lại một lần tìm: về chỗ cũ, nếu vẫn là lần đọc đó nên `id` còn đúng.
+  // Returning to a search: restore position if it is still the same session so `id` remains valid.
   const returned = useRef<number>(undefined);
   useEffect(() => {
     const { session, opened, status } = found;
@@ -288,7 +292,7 @@ export function useExplorer({ ipc, initialPath, saved, keepTabs, showSystem }: E
     }, ignore);
   }, [found.session, found.status]);
 
-  // Bộ lọc hay chế độ ẩn file che mất mục nào thì bỏ chọn mục đó.
+  // Deselect any item hidden by the filter or hidden-files setting.
   useEffect(() => {
     const session = rows.session;
     if (session === undefined || !selected.size) return;
@@ -303,21 +307,21 @@ export function useExplorer({ ipc, initialPath, saved, keepTabs, showSystem }: E
     return () => void (stale = true);
   }, [rows.version]);
 
-  /** Lần chuyển tab mới nhất; lần cũ còn chờ tên thì bỏ. */
+  /** Latest tab switch; earlier ones still waiting for names are discarded. */
   const switching = useRef(0);
-  /** Tab đã đóng, để lần chuyển còn chờ tên không quay về nó. */
+  /** Closed tabs, so a pending switch waiting for names does not return to them. */
   const closed = useRef(new Set<number>());
-  /** Sang tab khác; `drop` là tab đóng sau khi rời nó. */
+  /** Switch to another tab; `drop` is the tab to close after leaving it. */
   const switchTo = (target: Tab, drop?: number) => {
     const turn = ++switching.current;
     if (target.id === tabs.active) return;
     const session = listing.session;
     const ids = !searching && !onMap ? [...selected] : [];
     const swap = (names: string[]) => {
-      // Tab đích có thể đã bị đóng trong lúc hỏi tên.
+      // The target tab may have been closed while querying names.
       if (switching.current !== turn || closed.current.has(target.id)) return;
       const { key, desc, showHidden, filter } = view;
-      // Chưa đọc xong thì lựa chọn và chỗ cuộn của tab này còn nằm ở lần khôi phục đang chờ.
+      // Before loading completes, this tab's selection and scroll position live in the pending restore.
       const pending = !searching && !onMap && restore.current?.path === path ? restore.current : undefined;
       const keep: Kept = { key, desc, showHidden, filter, group: view.group, mode, mapFilter, layout, names: pending?.names ?? names, top: pending?.top ?? scroller.current?.scrollTop ?? 0 };
       leave();
@@ -328,7 +332,7 @@ export function useExplorer({ ipc, initialPath, saved, keepTabs, showSystem }: E
       setMode(to.mode);
       setLayout(to.layout);
       setMapFilter(to.mapFilter);
-      // Không thứ gì của tab cũ được nhận lệnh trong tab mới.
+      // Nothing from the old tab may receive commands in the new tab.
       setSelected(new Set());
       setEditing(undefined);
       setItemMenu(undefined);
@@ -340,7 +344,7 @@ export function useExplorer({ ipc, initialPath, saved, keepTabs, showSystem }: E
       const next = target.history.now;
       const listed = !next.search && to.mode === "list";
       restore.current = listed ? { path: next.path, session, top: to.top, names: to.names } : undefined;
-      // Cùng đường dẫn thì danh sách không tự mở lại.
+      // Same path does not automatically reopen the listing.
       if (next.path === path) listing.reload();
     };
     if (session === undefined || !ids.length) return swap([]);
@@ -349,13 +353,13 @@ export function useExplorer({ ipc, initialPath, saved, keepTabs, showSystem }: E
   const newTab = (at: string) => {
     switchTo(tabFor(at));
   };
-  /** Các tab đã đóng, mới nhất ở cuối, để mở lại. */
+  /** Closed tabs, most recent last, for reopening. */
   const shut = useRef<{ path: string; kept: Partial<Kept> }[]>([]);
   const reopenTab = () => {
     const last = shut.current.pop();
     if (last) switchTo(tabs.add(last.path, last.kept));
   };
-  /** `torn`: tab sang cửa sổ mới, không tính là đã đóng. */
+  /** `torn`: tab moved to a new window, not counted as closed. */
   const closeTab = (tab: Tab, torn = false) => {
     if (tabs.tabs.length < 2) return void ipc.closeWindow().catch(failed);
     if (!torn) {
@@ -373,7 +377,7 @@ export function useExplorer({ ipc, initialPath, saved, keepTabs, showSystem }: E
   };
 
   const failed = (e: SfeError) => setProblem(e.message);
-  /** Thêm tab mà không chuyển sang. */
+  /** Add a tab without switching to it. */
   const tabFor = (at: string) => {
     const { key, desc, showHidden } = view;
     return tabs.add(at, { key, desc, showHidden, layout });
@@ -393,7 +397,7 @@ export function useExplorer({ ipc, initialPath, saved, keepTabs, showSystem }: E
     });
   }, [keepTabs, tabs.tabs, tabs.active, view.key, view.desc, view.showHidden, layout]);
 
-  /** Mở thư mục chứa một kết quả và chọn sẵn nó. */
+  /** Open a result's containing folder and preselect it. */
   const openContaining = (row: Row) => {
     const session = rows.session;
     if (session === undefined) return;
@@ -405,29 +409,30 @@ export function useExplorer({ ipc, initialPath, saved, keepTabs, showSystem }: E
       setMode("list");
       leave();
       history.push(parent);
-      // Danh sách của chính thư mục đang tìm vẫn đang mở, phải đọc lại thì mới chọn được.
+      // The searched folder's own listing is still open and must refresh before selecting.
       if (parent === path) listing.reload();
     }, failed);
   };
-  /** Sang thư mục `folder` và chọn sẵn `name`. */
+  /** Navigate to `folder` and preselect `name`. */
   const revealIn = (folder: string, name: string) => {
     restore.current = { path: folder, names: [name] };
     setMode("list");
     leave();
     history.push(folder);
   };
-  /** Đọc lại rồi chọn các mục có tên `names`; `edit` thì mở luôn ô đổi tên. */
+  /** Refresh and select items named `names`; if `edit` is set, also open the rename input. */
   const rereadTo = (names: string[], change: Partial<Restore> = {}) => {
     restore.current = { path, session: listing.session, names, ...change };
     listing.reload();
   };
-  /** Đọc lại, giữ lựa chọn và chỗ cuộn. */
+  /** Refresh, preserving selection and scroll position. */
   const rereadHere = () => reread([...selected], scroller.current?.scrollTop ?? 0);
-  /** Danh sách phía sau tìm kiếm hay Bản đồ có thể đã cũ: về là đọc lại. */
+  /** The List view behind search or Space map may be stale: refresh on return. */
   const markOutdated = () => void (outdated.current = listing.session);
-  /** Chỗ cuộn của phiên `session`. Đã sang Bản đồ thì không còn bảng: lấy vị trí nhớ lúc rời đi. */
+  /** Scroll position for `session`. In Space map there is no table: use the saved position from
+      when we left. */
   const topOf = (session: number) => scroller.current?.scrollTop ?? (left.current.session === session ? left.current.top : 0);
-  /** Trả con trỏ cho bảng. */
+  /** Return focus to the table. */
   const focusGrid = () => scroller.current?.closest<HTMLElement>("[role=grid]")?.focus();
   const closeActiveTab = () => closeTab(tabs.tabs.find((t) => t.id === tabs.active)!);
   const toggleHidden = () => setView((v) => ({ ...v, showHidden: !v.showHidden }));

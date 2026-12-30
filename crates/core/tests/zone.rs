@@ -32,7 +32,7 @@ fn a_long_path_still_has_its_stream_read() {
     let d = tempfile::tempdir().unwrap();
     let dir = d.path().join("a".repeat(120));
     std::fs::create_dir(&dir).unwrap();
-    // Đường dẫn file ngắn hơn MAX_PATH, thêm tên luồng thì dài hơn.
+    // File path is shorter than MAX_PATH, but appending the stream name exceeds it.
     let file = dir.join("b".repeat(250 - dir.as_os_str().len() - 1));
     std::fs::write(&file, "x").unwrap();
     std::fs::write(format!("{}:Zone.Identifier", file.display()), "HostUrl=https://kho.vn/a").unwrap();

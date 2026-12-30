@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 
-/** Một mục đang đổi tên, theo thứ tự trên bảng. */
+/** An item being renamed, in table order. */
 export interface RenameItem {
   id: number;
   name: string;
@@ -9,7 +9,7 @@ export interface RenameItem {
 }
 
 export interface RenameRule {
-  /** `{name}`, `{n}` (thêm chữ n để đệm số 0), `{date}` là ngày sửa. */
+  /** `{name}`, `{n}` (more n's for zero padding), `{date}` is the modified date. */
   pattern: string;
   find: string;
   replace: string;
@@ -31,7 +31,7 @@ const CASES = {
   title: (s: string) => s.toLocaleLowerCase("vi").replace(/(^|[\s._(-])(\p{L})/gu, (_, before, letter) => before + letter.toLocaleUpperCase("vi")),
 };
 
-/** Tên mới cho từng mục; `error` có thì không được áp dụng. */
+/** New name for each item; if `error` is set, the plan cannot be applied. */
 export function planNames(items: RenameItem[], rule: RenameRule): { names: string[]; error: string } {
   let find: RegExp | undefined;
   if (rule.find) {
@@ -42,11 +42,11 @@ export function planNames(items: RenameItem[], rule: RenameRule): { names: strin
     }
   }
   const names = items.map((item, at) => {
-    // Đuôi giữ nguyên: đổi nhầm đuôi là file không mở được nữa.
+    // Keep the extension intact: changing it by mistake makes the file unopenable.
     const dot = item.folder ? -1 : item.name.lastIndexOf(".");
     const ext = dot > 0 ? item.name.slice(dot) : "";
     let stem = item.name.slice(0, item.name.length - ext.length);
-    // Không phải regex thì chữ thay thế được lấy nguyên, kể cả dấu `$`.
+    // When not using regex, the replacement text is taken literally, including `$`.
     if (find) stem = rule.regex ? stem.replace(find, rule.replace) : stem.replace(find, () => rule.replace);
     const filled = rule.pattern.replace(/\{(name|date|n+)\}/g, (_, token: string) =>
       token === "name" ? stem : token === "date" ? day(item.modifiedMs) : String(rule.start + at).padStart(token.length, "0"),

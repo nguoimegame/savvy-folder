@@ -1,15 +1,15 @@
-# Gợi ý luật từ thói quen và tổng kết thư mục
+# Rule suggestions from habits and folder roundup
 
-Ngày 29/12/2026. Người dùng chọn hai mục này trong danh sách gợi ý; các lựa chọn dưới đây là do Claude chọn.
+Date: 2026-12-29. The user picked these two items from the suggested list; the choices below were made by Claude.
 
-**Chung:** chạy trên máy này. App chỉ đề xuất; luật chỉ được tạo và file chỉ bị bỏ khi người dùng bấm. Xóa đi qua Thùng rác và hoàn tác được.
+**Common:** runs locally on this machine. The app only proposes; rules are created and files are removed only when the user clicks. Deletes go through the Recycle Bin and can be undone.
 
-| Mã | Cách làm | Cách khác đã cân nhắc |
+| Code | Approach | Alternatives considered |
 |---|---|---|
-| OPS-26 | `moves.json` (OPS-25) nhớ thêm thư mục nguồn và số **đợt** chuyển. Cùng đuôi, cùng nguồn, từ 3 đợt trong 90 ngày và ít nhất 3/4 số file về một chỗ thì là thói quen. Mở thư mục nguồn thấy nút "Gợi ý luật": xem, sửa tên luật, thêm "tên có chữ", tạo luật hoặc "Đừng gợi ý nữa". Luật tạo ra là luật OPS-23 bình thường. | Đếm theo số file (chuyển 10 file một lần đã thành thói quen); tự tạo luật; đoán chữ chung trong tên (dễ sai). |
-| OPS-27 | "Tổng kết thư mục này": bốn nhóm, mỗi file chỉ nằm ở nhóm đầu tiên hợp: bộ cài (chương trình đã cài, hoặc cũ hơn 30 ngày; `.exe` chỉ tính khi tên cho thấy là bộ cài, vì nhiều `.exe` là chương trình chạy thẳng), bản trùng nội dung, bản cũ của tài liệu, file không dùng hơn 180 ngày. Ở Tải xuống có nút riêng trên thanh lệnh. Chọn sẵn hai nhóm đầu. Lúc xóa, file đã đổi hoặc file được giữ lại không còn thì bỏ qua. | Mở lần lượt ba hộp thoại đã có (phải tự ghép); tính lại toàn bộ lúc bấm (đọc lại mọi file lớn). |
+| OPS-26 | `moves.json` (OPS-25) also records the source folder and number of move **batches**. Same extension, same source, at least 3 batches within 90 days, and at least 3/4 of files going to one destination counts as a habit. Opening the source folder shows a "Suggested rules" button: inspect, edit the rule name, add "Name contains", create the rule, or "Don't suggest again". Created rules are standard OPS-23 rules. | Counting by file count (moving 10 files once would already count as a habit); auto-creating rules; guessing common words in file names (error-prone). |
+| OPS-27 | "Round up this folder": four groups, each file placed in the first group that matches: installers (program already installed, or older than 30 days; `.exe` counts only when its name indicates an installer, since many `.exe` files are standalone apps), content duplicates, older document versions, and files unused for over 180 days. Downloads gets a dedicated button on the command bar. The first two groups are pre-selected. When deleting, skip any file that changed or whose kept copy is gone. | Opening the three existing dialogs one by one (user has to combine them); recomputing everything on click (re-reads every large file). |
 
-## Không làm
+## Out of scope
 
-- Xét file trong thư mục con: đã có "Tìm file trùng" và Bản đồ cho cả cây.
-- Khẳng định file "chưa mở bao giờ": Windows có thể không ghi lúc mở, khi đó app chỉ nói theo ngày tải và ngày sửa.
+- Inspecting files in subfolders: "Find duplicate files" and Space map already cover whole trees.
+- Claiming a file was "never opened": Windows may not record last-access times, in which case the app only reports download date and modified date.

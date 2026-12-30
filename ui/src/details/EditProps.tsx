@@ -8,7 +8,7 @@ const FIELDS = [
   ["comment", msg("Ghi chú")],
 ] as const;
 
-/** Sửa tiêu đề, thẻ, xếp hạng, ghi chú. Loại file Windows không đọc được thuộc tính thì không hiện. */
+/** Edit title, tags, rating, comments. Hidden when Windows cannot read the file's properties. */
 export function EditProps({ ipc, session, id }: { ipc: Ipc; session: number; id: number }) {
   const [saved, setSaved] = useState<Props | null>(null);
   const [draft, setDraft] = useState<Props | null>(null);

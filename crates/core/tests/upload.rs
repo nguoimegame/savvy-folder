@@ -7,7 +7,7 @@ use sfe_core::upload::ftp;
 
 type Stored = Arc<Mutex<HashMap<String, Vec<u8>>>>;
 
-/// Máy chủ FTP tối thiểu, đủ cho curl: đăng nhập, vào thư mục, liệt kê tên, gửi file.
+/// Minimal FTP server sufficient for curl: login, change dir, list names, and upload files.
 fn serve(control: TcpStream, stored: Stored) {
     let mut out = control.try_clone().unwrap();
     let mut say = move |line: &str| out.write_all(format!("{line}\r\n").as_bytes()).unwrap();
@@ -77,7 +77,7 @@ fn uploads_files_and_folders_without_overwriting() {
 
     assert_eq!(sent, 2);
     let stored = stored.lock().unwrap();
-    // `a.txt` đã có trên máy chủ nên file gửi lên mang tên khác.
+    // `a.txt` already exists on the server, so the uploaded file gets a different name.
     assert_eq!(stored["a (2).txt"], b"moi");
     assert_eq!(stored["Thư mục/b {1}.txt"], b"trong");
 }

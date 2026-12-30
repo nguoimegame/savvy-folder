@@ -1,5 +1,5 @@
-//! Lệnh thao tác file: đổi `id` ra đường dẫn, chạy trong tiến trình phụ, ghi nhật ký để hoàn tác.
-//! File này có xóa, hoàn tác, clipboard và dán; mỗi file con là một nhóm lệnh khác.
+//! File operation commands: resolve `id` to paths, run in the helper process, log for undo.
+//! This file handles delete, undo, clipboard, and paste; submodules hold other command groups.
 
 pub mod bin;
 pub mod cleanup;
@@ -33,11 +33,11 @@ use crate::space::Spaces;
 use crate::support::blocking;
 use crate::zips;
 
-/// Nhật ký dùng chung và chỗ của tiến trình phụ.
+/// Shared operation log and helper process location.
 pub struct Files {
     exe: PathBuf,
     journal: Arc<Mutex<Journal>>,
-    /// Hoàn tác chạy lần lượt: lệnh sau chỉ xét được khi lệnh trước đã làm xong.
+    /// Undo runs sequentially: the next call can only inspect state after the previous finishes.
     undoing: Arc<Mutex<()>>,
 }
 
@@ -60,8 +60,8 @@ impl Files {
     }
 }
 
-/// Chạy lệnh thay cho một cửa sổ: hộp thoại của Windows lấy cửa sổ ấy làm chủ, việc đã xong vào
-/// nhật ký chung. Mang được sang luồng khác.
+/// Run operations on behalf of a window: Windows dialogs are parented to it, and completed work
+/// goes into the shared log. Safe to send across threads.
 struct Operator {
     exe: PathBuf,
     owner: isize,
@@ -70,15 +70,15 @@ struct Operator {
 }
 
 impl Operator {
-    /// Chạy trong tiến trình phụ, không ghi nhật ký.
+    /// Run in the helper process without logging.
     fn run(&self, request: &OpRequest) -> Result<Report, SfeError> {
         run_op(&self.exe, &OpRequest { ops: request.ops.clone(), owner: self.owner, ..*request })
     }
 
-    /// Như `run`, và nhớ các file được chuyển đi đâu. Hoàn tác không qua đây, nên không học ngược.
+    /// Like `run`, and records where files were moved. Undo bypasses this so it never learns backward.
     fn run_learning(&self, request: &OpRequest) -> Result<Report, SfeError> {
         let report = self.run(request)?;
-        // Chuyển cả thư mục thì Windows còn báo từng file bên trong: đó không phải lựa chọn của người dùng.
+        // When moving a whole folder, Windows also reports each inner file: those were not user choices.
         let folders: Vec<&PathBuf> = report
             .done
             .iter()
@@ -99,7 +99,7 @@ impl Operator {
         Ok(report)
     }
 
-    /// `dest`: thư mục mà các mục mới trong đó sẽ được chọn.
+    /// `dest`: folder whose newly created items will be selected.
     fn execute(&self, ops: Vec<FileOp>, verb: Verb, dest: Option<&Path>) -> Result<OpSummary, SfeError> {
         engine::execute(&self.journal, ops, verb, dest, |request| self.run_learning(request))
     }
@@ -147,7 +147,7 @@ pub async fn file_delete(
     remove(&window, &files, &sessions, session, ids, |paths| FileOp::Delete { paths }).await
 }
 
-/// Xóa vĩnh viễn. Giao diện đã hỏi người dùng.
+/// Delete permanently. The UI has already confirmed with the user.
 #[tauri::command]
 pub async fn file_destroy(
     window: WebviewWindow,
@@ -178,7 +178,7 @@ pub async fn space_delete(
     .await
 }
 
-/// `dest` là một trong `paths` hoặc nằm trong đó.
+/// Whether `dest` is one of `paths` or inside one of them.
 fn inside(dest: &Path, paths: &[PathBuf]) -> bool {
     let dest = key(dest);
     paths.iter().any(|path| {
@@ -187,12 +187,13 @@ fn inside(dest: &Path, paths: &[PathBuf]) -> bool {
     })
 }
 
-/// Vài thư mục hay nhận những file cùng loại với các mục đang chọn.
+/// Several folders that frequently receive files of the same type as the selected items.
 #[tauri::command]
 pub async fn move_targets(sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>) -> Result<Vec<String>, SfeError> {
     let (Ok(here), Ok(paths)) = (sessions.shell_dir(session), sessions.shell_paths(session, &ids)) else { return Ok(Vec::new()) };
     let found = blocking(move || {
-        // Thư mục không được chuyển vào chính nó. Vài trăm mục đầu đủ để biết loại file, chọn cả ổ cũng không chờ.
+        // A folder cannot move into itself. Sampling the first few hundred items is enough to infer file
+        // types without stalling on a full-drive selection.
         let chosen: Vec<PathBuf> = paths.into_iter().take(200).collect();
         let (folders, files): (Vec<PathBuf>, Vec<PathBuf>) = chosen.into_iter().partition(|p| p.is_dir());
         let mut found = destinations::suggest(&data_dir(), &files, &here, now_ms());
@@ -203,7 +204,7 @@ pub async fn move_targets(sessions: State<'_, Sessions>, session: u32, ids: Vec<
     Ok(found.into_iter().map(|folder| sessions.remember(folder)).collect())
 }
 
-/// Chuyển các mục vào `dest`, như cắt rồi dán.
+/// Move items into `dest`, like cut and paste.
 #[tauri::command]
 pub async fn move_to(window: WebviewWindow, files: State<'_, Files>, sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>, dest: String) -> Result<OpSummary, SfeError> {
     let paths = sessions.shell_paths(session, &ids)?;
@@ -219,7 +220,7 @@ pub async fn move_to(window: WebviewWindow, files: State<'_, Files>, sessions: S
             return Err(SfeError::new(ErrorCode::Invalid, "Không chuyển được thư mục vào chính nó."));
         }
         let mut summary = operator.paste(Some((paths, true)), &dest)?.0;
-        // Tên này nằm ở thư mục đích, không phải thư mục đang xem: đừng chọn lại theo chúng.
+        // These names belong to the destination folder, not the current view: do not select them here.
         summary.names.clear();
         source.refresh(&ids);
         Ok(summary)
@@ -227,8 +228,8 @@ pub async fn move_to(window: WebviewWindow, files: State<'_, Files>, sessions: S
     .await
 }
 
-/// Thư mục đang xem, để chọn lại các mục trong đó. Kết quả tìm kiếm không phải một thư mục: khi đó
-/// không chọn lại gì.
+/// Current folder, used to re-select items inside it. Search results are not a folder, so nothing
+/// is selected there.
 fn view_of(sessions: &Sessions, session: u32) -> Option<PathBuf> {
     sessions.folder(session).ok().map(|folder| plain(folder.dir()))
 }
@@ -273,7 +274,7 @@ pub fn space_clipboard(spaces: State<'_, Arc<Spaces>>, session: u32, id: u32, cu
     clipboard::write(&[plain(&path)], cut)
 }
 
-/// Các mục của thư mục đang mở đã được Cắt, để làm mờ.
+/// Items in the current folder that have been Cut, so they can be dimmed.
 #[tauri::command(async)]
 pub fn cut_ids(sessions: State<'_, Sessions>, session: u32) -> Result<Vec<u32>, SfeError> {
     let listing = sessions.folder(session)?;
@@ -308,7 +309,7 @@ async fn paste_into(files: &Files, window: &WebviewWindow, dest: PathBuf) -> Res
         }
         let (summary, clear) = operator.paste(held, &dest)?;
         if clear {
-            // Đã dời xong thì không dán lần hai được; lỗi ở đây không đáng báo.
+            // Once moved, items cannot be pasted a second time; errors here are not worth reporting.
             let _ = clipboard::clear_if(seen);
         }
         Ok(summary)
@@ -331,7 +332,7 @@ pub async fn file_paste(
     paste_into(&files, &window, dest).await
 }
 
-/// Dán vào một thư mục đang chọn (lệnh Paste của menu Windows).
+/// Paste into a selected folder (the Windows context menu's Paste command).
 #[tauri::command]
 pub async fn file_paste_into(
     window: WebviewWindow,
@@ -347,7 +348,7 @@ pub async fn file_paste_into(
     paste_into(&files, &window, dest).await
 }
 
-/// Dán vào một thư mục theo đường dẫn: ô của Bản đồ, hay thư mục đang tìm.
+/// Paste into a folder by path: a Space map tile, or the folder being searched.
 #[tauri::command]
 pub async fn file_paste_at(window: WebviewWindow, files: State<'_, Files>, path: PathBuf) -> Result<OpSummary, SfeError> {
     let dest = plain(&path);

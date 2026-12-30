@@ -231,7 +231,8 @@ fn main() {
             Ok(())
         })
         .manage(space::Spaces::new(space::KEEP))
-        // Hai lệnh này cần số thứ tự ngay ở luồng chính nên tự nhận, xem chú thích ở đó.
+        // These two commands need a sequence number on the main thread, so they handle dispatch
+        // themselves; see comments there.
         .invoke_handler(move |invoke| match invoke.message.command() {
             "space_open" => space::space_open(invoke),
             "search_open" => search::search_open(invoke),

@@ -1,4 +1,4 @@
-﻿# Cài cho người dùng hiện tại, không cần quyền quản trị.
+﻿# Install for the current user without administrator privileges.
 param(
     [string]$Destination = (Join-Path $env:LOCALAPPDATA 'Programs\SavvyFolder'),
     [switch]$NoShortcut

@@ -1,21 +1,21 @@
-# Các mục còn lại của backlog
+# Remaining backlog items
 
-Làm lần lượt, mỗi mục một PR xếp chồng.
+Build sequentially, one stacked PR per item.
 
-| Mã | Cách làm |
+| Code | Implementation |
 |---|---|
-| WIN-7 | Cắt trong ZIP: giải nén tạm, đưa lên clipboard kiểu Cắt. Dán trong app thì chép ra (trùng tên thì đặt tên mới), đủ cả mới bỏ mục khỏi ZIP; không vào nhật ký hoàn tác |
-| OPS-22 | Chép lên FTP bằng `curl.exe` của Windows; tài khoản đi qua stdin, không lên dòng lệnh |
-| WIN-14 | 7z có mật khẩu đọc bằng crate `sevenz-rust2`; RAR nhờ 7-Zip đã cài |
-| VIEW-21 | Lưu thêm mã file của NTFS cho mỗi nhãn; đường dẫn mất thì tìm lại theo mã |
-| SYS-3 | Điện thoại, máy ảnh hiện ở cột trái khi đang cắm, duyệt qua Shell |
-| SYS-9 | SFTP bằng `sftp.exe` của Windows, đăng nhập bằng khóa SSH; thư mục Dropbox, Google Drive, iCloud hiện ở cột trái |
-| SYS-10 | Manifest của extension khai báo được lệnh; người dùng bật từng lệnh sau khi xem chương trình sẽ chạy |
-| SYS-13 | Giao diện tiếng Anh: chữ tiếng Việt làm khóa, có bảng dịch, chọn trong Cài đặt |
+| WIN-7 | Cut inside ZIP: extract to temp, put on clipboard with Cut effect. Pasting in the app copies out (renaming on collision), removing items from the ZIP only after all succeed; excluded from the undo journal |
+| OPS-22 | Upload to FTP using Windows's `curl.exe`; credentials go via stdin, never on the command line |
+| WIN-14 | Password-protected 7z read via the `sevenz-rust2` crate; RAR uses an installed 7-Zip |
+| VIEW-21 | Also store the NTFS file ID for each label; if the path is gone, find it again by ID |
+| SYS-3 | Phones and cameras appear in the sidebar when plugged in, browsed via Shell |
+| SYS-9 | SFTP via Windows's `sftp.exe`, authenticated with SSH keys; Dropbox, Google Drive, and iCloud folders appear in the sidebar |
+| SYS-10 | Extension manifests can declare commands; users enable each command individually after seeing the program it will run |
+| SYS-13 | English UI: Vietnamese strings as keys, translation table, selectable in Settings |
 
-## Không làm
+## Out of scope
 
-- Công khai bản phát hành hay đổi repo sang public: là quyết định của chủ repo.
-- Mật khẩu SFTP, FTP lưu trong app: không giữ bí mật của người dùng.
-- Đọc RAR bằng mã UnRAR: giấy phép không hợp GPL.
-- Bỏ mục khỏi ZIP khi dán ở app khác: app không biết việc dán đó đã xong hay chưa.
+- Making releases public or switching the repo to public: the repo owner's decision.
+- Storing SFTP or FTP passwords in the app: do not store user secrets.
+- Reading RAR with UnRAR code: license is GPL-incompatible.
+- Removing items from a ZIP when pasted into another app: the app cannot tell whether that paste finished.

@@ -1,4 +1,4 @@
-//! Tổng kết thư mục đang mở và bỏ các file người dùng đã chọn từ đó.
+//! Roundup for the open folder and removal of files the user selects from it.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
@@ -18,7 +18,7 @@ use super::Files;
 use crate::sessions::Sessions;
 use crate::support::blocking;
 
-/// Lần tổng kết gần nhất: lệnh xóa chỉ được chỉ vào những file này.
+/// Most recent roundup: delete commands may only target these files.
 #[derive(Default)]
 struct Seen {
     order: u64,
@@ -27,7 +27,7 @@ struct Seen {
 }
 
 impl Seen {
-    /// Lần xem cũ về muộn thì không ghi đè: người dùng đang chọn trên kết quả của lần mới.
+    /// Ignore a late older scan: the user is selecting from the newer result.
     fn keep(&mut self, newer: Seen) {
         if newer.order > self.order {
             *self = newer;
@@ -51,7 +51,7 @@ pub async fn roundup_look(sessions: State<'_, Sessions>, last: State<'_, Roundup
     .await
 }
 
-/// Đưa các file đã chọn vào Thùng rác. File đã đổi từ lúc xem thì để yên và báo lại.
+/// Moves selected files to the Recycle Bin. Files modified since the scan are skipped and reported.
 #[tauri::command]
 pub async fn roundup_apply(window: WebviewWindow, files: State<'_, Files>, sessions: State<'_, Sessions>, last: State<'_, Roundup>, session: u32, names: Vec<String>) -> Result<OpSummary, SfeError> {
     let dir = sessions.shell_dir(session)?;

@@ -9,7 +9,7 @@ use tempfile::tempdir;
 const DAY: i64 = 86_400_000;
 const NOW: i64 = 1_800_000_000_000;
 
-/// File tải về, sửa và mở lần cuối cách `NOW` chừng này ngày.
+/// Downloaded file last modified and accessed this many days before `NOW`.
 fn put(dir: &Path, name: &str, text: &str, days: i64) {
     fs::write(dir.join(name), text).unwrap();
     age(dir, name, days, days);
@@ -60,7 +60,7 @@ fn a_program_installer_that_was_just_downloaded_is_left_alone() {
 #[test]
 fn deleting_everything_listed_still_leaves_one_copy_of_each() {
     let d = tempdir().unwrap();
-    // Đều rất cũ: bản được giữ lại không được kể tiếp là lâu không dùng.
+    // All are very old: the kept copy must not also be flagged as unused.
     put(d.path(), "a.pdf", "x", 400);
     put(d.path(), "a (1).pdf", "x", 400);
     put(d.path(), "b.txt", "một", 400);
@@ -114,7 +114,8 @@ fn a_program_that_runs_without_installing_is_not_an_installer() {
 #[test]
 fn the_copy_kept_for_a_duplicate_is_never_listed_as_an_old_version() {
     let d = tempdir().unwrap();
-    // `a v2` mới nhất nhưng y hệt `a`; giữ `a` thì không được kể `a` là bản cũ của `a v1`.
+    // `a v2` is newest but identical to `a`; keeping `a` must not flag `a` as an older version of
+    // `a v1`.
     put(d.path(), "a.pdf", "mới nhất", 30);
     put(d.path(), "a v1.pdf", "cũ", 20);
     put(d.path(), "a v2.pdf", "mới nhất", 10);

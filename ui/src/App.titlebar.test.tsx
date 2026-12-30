@@ -12,7 +12,7 @@ it("dải tab là thanh tiêu đề: kéo được và có ba nút cửa sổ", 
   await screen.findByText("a.txt");
   const tabs = screen.getByRole("tablist", { name: "Tab" });
   expect(tabs.closest("[data-tauri-drag-region]")).toBeTruthy();
-  // Nút cửa sổ không phải tab, và không cuộn theo các tab.
+  // Window buttons are not tabs and do not scroll with the tabs.
   expect(tabs.contains(screen.getByRole("button", { name: "Đóng cửa sổ" }))).toBe(false);
   fireEvent.click(screen.getByRole("button", { name: "Thu nhỏ" }));
   fireEvent.click(screen.getByRole("button", { name: "Phóng to" }));

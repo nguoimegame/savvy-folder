@@ -3,22 +3,22 @@ import { Icon, type IconName } from "../Icon";
 import type { Details, Ipc, Row } from "../ipc";
 
 const KEPT = 600;
-/** Loại file mà ảnh thu nhỏ cho biết nội dung. */
+/** File types whose thumbnails show their content. */
 const PICTURED = new Set("jpg jpeg png gif bmp webp tif tiff heic ico svg mp4 mkv mov avi wmv webm pdf psd".split(" "));
-/** Loại mà mỗi file có một icon riêng. */
+/** File types where each file has its own icon. */
 const OWN_ICON = new Set("exe lnk ico url msi scr".split(" "));
 
-/** Bằng số tiến trình vẽ phía Rust. */
+/** Matches the number of rendering processes in Rust. */
 const AT_ONCE = 4;
 
 const cache = new Map<string, string | null>();
 const details = new Map<string, Details | null>();
 const waiting: (() => Promise<void>)[] = [];
-/** Các khóa đang hỏi: nhiều dòng cùng khóa thì chỉ hỏi một lần. */
+/** In-flight keys: multiple rows sharing a key trigger only one request. */
 const asking = new Map<string, Promise<void>>();
 let running = 0;
 
-/** Mỗi lúc vài lời gọi; mục vừa cuộn tới được vẽ trước. */
+/** Limit concurrent requests; recently scrolled-to items render first. */
 function pump() {
   while (running < AT_ONCE && waiting.length) {
     running++;
@@ -31,7 +31,10 @@ function pump() {
 
 export const clearThumbs = () => (cache.clear(), details.clear(), asking.clear());
 
-/** Giá trị của `key` trong `store`; chưa có thì xếp hàng hỏi. Dòng bị cuộn đi trước khi tới lượt thì bỏ. */
+/**
+ * Value of `key` in `store`; queues a request if missing. Dropped if the row scrolls away before
+ * its turn.
+ */
 function useAsked<T>(store: Map<string, T | null>, key: string | undefined, ask: () => Promise<T | null>) {
   const [, redraw] = useState(0);
   useEffect(() => {
@@ -44,7 +47,7 @@ function useAsked<T>(store: Map<string, T | null>, key: string | undefined, ask:
       if (gone) return;
       if (store.has(key)) return show();
       const asked = asking.get(key);
-      // Dòng khác đang hỏi: chờ ké, không chiếm chỗ.
+      // Another row is already fetching it: piggyback without taking a slot.
       if (asked) return void asked.then(show);
       const answer = ask()
         .catch(() => null)
@@ -68,15 +71,15 @@ interface Props {
   session: number;
   row: Row;
   size: number;
-  /** Vẽ nội dung file khi loại đó có ảnh; không thì chỉ lấy icon. */
+  /** Render file content when the type supports thumbnails; otherwise fetch only the icon. */
   content: boolean;
   fallback: IconName;
 }
 
-/** Ảnh của một mục; chưa có hay không vẽ được thì là icon của app. */
+/** Thumbnail or icon for an item; falls back to the app icon while loading or on failure. */
 export function Thumb({ ipc, session, row, size, content, fallback }: Props) {
   const pictured = content && PICTURED.has(row.ext);
-  // Thư mục giữ icon theo giao diện. Icon theo loại thì dùng chung cho mọi file cùng đuôi.
+  // Folders keep themed icons. Type icons are shared across all files with the same extension.
   const key =
     row.kind === "folder"
       ? undefined
@@ -87,7 +90,7 @@ export function Thumb({ ipc, session, row, size, content, fallback }: Props) {
   return image ? <img className="thumb" src={image} alt="" draggable={false} width={size} height={size} /> : <Icon name={fallback} />;
 }
 
-/** Một thuộc tính phải mở file mới đọc được; chỉ xin cho các dòng đang hiện. */
+/** A property that requires opening the file to read; requested only for visible rows. */
 export function Detail({ ipc, session, row, field }: { ipc: Ipc; session: number; row: Row; field: keyof Details }) {
   const key = row.kind === "file" ? `${session}:${row.id}:${row.modifiedMs}` : undefined;
   return <>{useAsked(details, key, () => ipc.itemDetails(session, row.id))?.[field]}</>;

@@ -1,4 +1,4 @@
-//! Tìm theo tên trong một thư mục và mọi cấp bên dưới, theo cách của Everything.
+//! Searches by name in a folder and all subfolders, Everything-style.
 
 pub(crate) mod index;
 mod query;

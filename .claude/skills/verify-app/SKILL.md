@@ -3,21 +3,21 @@ name: verify-app
 description: Use when building, testing, launching, measuring or packaging SavvyFolder, before claiming a change works, or when the app shows an old UI, a gate script cannot connect ("Không nối được vào app"), or another copy of the app is open.
 ---
 
-# Build, test và chạy app
+# Build, test, and run the app
 
-Chạy từ gốc repo, trong PowerShell.
+Run from the repo root, in PowerShell.
 
-## 1. Test (giống CI)
+## 1. Tests (matching CI)
 
-CI tự chạy cho PR khi repo công khai; repo riêng tư thì chỉ chạy khi người dùng bấm tay. Vẫn phải chạy đủ ở máy trước khi mở PR. PR chỉ sửa tài liệu (danh sách ở `.github/workflows/test.yml`) thì CI bỏ qua build và test, ở máy cũng không cần chạy.
+CI runs automatically on PRs when the repo is public; when private, it only runs when triggered manually. You still must run the full suite locally before opening a PR. For docs-only PRs (listed in `.github/workflows/test.yml`), CI skips build and tests, and you do not need to run them locally either.
 
-Build giao diện trước: Tauri nhúng `ui/dist` lúc biên dịch.
+Build the UI first: Tauri embeds `ui/dist` at compile time.
 
 ```powershell
 npm --prefix ui run build
 ```
 
-Sau đó chạy hai bộ test, song song được:
+Then run both test suites, which can run in parallel:
 
 ```powershell
 npm --prefix ui test -- --run
@@ -27,63 +27,63 @@ npm --prefix ui test -- --run
 cargo test --workspace --locked
 ```
 
-Chạy song song làm máy tải nặng, test giao diện dựa vào thời gian có thể hỏng (đã gặp ở `App.find.test.tsx`). Có test hỏng thì chạy lại cả bộ giao diện một mình; vẫn hỏng là lỗi thật. Báo cả hai lần chạy.
+Running in parallel puts heavy load on the machine, and timing-sensitive UI tests can fail (seen in `App.find.test.tsx`). If a test fails, re-run the entire UI suite on its own; if it still fails, it is a real bug. Report both runs.
 
-Khi đang sửa, chạy phần nhỏ: `npm --prefix ui test -- --run App.menu`, `cargo test -p sfe-core --test listing`. Trước khi báo xong thì chạy đủ.
+While editing, run a subset: `npm --prefix ui test -- --run App.menu`, `cargo test -p sfe-core --test listing`. Run the full suites before reporting done.
 
-## 2. Build release
+## 2. Release build
 
 ```powershell
 cargo build --release --workspace
 ```
 
-Phải là `--workspace`: app cần `sfe-shell-host.exe` và `sfe.exe` nằm cạnh. Đổi `ui/src` thì chạy lại `npm --prefix ui run build` trước, nếu không app hiện giao diện cũ.
+`--workspace` is required: the app needs `sfe-shell-host.exe` and `sfe.exe` next to it. If `ui/src` changed, re-run `npm --prefix ui run build` first, or the app will show the old UI.
 
-## 3. Chạy app thật, tách khỏi bản của người dùng
+## 3. Run the real app, isolated from the user's instance
 
-Người dùng có thể đang mở app. Đặt đủ ba biến trước mọi lệnh mở app hay `gate-*`:
+The user may already have the app open. Set all three variables before any command that launches the app or runs `gate-*`:
 
 ```powershell
 $env:SFE_DATA_DIR = "$env:TEMP\sfe-thu\data"; $env:WEBVIEW2_USER_DATA_FOLDER = "$env:TEMP\sfe-thu\webview"; $env:SFE_DEBUG_PORT = "9444"
 ```
 
-| Biến | Tách cái gì |
+| Variable | Isolates |
 |---|---|
-| `SFE_DATA_DIR` | `settings.json`, theme, extension |
-| `WEBVIEW2_USER_DATA_FOLDER` | `localStorage`, tiến trình WebView2 |
-| `SFE_DEBUG_PORT` | Cổng Playwright nối vào (mặc định 9333) |
+| `SFE_DATA_DIR` | `settings.json`, themes, extensions |
+| `WEBVIEW2_USER_DATA_FOLDER` | `localStorage`, WebView2 process |
+| `SFE_DEBUG_PORT` | Port Playwright connects to (default 9333) |
 
-Biến chỉ sống trong một lần gọi shell, nên đặt chung lệnh với script. Để tự bấm thử, viết script `.mjs` dùng `launch(["--open", dir])` của `scripts/app.mjs`, mẫu là `scripts/gate-menu.mjs`. Chỉ thao tác trên file mẫu tự tạo. Chỉ tắt tiến trình mình mở (`app.close()`), không tắt theo tên.
+Environment variables only last for a single shell invocation, so set them in the same command as the script. To test interactions automatically, write an `.mjs` script using `launch(["--open", dir])` from `scripts/app.mjs`, following `scripts/gate-menu.mjs`. Only operate on sample files you created yourself. Only terminate processes you started (`app.close()`), never by process name.
 
-Khi Playwright đang nối, khung xem PDF chỉ hiện nền tối, không phải lỗi app. Muốn thấy PDF: hẹn giờ bấm chọn file trong trang, gọi `app.browser.close()` để ngắt trước khi file được chọn, rồi chụp cửa sổ từ Windows (`PrintWindow`, cờ 2).
+While Playwright is attached, the PDF viewer only shows a dark background; this is not an app bug. To see the PDF: schedule selecting the file in the page, call `app.browser.close()` to disconnect before the file is selected, then capture the window from Windows (`PrintWindow`, flag 2).
 
-Xem nhanh khi sửa giao diện: `scripts/dev.ps1`. Bản này bỏ phần cắt mạng nên không dùng để kết luận về cách ly.
+For quick previews while editing the UI: `scripts/dev.ps1`. This skips network isolation, so do not use it to draw conclusions about sandboxing.
 
-## 4. Cổng đo, chọn theo chỗ đã sửa
+## 4. Measurement gates, chosen by what changed
 
-| Đã sửa | Chạy | Ngưỡng |
+| Changed | Run | Threshold |
 |---|---|---|
-| Danh sách, đọc thư mục | `node scripts/gate-scroll.mjs` | dòng đầu < 100 ms, p95 ≤ 20 ms, RAM < 300 MB |
-| Menu chuột phải | `node scripts/gate-menu.mjs` | 50 ms |
-| Tìm kiếm | `node scripts/gate-search.mjs` (`--no-idle` bỏ 5 phút chờ đo RAM) | kết quả đầu < 300 ms, RAM < 300 MB |
-| Bản đồ dung lượng | `node scripts/gate-space.mjs` (hơn 5 phút) | ô đầu < 500 ms, RAM < 300 MB |
-| Extension, CSP, `tauri.conf.json`, `ext_protocol.rs` | `node scripts/check-sandbox.mjs` | `0 lọt, app vẫn phản hồi` |
-| Theme, manifest | `cargo run -p sfe-cli -- theme check <file>` / `ext check <thư mục>` | mã thoát 0 |
+| Listing, folder reading | `node scripts/gate-scroll.mjs` | first row < 100 ms, p95 ≤ 20 ms, RAM < 300 MB |
+| Context menu | `node scripts/gate-menu.mjs` | 50 ms |
+| Search | `node scripts/gate-search.mjs` (`--no-idle` skips the 5-minute idle RAM wait) | first result < 300 ms, RAM < 300 MB |
+| Space map | `node scripts/gate-space.mjs` (over 5 minutes) | first tile < 500 ms, RAM < 300 MB |
+| Extensions, CSP, `tauri.conf.json`, `ext_protocol.rs` | `node scripts/check-sandbox.mjs` | `0 lọt, app vẫn phản hồi` |
+| Themes, manifests | `cargo run -p sfe-cli -- theme check <file>` / `ext check <folder>` | exit code 0 |
 
-`gate-scroll` và `gate-search` cần dữ liệu mẫu 100.000 file, tạo một lần:
+`gate-scroll` and `gate-search` need the 100,000-file sample dataset, generated once:
 
 ```powershell
 cargo test -p sfe-core --release --test perf -- --ignored
 ```
 
-Chạy các cổng lần lượt, khi không có build hay test nào khác: chạy chung làm sai số đo.
+Run gates one at a time, with no other builds or tests running: running concurrently skews measurements.
 
-## 5. Đóng gói
+## 5. Packaging
 
-Sau bước 1 và 2: `powershell -ExecutionPolicy Bypass -File scripts/package.ps1`, ra `target\package\SavvyFolder.zip`; rồi `scripts/setup.ps1` ra `SavvyFolder-<bản>-setup.exe`. Thử trình cài bằng `setup.ps1 -App SavvyFolderThu` và chạy với `/S /D=<thư mục thử>`: tên, lối tắt, khóa registry riêng. `install.ps1` và file cài thật cài vào máy người dùng: chỉ chạy khi họ yêu cầu.
+After steps 1 and 2: `powershell -ExecutionPolicy Bypass -File scripts/package.ps1` produces `target\package\SavvyFolder.zip`; then `scripts/setup.ps1` produces `SavvyFolder-<version>-setup.exe`. Test the installer with `setup.ps1 -App SavvyFolderThu` and run it with `/S /D=<thư mục thử>`: separate name, shortcuts, and registry keys. `install.ps1` and the real installer install onto the user's machine: only run them when requested.
 
-## Báo kết quả
+## Reporting results
 
-Ghi lệnh đã chạy, số test đạt, số đo; và riêng phần **chưa thử** (kéo thả chuột thật, hộp thoại Windows, USB, ổ mạng thường thuộc phần này).
+Record the commands run, passing test counts, and measurements; and list **not tested** separately (real mouse drag-and-drop, Windows dialogs, USB drives, and network shares usually belong here).
 
-Trước khi phát hành: thử file cài trên máy Windows sạch bằng `scripts/sandbox/start.ps1`, theo `docs/gates/may-sach.md`. Máy dev có sẵn Visual C++ nên không thấy được lỗi thiếu thư viện.
+Before releasing: test the installer on a clean Windows machine with `scripts/sandbox/start.ps1`, per `docs/gates/may-sach.md`. Dev machines already have Visual C++ installed, so missing runtime libraries will not show up there.

@@ -1,14 +1,14 @@
-# Đợt 4: cho người dùng nâng cao
+# Batch 4: for power users
 
-Ngày 28/12/2026. Người dùng bảo làm hết, không hỏi lại: mọi lựa chọn dưới đây là do Claude chọn.
+Date: 2026-12-28. The user asked to build everything without checking back; all choices below were made by Claude.
 
-| Mã | Cách làm |
+| Code | Approach |
 |---|---|
-| SYS-7 | Cài đặt, mục Phím tắt: đặt phím khác cho các lệnh chung. Phím cũ của lệnh đã đổi thì không còn tác dụng. |
-| SYS-8 | Lệnh tự đặt: tên, chương trình, tham số có `{path}`, `{paths}`, `{dir}`. Chạy thẳng chương trình, không qua shell, nên tên file không chèn được lệnh. Gọi từ bảng lệnh. |
-| OPS-20 | "Dán vào hàng đợi": chép lần lượt, tiến độ, Tạm dừng và Hủy ở thanh trạng thái; không bao giờ ghi đè (trùng tên thì đặt tên mới); Ctrl Z được. Dán thường vẫn dùng hộp thoại của Windows. |
-| VIEW-18 | Bật trong Kiểu xem, mặc định tắt: chạy `git status` (tắt fsmonitor và hook) và chấm trạng thái từng mục, hiện tên nhánh. Tắt sẵn vì kho lạ có thể khai lệnh trong cấu hình của nó. |
-| OPS-21 | Đổi định dạng (JPG, PNG, BMP) và thu nhỏ theo cạnh dài, bằng bộ giải mã ảnh của Windows trong tiến trình phụ; ra file mới, không đè ảnh gốc. |
-| VIEW-19 | Kiểu "Cột lồng nhau": cột thư mục cha bên trái, thư mục đang xem ở giữa (đủ mọi thao tác), nội dung thư mục đang chọn bên phải. |
+| SYS-7 | Settings > Shortcuts: assign custom key bindings for common commands. The old shortcut for a rebound command stops working. |
+| SYS-8 | Custom commands: name, program, and arguments supporting `{path}`, `{paths}`, `{dir}`. Launches the program directly without a shell, so file names cannot inject commands. Invoked from the command palette. |
+| OPS-20 | "Paste to queue": copies sequentially with progress, Pause, and Cancel in the status bar; never overwrites (renames on collision); supports Ctrl Z. Regular paste still uses the Windows dialog. |
+| VIEW-18 | Toggled in View, off by default: runs `git status` (with fsmonitor and hooks disabled), shows status dots on each item, and displays the branch name. Off by default because an untrusted repo can specify commands in its config. |
+| OPS-21 | Convert format (JPG, PNG, BMP) and resize by longest edge using the Windows image decoder in a helper process; writes new files without overwriting originals. |
+| VIEW-19 | "Column view": parent folder column on the left, current folder in the middle (with all actions), selected folder contents on the right. |
 
-Không làm: SYS-9 (SFTP, ổ đám mây riêng) và SYS-10 (plugin lớn hơn), đã ghi là "chưa nên làm".
+Out of scope: SYS-9 (SFTP, dedicated cloud drives) and SYS-10 (larger plugins), already marked "not worth doing yet".

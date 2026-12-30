@@ -7,8 +7,8 @@ import { ViewerHost } from "../viewer/ViewerHost";
 import { builtIn, Media } from "./Media";
 
 /**
- * Lớp xem lớn phủ lên cửa sổ. Không phải hộp thoại: con trỏ vẫn ở danh sách,
- * nên mũi tên đổi mục và lớp này đổi theo.
+ * Large preview overlay over the window. Not a dialog: focus stays in the list so arrow keys
+ * switch items and this overlay follows.
  */
 export function QuickLook({ ipc, theme, one, onClose }: { ipc: Ipc; theme?: Theme; one: { session: number; row: Row }; onClose(): void }) {
   const { session, row } = one;

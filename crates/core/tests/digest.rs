@@ -13,7 +13,7 @@ Báo cáo tài chính năm nay vượt chỉ tiêu doanh thu đề ra.";
 
     let top = summarize(text, 2);
     assert_eq!(top.len(), 2);
-    // Hai câu có mật độ từ khóa chủ đề cao nhất được chọn và giữ nguyên thứ tự ban đầu.
+    // The two sentences with the highest topic-keyword density are chosen in their original order.
     assert!(top[0].contains("quý bốn"));
     assert!(top[1].contains("vượt chỉ tiêu"));
 }
@@ -50,7 +50,7 @@ fn tom_tat_tach_cau_theo_dau_cau_va_xuong_dong() {
 #[test]
 fn tu_khoa_bo_dau_loc_tu_hu_va_tinh_tan_suat_tuong_doi() {
     let kw = keywords("Hợp đồng và the Hợp Đồng đường đi a x.");
-    // Các từ có nghĩa còn lại: "hop"(2), "dong"(2), "duong"(1), "di"(1) -> tổng 6.
+    // Remaining meaningful words: "hop"(2), "dong"(2), "duong"(1), "di"(1) -> total 6.
     assert!(!kw.contains_key("va"));
     assert!(!kw.contains_key("the"));
     assert!(!kw.contains_key("a"));
@@ -76,7 +76,7 @@ fn tuong_dong_cosin_voi_van_ban_cung_chu_de_va_khac_chu_de() {
     assert_eq!(similarity(&a, &empty), 0.0);
     assert_eq!(similarity(&empty, &empty), 0.0);
 
-    // Hai văn bản giống nhau kể cả khi một bên không dấu có độ tương đồng bằng 1.
+    // Identical texts have similarity 1 even when one side has no accents.
     assert!((similarity(&a, &a_khong_dau) - 1.0).abs() < 1e-6);
 
     let sim_near = similarity(&a, &lien_quan);
@@ -84,7 +84,7 @@ fn tuong_dong_cosin_voi_van_ban_cung_chu_de_va_khac_chu_de() {
     assert!(sim_near > 0.5);
     assert_eq!(sim_far, 0.0);
 
-    // Bảng toàn giá trị 0 không được tạo NaN.
+    // An all-zero table must not produce NaN.
     let zero = HashMap::from([("rust".to_string(), 0.0)]);
     assert_eq!(similarity(&zero, &a), 0.0);
 }
@@ -94,13 +94,13 @@ fn khong_hoang_loan_voi_dau_vao_rong_da_byte_va_mot_megabyte() {
     assert!(summarize("", 3).is_empty());
     assert!(keywords("").is_empty());
 
-    // Chuỗi đa byte (emoji, tiếng Việt, chữ tượng hình) phải cắt an toàn tại ranh giới ký tự.
+    // Multibyte strings (emoji, Vietnamese, CJK) must truncate safely on character boundaries.
     let multi = "🚀Tiếng Việt 東京 ".repeat(40);
     let out_multi = summarize(&multi, 2);
     assert_eq!(out_multi.len(), 1);
     assert_eq!(out_multi[0].chars().count(), 300);
 
-    // Đầu vào trên 1 MB không có dấu câu hay xuống dòng.
+    // Input over 1 MB with no punctuation or line breaks.
     let big = "tài liệu ".repeat(110_000);
     assert!(big.len() > 1_000_000);
     let out_big = summarize(&big, 3);
@@ -111,7 +111,7 @@ fn khong_hoang_loan_voi_dau_vao_rong_da_byte_va_mot_megabyte() {
     assert!((kw_big["tai"] - 0.5).abs() < 1e-5);
     assert!((kw_big["lieu"] - 0.5).abs() < 1e-5);
 
-    // Chuỗi đa byte trên 1 MB không có khoảng trắng lẫn dấu câu.
+    // Multibyte string over 1 MB with no whitespace or punctuation.
     let no_space = "đ".repeat(600_000);
     assert!(no_space.len() > 1_000_000);
     let out_no_space = summarize(&no_space, 2);

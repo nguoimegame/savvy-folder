@@ -1,33 +1,33 @@
-# Màn duyệt file: cải thiện giao diện và tối ưu code
+# File browser view: UI improvements and code optimization
 
-Ngày 25/12/2026. Trạng thái: **đã duyệt** ("làm theo đề xuất"). Bổ sung cho `2026-12-25-smart-file-explorer-design.md`, mục 4.
+Date: 2026-12-25. Status: **approved** ("proceed as proposed"). Supplements `2026-12-25-smart-file-explorer-design.md`, section 4.
 
-## Mục đích
-Đưa màn duyệt file về đúng mockup: đi lại được giữa các thư mục, nhìn ra loại file, dùng được bằng bàn phím, không vỡ ở cửa sổ hẹp. Sửa các chỗ lãng phí và lỗi nhỏ tìm thấy khi review.
+## Purpose
+Bring the file browser view in line with the mockup: navigate between folders, distinguish file types visually, support keyboard navigation, and hold up in narrow windows. Fix wasteful code and minor bugs found during review.
 
-## Không làm
-Tab, hai khung, chép, chuyển, đổi tên, xóa, hoàn tác, ô tìm Ctrl K, AI trong giao diện. App vẫn không tự ghi vào file người dùng.
+## Non-goals
+Tabs, dual pane, copy, move, rename, delete, undo, Ctrl K search bar, and AI in the UI. The app still does not write to user files.
 
-## Các hướng đã cân nhắc
-| Hướng | Được | Mất |
+## Approaches considered
+| Approach | Pros | Cons |
 |---|---|---|
-| Chỉ chỉnh màu và icon | Nhanh | Vẫn không đi lại được giữa các thư mục |
-| **Màn duyệt theo mockup, chỉ đọc (đã chọn)** | Dùng được hằng ngày để duyệt | Chưa thao tác được file |
-| Làm luôn thao tác file và tab | Gần giai đoạn 2 hơn | Đụng file thật, cần thiết kế riêng |
+| Tweak colors and icons only | Fast | Still cannot navigate between folders |
+| **Read-only browser view matching mockup (chosen)** | Usable for everyday browsing | No file operations yet |
+| Build file operations and tabs right away | Closer to phase 2 | Modifies real files, needs its own design |
 
-## Giao diện
-- **Thanh trên:** Quay lại, Tiến, Lên thư mục cha, đường dẫn bấm được từng cấp (Ctrl L để gõ), ô lọc theo tên (Ctrl F), hiện file ẩn, đọc lại (F5), Cài đặt.
-- **Cột trái:** Tải xuống, Tài liệu, Màn hình nền, Ảnh, thư mục người dùng; các ổ đĩa kèm dung lượng trống.
-- **Danh sách:** icon màu theo loại, cột Loại ghi tên dễ đọc. Mũi tên, Home, End, PageUp, PageDown, Shift để chọn dải, Ctrl A, Enter để mở, Backspace để lên cha, Esc để bỏ chọn.
-- **Khung chi tiết:** icon, tên, loại, dung lượng, ngày sửa, rồi trình xem nếu có.
-- **Cửa sổ hẹp:** dưới 1080 px ẩn khung chi tiết; dưới 760 px ẩn cột trái, cột ngày và cột loại.
-- **An toàn:** lọc hoặc ẩn file xong thì mục không còn nhìn thấy được bỏ chọn, và không vào menu chuột phải hay kéo thả.
+## UI
+- **Top bar:** Back, Forward, Up to parent folder, clickable breadcrumb path (Ctrl L to type), name filter box (Ctrl F), show hidden files, Refresh (F5), Settings.
+- **Sidebar:** Downloads, Documents, Desktop, Pictures, User folder; drives with free space.
+- **List:** color-coded icons by type, human-readable Type column. Arrow keys, Home, End, PageUp, PageDown, Shift for range selection, Ctrl A, Enter to open, Backspace to go up to parent, Esc to clear selection.
+- **Details pane:** icon, name, type, size, date modified, followed by the viewer if available.
+- **Narrow windows:** below 1080 px hides the details pane; below 760 px hides the sidebar, date column, and type column.
+- **Safety:** after filtering or hiding files, items no longer visible are deselected and excluded from context menus and drag-and-drop.
 
 ## Code
-- Danh sách chỉ giữ tối đa 20 trang (4.000 dòng); trang tải lỗi được xin lại tối đa 3 lần.
-- Danh mục hành động tính mô tả một lần lúc khởi tạo.
-- Theme chỉ áp lại khi thật sự đổi.
-- Gom hằng số thuộc tính file và đổi thời gian Windows về một chỗ.
+- The list caches at most 20 pages (4,000 rows); failed page loads retry up to 3 times.
+- The action registry computes descriptions once at startup.
+- Themes are re-applied only when actually changed.
+- Consolidate file attribute constants and Windows timestamp conversion into one place.
 
-## Ràng buộc giữ nguyên
-Chữ giao diện tiếng Việt. Hiện dòng đầu dưới 100 ms, cuộn p95 tối đa 20 ms, RAM rảnh dưới 300 MB. Không thêm gói phụ thuộc mới.
+## Preserved constraints
+UI text in Vietnamese. First row visible under 100 ms, scroll p95 at most 20 ms, idle RAM under 300 MB. No new dependencies.

@@ -1,6 +1,7 @@
-//! Mọi việc nhờ Windows Shell làm. Phần lớn chạy trong `sfe-shell-host.exe`, để extension lỗi không
-//! kéo app theo. Mỗi chế độ của nó có một file `*_host.rs` ở đây (phía app) và một file cùng việc bên
-//! `main.rs` (phía tiến trình phụ). Hai bên nói chuyện bằng từng dòng JSON qua stdin/stdout.
+//! Everything delegated to the Windows Shell. Most of it runs in `sfe-shell-host.exe` so a buggy
+//! extension cannot take the app down. Each mode has a `*_host.rs` file here (app side) and a
+//! matching file under `main.rs` (helper process side). Both sides communicate via one JSON line
+//! per message over stdin/stdout.
 
 mod browse_host;
 mod drag;
@@ -42,12 +43,12 @@ unsafe extern "system" {
     fn AllowSetForegroundWindow(process_id: u32) -> i32;
 }
 
-/// Cho cửa sổ của tiến trình phụ hiện lên trước cửa sổ app.
+/// Allows the helper process window to appear in front of the app window.
 fn allow_foreground(host: &Child) {
     unsafe { AllowSetForegroundWindow(host.id()) };
 }
 
-/// `sfe-shell-host.exe` nằm cạnh file chạy của app.
+/// `sfe-shell-host.exe` sits next to the app executable.
 pub fn host_beside(exe: &Path) -> PathBuf {
     exe.with_file_name("sfe-shell-host.exe")
 }

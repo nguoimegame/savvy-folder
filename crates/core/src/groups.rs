@@ -1,4 +1,4 @@
-//! Nhóm các mục của một thư mục: theo tên, ngày sửa, loại hoặc dung lượng.
+//! Groups items in a folder by name, date modified, type, or size.
 
 
 use serde::Serialize;
@@ -8,7 +8,8 @@ use crate::win::{local_date, local_midnight_ms};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Group {
-    /// Nhóm theo loại thì là đuôi file (rỗng là thư mục hoặc file không đuôi); còn lại là chữ để hiện.
+    /// For type grouping, this is the file extension (empty for folders or extensionless files);
+    /// otherwise, it is the display text.
     pub label: String,
     pub count: u32,
 }
@@ -28,11 +29,11 @@ const SIZES: [&str; 8] = ["Thư mục", "Trống", "Rất nhỏ", "Nhỏ", "Vừ
 
 pub(crate) struct Grouper {
     by: SortKey,
-    /// Mốc 0 giờ, từ `DATES[0]` tới `DATES[6]`.
+    /// Midnight boundaries, from `DATES[0]` through `DATES[6]`.
     since: [i64; 7],
 }
 
-/// 0 là thứ Hai.
+/// 0 is Monday.
 fn weekday(year: i32, month: u32, day: u32) -> i64 {
     const SHIFT: [i32; 12] = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
     let year = if month < 3 { year - 1 } else { year };
@@ -44,7 +45,7 @@ impl Grouper {
     pub(crate) fn new(by: SortKey, now: i64) -> Self {
         let (year, month, day) = local_date(now);
         let midnight = |y, m, d| local_midnight_ms(y, m, d).unwrap_or(0);
-        // Giữa trưa của ngày cần tới, để đổi giờ mùa hè không làm lệch sang ngày khác.
+        // Noon of the target day, so daylight saving time changes do not shift it to another day.
         let days_before = |from: i64, days: i64| {
             let (y, m, d) = local_date(from - days * DAY + DAY / 2);
             midnight(y, m, d)
@@ -66,7 +67,7 @@ impl Grouper {
         Self { by, since }
     }
 
-    /// `(thứ hạng, chữ)`: so sánh được để xếp các nhóm.
+    /// `(rank, text)`: comparable so groups can be ordered.
     pub(crate) fn key<'a>(&self, folder: bool, folded: &'a str, ext: &'a str, size: u64, modified_ms: i64) -> (u64, &'a str) {
         match self.by {
             SortKey::Name => match folded.char_indices().next() {
@@ -92,12 +93,12 @@ impl Grouper {
                 let rank = self.since.iter().position(|&from| modified_ms >= from).unwrap_or(7);
                 (rank as u64, "")
             }
-            // Không gom nhóm theo thuộc tính (xem `Listing`).
+            // Do not group by properties (see `Listing`).
             SortKey::Dimensions | SortKey::Author => (0, ""),
         }
     }
 
-    /// Đếm các khóa giống nhau đứng liền nhau.
+    /// Counts consecutive identical keys.
     pub(crate) fn count<'a>(&self, keys: impl Iterator<Item = (u64, &'a str)>) -> Vec<Group> {
         let mut groups: Vec<Group> = Vec::new();
         let mut last = None;

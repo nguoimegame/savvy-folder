@@ -1,4 +1,4 @@
-// Đọc CSV và sắp xếp cột. Không đụng tới trang, nên test chạy riêng được.
+// CSV parsing and column sorting. Touches no DOM so tests can run standalone.
 
 export function parseCsv(text, separator) {
   const rows = [];
@@ -7,7 +7,7 @@ export function parseCsv(text, separator) {
   while (i < text.length) {
     let cell = "";
     if (text[i] === '"') {
-      // Trong ngoặc kép: "" là một dấu ngoặc, dấu phân cách và xuống dòng là chữ thường.
+      // Inside double quotes: "" is a literal quote, while delimiters and newlines are plain text.
       for (i++; i < text.length; ) {
         const end = text.indexOf('"', i);
         if (end < 0) {
@@ -39,8 +39,8 @@ export function parseCsv(text, separator) {
 }
 
 /**
- * Dấu phân cách cho nhiều dòng có cùng số cột nhất. Bằng nhau thì dấu phẩy thua: "1,5;2,5" là hai số
- * thập phân, vì Excel tiếng Việt lưu bằng dấu chấm phẩy.
+ * Delimiter yielding the most rows with the same column count. On a tie, comma loses: "1,5;2,5"
+ * is two decimals, because Vietnamese Excel saves using semicolons.
  */
 export function findSeparator(text) {
   const head = text.slice(0, 20_000);
@@ -55,10 +55,10 @@ export function findSeparator(text) {
   return best.separator;
 }
 
-/** Cả bảng. `cut` nghĩa là file bị cắt giữa chừng, nên dòng cuối không đủ và bị bỏ. */
+/** Full table. `cut` means the file was truncated mid-read, so the incomplete last row is dropped. */
 export function readTable(source, { ext, cut }) {
   let text = source.replace(/^\ufeff/, "");
-  // Excel cho phép dòng đầu `sep=;` để khai báo dấu phân cách.
+  // Excel allows a leading `sep=;` line to declare the delimiter.
   const declared = /^sep=(.)\r?\n/i.exec(text);
   if (declared) text = text.slice(declared[0].length);
   const separator = declared?.[1] ?? (ext === "tsv" ? "\t" : findSeparator(text));
@@ -69,8 +69,9 @@ export function readTable(source, { ext, cut }) {
 }
 
 /**
- * Giá trị số của một cột, hoặc `null` nếu có ô không phải số. Ô trống là `undefined`.
- * "1.234" tự nó mơ hồ; nếu mọi ô có dấu đều chia nhóm ba chữ số thì coi là hàng nghìn, trừ "0,125".
+ * Numeric values for a column, or `null` if any cell is non-numeric. Blank cells are `undefined`.
+ * "1.234" is ambiguous on its own; if every punctuated cell groups three digits, treat it as a
+ * thousands separator, except for "0,125".
  */
 export function numbersIn(cells, separator = ",") {
   const values = cells.map((cell) => cell.replace(/[\s%$€₫đ]/g, ""));
@@ -78,7 +79,7 @@ export function numbersIn(cells, separator = ",") {
   if (!filled.length) return null;
   const every = (mark, pattern) => filled.some((v) => v.includes(mark)) && filled.every((v) => !v.includes(mark) || pattern.test(v));
   const dotGroups = every(".", /^[-+]?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/);
-  // File ngăn cột bằng ";" thì dấu phẩy là phần lẻ, trừ khi có ô chắc chắn viết kiểu Mỹ.
+  // Files delimited by ";" use comma for the decimal part, unless a cell is clearly US-formatted.
   const american = separator !== ";" || filled.some((v) => /^[-+]?\d{1,3}((,\d{3}){2,}|(,\d{3})+\.\d+)$/.test(v));
   const commaGroups = !dotGroups && american && every(",", /^[-+]?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/);
   const parsed = values.map((v) => {
@@ -89,7 +90,7 @@ export function numbersIn(cells, separator = ",") {
   return parsed.some(Number.isNaN) ? null : parsed;
 }
 
-/** Thứ tự dòng khi sắp theo `column`; ô trống luôn ở cuối, dòng bằng nhau giữ thứ tự cũ. */
+/** Row order when sorted by `column`; blank cells always go last, and equal rows keep old order. */
 export function sortedOrder(rows, column, descending, separator) {
   const cells = rows.map((row) => (row[column] ?? "").trim());
   const numbers = numbersIn(cells, separator);

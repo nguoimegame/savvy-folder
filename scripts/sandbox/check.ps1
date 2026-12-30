@@ -1,10 +1,11 @@
-﻿# Chạy bên trong Windows Sandbox: dẫn từng bước thử, tự kiểm những gì kiểm được, rồi ghi báo cáo.
-# Không chạy trên máy thật, vì có bước gỡ app. `-Dry` chỉ để thử chính script này: tự trả lời, không tạo file mẫu.
+﻿# Run inside Windows Sandbox: walk through test steps, auto-check what is possible, and write a
+# report. Do not run on a real machine because it uninstalls the app. `-Dry` tests this script
+# itself: auto-answers prompts without creating sample files.
 param([switch]$Dry)
 $ErrorActionPreference = 'Stop'
 if (-not $Dry -and $env:USERNAME -ne 'WDAGUtilityAccount') { throw 'Script này chỉ chạy trong Windows Sandbox.' }
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
-# Phông mặc định của cửa sổ này trong Sandbox có thể thiếu chữ tiếng Việt. Không đổi được thì vẫn chạy tiếp.
+# The default console font in Sandbox may lack Vietnamese glyphs. Continue even if switching fails.
 try {
     Add-Type -Namespace Thu -Name Phong -MemberDefinition @'
 [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -34,7 +35,7 @@ $report = Join-Path (Join-Path (Split-Path $PSScriptRoot) 'out') ("may-sach-{0}-
 $started = Get-Date
 $rows = New-Object System.Collections.Generic.List[object]
 
-# Ghi lại sau mỗi dòng, để đóng Sandbox giữa chừng vẫn còn báo cáo.
+# Flush after every line so closing Sandbox early still leaves a report.
 function Add-Row($group, $what, $result, $note) {
     $rows.Add([pscustomobject]@{ group = $group; what = $what; result = $result; note = "$note" })
     $color = @{ 'Đạt' = 'Green'; 'Hỏng' = 'Red' }[$result]
@@ -60,9 +61,9 @@ function Ask($group, $what) {
     $note = if ($a -eq 'k') { Read-Host '  Ghi chú: thấy gì' } else { '' }
     Add-Row $group $what @{ c = 'Đạt'; k = 'Hỏng'; b = 'Bỏ qua' }[$a] $note
 }
-# Giá trị mặc định của một khóa registry; không có khóa thì là $null.
+# Default value of a registry key; returns $null if the key does not exist.
 function Get-Default($key) { if (Test-Path -LiteralPath $key) { (Get-Item -LiteralPath $key).GetValue('') } }
-# Phải có file thật: registry có thể còn ghi một bản không còn trên đĩa.
+# Verify the file exists: the registry may still reference a build no longer on disk.
 function Get-WebView2 {
     foreach ($root in 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate', 'HKCU:\Software\Microsoft\EdgeUpdate') {
         $key = "$root\ClientState\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
@@ -74,20 +75,20 @@ function Get-WebView2 {
 
 Write-Host "Thử SavvyFolder $($expect.version) trên máy sạch, khoảng 15 phút. Báo cáo: $report" -ForegroundColor Cyan
 
-# 1. Máy trước khi cài
+# 1. Machine before installation
 $os = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
 Add-Row 'Máy' 'Bản Windows' 'Ghi nhận' "$($os.DisplayVersion), build $($os.CurrentBuild).$($os.UBR), $((Get-UICulture).Name)"
 Test-Row 'Máy' 'Chưa có SavvyFolder' { -not (Test-Path $dir) -and -not (Test-Path $uninstall) }
 $webview = Get-WebView2
 if (-not $webview -and -not $Dry) {
-    # Lỗi riêng của Sandbox, không phải của app: chữa rồi thử tiếp, và ghi rõ trong báo cáo.
+    # Sandbox-specific issue, not an app bug: fix it, continue testing, and note it in the report.
     & (Join-Path $PSScriptRoot 'fix-webview.ps1')
     $webview = Get-WebView2
     if ($webview) { Add-Row 'Máy' 'WebView2 của Sandbox bị lệch phiên bản' 'Ghi nhận' 'đã chữa bằng fix-webview.ps1' }
 }
 Add-Row 'Máy' 'WebView2 dùng được' $(if ($webview) { 'Đạt' } else { 'Hỏng' }) $(if ($webview) { $webview } else { 'Không thấy file WebView2, app cần nó để chạy' })
 
-# File mẫu: tên có dấu, thư mục con, ZIP, đủ loại để xem trước.
+# Sample files: accented names, subfolders, ZIP, and various types for previewing.
 $sample = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Thử SavvyFolder'
 if (-not $Dry) {
     New-Item -ItemType Directory -Force "$sample\Hợp đồng 2026\Bản cũ", "$sample\Để xóa" | Out-Null
@@ -100,7 +101,7 @@ if (-not $Dry) {
     Compress-Archive -Force -Path "$sample\Hợp đồng 2026" -DestinationPath "$sample\Lưu trữ.zip"
 }
 
-# 2. Tải và cài
+# 2. Download and install
 if ($expect.local) {
     Wait-User "CÀI: mở C:\thu\in, bấm đúp $setupName, cài tới hết và để app tự mở."
     $setup = Join-Path $PSScriptRoot $setupName
@@ -108,7 +109,7 @@ if ($expect.local) {
     Wait-User "TẢI VÀ CÀI: mở Edge, vào savvyfolder.com, bấm nút tải. Bấm đúp $setupName, cài tới hết và để app tự mở."
     $setup = Join-Path $env:USERPROFILE "Downloads\$setupName"
 }
-# Chưa cài thì mọi câu sau đều vô nghĩa, nên chờ tới khi có app.
+# Subsequent checks are meaningless before install, so wait until the app is present.
 while (-not $Dry -and -not (Test-Path $exe)) { Wait-User "CHƯA THẤY APP trong $dir. Cài xong rồi hãy bấm Enter." }
 Test-Row 'Tải' 'File cài đúng mã SHA-256' {
     if (-not (Test-Path -LiteralPath $setup)) { throw "Không thấy $setup" }
@@ -122,7 +123,8 @@ if (-not $expect.local) {
 if (Test-Path -LiteralPath $setup) { Add-Row 'Tải' 'Chữ ký số' 'Ghi nhận' (Get-AuthenticodeSignature -LiteralPath $setup).Status }
 $smart = if ($Dry) { '' } else { Read-Host '  Edge hay SmartScreen có cảnh báo gì, phải bấm mấy lần để qua? (trống = không có)' }
 Add-Row 'Tải' 'Cảnh báo của Windows' 'Ghi nhận' $(if ($smart) { $smart } else { 'không có' })
-# Sandbox tắt UAC (EnableLUA = 0) nên hộp xin quyền không bao giờ hiện: hỏi ở đây không nói lên điều gì.
+# Sandbox disables UAC (EnableLUA = 0), so the elevation prompt never appears; asking here proves
+# nothing.
 if ((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System').EnableLUA -eq 0) {
     Add-Row 'Cài' 'Hộp xin quyền quản trị (UAC)' 'Bỏ qua' 'máy này tắt UAC'
 } else { Ask 'Cài' 'Trình cài chạy thẳng, KHÔNG hỏi quyền quản trị (đúng = c)?' }
@@ -132,7 +134,7 @@ foreach ($name in 'savvyfolder.exe', 'sfe-shell-host.exe', 'sfe.exe', 'uninstall
 Test-Row 'Cài' 'Lối tắt trong Start trỏ đúng app' { (New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath -eq $exe }
 Test-Row 'Cài' 'Mục gỡ ghi đúng phiên bản' { (Get-ItemProperty $uninstall).DisplayVersion -eq $expect.version }
 
-# 3. Mở và dùng
+# 3. Open and use
 while (-not $Dry -and -not (Get-Process savvyfolder -ErrorAction SilentlyContinue)) {
     Wait-User 'APP CHƯA CHẠY. Mở SavvyFolder từ menu Start. App báo lỗi thì chụp màn hình rồi dừng ở đây.'
 }
@@ -154,7 +156,7 @@ Wait-User 'ĐÓNG VÀ MỞ LẠI: đóng app, mở lại từ menu Start.'
 while (-not $Dry -and (Get-Process savvyfolder -ErrorAction SilentlyContinue | Where-Object Id -in $old)) { Wait-User 'APP CŨ VẪN CHẠY. Đóng hẳn cửa sổ SavvyFolder rồi mở lại từ Start.' }
 Ask 'Mở' 'Mở lại từ Start được?'
 
-# 4. Đặt làm mặc định
+# 4. Set as default
 Wait-User 'ĐẶT MẶC ĐỊNH: trong Cài đặt của app, bật dùng SavvyFolder làm mặc định cho thư mục và Win E.'
 foreach ($kind in 'Directory', 'Drive') {
     Test-Row 'Mặc định' "$kind mở bằng SavvyFolder (registry)" { (Get-Default "$classes\$kind\shell") -eq 'sfe' -and (Get-Default "$classes\$kind\shell\sfe\command") -eq "`"$exe`" --open `"%1`"" }
@@ -163,9 +165,9 @@ Test-Row 'Mặc định' 'Win E mở SavvyFolder (registry)' { (Get-Default "$wi
 Ask 'Mặc định' 'Bấm đúp một thư mục trên Desktop hay trong File Explorer: mở bằng SavvyFolder?'
 Ask 'Mặc định' 'Win E mở SavvyFolder? (Sandbox phải ở toàn màn hình mới nhận phím này)'
 
-# 5. Gỡ khi vẫn đang là mặc định: phải trả lại File Explorer
+# 5. Uninstall while still default: must restore File Explorer
 Wait-User 'GỠ: để app đang mở, rồi vào Cài đặt Windows > Ứng dụng, gỡ SavvyFolder. Trình gỡ phải nhắc đóng app; đóng app, bấm Thử lại, gỡ tới hết.'
-# Bấm Enter khi chưa gỡ thì mọi mục dưới đây đều "Hỏng" oan.
+# Pressing Enter before uninstalling causes all checks below to falsely report "Failed".
 while (-not $Dry -and (Test-Path $exe)) {
     if ((Read-Host "`nSAVVYFOLDER VẪN CÒN TRÊN MÁY. Gỡ xong rồi bấm Enter; gỡ không được thì gõ k") -eq 'k') { break }
 }
@@ -176,11 +178,11 @@ Test-Row 'Gỡ' 'Đã trả thư mục, ổ đĩa và Win E cho File Explorer' {
     $left = 'Directory', 'Drive' | Where-Object { (Test-Path "$classes\$_\shell\sfe") -or (Get-Default "$classes\$_\shell") -eq 'sfe' }
     -not $left -and -not (Test-Path -LiteralPath "$winE\command")
 }
-# %APPDATA%\SavvyFolder chỉ có khi đã đổi cài đặt; còn thư mục này có ngay từ lần mở đầu.
+# %APPDATA%\SavvyFolder only exists after changing settings; this folder exists from first launch.
 Test-Row 'Gỡ' 'Giữ thiết lập của người dùng' { Test-Path (Join-Path $env:LOCALAPPDATA 'app.savvyfolder\EBWebView') }
 Ask 'Gỡ' 'Bấm đúp một thư mục: mở lại bằng File Explorer, không báo lỗi?'
 
-# 6. Có gì sập trong lúc thử
+# 6. Any crashes during testing
 $crashes = @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000, 1002; StartTime = $started } -ErrorAction SilentlyContinue |
     Where-Object { $_.Message -match 'savvyfolder|sfe-shell-host|sfe\.exe' })
 Add-Row 'Ổn định' 'Không có lần sập hay treo nào trong nhật ký Windows' $(if ($crashes) { 'Hỏng' } else { 'Đạt' }) $(if ($crashes) { ($crashes[0].Message -split '\r?\n')[0] })

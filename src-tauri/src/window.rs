@@ -1,4 +1,4 @@
-//! Cửa sổ app: thư mục lúc mở, thu nhỏ, phóng to, đóng, và mở thêm cửa sổ.
+//! App window: startup folder, minimize, maximize, close, and opening new windows.
 
 use std::ffi::OsString;
 use std::path::{Component, Path, PathBuf, Prefix};
@@ -11,8 +11,8 @@ use tauri::{State, WebviewWindow};
 use crate::sessions::Sessions;
 use crate::support::app_exe;
 
-/// Đường dẫn sau `--open`. Lệnh trong registry là `--open "%1"`: với gốc ổ đĩa, `\"` cuối bị đọc
-/// thành dấu nháy, nên `C:\` đến đây là `C:"`.
+/// Path after `--open`. The registry command is `--open "%1"`: for a drive root, the trailing `\"`
+/// is parsed as an escaped quote, so `C:\` arrives here as `C:"`.
 fn open_argument(args: impl Iterator<Item = OsString>) -> Option<PathBuf> {
     let asked = args.skip_while(|a| a != "--open").nth(1)?;
     match asked.to_str().and_then(|a| a.strip_suffix('"')) {
@@ -37,12 +37,13 @@ pub struct Initial {
     explicit: bool,
 }
 
-/// Đường dẫn trên một ổ đĩa, không phải ổ mạng viết kiểu `\\máy\thư mục`.
+/// Path on a drive, not a network share written like `\\server\folder`.
 pub(crate) fn on_a_drive(path: &Path) -> bool {
     matches!(path.components().next(), Some(Component::Prefix(p)) if matches!(p.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_)))
 }
 
-/// Đường dẫn ổ đĩa mà không còn là thư mục. Đường dẫn mạng không hỏi: máy kia tắt thì đứng rất lâu.
+/// Drive path that is no longer a folder. Network paths are not queried: if the remote host is
+/// offline, it hangs for a long time.
 fn gone(paths: Vec<String>, resolve: impl Fn(&str) -> PathBuf) -> Vec<String> {
     paths
         .into_iter()
@@ -58,7 +59,7 @@ pub fn missing_dirs(sessions: State<'_, Sessions>, paths: Vec<String>) -> Vec<St
     gone(paths, |shown| sessions.resolve(shown))
 }
 
-/// Cửa sổ mới là một bản app nữa, nên không đụng gì tới phiên của cửa sổ này.
+/// A new window is another instance of the app, so it does not touch this window's session.
 #[tauri::command(async)]
 pub fn new_window(sessions: State<'_, Sessions>, path: String) -> Result<(), SfeError> {
     std::process::Command::new(app_exe()?)
@@ -73,7 +74,7 @@ fn window_error(e: tauri::Error) -> SfeError {
     SfeError::new(ErrorCode::Io, e.to_string())
 }
 
-/// Đóng tab cuối thì đóng cửa sổ.
+/// Closing the last tab closes the window.
 #[tauri::command]
 pub fn close_window(window: WebviewWindow) -> Result<(), SfeError> {
     window.close().map_err(window_error)
@@ -107,7 +108,7 @@ mod tests {
     #[test]
     fn drive_root_from_the_registry_command_is_repaired() {
         let asked = |args: &[&str]| open_argument(args.iter().map(OsString::from));
-        // `"app.exe" --open "%1"` với `C:\` đến app thành `C:"`.
+        // `"app.exe" --open "%1"` with `C:\` arrives at the app as `C:"`.
         assert_eq!(asked(&["app", "--open", "C:\""]), Some(PathBuf::from("C:\\")));
         assert_eq!(asked(&["app", "--open", "D:\\a b"]), Some(PathBuf::from("D:\\a b")));
         assert_eq!(asked(&["app"]), None);

@@ -1,4 +1,4 @@
-/** Các địa chỉ đã gõ, mới nhất đứng đầu, nhớ qua lần mở sau. */
+/** Typed addresses, newest first, persisted across sessions. */
 import { readStored, texts, writeStored } from "../lib/store";
 
 const KEY = "sfe.addresses";

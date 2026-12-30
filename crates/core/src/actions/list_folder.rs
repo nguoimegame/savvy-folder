@@ -66,7 +66,7 @@ impl Action for ListFolder {
             .iter()
             .filter_map(|row| {
                 let path = listing.path_of(row.id)?;
-                // Thông tin của chính mục đó, không đi theo liên kết ra ngoài.
+                // Metadata for the item itself, without following links outside.
                 let meta = path.symlink_metadata().ok()?;
                 Some(Item::new(&path, &meta))
             })

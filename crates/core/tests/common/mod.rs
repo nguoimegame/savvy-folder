@@ -1,4 +1,4 @@
-// Mỗi file test chỉ dùng một phần các hàm này.
+// Each test file only uses a subset of these helpers.
 #![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
@@ -16,7 +16,7 @@ pub fn ai(roots: &[&Path]) -> Caller {
     Caller::Ai(AiSettings { enabled: true, roots: roots.iter().map(|r| PathBuf::from(r)).collect() })
 }
 
-/// Cấm liệt kê thư mục đối với mọi người; gỡ lại khi ra khỏi phạm vi để xóa được thư mục tạm.
+/// Deny folder listing for everyone; restore on drop so the temp folder can be deleted.
 pub struct Denied(PathBuf);
 
 impl Denied {

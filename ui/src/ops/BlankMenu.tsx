@@ -4,7 +4,7 @@ import { Menu, type Point } from "../menu/Menu";
 import type { NewType } from "../ipc";
 import type { FileOps } from "./useFileOps";
 
-/** Menu khi bấm phải vào vùng trống của danh sách: các lệnh không cần chọn gì. */
+/** Context menu for right-clicking empty list space: commands that need no selection. */
 export function BlankMenu({ at, ops, types = [], hidden = [], onWindows, onClose }: { at: Point; ops: FileOps; types?: NewType[]; hidden?: readonly MenuCommand[]; onWindows(): void; onClose(): void }) {
   const disabled = !ops.can.create;
   return (

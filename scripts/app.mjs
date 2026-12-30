@@ -1,4 +1,4 @@
-// Mở bản release với cổng gỡ lỗi của WebView2 và nối Playwright vào.
+// Launch the release build with the WebView2 debugging port and attach Playwright.
 import { execFileSync, spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
@@ -9,7 +9,7 @@ const { chromium } = require("playwright-core");
 export const targetDir = resolve(process.env.CARGO_TARGET_DIR ?? "target");
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Các script tìm nút theo chữ tiếng Việt, còn app thì theo ngôn ngữ Windows: đặt `lang` cho chắc. */
+/** Scripts find buttons by Vietnamese text; the app follows Windows language, so set `lang`. */
 async function speak(page, lang) {
   await page.waitForSelector(".bar", { timeout: 30_000 });
   const changed = await page.evaluate((code) => {
@@ -21,7 +21,7 @@ async function speak(page, lang) {
 }
 
 export async function launch(args, env = {}, lang = "vi") {
-  // Đổi cổng khi có một bản app khác đang được thử cùng lúc.
+  // Change the port when another app instance is being tested at the same time.
   const port = Number(process.env.SFE_DEBUG_PORT ?? 9333);
   const child = spawn(join(targetDir, "release", "savvyfolder.exe"), args, {
     env: { ...process.env, ...env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` },
@@ -35,14 +35,14 @@ export async function launch(args, env = {}, lang = "vi") {
       if (page) await speak(page, lang);
       if (page) return { child, browser, page, close: async () => { await browser.close().catch(() => {}); child.kill(); } };
     } catch {
-      // app chưa sẵn sàng
+      // app not ready yet
     }
   }
   child.kill();
   throw new Error("Không nối được vào app");
 }
 
-/** Private working set (MB) của app cùng mọi tiến trình con. */
+/** Private working set (MB) of the app and all child processes. */
 export function privateMemoryMb(pid) {
   const script = `
     $all = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId

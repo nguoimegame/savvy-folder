@@ -1,5 +1,6 @@
-// Đưa thư viện của các trình xem có sẵn từ ui/node_modules vào extensions/, vì khung cách ly không có mạng.
-// Chạy sau khi đổi phiên bản trong ui/package.json. Test `builtin.test.js` báo nếu quên.
+// Vendor built-in viewer libraries from ui/node_modules into extensions/ since the sandbox frame
+// has no network. Run after bumping versions in ui/package.json; `builtin.test.js` catches
+// stale files.
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -7,7 +8,7 @@ import { fileURLToPath } from "node:url";
 const modules = new URL("../ui/node_modules/", import.meta.url);
 const extensions = new URL("../extensions/", import.meta.url);
 
-/** Đã là một file ES module: chép nguyên. */
+/** Already a single ES module file: copy as-is. */
 const copies = {
   "@highlightjs/cdn-assets/es/highlight.min.js": "savvy-code/vendor/highlight.min.js",
   "@highlightjs/cdn-assets/es/languages/dos.min.js": "savvy-code/vendor/dos.min.js",
@@ -16,12 +17,15 @@ const copies = {
   "libheif-js/libheif-wasm/libheif-bundle.mjs": "savvy-photo/vendor/libheif.js",
 };
 for (const [from, to] of Object.entries(copies)) {
-  // File source map không được chép theo, nên bỏ dòng trỏ tới nó.
+  // Source maps are not copied over, so strip the sourceMappingURL comment.
   const code = readFileSync(new URL(from, modules), "utf8").replace(/\n\/\/# sourceMappingURL=.*\s*$/, "\n");
   writeFileSync(new URL(to, extensions), code);
 }
 
-/** Giấy phép nằm cạnh thư viện trong repo. Bảng nguồn ở extensions/THIRD-PARTY.md; `pako` nằm trong gói của `utif2`. */
+/**
+ * Licenses next to libraries in the repo. Sources are listed in extensions/THIRD-PARTY.md;
+ * `pako` is bundled inside `utif2`.
+ */
 const licenses = {
   "@highlightjs/cdn-assets/LICENSE": "savvy-code/vendor/highlight.LICENSE.txt",
   "marked/LICENSE": "savvy-markdown/vendor/marked.LICENSE.txt",
@@ -36,7 +40,7 @@ for (const [from, to] of Object.entries(licenses)) {
   writeFileSync(new URL(to, extensions), readFileSync(new URL(from, modules), "utf8").replaceAll("\r\n", "\n"));
 }
 
-/** Nhiều file hoặc CommonJS: gói phần cần dùng thành một file. */
+/** Multi-file or CommonJS: bundle only the needed exports into one file. */
 const bundles = [
   {
     name: "three",

@@ -5,7 +5,7 @@ import { hit, neighbour, tokenOf } from "./tiles";
 const tile = (id: number, x: number, y: number, w: number, h: number, over: Partial<Tile> = {}): Tile => ({
   id, kind: "file", x, y, w, h, depth: 1, name: `f${id}`, ext: "", size: 1, files: 1, unreadable: false, ...over,
 });
-// Thư mục 1 (con 2, 3) bên trái, thư mục 4 (con 5) bên phải, file 6 nằm dưới cả hai.
+// Folder 1 (children 2, 3) on the left, folder 4 (child 5) on the right, file 6 below both.
 const map = [
   tile(1, 0, 0, 100, 100, { kind: "folder" }),
   tile(4, 100, 0, 100, 100, { kind: "folder" }),

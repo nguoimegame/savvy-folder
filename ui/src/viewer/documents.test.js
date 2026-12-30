@@ -1,4 +1,4 @@
-/// Phần đọc dữ liệu của trình xem Ebook, Email và SQLite.
+/// Data readers for the Ebook, Email, and SQLite viewers.
 import { deflateRawSync } from "node:zlib";
 import { expect, it } from "vitest";
 import { cleanHtml } from "../../../extensions/savvy-email/html.js";
@@ -24,7 +24,7 @@ it("HTML lạ: bỏ script, form, kiểu, thuộc tính sự kiện và chữ b�
   expect(anchors.get("a").tagName).toBe("DIV");
 });
 
-/** ZIP tối giản: mục chẵn nén, mục lẻ để nguyên. */
+/** Minimal ZIP: even entries compressed, odd entries stored. */
 function zip(files) {
   const [parts, directory] = [[], []];
   let at = 0;

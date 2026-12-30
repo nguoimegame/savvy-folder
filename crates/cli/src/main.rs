@@ -1,4 +1,4 @@
-//! `sfe`: máy chủ MCP cho AI, và công cụ kiểm tra theme, extension.
+//! `sfe`: MCP server for AI, plus theme and extension validation tools.
 
 mod check;
 mod mcp;

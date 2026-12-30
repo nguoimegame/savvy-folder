@@ -1,4 +1,4 @@
-//! Đề xuất dọn một thư mục.
+//! Cleanup suggestions for a folder.
 
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
@@ -43,8 +43,8 @@ struct Entry {
     modified_ms: i64,
 }
 
-/// Quét các mục con trực tiếp của `dir` và trả về danh sách đề xuất dọn dẹp.
-/// Bỏ qua liên kết (symlink, junction), mục ẩn, mục hệ thống và file chỉ có trên mây.
+/// Scan direct children of `dir` and return cleanup suggestions.
+/// Skips links (symlinks, junctions), hidden items, system items, and online-only files.
 pub fn suggest(dir: &Path, now_ms: i64) -> io::Result<Vec<Suggestion>> {
     let mut entries = Vec::new();
     let mut files_by_name: HashMap<String, usize> = HashMap::new();
@@ -93,7 +93,7 @@ pub fn suggest(dir: &Path, now_ms: i64) -> io::Result<Vec<Suggestion>> {
     Ok(ranked.into_iter().map(|(_, _, _, suggestion)| suggestion).collect())
 }
 
-/// Áp dụng lần lượt 4 luật, khớp luật đầu tiên thì dừng.
+/// Apply 4 rules in order; stop at the first match.
 fn classify(
     dir: &Path,
     idx: usize,
@@ -102,7 +102,7 @@ fn classify(
     files_by_name: &HashMap<String, usize>,
     now_ms: i64,
 ) -> Option<(Action, String)> {
-    // Luật 1: bản sao trùng nội dung với file gốc trong cùng thư mục.
+    // Rule 1: duplicate copy with identical content to the original file in the same folder.
     if !entry.is_dir
         && let Some(orig) = find_duplicate_original(dir, idx, entry, entries, files_by_name)
     {
@@ -110,7 +110,7 @@ fn classify(
         return Some((Action::Delete, format!("Bản sao trùng nội dung với \"{orig_name}\"")));
     }
 
-    // Luật 2: bộ cài cũ hơn 30 ngày.
+    // Rule 2: installer older than 30 days.
     let ext = if entry.is_dir {
         None
     } else {
@@ -124,13 +124,13 @@ fn classify(
         return Some((Action::Delete, "Bộ cài đã cũ hơn 30 ngày".into()));
     }
 
-    // Luật 3: thư mục hoàn toàn trống (không chứa mục nào).
+    // Rule 3: completely empty folder (contains no items).
     if entry.is_dir {
         return is_empty_dir(&dir.join(&entry.name))
             .then(|| (Action::Delete, "Thư mục trống".into()));
     }
 
-    // Luật 4: file lẻ cũ hơn 90 ngày, gom vào thư mục con theo đuôi.
+    // Rule 4: loose files older than 90 days, grouped into subfolders by extension.
     if age_ms > LOOSE_FILE_AGE_MS
         && let Some(ext) = ext
         && let Some(folder) = category_folder(ext)
@@ -172,7 +172,7 @@ fn find_duplicate_original<'a>(
     None
 }
 
-/// Tách phần tên và phần đuôi (kể cả dấu chấm). File bắt đầu bằng dấu chấm như `.env` không có đuôi.
+/// Split stem and extension (including the dot). Dotfiles like `.env` have no extension.
 fn split_stem_ext(name: &str) -> (&str, &str) {
     match name.rfind('.') {
         Some(dot) if dot > 0 => (&name[..dot], &name[dot..]),
@@ -180,14 +180,14 @@ fn split_stem_ext(name: &str) -> (&str, &str) {
     }
 }
 
-/// Bỏ hậu tố ASCII ở cuối chuỗi (không phân biệt hoa thường), chỉ nhận nếu phần còn lại không rỗng.
+/// Strip an ASCII suffix (case-insensitive), returning it only if the remaining part is non-empty.
 fn strip_suffix_ci<'a>(s: &'a str, suffix: &str) -> Option<&'a str> {
     let start = s.len().checked_sub(suffix.len())?;
     (start > 0 && s.is_char_boundary(start) && s[start..].eq_ignore_ascii_case(suffix))
         .then(|| &s[..start])
 }
 
-/// Bỏ hậu tố đánh số dạng ` (123)` ở cuối phần tên.
+/// Strip a numbered suffix of the form ` (123)` from the end of the stem.
 fn strip_numbered_copy(stem: &str) -> Option<&str> {
     let inner = stem.strip_suffix(')')?;
     let (base, digits) = inner.rsplit_once(" (")?;
@@ -195,7 +195,7 @@ fn strip_numbered_copy(stem: &str) -> Option<&str> {
         .then_some(base)
 }
 
-/// Các tên file gốc khả dĩ của một bản sao (`tên (1).đuôi` hoặc `tên - Copy.đuôi`).
+/// Candidate original filenames for a copy (`name (1).ext` or `name - Copy.ext`).
 fn original_candidates(name: &str) -> Vec<String> {
     let (stem, ext) = split_stem_ext(name);
     let mut out = Vec::new();
@@ -210,7 +210,7 @@ fn original_candidates(name: &str) -> Vec<String> {
     out
 }
 
-/// Đọc cho tới khi đầy `buf` hoặc hết file.
+/// Read until `buf` is full or EOF is reached.
 fn read_chunk(file: &mut File, buf: &mut [u8]) -> io::Result<usize> {
     let mut filled = 0;
     while filled < buf.len() {
@@ -224,7 +224,7 @@ fn read_chunk(file: &mut File, buf: &mut [u8]) -> io::Result<usize> {
     Ok(filled)
 }
 
-/// So nội dung hai file theo từng khối nhỏ, không nạp toàn bộ file vào bộ nhớ.
+/// Compare two files' contents in small chunks without loading entire files into memory.
 fn same_contents(a: &Path, b: &Path) -> io::Result<bool> {
     let mut fa = File::open(exact(a))?;
     let mut fb = File::open(exact(b))?;
@@ -242,8 +242,9 @@ fn same_contents(a: &Path, b: &Path) -> io::Result<bool> {
     }
 }
 
-/// File có phải bộ cài không. Nhiều `.exe` là chương trình chạy thẳng, xóa đi là mất chương trình: chỉ
-/// nhận khi tên nói là bộ cài, hoặc `installed` (mang tên một chương trình đã cài) kèm số phiên bản.
+/// Whether a file is an installer. Many `.exe` files are standalone apps that would be lost if
+/// deleted: only match if the name indicates an installer, or `installed` (matches an installed
+/// program name) paired with a version number.
 pub(crate) fn is_installer(name: &str, installed: bool) -> bool {
     let (stem, ext) = split_stem_ext(name);
     if ext.eq_ignore_ascii_case(".msi") || ext.eq_ignore_ascii_case(".msix") {
@@ -257,7 +258,8 @@ pub(crate) fn is_installer(name: &str, installed: bool) -> bool {
     stem.contains("setup") || stem.contains("install") || (installed && stem.split(|c: char| !c.is_alphanumeric()).any(version))
 }
 
-/// Thư mục hoàn toàn không có mục nào bên trong (kể cả file ẩn). Không đọc được thì coi là không trống.
+/// Folder contains no items at all (including hidden files). Unreadable folders count as
+/// non-empty.
 fn is_empty_dir(path: &Path) -> bool {
     match std::fs::read_dir(exact(path)) {
         Ok(mut entries) => entries.next().is_none(),
@@ -276,7 +278,8 @@ fn category_folder(ext: &str) -> Option<&'static str> {
     }
 }
 
-/// Chỉ đề xuất chuyển khi thư mục đích chưa có mục trùng tên và không phải liên kết hay file thường.
+/// Only suggest moving when the destination folder has no name collision and is not a link or
+/// regular file.
 fn can_move_into(dir: &Path, folder: &str, name: &OsStr) -> bool {
     let dest_dir = dir.join(folder);
     match std::fs::symlink_metadata(exact(&dest_dir)) {

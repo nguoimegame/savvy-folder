@@ -1,14 +1,14 @@
 import { type DependencyList, type RefObject, useEffect, useRef, useState } from "react";
 import type { SfeError } from "../ipc";
 
-/** Giá trị của lần vẽ mới nhất, cho những việc chạy sau lần vẽ đó. */
+/** Latest render value, for callbacks running after that render. */
 export function useLatest<T>(value: T): RefObject<T> {
   const latest = useRef(value);
   latest.current = value;
   return latest;
 }
 
-/** Nghe sự kiện của cửa sổ suốt lúc component còn đó; luôn gọi `listener` của lần vẽ mới nhất. */
+/** Listen to a window event while mounted; always invokes the latest render's `listener`. */
 export function useWindowEvent<K extends keyof WindowEventMap>(type: K, listener: (e: WindowEventMap[K]) => void, options?: AddEventListenerOptions) {
   const latest = useLatest(listener);
   useEffect(() => {
@@ -18,7 +18,7 @@ export function useWindowEvent<K extends keyof WindowEventMap>(type: K, listener
   }, []);
 }
 
-/** Gọi Rust khi `deps` đổi. Đổi rồi thì câu trả lời của lần trước bị bỏ. */
+/** Call Rust when `deps` change. Previous responses are discarded after a change. */
 export function useLoaded<T>(load: () => Promise<T>, deps: DependencyList): { value?: T; error: string } {
   const [state, setState] = useState<{ value?: T; error: string }>({ error: "" });
   useEffect(() => {
@@ -33,7 +33,7 @@ export function useLoaded<T>(load: () => Promise<T>, deps: DependencyList): { va
   return state;
 }
 
-/** Hỏi đi hỏi lại mỗi `everyMs`, lần đầu ngay lúc hiện nếu `atOnce`. */
+/** Poll every `everyMs`, running immediately on mount if `atOnce` is true. */
 export function usePolled<T>(ask: () => Promise<T>, everyMs: number, atOnce: boolean): T | undefined {
   const [value, setValue] = useState<T>();
   const latest = useLatest(ask);

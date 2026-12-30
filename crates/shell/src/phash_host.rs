@@ -1,4 +1,5 @@
-//! Phía app của `sfe-shell-host --phash`: đưa danh sách ảnh, nhận dấu vân của từng ảnh.
+//! App side of `sfe-shell-host --phash`: sends a list of images and receives each image's
+//! fingerprint.
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -12,14 +13,14 @@ use crate::{one_shot, wide};
 
 pub const PHASH: &str = "--phash";
 
-/// `print` là `None` khi không mở được ảnh.
+/// `print` is `None` when the image cannot be opened.
 #[derive(Serialize, Deserialize)]
 pub struct Hashed {
     pub path: Vec<u16>,
     pub print: Option<Print>,
 }
 
-/// Gọi `got` cho từng ảnh đọc xong. `false` khi hết giờ trước khi đọc hết.
+/// Calls `got` for each completed image. Returns `false` if it timed out before finishing all.
 pub fn phash(exe: &Path, images: &[PathBuf], patience: Duration, mut got: impl FnMut(PathBuf, Option<Print>)) -> Result<bool, SfeError> {
     let images: Vec<Vec<u16>> = images.iter().map(|p| wide::encode(p)).collect();
     let ended = one_shot::run(exe, PHASH, &images, Stdio::null(), Some(patience), |read: Hashed| got(wide::decode(&read.path), read.print))?;

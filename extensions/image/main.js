@@ -4,7 +4,7 @@ sfeViewer({
   async open(file, ctx) {
     const bytes = await ctx.readAll();
     if (bytes.length < file.size) throw new Error("Ảnh quá lớn để xem.");
-    // SVG cần đúng kiểu mới vẽ được; trong <img> script của nó không chạy.
+    // SVG needs the exact MIME type to render; inside an <img>, its scripts do not run.
     const type = file.ext === "svg" ? "image/svg+xml" : "";
     const img = document.querySelector("img");
     img.alt = file.name;

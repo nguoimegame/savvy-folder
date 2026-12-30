@@ -13,13 +13,13 @@ const DROPS: [DropEffect, string][] = [
   ["link", msg("Tạo lối tắt ở đây")],
 ];
 
-/** Các menu bật lên: của mục đang chọn, của chỗ trống, và sau khi thả bằng chuột phải. */
+/** Popup menus: for selected items, empty background, and after a right-click drag drop. */
 export function Menus({ app }: { app: AppApi }) {
   const { ipc, prefs, explorer, actions } = app;
   const { rows, onMap, searching, itemMenu, setItemMenu, blankMenu, closeBlankMenu, setProblem, failed } = explorer;
   const { ops, dropped, setDropped, shellCommand, newTypes } = actions;
   const { session } = rows;
-  // Menu chỉ đúng khi bảng còn ở phiên lúc mở nó.
+  // The menu is only valid while the table is still on the session from when it opened.
   const item = !onMap && itemMenu?.session === session ? itemMenu : undefined;
   const [targets, setTargets] = useState<{ of: typeof item; folders: string[] }>();
   const wanted = item && !prefs.menuHidden.includes("moveTo") ? item : undefined;
@@ -27,7 +27,7 @@ export function Menus({ app }: { app: AppApi }) {
     if (!wanted) return;
     let stale = false;
     const got = (folders: string[]) => !stale && setTargets({ of: wanted, folders });
-    // Không hỏi được thì coi như không có nơi nào.
+    // If the query fails, treat it as no destinations.
     ipc.moveTargets(wanted.session, wanted.ids).then(got, () => got([]));
     return () => {
       stale = true;

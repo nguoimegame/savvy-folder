@@ -1,4 +1,4 @@
-//! Phục vụ file của extension ở `http://sfe-ext.localhost/<id>/<file>`, kèm CSP cắt mạng.
+//! Serve extension files at `http://sfe-ext.localhost/<id>/<file>` with a network-blocking CSP.
 
 
 use percent_encoding::percent_decode_str;

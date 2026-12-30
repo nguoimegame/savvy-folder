@@ -1,4 +1,5 @@
-//! Trạng thái của việc nén, giải nén: mật khẩu vừa gõ, việc đang chạy và chỗ giải nén tạm.
+//! Archive compress/extract state: last entered password, active job, and temporary extraction
+//! directory.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -9,7 +10,7 @@ use sfe_core::archive::{Job, extract_with};
 use sfe_core::error::SfeError;
 use sfe_core::sync::lock;
 
-/// Mật khẩu gõ lần cuối, chỉ giữ trong bộ nhớ của lần chạy này.
+/// Last entered password, kept in memory for this run only.
 static PASSWORD: Mutex<Option<String>> = Mutex::new(None);
 static RUNNING: Mutex<Option<Arc<Job>>> = Mutex::new(None);
 
@@ -17,7 +18,7 @@ pub(crate) fn password() -> Option<String> {
     lock(&PASSWORD).clone()
 }
 
-/// Việc đang chạy; thả ra là hết. Hai việc cùng lúc thì thanh tiến độ theo việc sau.
+/// Active job; cleared on drop. If two jobs run at once, the progress bar tracks the later one.
 pub(crate) struct Running(pub Arc<Job>);
 
 impl Running {
@@ -60,14 +61,15 @@ pub fn zip_cancel() {
     }
 }
 
-/// Vừa Cắt từ trong một file ZIP. Chỉ bỏ mục khỏi ZIP sau khi app đã dán xong chúng ra chỗ mới.
+/// Just Cut from inside a ZIP file. Items are removed from the ZIP only after the app finishes
+/// pasting them to the new location.
 pub(crate) struct ZipCut {
     pub archive: PathBuf,
     pub inner: String,
     pub names: Vec<String>,
-    /// Bản giải nén tạm đang nằm trên clipboard.
+    /// Temporarily extracted copy currently on the clipboard.
     pub staged: Vec<PathBuf>,
-    /// Giờ sửa và cỡ của ZIP lúc cắt: ZIP đã đổi thì không bỏ gì nữa.
+    /// ZIP mtime and size at cut time: if the ZIP changed, remove nothing.
     seen: Option<(std::time::SystemTime, u64)>,
 }
 
@@ -83,19 +85,19 @@ pub(crate) fn remember_cut(archive: PathBuf, inner: String, names: Vec<String>, 
     *lock(&CUT) = Some(ZipCut { archive, inner, names, staged, seen });
 }
 
-/// Lần cắt ứng với những gì đang nằm trên clipboard, nếu ZIP chưa đổi từ lúc đó. Lấy ra một lần.
+/// Cut record matching what is on the clipboard, if the ZIP has not changed since. Taken once.
 pub(crate) fn take_cut(held: &[PathBuf]) -> Option<ZipCut> {
     let mut cut = lock(&CUT);
     let matches = cut.as_ref().is_some_and(|c| c.staged == held && c.seen.is_some() && c.seen == seen(&c.archive));
     matches.then(|| cut.take()).flatten()
 }
 
-/// Nơi giải nén tạm của mọi bản app đang chạy.
+/// Temporary extraction location for all running app instances.
 fn staging() -> PathBuf {
     std::env::temp_dir().join("sfe-zip")
 }
 
-/// Giải nén vài mục ra một thư mục tạm mới, mỗi lần một cái nên tên file được giữ nguyên.
+/// Extract several items into a new temp folder, one per call so file names are preserved.
 pub(crate) fn unzip_to_temp(archive: &Path, inner: &str, names: &[String]) -> Result<Vec<PathBuf>, SfeError> {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let run = staging().join(format!("{:x}", std::process::id()));
@@ -104,7 +106,7 @@ pub(crate) fn unzip_to_temp(archive: &Path, inner: &str, names: &[String]) -> Re
     extract_with(archive, inner, names, &dir, password().as_deref(), &Job::default())
 }
 
-/// File này nằm trong thư mục tạm của ZIP.
+/// Whether this file is inside the ZIP temp folder.
 pub(crate) fn is_staged(path: &Path) -> bool {
     path.starts_with(staging())
 }

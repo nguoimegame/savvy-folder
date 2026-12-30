@@ -1,4 +1,4 @@
-//! Phía app của các chế độ chạy một việc rồi thoát: gửi một yêu cầu, nhận mỗi kết quả một dòng JSON.
+//! App side of one-shot modes: sends a single request and receives one JSON line per result.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
@@ -14,14 +14,14 @@ pub(crate) fn spawn(exe: &Path, mode: &str, stderr: Stdio) -> std::io::Result<Ch
     Command::new(exe).arg(mode).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(stderr).spawn()
 }
 
-/// Gửi yêu cầu rồi đóng stdin.
+/// Sends the request and closes stdin.
 pub(crate) fn send(child: &mut Child, request: &impl Serialize) -> std::io::Result<()> {
     let mut line = serde_json::to_vec(request)?;
     line.push(b'\n');
     child.stdin.take().ok_or_else(|| std::io::Error::other("thiếu stdin"))?.write_all(&line)
 }
 
-/// Đọc từng dòng trong một luồng riêng, để bên chờ đặt được hạn giờ.
+/// Reads line by line on a separate thread so the waiter can set a timeout.
 pub(crate) fn lines(stdout: ChildStdout) -> Receiver<String> {
     let (tx, rx) = channel();
     std::thread::spawn(move || {
@@ -34,17 +34,17 @@ pub(crate) fn lines(stdout: ChildStdout) -> Receiver<String> {
     rx
 }
 
-/// Tiến trình phụ đã dừng thế nào.
+/// How the helper process stopped.
 pub(crate) struct Ended {
-    /// `false`: quá giờ nên bị dừng giữa chừng.
+    /// `false`: timed out and was stopped mid-run.
     pub(crate) in_time: bool,
-    /// Chạy hết và không báo lỗi.
+    /// Finished completely with no errors.
     pub(crate) ok: bool,
     stderr: Option<ChildStderr>,
 }
 
 impl Ended {
-    /// Lời báo lỗi của Windows; rỗng khi `run` không giữ stderr.
+    /// Error message from Windows; empty when `run` does not capture stderr.
     pub(crate) fn why(self) -> String {
         let mut why = String::new();
         if let Some(mut stderr) = self.stderr {
@@ -54,8 +54,8 @@ impl Ended {
     }
 }
 
-/// Chạy một yêu cầu, đưa từng kết quả cho `got`. Quá `patience` thì dừng tiến trình phụ; `None` là
-/// chờ tới khi xong.
+/// Runs a request, passing each result to `got`. Stops the helper process if `patience` elapses;
+/// `None` waits until completion.
 pub(crate) fn run<T: DeserializeOwned>(
     exe: &Path,
     mode: &str,

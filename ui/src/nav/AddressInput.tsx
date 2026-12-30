@@ -6,15 +6,15 @@ import { typed } from "./typed";
 interface AddressInputProps {
   path: string;
   suggest(text: string): Promise<Named[]>;
-  /** `isTyped`: chữ người dùng tự gõ, còn lại là đường dẫn thật của một gợi ý. */
+  /** `isTyped`: text typed by the user; otherwise the real path of a suggestion. */
   onGo(text: string, isTyped: boolean): void;
   onClose(): void;
 }
 
-/** Ô gõ đường dẫn: chưa gõ gì thì gợi ý địa chỉ cũ, đang gõ thì gợi ý thư mục con. */
+/** Address input: suggests past addresses when empty, subfolders while typing. */
 export function AddressInput({ path, suggest, onGo, onClose }: AddressInputProps) {
   const [draft, setDraft] = useState(path);
-  /** Thư mục khớp chữ đang gõ; chưa gõ gì thì không có. */
+  /** Folders matching the typed text; empty when nothing has been typed. */
   const [found, setFound] = useState<Named[]>();
   const [past] = useState(typed);
   const [at, setAt] = useState(-1);
@@ -31,7 +31,7 @@ export function AddressInput({ path, suggest, onGo, onClose }: AddressInputProps
   };
   const go = (index: number) => {
     const option = options[index];
-    // Địa chỉ cũ là chữ đã gõ, có thể còn `%BIẾN%`; gợi ý thư mục là đường dẫn thật.
+    // Past addresses are typed text and may still contain `%VAR%`; folder suggestions are real paths.
     if (option) onGo(option.value, !found);
     else if (draft.trim()) onGo(draft.trim(), true);
     else onClose();
@@ -62,7 +62,7 @@ export function AddressInput({ path, suggest, onGo, onClose }: AddressInputProps
           const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
           if (step) {
             e.preventDefault();
-            // -1 là về lại chữ đang gõ.
+            // -1 returns to the text being typed.
             setAt((now) => ((now + 1 + step + options.length + 1) % (options.length + 1)) - 1);
           } else if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey) {
             e.preventDefault();
@@ -77,7 +77,7 @@ export function AddressInput({ path, suggest, onGo, onClose }: AddressInputProps
           className="suggest"
           role="listbox"
           aria-label={t("Gợi ý")}
-          // Giữ con trỏ trong ô, để bấm vào mục hay thanh cuộn không đóng ô.
+          // Keep focus in the input so clicking an item or scrollbar doesn't close it.
           onMouseDown={(e) => e.preventDefault()}
         >
           {options.map((option, i) => (

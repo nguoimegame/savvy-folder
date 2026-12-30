@@ -21,7 +21,7 @@ fn near_prints_of_the_same_shape_group_with_the_biggest_first() {
 #[test]
 fn flat_pictures_are_left_alone_and_chains_do_not_merge() {
     assert!(group(&[(print(0, 10, 10), 1), (print(0, 10, 10), 1)]).is_empty());
-    // Ảnh giữa gần cả hai, nhưng hai đầu khác nhau 12 bit: không gom hai đầu vào một nhóm.
+    // Middle image is close to both, but the ends differ by 12 bits: do not merge them into one group.
     let (a, b, c) = (SCENE, SCENE ^ 0x3f, SCENE ^ 0xfff);
     let groups = group(&[(print(a, 30, 30), 1), (print(b, 20, 20), 1), (print(c, 10, 10), 1)]);
     assert_eq!(groups, [vec![0, 1]]);

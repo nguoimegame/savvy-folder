@@ -1,5 +1,5 @@
-// Cổng 1: hiện dòng đầu, cuộn và RAM với thư mục 100.000 file.
-// Chạy sau: cargo test -p sfe-core --release --test perf -- --ignored
+// Gate 1: first row render, scrolling, and RAM on a 100,000-file folder.
+// Run after: cargo test -p sfe-core --release --test perf -- --ignored
 import { join } from "node:path";
 import { launch, privateMemoryMb, sleep, targetDir } from "./app.mjs";
 

@@ -3,7 +3,7 @@ import type { IconName } from "../Icon";
 import type { Row } from "../ipc";
 
 const GROUPS: [IconName, string, string][] = [
-  // [icon, tên loại đứng trước đuôi, các đuôi]
+  // [icon, type label prefix before extension, extensions]
   ["image", msg("Ảnh {0}"), "png jpg jpeg gif webp bmp svg ico heic tif tiff"],
   ["video", msg("Video {0}"), "mp4 mkv avi mov wmv webm"],
   ["audio", msg("Âm thanh {0}"), "mp3 wav flac m4a aac ogg"],

@@ -4,11 +4,11 @@ import { nameOf } from "../nav/path";
 
 const KEY = "sfe.shelf";
 
-/** Giá tạm nhớ qua lần mở sau. */
+/** Shelf persisted across sessions. */
 export const loadShelf = (): string[] => texts(readStored(KEY));
 export const saveShelf = (paths: string[]) => writeStored(KEY, paths);
 
-/** Thanh giá tạm ở cuối cửa sổ: các mục gom từ nhiều nơi. */
+/** Shelf bar at the bottom of the window: items gathered from multiple locations. */
 export function Shelf({ paths, canDrop, onDrop, onRemove, onClear }: {
   paths: string[];
   canDrop: boolean;

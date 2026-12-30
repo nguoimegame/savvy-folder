@@ -1,5 +1,5 @@
-//! Lệnh của tìm kiếm. Phiên tìm kiếm nằm chung `Sessions` với phiên thư mục, nên bảng file dùng
-//! lại nguyên các lệnh `rows`, `open_item`…; cây thì mượn của `Spaces`.
+//! Search commands. Search sessions share `Sessions` with folder sessions, so the file table
+//! reuses `rows`, `open_item`… directly; the tree is borrowed from `Spaces`.
 
 use std::path::Path;
 use std::sync::{Arc, OnceLock, Weak};
@@ -18,15 +18,16 @@ use crate::space::{Spaces, closed_error};
 #[serde(rename_all = "camelCase")]
 pub struct SearchOpened {
     session: u32,
-    /// Số của lần đọc. `id` của một mục chỉ có nghĩa trong cùng một lần đọc.
+    /// Read generation number. An item `id` is valid only within the same read generation.
     tree: u32,
-    /// Đã từng ngừng theo dõi sau khi đọc xong, nên có thể sót thay đổi.
+    /// Watching paused at least once after reading finished, so changes may have been missed.
     gap: bool,
-    /// Câu tìm viết sai nên được coi như trống.
+    /// Query syntax was invalid, so it is treated as empty.
     error: Option<SfeError>,
 }
 
-/// Mở phiên tìm kiếm trong `path`, thay phiên tìm kiếm trước. `order` như ở `Spaces::open`.
+/// Opens a search session in `path`, replacing the previous one. `order` works as in
+/// `Spaces::open`.
 fn open(
     sessions: &Sessions,
     spaces: &Spaces,
@@ -46,7 +47,7 @@ fn open(
     })?;
     let found = Search::detached(spaces.get(opened.session)?, opened.focus, view, on_event);
     let _ = search.set(Arc::downgrade(&found));
-    // Sự kiện tới trước khi `search` được đặt thì đã bị bỏ qua.
+    // Events arriving before `search` was set were already ignored.
     found.refresh();
     let session = sessions.add_found(found.clone(), order).ok_or_else(|| {
         found.close();
@@ -55,8 +56,8 @@ fn open(
     Ok(SearchOpened { session, tree: opened.session, gap: opened.gap, error })
 }
 
-/// `search_open(path, force, view, onEvent)`. Tự nhận lệnh vì cần số thứ tự ngay ở luồng chính,
-/// như `space_open`.
+/// `search_open(path, force, view, onEvent)`. Dispatched manually because it needs a sequence
+/// number on the main thread, like `space_open`.
 pub fn search_open(invoke: Invoke<Wry>) -> bool {
     let Invoke { message, resolver, acl } = invoke;
     let app: AppHandle = message.webview_ref().app_handle().clone();
@@ -78,14 +79,14 @@ pub fn search_open(invoke: Invoke<Wry>) -> bool {
     true
 }
 
-/// Trả về phiên bản mới của kết quả. Câu tìm sai thì báo lỗi và giữ kết quả cũ.
+/// Returns the new result revision. On invalid query, returns an error and keeps old results.
 #[tauri::command]
 pub async fn search_set_view(sessions: State<'_, Sessions>, session: u32, view: SearchView) -> Result<u64, SfeError> {
     let search = sessions.found(session)?;
     blocking(move || search.set_view(view)).await
 }
 
-/// Ngừng đọc, giữ phần đã có.
+/// Stops reading and keeps what has been collected so far.
 #[tauri::command(async)]
 pub fn search_stop(sessions: State<'_, Sessions>, session: u32) -> Result<(), SfeError> {
     sessions.found(session)?.space().stop();
@@ -134,7 +135,7 @@ mod tests {
             (open(&self.sessions, &self.spaces, order, path, force, view("ke"), send).unwrap(), rx)
         }
 
-        /// Mở Bản đồ; trả về phiên và cây của nó.
+        /// Opens the space map; returns the session and its tree.
         fn map(&self, path: &Path) -> (Arc<Space>, Receiver<SpaceEvent>) {
             let (tx, rx) = mpsc::channel();
             let order = self.spaces.arrive();
@@ -185,7 +186,7 @@ mod tests {
         }
     }
 
-    /// Thêm file khớp cho tới khi có thêm kết quả.
+    /// Adds matching files until more results appear.
     fn assert_live(dir: &Path, rx: &Receiver<SearchEvent>) {
         rx.try_iter().count();
         let end = Instant::now() + WAIT;
@@ -252,7 +253,7 @@ mod tests {
         done(&rx);
         assert_live(d.path(), &rx);
 
-        // Bản đồ mở trước khi lệnh đóng tìm kiếm tới.
+        // Space map opened before the close-search command arrived.
         let (_, map_rx) = app.map(d.path());
         app.close(&second);
         map_done(&map_rx);
@@ -260,7 +261,7 @@ mod tests {
         std::fs::write(d.path().join("mới"), "x").unwrap();
         while !matches!(map_rx.recv_timeout(WAIT).expect("cây ngừng theo dõi"), SpaceEvent::Changed { .. }) {}
 
-        // Lệnh mở tới trước nhưng chạy sau lệnh mở mới hơn thì không làm gì.
+        // An earlier open that executes after a newer open is a no-op.
         let late = app.spaces.arrive();
         let (newer, rx) = app.search(d.path(), false);
         assert!(open(&app.sessions, &app.spaces, late, other.path(), false, view("ke"), |_| {}).is_err());
@@ -313,7 +314,7 @@ mod tests {
         assert_eq!(done(&rx), 1);
         let tree = app.found(&first).space().clone();
         app.close(&first);
-        // Chỉ còn `Spaces` và test giữ cây: đã ngừng theo dõi.
+        // Only `Spaces` and the test still hold the tree: watching has stopped.
         until("ngừng theo dõi", || Arc::strong_count(&tree) == 2);
         std::fs::rename(&root, d.path().join("r cũ")).unwrap();
         std::fs::rename(d.path().join("khác"), &root).unwrap();
@@ -331,7 +332,7 @@ mod tests {
         let held = Mutex::new(Some(held));
         let (started, first_event) = mpsc::channel();
         let order = app.spaces.arrive();
-        // Giữ luồng quét ngay sau khi đọc gốc, rồi mới dừng: `a` chưa được đọc.
+        // Hold the scan thread right after reading root before stopping: `a` has not been read yet.
         let map = app
             .spaces
             .open(order, d.path(), false, move |_| {
@@ -363,7 +364,7 @@ mod tests {
         let (first, _) = app.search(d.path(), false);
         let tree = Arc::downgrade(app.found(&first).space());
         app.close(&first);
-        // Máy quá nhanh thì cây đã xong và được giữ lại.
+        // On a very fast machine, the tree finished already and was retained.
         until("bỏ cây đọc dở", || tree.upgrade().is_none_or(|space| space.is_complete()));
     }
 
@@ -392,7 +393,7 @@ mod tests {
         let mut folders: Vec<_> = page.rows.iter().filter_map(|r| r.folder.as_deref()).collect();
         folders.sort_unstable();
         assert_eq!((page.total, folders), (2, vec!["a", "b"]));
-        // Lệnh của loại này không nhận phiên của loại kia.
+        // Commands of one session type reject sessions of the other.
         assert!(app.sessions.found(new).is_err() && app.sessions.folder(search.session).is_err());
         assert_live(d.path(), &rx);
     }
@@ -417,7 +418,7 @@ mod tests {
         assert_eq!(menu(&[b2, b]).unwrap(), [d.path().join(r"b\ke 2.txt"), d.path().join(r"b\ke.txt")]);
         assert_eq!(menu(&[id("b", "ke.txt.")]).unwrap_err().code, ErrorCode::Unsupported);
 
-        // File đã mất và có file mới cùng tên: `id` cũ không được trỏ sang file mới.
+        // File was deleted and a new file took its name: the old `id` must not resolve to the new file.
         std::fs::remove_file(d.path().join(r"a\ke.txt")).unwrap();
         until("bỏ mục đã xóa", || app.found(&search).path_of(a).is_none());
         std::fs::write(d.path().join(r"a\ke.txt"), "y").unwrap();

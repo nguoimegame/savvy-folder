@@ -24,7 +24,7 @@ describe("không đụng nhầm thứ phía sau", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tìm trên cả máy" }));
     key("Delete");
     expect(remove).not.toHaveBeenCalled();
-    // Mũi tên xuống ở ô tìm cũng không được chọn trong bảng đang ẩn.
+    // Down arrow in the search box must not select in the hidden table either.
     key("ArrowDown", {}, screen.getByRole("searchbox", { name: /Tìm/ }));
     await act(async () => {});
     key("Delete");
@@ -37,7 +37,7 @@ describe("không đụng nhầm thứ phía sau", () => {
     fireEvent.contextMenu(rowOf("f1"));
     key("a", { ctrlKey: true }, screen.getByRole("menu"));
     expect(chosen()).toBe(1);
-    fireEvent.click(rowOf("f2")); // đổi lựa chọn mà menu chưa đóng
+    fireEvent.click(rowOf("f2")); // change selection while the menu is still open
     fireEvent.click(screen.getByRole("menuitem", { name: "Cắt" }));
     expect(copy).toHaveBeenCalledExactlyOnceWith(1, [1], true);
   });
@@ -57,7 +57,7 @@ describe("không đụng nhầm thứ phía sau", () => {
     expect(remove).not.toHaveBeenCalled();
     expect(screen.getAllByRole("tab")).toHaveLength(1);
     expect(chosen()).toBe(1);
-    // F5 vẫn phải chặn, không thì WebView2 tải lại trang.
+    // F5 must still be blocked, otherwise WebView2 reloads the page.
     expect(fireEvent.keyDown(inside, { key: "F5" })).toBe(false);
     key("Escape");
     expect(dialog.isConnected).toBe(false);

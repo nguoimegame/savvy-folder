@@ -1,13 +1,13 @@
-// Đọc ZIP theo từng đoạn, nên sách lớn cũng chỉ đọc phần đang xem.
+// Reads ZIP files in slices so even large books only read the part being viewed.
 
 const broken = () => new Error("Sách này bị hỏng hoặc không phải EPUB.");
-/** Một mục giải nén ra lớn hơn thế này thì từ chối, để file nén bom không chiếm hết bộ nhớ. */
+/** Reject any entry decompressing larger than this so zip bombs cannot exhaust memory. */
 const MOST = 64 * 1024 * 1024;
 
 async function inflate(bytes) {
   const stream = new DecompressionStream("deflate-raw");
   const writer = stream.writable.getWriter();
-  // Dữ liệu hỏng thì phía đọc cũng báo lỗi, nên lỗi phía ghi không cần xử lý riêng.
+  // Corrupt data also errors on the read side, so write-side errors need no separate handling.
   writer.write(bytes).catch(() => {});
   writer.close().catch(() => {});
   const reader = stream.readable.getReader();
@@ -29,7 +29,7 @@ async function inflate(bytes) {
   return out;
 }
 
-/** `read(offset, len)` đọc một đoạn của file ZIP dài `size` byte. Trả về hàm đọc một mục theo tên. */
+/** `read(offset, len)` reads a slice of a `size`-byte ZIP file. Returns an entry-by-name reader. */
 export async function openZip(read, size) {
   const tailAt = Math.max(0, size - 65_557);
   const tail = await read(tailAt, size - tailAt);

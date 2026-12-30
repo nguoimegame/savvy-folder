@@ -15,7 +15,7 @@ it("mỗi nhóm có tiêu đề và bắt đầu hàng mới", () => {
   expect(l.at(0).header?.label).toBe("a");
   expect(l.at(3)).toEqual({ header: { label: "b", count: 2 }, start: 5, n: 0 });
   expect(l.lineOf(5)).toBe(4);
-  // Xuống từ cột cuối của hàng lẻ thì vào mục gần nhất, bỏ qua tiêu đề.
+  // Moving down from the last column of a ragged row lands on the nearest item, skipping headers.
   expect(l.move(3, 1)).toBe(4);
   expect(l.move(4, 1)).toBe(5);
   expect(l.move(6, -1)).toBe(4);

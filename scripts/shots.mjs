@@ -1,5 +1,6 @@
-// Chụp lại ảnh app cho trang giới thiệu và README, bằng tiếng Anh, với file mẫu của trang.
-// Chạy sau khi build release: node scripts/shots.mjs. App chạy với thiết lập tạm riêng, không đụng tới app của người dùng.
+// Capture app screenshots for the landing page and README, in English, using the site's sample
+// files. Run after release build: node scripts/shots.mjs. Runs with isolated temporary settings
+// so it does not touch the user's app.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -9,12 +10,12 @@ import "./build-site.mjs";
 
 const { chromium } = createRequire(new URL("../ui/package.json", import.meta.url))("playwright-core");
 const IMAGES = "site/images";
-const VIEW = { width: 1280, height: 800, deviceScaleFactor: 1.5625, mobile: false }; // ra 2000 × 1250
+const VIEW = { width: 1280, height: 800, deviceScaleFactor: 1.5625, mobile: false }; // outputs 2000 × 1250
 
 const built = readFileSync("target/site/en/index.html", "utf8");
 const { files } = JSON.parse(/<script type="application\/json" id="words">(.*?)<\/script>/s.exec(built)[1]);
 const project = files[0][1];
-// Nằm ở thư mục chung để ảnh không lộ tên người dùng.
+// Placed in a shared folder so screenshots do not expose the username.
 const dir = join(process.env.PUBLIC, "Documents", project);
 if (existsSync(dir)) throw new Error(`${dir} đã có sẵn, không ghi đè`);
 
@@ -47,7 +48,7 @@ try {
     shots[name] = (await cdp.send("Page.captureScreenshot", { format: "png" })).data;
   };
   await page.locator(".row", { hasText: files[0][0] }).click({ timeout: 15_000 });
-  // Không để lộ dung lượng ổ đĩa của máy chụp, và đóng lời mời đặt làm mặc định.
+  // Hide the capture machine's drive capacity and dismiss the default-explorer prompt.
   const later = page.getByRole("button", { name: "Later", exact: true });
   if (await later.isVisible()) await later.click();
   const drive = page.getByText(/ free$/).first();
@@ -63,7 +64,7 @@ try {
   rmSync(dir, { recursive: true, force: true });
 }
 
-// Edge có sẵn trên Windows 11: dùng để thu nhỏ, nén WebP và chụp ảnh chia sẻ.
+// Edge ships with Windows 11: use it to resize, compress to WebP, and capture the share image.
 const edge = await chromium.launch({ channel: "msedge" });
 try {
   const page = await edge.newPage({ viewport: { width: 1200, height: 630 }, colorScheme: "light", reducedMotion: "reduce", locale: "en" });
@@ -83,7 +84,7 @@ try {
   }
   save("docs/images/app.png", await encode(shots.list, 1400, "image/png"));
 
-  // Ảnh chia sẻ là phần đầu của trang tiếng Anh, bỏ các nút.
+  // The share image is the hero section of the English page with buttons removed.
   await import("./build-site.mjs?og");
   await page.route("http://site/**", (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -103,7 +104,7 @@ try {
   await edge.close();
 }
 
-// WebView2 thoát chậm hơn app nên dọn sau cùng; còn vướng thì để Windows dọn thư mục tạm.
+// WebView2 exits slower than the app, so clean up last; if still locked, let Windows clean temp.
 for (let i = 0; i < 20 && existsSync(temp); i++) {
   try { rmSync(temp, { recursive: true, force: true }); } catch { await sleep(250); }
 }

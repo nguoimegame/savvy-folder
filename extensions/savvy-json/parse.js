@@ -1,4 +1,4 @@
-// Bộ đọc JSON và JSONL không dùng đệ quy, giữ thứ tự khóa, khóa trùng và chữ gốc của số.
+// Non-recursive JSON and JSONL parser preserving key order, duplicate keys, and raw number text.
 
 const STATE_VALUE = 0;
 const STATE_ARRAY = 1;
@@ -16,7 +16,7 @@ function hexValue(code) {
   return -1;
 }
 
-/** Đổi vị trí ký tự sang dòng và cột (đếm từ 1), chỉ tính khi có lỗi. */
+/** Converts a character offset to 1-based line and column, computed only on error. */
 function locate(text, pos) {
   let line = 1;
   let column = 1;
@@ -36,7 +36,7 @@ function locate(text, pos) {
   return { line, column };
 }
 
-/** Đọc một văn bản JSON; chấp nhận chú thích, phẩy thừa ở cuối và file bị cắt giữa chừng. */
+/** Parses a JSON document; accepts comments, trailing commas, and truncated files. */
 export function parseJson(source, { cut = false } = {}) {
   const text = source.charCodeAt(0) === 0xfeff ? source.slice(1) : source;
   const len = text.length;
@@ -62,7 +62,7 @@ export function parseJson(source, { cut = false } = {}) {
     }
   }
 
-  /** Bỏ khoảng trắng và chú thích; trả -1 nếu ổn, ngược lại là vị trí lỗi. */
+  /** Skips whitespace and comments; returns -1 if valid, otherwise the error offset. */
   function skip() {
     while (i < len) {
       const ch = text.charCodeAt(i);
@@ -181,7 +181,7 @@ export function parseJson(source, { cut = false } = {}) {
       if (!isDigit(text.charCodeAt(i))) return { errPos: i };
       while (i < len && isDigit(text.charCodeAt(i))) i++;
     }
-    // Hết chữ ngay sau số của file bị cắt: số có thể còn dài nữa, hiện ra sẽ sai.
+    // EOF right after a number in a truncated file: the number may be incomplete and display wrong.
     if (cut && i >= len) return { truncated: true };
     return { node: { type: "number", text: text.slice(start, i) } };
   }
@@ -302,7 +302,7 @@ export function parseJson(source, { cut = false } = {}) {
   }
 }
 
-/** Đọc file JSONL/NDJSON: mỗi dòng không trống là một giá trị JSON. */
+/** Parses a JSONL/NDJSON file: each non-empty line is one JSON value. */
 export function parseLines(source, { cut = false } = {}) {
   const text = source.charCodeAt(0) === 0xfeff ? source.slice(1) : source;
   const lines = text.split(/\r\n|\n|\r/);
