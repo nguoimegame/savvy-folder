@@ -2,10 +2,11 @@
 //! unless turned off in Settings; the download only on a click.
 
 use std::fs::{self, File};
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use serde::Serialize;
@@ -23,6 +24,9 @@ const HOME: &str = "https://savvyfolder.com/";
 /// The installer is about 8 MB. Anything far larger is not it.
 const LARGEST: u64 = 200 << 20;
 
+/// Set by the user while an update is downloading.
+static CANCELLED: AtomicBool = AtomicBool::new(false);
+
 /// HTTPS only, including after redirects; uses Windows certificates and sends no parameters.
 fn agent(redirects: u32, timeout: Duration) -> ureq::Agent {
     let tls = TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build();
@@ -32,6 +36,9 @@ fn agent(redirects: u32, timeout: Duration) -> ureq::Agent {
         .user_agent("SavvyFolder")
         .tls_config(tls)
         .timeout_global(Some(timeout))
+        // A silent connection fails long before the overall limit.
+        .timeout_connect(Some(Duration::from_secs(15)))
+        .timeout_per_read(Some(Duration::from_secs(20)))
         .build()
         .into()
 }
@@ -56,8 +63,9 @@ fn installed_in(exe: &Path) -> Option<PathBuf> {
     dir.join("uninstall.exe").is_file().then(|| dir.to_path_buf())
 }
 
-fn downloads() -> PathBuf {
-    data_dir().join("update")
+/// `None` when the data folder is unknown: it is then relative, and this folder gets deleted.
+fn downloads() -> Option<PathBuf> {
+    Some(data_dir()).filter(|data| data.is_absolute()).map(|data| data.join("update"))
 }
 
 #[derive(Serialize)]
@@ -73,14 +81,30 @@ pub struct NewVersion {
 pub async fn newer_version() -> Result<Option<NewVersion>, SfeError> {
     blocking(|| {
         let found = latest()?;
-        if found.is_none() {
+        if found.is_none()
+            && let Some(dir) = downloads()
+        {
             // Up to date: the installer from the last update is no longer needed.
-            let _ = fs::remove_dir_all(downloads());
+            let _ = fs::remove_dir_all(dir);
         }
         let installed = installed_in(&app_exe()?).is_some();
         Ok(found.map(|release| NewVersion { can_install: installed && release.sha256.is_some(), version: release.version }))
     })
     .await
+}
+
+/// Like `io::copy`, but stops when `cancelled`.
+fn copy(from: &mut impl Read, to: &mut impl Write, cancelled: &AtomicBool) -> io::Result<()> {
+    let mut buffer = vec![0; 64 << 10];
+    loop {
+        if cancelled.load(Ordering::SeqCst) {
+            return Err(io::Error::other("cancelled"));
+        }
+        match from.read(&mut buffer)? {
+            0 => return Ok(()),
+            read => to.write_all(&buffer[..read])?,
+        }
+    }
 }
 
 /// Downloads into a fresh folder: an installer loads DLLs sitting next to it. The file is hashed
@@ -94,7 +118,7 @@ fn download(url: &str, sha256: &str, dir: &Path) -> Result<PathBuf, SfeError> {
     // GitHub redirects to its file server.
     let mut response = agent(5, Duration::from_secs(30 * 60)).get(url).call().map_err(|_| cannot())?;
     let mut to = File::create_new(&file).map_err(|_| cannot())?;
-    let copied = io::copy(&mut response.body_mut().as_reader().take(LARGEST), &mut to);
+    let copied = copy(&mut response.body_mut().as_reader().take(LARGEST), &mut to, &CANCELLED);
     drop(to);
     let checked = copied.and_then(|_| hashes(&file));
     match checked {
@@ -110,6 +134,10 @@ fn cannot() -> SfeError {
     SfeError::new(ErrorCode::Io, "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.")
 }
 
+fn refuse_if_cancelled() -> Result<(), SfeError> {
+    if CANCELLED.load(Ordering::SeqCst) { Err(SfeError::new(ErrorCode::Io, "Đã hủy.")) } else { Ok(()) }
+}
+
 /// Closing the app would cut these short.
 fn refuse_while_working() -> Result<(), SfeError> {
     if Working::any() { Err(SfeError::new(ErrorCode::Io, "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.")) } else { Ok(()) }
@@ -120,10 +148,14 @@ fn refuse_while_working() -> Result<(), SfeError> {
 #[tauri::command]
 pub async fn install_update(window: WebviewWindow) -> Result<(), SfeError> {
     refuse_while_working()?;
+    CANCELLED.store(false, Ordering::SeqCst);
     blocking(|| {
         let dir = installed_in(&app_exe()?).ok_or_else(cannot)?;
         let release = latest().ok().flatten().ok_or_else(cannot)?;
-        let setup = download(&release.url(), release.sha256.as_deref().ok_or_else(cannot)?, &downloads())?;
+        let sha256 = release.sha256.as_deref().ok_or_else(cannot)?;
+        let setup = download(&release.url(), sha256, &downloads().ok_or_else(cannot)?);
+        refuse_if_cancelled()?;
+        let setup = setup?;
         // The download can take minutes; the user may have started copying since.
         refuse_while_working()?;
         // NSIS wants `/D=` last and unquoted, even with spaces.
@@ -131,6 +163,12 @@ pub async fn install_update(window: WebviewWindow) -> Result<(), SfeError> {
     })
     .await?;
     window.close().map_err(|_| cannot())
+}
+
+/// Stops the download; nothing has been changed yet.
+#[tauri::command]
+pub fn cancel_update() {
+    CANCELLED.store(true, Ordering::SeqCst);
 }
 
 /// Open the app's website in the browser. Fixed URL; the UI cannot choose it.
@@ -155,6 +193,17 @@ mod tests {
         assert_eq!(installed_in(&exe), None);
         fs::write(dir.path().join("uninstall.exe"), "").unwrap();
         assert_eq!(installed_in(&exe).as_deref(), Some(dir.path()));
+    }
+
+    #[test]
+    fn a_cancelled_copy_stops() {
+        let stop = AtomicBool::new(false);
+        let mut to = Vec::new();
+        copy(&mut &b"abc"[..], &mut to, &stop).unwrap();
+        assert_eq!(to, b"abc");
+        stop.store(true, Ordering::SeqCst);
+        assert!(copy(&mut &b"abc"[..], &mut to, &stop).is_err());
+        assert_eq!(to, b"abc");
     }
 
     /// Requires network: downloads the published 0.2.0 installer.

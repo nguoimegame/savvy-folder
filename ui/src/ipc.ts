@@ -460,6 +460,8 @@ export interface Ipc {
   newerVersion(): Promise<NewVersion | null>;
   /** Download, verify, and run the installer; the app closes and reopens as the new version. */
   installUpdate(): Promise<void>;
+  /** Stop the download; `installUpdate` then rejects. */
+  cancelUpdate(): Promise<void>;
   openHomePage(): Promise<void>;
   itemProps(session: number, id: number): Promise<Props | null>;
   setItemProps(session: number, id: number, props: Props): Promise<void>;
@@ -661,6 +663,7 @@ export const tauriIpc: Ipc = {
   setDefaultExplorer: (on) => invoke("set_default_explorer", { on }),
   newerVersion: () => invoke("newer_version"),
   installUpdate: () => invoke("install_update"),
+  cancelUpdate: () => invoke("cancel_update"),
   openHomePage: () => invoke("open_home_page"),
   itemProps: (session, id) => invoke("item_props", { session, id }),
   setItemProps: (session, id, props) => invoke("set_item_props", { session, id, props }),

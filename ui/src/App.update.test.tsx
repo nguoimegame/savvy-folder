@@ -76,3 +76,34 @@ it("bấm Cập nhật thì cài luôn; hỏng thì nói lý do và bấm lại 
   expect(button).toHaveProperty("disabled", true);
   expect(banner()!.textContent).toContain("Đang tải…");
 });
+
+/** `installUpdate` that waits until cancelled. */
+function pending(ipc: ReturnType<typeof fakeIpc>) {
+  ipc.installUpdate = vi.fn(() => new Promise<void>((_, reject) => {
+    ipc.cancelUpdate = vi.fn(async () => reject({ code: "io", message: "Đã hủy." }));
+  }));
+}
+
+it("đang tải thì hủy được, và tắt cài đặt cũng hủy", async () => {
+  const { ipc } = setup(async () => ({ version: "9.9.9", canInstall: true }));
+  pending(ipc);
+  fireEvent.click(await screen.findByRole("button", { name: "Cập nhật" }));
+  fireEvent.click(screen.getByRole("button", { name: "Hủy" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("Đã hủy.");
+  fireEvent.click(screen.getByRole("button", { name: "Cập nhật" }));
+  fireEvent.click(await openSwitch());
+  await waitFor(() => expect(ipc.cancelUpdate).toHaveBeenCalledTimes(1));
+});
+
+it("cửa sổ mở bằng --open gửi thẻ sang bản mới, hủy thì trả lại danh sách cũ", async () => {
+  const old = { active: 0, tabs: [{ path: "C:\\cũ", key: "name", desc: false, showHidden: false }] };
+  localStorage.setItem("sfe.tabs", JSON.stringify(old));
+  const { ipc } = setup(async () => ({ version: "9.9.9", canInstall: true }));
+  pending(ipc);
+  const stored = () => JSON.parse(localStorage.getItem("sfe.tabs")!);
+  fireEvent.click(await screen.findByRole("button", { name: "Cập nhật" }));
+  await waitFor(() => expect(stored().tabs.map((t: { path: string }) => t.path)).toEqual(["C:\\cũ", "C:\\x"]));
+  expect(stored().active).toBe(1);
+  fireEvent.click(screen.getByRole("button", { name: "Hủy" }));
+  await waitFor(() => expect(stored()).toEqual(old));
+});

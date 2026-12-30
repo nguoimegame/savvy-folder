@@ -7,7 +7,7 @@ const KEY = "sfe.updateCheck";
 const DAY = 86_400_000;
 
 /** When enabled, checks daily for a new version. Fails silently offline and retries next launch. */
-export function UpdatePrompt({ ipc, on }: { ipc: Ipc; on: boolean }) {
+export function UpdatePrompt({ ipc, on, onUpdating }: { ipc: Ipc; on: boolean; onUpdating: (on: boolean) => void }) {
   const [found, setFound] = useState<NewVersion | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -20,15 +20,21 @@ export function UpdatePrompt({ ipc, on }: { ipc: Ipc; on: boolean }) {
       setFound(newer);
     }, () => {});
   }, [ipc, on]);
+  // Turning the setting off hides the notice, so it must not keep installing out of sight.
+  useEffect(() => {
+    if (!on && busy) void ipc.cancelUpdate().catch(() => {});
+  }, [ipc, on, busy]);
   if (!on || !found) return null;
 
   // On success the app closes, so the button stays busy until then.
   const install = () => {
     setBusy(true);
     setError(null);
+    onUpdating(true);
     ipc.installUpdate().catch((e: SfeError) => {
       setError(e.message);
       setBusy(false);
+      onUpdating(false);
     });
   };
   return (
@@ -45,9 +51,15 @@ export function UpdatePrompt({ ipc, on }: { ipc: Ipc; on: boolean }) {
       <button type="button" className={found.canInstall ? "secondary" : "primary"} onClick={() => void ipc.openHomePage()}>
         savvyfolder.com
       </button>
-      <button type="button" className="secondary" aria-label={t("Đóng thông báo")} disabled={busy} onClick={() => setFound(null)}>
-        {t("Đóng")}
-      </button>
+      {busy ? (
+        <button type="button" className="secondary" onClick={() => void ipc.cancelUpdate().catch(() => {})}>
+          {t("Hủy")}
+        </button>
+      ) : (
+        <button type="button" className="secondary" aria-label={t("Đóng thông báo")} onClick={() => setFound(null)}>
+          {t("Đóng")}
+        </button>
+      )}
       {error && (
         <p role="alert" className="warn">
           {tm(error)}

@@ -145,6 +145,10 @@ Var Patience
       ${Continue}
     ${EndIf}
     ${If} ${Cmd} `MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(Running)" /SD IDCANCEL IDCANCEL`
+      ; The app closed itself for this update: give it back.
+      ${If} $Updating == 1
+        Exec '"$INSTDIR\${EXE}"'
+      ${EndIf}
       SetErrorLevel 2
       Quit
     ${EndIf}
@@ -153,6 +157,18 @@ Var Patience
 !macro WaitAllClosed
   !insertmacro WaitClosed "${EXE}"
   !insertmacro WaitClosed "sfe-shell-host.exe"
+  ; An AI app may keep sfe.exe running in the background. Windows allows renaming a running .exe, so
+  ; an update moves it aside; that AI app uses the new one next time it starts it.
+  ${If} $Updating == 1
+    Delete "$INSTDIR\sfe.old.exe"
+    ClearErrors
+    FileOpen $0 "$INSTDIR\sfe.exe" a
+    ${If} ${Errors}
+      Rename "$INSTDIR\sfe.exe" "$INSTDIR\sfe.old.exe"
+    ${Else}
+      FileClose $0
+    ${EndIf}
+  ${EndIf}
   !insertmacro WaitClosed "sfe.exe"
 !macroend
 
@@ -204,6 +220,7 @@ Section
   ${EndIf}
   ; The two scripts from the zip distribution.
   Delete "$INSTDIR\install.ps1"
+  Delete "$INSTDIR\sfe.old.exe"
   Delete "$INSTDIR\uninstall.ps1"
   SetOutPath "$INSTDIR"
   File /r /x install.ps1 /x uninstall.ps1 "${PAYLOAD}\*"
@@ -259,6 +276,7 @@ Section Uninstall
   Delete "$INSTDIR\${EXE}"
   Delete "$INSTDIR\sfe-shell-host.exe"
   Delete "$INSTDIR\sfe.exe"
+  Delete "$INSTDIR\sfe.old.exe"
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\THIRD-PARTY-LICENSES.txt"
   RMDir /r "$INSTDIR\extensions"

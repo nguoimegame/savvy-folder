@@ -294,6 +294,8 @@ pub fn cut_ids(sessions: State<'_, Sessions>, session: u32) -> Result<Vec<u32>, 
 async fn paste_into(files: &Files, window: &WebviewWindow, dest: PathBuf) -> Result<OpSummary, SfeError> {
     let operator = files.operator(window);
     blocking(move || {
+        // Also covers rewriting the ZIP after its items have been pasted.
+        let _working = Working::start();
         let held = clipboard::read();
         let seen = clipboard::sequence();
         if let Some((paths, true)) = &held

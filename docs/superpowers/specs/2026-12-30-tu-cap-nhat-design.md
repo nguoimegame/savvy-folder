@@ -4,13 +4,15 @@
 
 | Part | Implementation |
 |---|---|
-| Check | Unchanged from [SYS-21](2026-12-30-bao-ban-moi-design.md): once a day. Now **on by default**, decided by the user on 2026-12-30 so that people actually learn about fixes. Can be turned off in Settings > System; a saved "off" is kept |
+| Check | Unchanged from [SYS-21](2026-12-30-bao-ban-moi-design.md): once a day. Now **on by default**, decided by the user on 2026-12-30 so that people actually learn about fixes. Can be turned off in Settings > System; a saved "off" is kept, even though 0.2.0 also saved its default "off" whenever any display preference changed, since the two cannot be told apart |
 | Notice | "Update" button next to savvyfolder.com. Nothing is downloaded before the click |
 | Source | `github.com/nguoimegame/savvy-folder/releases`. The address is built from the checked version number, not read from the network. HTTPS only, including after redirects |
 | Verification | `latest.json` now carries the installer's SHA-256, taken from `RELEASE` in `scripts/build-site.mjs`. The file is hashed back from disk; on a mismatch it is deleted and never run |
-| Handover | The app runs the installer with `/UPDATE /D=<current folder>` and closes. The installer waits up to 15 seconds for it to close, shows only the progress page, then opens the app again. Tabs are restored as usual |
+| Handover | The app runs the installer with `/UPDATE /D=<current folder>` and closes. The installer waits up to 15 seconds for it to close, shows only the progress page, then opens the app again. Tabs are restored; a window opened on a folder (`--open`) normally keeps none, so it saves them after the existing list for this restart. If the installer cannot proceed and the user cancels, it reopens the old version |
+| `sfe.exe` in use | An AI app may keep it running. The installer renames it to `sfe.old.exe` instead of waiting; the next install removes it |
+| Slow network | Fails after 20 seconds without data. Cancel stops the download, and so does turning the setting off |
 | Other windows | Each window is its own process. If one is still open, the installer asks to close it and retry, as it already did |
-| Work in progress | Refused while files are being copied, deleted, compressed or converted; checked before and after the download |
+| Work in progress | Refused while files are being copied, sent to a server, deleted, compressed or converted; checked before and after the download |
 | Copies not from the installer | No `uninstall.exe` next to the app (zip, built from source): only the website button, as before |
 
 ## What the hash does and does not prove

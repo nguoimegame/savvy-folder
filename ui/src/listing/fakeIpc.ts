@@ -88,6 +88,7 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     setDefaultExplorer: async (_on: boolean) => {},
     newerVersion: async (): Promise<NewVersion | null> => null,
     installUpdate: async () => {},
+    cancelUpdate: async () => {},
     openHomePage: async () => {},
     itemProps: async (_session: number, _id: number): Promise<{ title: string; tags: string; stars: number; comment: string } | null> => null,
     setItemProps: async (_session: number, _id: number, _props: { title: string; tags: string; stars: number; comment: string }) => {},
