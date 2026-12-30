@@ -646,7 +646,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder će preuzeti novu verziju, instalirati je i ponovno se otvoriti.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Automatsko ažuriranje nije uspjelo. Možete je preuzeti sa stranice savvyfolder.com.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Preuzeta datoteka ne odgovara svom SHA-256 sažetku i izbrisana je.",
-"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Ažuriranje će zatvoriti otvorene stranice Google Drive i OneDrive. Prijenos datoteka u tijeku će se zaustaviti.",
+"Cập nhật sẽ đóng các trang {0} đang mở. File đang tải lên sẽ bị dừng.": "Ažuriranje će zatvoriti otvorene stranice {0}. Prijenos datoteka u tijeku će se zaustaviti.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Datoteke se još uvijek kopiraju, brišu ili sažimaju. Ažurirajte kad to završi.",
 "{0} trình xem lỗi": {
 "other": "{0} neispravnih preglednika",

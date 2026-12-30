@@ -27,6 +27,12 @@ it("Web: mở trang Google Drive đúng chỗ trong khung chính", async () => {
   expect(hide).not.toHaveBeenCalled();
 });
 
+it.each([["Dropbox", "dropbox"], ["MEGA", "mega"], ["TeraBox", "terabox"]])("Web: mở trang %s", async (name, site) => {
+  const { show } = start();
+  fireEvent.click(link(name));
+  await waitFor(() => expect(show).toHaveBeenCalledWith(site, expect.anything()));
+});
+
 it("Web: ẩn trang khi menu đè lên, hiện lại khi đóng menu", async () => {
   const { show, hide } = start();
   fireEvent.click(link("OneDrive"));

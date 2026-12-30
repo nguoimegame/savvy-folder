@@ -654,7 +654,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder descarregarà la versió nova, la instal·larà i es tornarà a obrir.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "No s'ha pogut actualitzar automàticament. Pots descarregar-la des de savvyfolder.com.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "El fitxer descarregat no coincidia amb la seva suma de verificació SHA-256 i s'ha suprimit.",
-"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "L'actualització tancarà les pàgines obertes de Google Drive i OneDrive. Els fitxers que s'estan pujant s'aturaran.",
+"Cập nhật sẽ đóng các trang {0} đang mở. File đang tải lên sẽ bị dừng.": "L'actualització tancarà les pàgines obertes de {0}. Els fitxers que s'estan pujant s'aturaran.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Encara s'estan copiant, suprimint o comprimint fitxers. Actualitza quan s'hagi acabat.",
 "{0} trình xem lỗi": {
 "other": "{0} visualitzadors malmesos",

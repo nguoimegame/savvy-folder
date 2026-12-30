@@ -566,7 +566,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "Luchdaichidh SavvyFolder a-nuas an tionndadh ùr, stàlaichidh e e agus fosglaidh e a-rithist.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Cha b' urrainnear ùrachadh gu fèin-obrachail. 'S urrainn dhut a luchdachadh a-nuas o savvyfolder.com.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Cha robh am faidhle a chaidh a luchdachadh a-nuas a' freagairt ris an t-suim dhearbhaidh SHA-256 aige agus chaidh a sguabadh às.",
-"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Dùinidh an t-ùrachadh na duilleagan Google Drive is OneDrive a tha fosgailte. Thèid stad a chur air faidhlichean gan luchdadh suas.",
+"Cập nhật sẽ đóng các trang {0} đang mở. File đang tải lên sẽ bị dừng.": "Dùinidh an t-ùrachadh na duilleagan {0} a tha fosgailte. Thèid stad a chur air faidhlichean gan luchdadh suas.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Tha faidhlichean fhathast gan lethbhreacadh, gan sguabadh às no gan dùmhlachadh. Ùraich nuair a bhios sin deiseil.",
 "{0} trình xem lỗi": "Sealladairean briste: {0}",
 "File cài đặt hỏng": "Faidhle roghainnean millte",

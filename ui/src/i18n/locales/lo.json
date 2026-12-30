@@ -566,7 +566,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder ຈະດາວໂຫຼດເວີຊັນໃໝ່, ຕິດຕັ້ງ ແລ້ວເປີດຄືນໃໝ່.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "ບໍ່ສາມາດອັບເດດອັດຕະໂນມັດໄດ້. ທ່ານສາມາດດາວໂຫຼດໄດ້ຈາກ savvyfolder.com.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "ໄຟລ໌ທີ່ດາວໂຫຼດມາບໍ່ກົງກັບຄ່າແຮຊ SHA-256 ຂອງມັນ ແລະຖືກລຶບແລ້ວ.",
-"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "ການອັບເດດຈະປິດໜ້າ Google Drive ແລະ OneDrive ທີ່ເປີດຢູ່. ໄຟລ໌ທີ່ກຳລັງອັບໂຫຼດຈະຢຸດ.",
+"Cập nhật sẽ đóng các trang {0} đang mở. File đang tải lên sẽ bị dừng.": "ການອັບເດດຈະປິດໜ້າ {0} ທີ່ເປີດຢູ່. ໄຟລ໌ທີ່ກຳລັງອັບໂຫຼດຈະຢຸດ.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "ຍັງມີໄຟລ໌ກຳລັງຖືກສຳເນົາ, ລຶບ ຫຼືບີບອັດຢູ່. ກະລຸນາອັບເດດເມື່ອສຳເລັດແລ້ວ.",
 "{0} trình xem lỗi": "{0} ຕົວເບິ່ງຜິດພາດ",
 "File cài đặt hỏng": "ໄຟລ໌ການຕັ້ງຄ່າເສຍຫາຍ",

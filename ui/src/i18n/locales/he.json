@@ -646,7 +646,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder יוריד את הגרסה החדשה, יתקין אותה וייפתח מחדש.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "לא ניתן היה לעדכן באופן אוטומטי. אפשר להוריד אותה מ-savvyfolder.com.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "הקובץ שהורד לא תאם לגיבוב ה-SHA-256 שלו ונמחק.",
-"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "העדכון יסגור את הדפים הפתוחים של Google Drive ו-OneDrive. העלאת קבצים שמתבצעת כעת תיפסק.",
+"Cập nhật sẽ đóng các trang {0} đang mở. File đang tải lên sẽ bị dừng.": "העדכון יסגור את הדפים הפתוחים של {0}. העלאת קבצים שמתבצעת כעת תיפסק.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "קבצים עדיין מועתקים, נמחקים או נדחסים. יש לעדכן לאחר שהפעולה תסתיים.",
 "{0} trình xem lỗi": {
 "other": "{0} מציגים פגומים",

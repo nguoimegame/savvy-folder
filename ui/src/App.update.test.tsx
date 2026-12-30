@@ -79,7 +79,7 @@ it("bấm Cập nhật thì cài luôn; hỏng thì nói lý do và bấm lại 
 
 it("đang mở trang web thì hỏi trước khi cập nhật", async () => {
   const { ipc } = setup(async () => ({ version: "9.9.9", canInstall: true }));
-  const why = "Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.";
+  const why = "Cập nhật sẽ đóng các trang Dropbox, MEGA đang mở. File đang tải lên sẽ bị dừng.";
   ipc.installUpdate = vi.fn(async (closePages: boolean) => (closePages ? new Promise<void>(() => {}) : Promise.reject({ code: "pagesOpen", message: why })));
   fireEvent.click(await screen.findByRole("button", { name: "Cập nhật" }));
   const dialog = await screen.findByRole("dialog", { name: "Cập nhật" });

@@ -1,6 +1,6 @@
-//! Google Drive and OneDrive websites shown over the main pane.
+//! Cloud storage websites shown over the main pane.
 //!
-//! Both sites forbid iframes and the main webview has no network, so each site gets a borderless
+//! Such sites forbid iframes and the main webview has no network, so each site gets a borderless
 //! child window with its own webview and browser profile. Websites are untrusted: see `is_app`.
 
 use std::ffi::c_void;
@@ -21,13 +21,32 @@ const POPUP: &str = "web-window-";
 pub enum Site {
     Google,
     Onedrive,
+    Dropbox,
+    Mega,
+    Terabox,
 }
 
 impl Site {
+    /// In declaration order: `SITES` is indexed by it.
+    const ALL: [Self; 5] = [Self::Google, Self::Onedrive, Self::Dropbox, Self::Mega, Self::Terabox];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Google => "Google Drive",
+            Self::Onedrive => "OneDrive",
+            Self::Dropbox => "Dropbox",
+            Self::Mega => "MEGA",
+            Self::Terabox => "TeraBox",
+        }
+    }
+
     fn label(self) -> &'static str {
         match self {
             Self::Google => "web-google",
             Self::Onedrive => "web-onedrive",
+            Self::Dropbox => "web-dropbox",
+            Self::Mega => "web-mega",
+            Self::Terabox => "web-terabox",
         }
     }
 
@@ -35,6 +54,9 @@ impl Site {
         let url = match self {
             Self::Google => "https://drive.google.com/drive/my-drive",
             Self::Onedrive => "https://onedrive.live.com/login",
+            Self::Dropbox => "https://www.dropbox.com/home",
+            Self::Mega => "https://mega.nz/fm",
+            Self::Terabox => "https://www.terabox.com/main",
         };
         url.parse().expect("địa chỉ là hằng số hợp lệ")
     }
@@ -139,8 +161,16 @@ fn pages(app: &AppHandle) -> impl Iterator<Item = WebviewWindow> {
     app.webview_windows().into_values().filter(|window| !is_app(window.label()))
 }
 
-pub(crate) fn any_open(app: &AppHandle) -> bool {
-    pages(app).next().is_some()
+/// Names of the open websites. A window opened by one goes by its host.
+pub(crate) fn open_names(app: &AppHandle) -> Vec<String> {
+    let name = |window: WebviewWindow| match Site::ALL.iter().find(|site| site.label() == window.label()) {
+        Some(site) => site.name().to_owned(),
+        None => window.url().ok().and_then(|url| url.host_str().map(str::to_owned)).unwrap_or_else(|| "web".to_owned()),
+    };
+    let mut names: Vec<_> = pages(app).map(name).collect();
+    names.sort();
+    names.dedup();
+    names
 }
 
 pub(crate) fn close_all(app: &AppHandle) {
@@ -190,7 +220,7 @@ const WA_ACTIVE: usize = 1;
 const SUBCLASS: usize = 0x5346_4557;
 
 /// Site windows, in `Site` order; null while closed.
-static SITES: [AtomicPtr<c_void>; 2] = [const { AtomicPtr::new(std::ptr::null_mut()) }; 2];
+static SITES: [AtomicPtr<c_void>; Site::ALL.len()] = [const { AtomicPtr::new(std::ptr::null_mut()) }; Site::ALL.len()];
 
 /// On return to the app, Windows focuses the main window, which passes focus to the app's own page.
 /// Give it back to the website that had it. A click (`WA_CLICKACTIVE`) picks its own target.
@@ -309,7 +339,8 @@ mod tests {
     #[test]
     fn websites_are_not_the_app() {
         assert!(is_app("main"));
-        for site in [Site::Google, Site::Onedrive] {
+        for (i, site) in Site::ALL.into_iter().enumerate() {
+            assert_eq!(site as usize, i);
             assert!(!is_app(site.label()));
             assert!(allowed(&site.start()));
         }

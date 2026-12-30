@@ -60,7 +60,7 @@ node scripts/bench-explorer.mjs
 | Preview | Space for quick look; images, video, audio, PDF, highlighted source code, Markdown, CSV, JSON, fonts, HEIC, TIFF, Photoshop, EPUB, 3D models, SQLite, email; text from Word, Excel and PowerPoint; MD5 and SHA-256 |
 | Advanced | Command palette, custom shortcuts, custom commands, Git status, color labels, batch image conversion, open Terminal here |
 | Appearance | 12 built-in themes (6 light, 6 dark), can follow Windows, or write your own; 88 languages |
-| System | Right-click commands from other apps, Recycle Bin, network drives, FTP, WSL, OneDrive status, Google Drive and OneDrive websites in the main pane, can be the default for folders and Win E |
+| System | Right-click commands from other apps, Recycle Bin, network drives, FTP, WSL, OneDrive status, Google Drive, OneDrive, Dropbox, MEGA and TeraBox websites in the main pane, can be the default for folders and Win E |
 
 ### Search syntax
 
@@ -138,7 +138,7 @@ Most general shortcuts can be changed in Settings.
 
 ## Privacy and safety
 
-- **Your files stay on your PC.** The interface has no network access. The Google Drive and OneDrive pages in the sidebar are the real websites: they connect only when you open them, and run apart from the app, without access to your files or its commands. Your sign-ins stay on this PC so you need not repeat them; to remove them, sign out on the site or uninstall the app. On these pages Microsoft SmartScreen warns about dangerous sites, which involves sending addresses to Microsoft, as in Edge. Semantic search and AI summaries are off by default; when on, they only call a model running on your own machine (LM Studio, Ollama). Once a day the app asks savvyfolder.com for the latest version number. The request carries nothing about you or your files; as with any website, the server sees your IP address. Turn it off in Settings > System. It downloads the new installer from GitHub only when you click Update, and checks its SHA-256 before running it.
+- **Your files stay on your PC.** The interface has no network access. The Google Drive, OneDrive, Dropbox, MEGA and TeraBox pages in the sidebar are the real websites: they connect only when you open them, and run apart from the app, without access to your files or its commands. Your sign-ins stay on this PC so you need not repeat them; to remove them, sign out on the site or uninstall the app. On these pages Microsoft SmartScreen warns about dangerous sites, which involves sending addresses to Microsoft, as in Edge. Semantic search and AI summaries are off by default; when on, they only call a model running on your own machine (LM Studio, Ollama). Once a day the app asks savvyfolder.com for the latest version number. The request carries nothing about you or your files; as with any website, the server sees your IP address. Turn it off in Settings > System. It downloads the new installer from GitHub only when you click Update, and checks its SHA-256 before running it.
 - **Normal deletes go to the Recycle Bin** and can be undone. `Shift Delete` and the disk cleanup tool delete permanently.
 - **Commands from other apps run in a separate process.** If a right-click extension hangs, SavvyFolder keeps working.
 - **Third-party file viewers are sandboxed:** no network, and they can read only the file being viewed.

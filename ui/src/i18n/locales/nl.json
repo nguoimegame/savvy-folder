@@ -620,7 +620,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder downloadt de nieuwe versie, installeert die en opent opnieuw.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Automatisch bijwerken is niet gelukt. Je kunt de nieuwe versie downloaden van savvyfolder.com.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Het gedownloade bestand kwam niet overeen met de SHA-256-hash en is verwijderd.",
-"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "De update sluit de geopende pagina's van Google Drive en OneDrive. Bestanden die worden geüpload, worden afgebroken.",
+"Cập nhật sẽ đóng các trang {0} đang mở. File đang tải lên sẽ bị dừng.": "De update sluit de geopende pagina's van {0}. Bestanden die worden geüpload, worden afgebroken.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Er worden nog bestanden gekopieerd, verwijderd of gecomprimeerd. Werk bij zodra dat klaar is.",
 "{0} trình xem lỗi": {
 "other": "{0} defecte viewers",

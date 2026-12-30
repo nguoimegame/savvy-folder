@@ -692,7 +692,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "Bydd SavvyFolder yn lawrlwytho'r fersiwn newydd, yn ei osod ac yn ailagor.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Ni ellid diweddaru'n awtomatig. Gallwch ei lawrlwytho o savvyfolder.com.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Nid oedd y ffeil a lawrlwythwyd yn cyfateb i'w swm prawf SHA-256 ac fe'i dilëwyd.",
-"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Bydd diweddaru'n cau'r tudalennau Google Drive ac OneDrive sydd ar agor. Bydd ffeiliau sy'n cael eu huwchlwytho yn stopio.",
+"Cập nhật sẽ đóng các trang {0} đang mở. File đang tải lên sẽ bị dừng.": "Bydd diweddaru'n cau'r tudalennau {0} sydd ar agor. Bydd ffeiliau sy'n cael eu huwchlwytho yn stopio.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Mae ffeiliau'n dal i gael eu copïo, eu dileu neu eu cywasgu. Diweddarwch ar ôl i hynny orffen.",
 "{0} trình xem lỗi": {
 "zero": "{0} o welyddion diffygiol",

@@ -626,7 +626,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder lataa uuden version, asentaa sen ja avautuu uudelleen.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Automaattinen päivitys epäonnistui. Voit ladata sen osoitteesta savvyfolder.com.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Ladattu tiedosto ei vastannut sen SHA-256-tiivistettä ja poistettiin.",
-"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Päivitys sulkee avoimet Google Drive- ja OneDrive-sivut. Käynnissä olevat tiedostojen lataukset palveluun keskeytyvät.",
+"Cập nhật sẽ đóng các trang {0} đang mở. File đang tải lên sẽ bị dừng.": "Päivitys sulkee avoimet {0}-sivut. Käynnissä olevat tiedostojen lataukset palveluun keskeytyvät.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Tiedostoja kopioidaan, poistetaan tai pakataan yhä. Päivitä, kun se on valmis.",
 "{0} trình xem lỗi": {
 "other": "{0} rikkinäistä katseluohjelmaa",

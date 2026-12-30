@@ -19,7 +19,7 @@ it("Mạng và Thùng rác nằm cuối cột trái, sau các thư mục", async
   start();
   await screen.findByRole("button", { name: "Tải xuống" });
   const names = [...side().querySelectorAll(".place, h2")].map((e) => e.textContent);
-  expect(names).toEqual(["Home", "Gallery", "Thư mục", "Tải xuống", "Web", "Google Drive", "OneDrive", "Mạng", "Thùng rác"]);
+  expect(names).toEqual(["Home", "Gallery", "Thư mục", "Tải xuống", "Web", "Google Drive", "OneDrive", "Dropbox", "MEGA", "TeraBox", "Mạng", "Thùng rác"]);
 });
 
 it("thu gọn một nhóm và lần sau vẫn nhớ", async () => {
