@@ -229,5 +229,14 @@ Compared against Files, File Pilot, OneCommander, XYplorer, Directory Opus, Tota
 
 - [x] **OPS-28** Compare two files or two folders side by side, as an extension ([PR 114](https://github.com/nguoimegame/savvy-folder/pull/114))
 
+## Cleanup and performance
+[Design](superpowers/specs/2026-12-30-don-dep-va-hieu-nang-design.md)
+
+- [ ] **WIN-15** Clear Chrome, Edge and Firefox caches in Free up space (in progress: feat/don-dep-va-hieu-nang)
+- [ ] **VIEW-23** Size by file type in Space map (in progress: feat/don-dep-va-hieu-nang)
+- [ ] **WIN-16** Uninstall apps, largest first (in progress: feat/don-dep-va-hieu-nang)
+- [ ] **FIND-12** Find blurry or dark pictures (in progress: feat/don-dep-va-hieu-nang)
+- [ ] **SYS-27** Performance: sleeping background apps, startup apps (in progress: feat/don-dep-va-hieu-nang)
+
 ## Won't do
 - Replacing Windows Open/Save dialogs, desktop, or taskbar: excluded in the [original design](superpowers/specs/2026-12-25-smart-file-explorer-design.md), section 2.

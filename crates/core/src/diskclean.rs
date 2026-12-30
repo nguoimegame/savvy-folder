@@ -22,6 +22,9 @@ pub enum Junk {
     Shaders,
     Internet,
     Reports,
+    Chrome,
+    Edge,
+    Firefox,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
@@ -34,9 +37,24 @@ pub struct Tally {
 }
 
 impl Junk {
-    pub const ALL: [Junk; 5] = [Junk::Temp, Junk::Thumbnails, Junk::Shaders, Junk::Internet, Junk::Reports];
+    pub const ALL: [Junk; 8] =
+        [Junk::Temp, Junk::Thumbnails, Junk::Shaders, Junk::Internet, Junk::Chrome, Junk::Edge, Junk::Firefox, Junk::Reports];
 
-    /// Folders holding this junk category, under `%LOCALAPPDATA%`.
+    /// Program that owns this junk and may be using it right now.
+    pub fn program(self) -> Option<&'static str> {
+        match self {
+            Junk::Chrome => Some("chrome.exe"),
+            Junk::Edge => Some("msedge.exe"),
+            Junk::Firefox => Some("firefox.exe"),
+            _ => None,
+        }
+    }
+
+    /// Folders holding this junk category, under `%LOCALAPPDATA%`. A `*` component stands for every
+    /// folder at that level, such as browser profiles.
+    ///
+    /// Browsers: only caches they rebuild by themselves. `Service Worker`, `Network` (cookies),
+    /// `Login Data` and the like sit next to these and must never be listed.
     fn places(self) -> &'static [&'static str] {
         match self {
             Junk::Temp => &["Temp"],
@@ -45,6 +63,25 @@ impl Junk {
             // Sibling folders next to `IE` hold open Outlook and Word attachments.
             Junk::Internet => &[r"Microsoft\Windows\INetCache\IE"],
             Junk::Reports => &[r"Microsoft\Windows\WER", "CrashDumps"],
+            Junk::Chrome => &[
+                r"Google\Chrome\User Data\*\Cache",
+                r"Google\Chrome\User Data\*\Code Cache",
+                r"Google\Chrome\User Data\*\GPUCache",
+                r"Google\Chrome\User Data\ShaderCache",
+                r"Google\Chrome\User Data\GrShaderCache",
+            ],
+            Junk::Edge => &[
+                r"Microsoft\Edge\User Data\*\Cache",
+                r"Microsoft\Edge\User Data\*\Code Cache",
+                r"Microsoft\Edge\User Data\*\GPUCache",
+                r"Microsoft\Edge\User Data\ShaderCache",
+                r"Microsoft\Edge\User Data\GrShaderCache",
+            ],
+            Junk::Firefox => &[
+                r"Mozilla\Firefox\Profiles\*\cache2",
+                // Firefox from the Microsoft Store.
+                r"Packages\Mozilla.Firefox_n80bbvh6b1yt2\LocalCache\Local\Mozilla\Firefox\Profiles\*\cache2",
+            ],
         }
     }
 
@@ -74,14 +111,31 @@ pub fn clean(local: &Path, junk: Junk, now_ms: i64) -> Tally {
 fn all_places(local: &Path, junk: Junk, now_ms: i64, delete: bool) -> Tally {
     let mut tally = Tally::default();
     for place in junk.places() {
-        sweep(&local.join(place), junk, now_ms, delete, &mut tally);
+        for root in expand(local, place) {
+            sweep(&root, junk, now_ms, delete, &mut tally);
+        }
     }
     tally
 }
 
+/// Real folder, not a junction or symlink: its contents would live elsewhere.
+fn is_plain_dir(path: &Path) -> bool {
+    path.symlink_metadata().is_ok_and(|meta| meta.is_dir() && !is_link(&meta))
+}
+
+/// Folders `place` stands for, with `*` replaced by each real folder at that level.
+fn expand(local: &Path, place: &str) -> Vec<PathBuf> {
+    let Some((above, below)) = place.split_once(r"\*\") else { return vec![local.join(place)] };
+    let above = local.join(above);
+    if !is_plain_dir(&above) {
+        return Vec::new();
+    }
+    let Ok(entries) = std::fs::read_dir(&above) else { return Vec::new() };
+    entries.flatten().map(|entry| entry.path()).filter(|path| is_plain_dir(path)).map(|path| path.join(below)).collect()
+}
+
 fn sweep(root: &Path, junk: Junk, now_ms: i64, delete: bool, tally: &mut Tally) {
-    // If a folder was redirected via a junction, its contents live elsewhere.
-    if !root.symlink_metadata().is_ok_and(|meta| meta.is_dir() && !is_link(&meta)) {
+    if !is_plain_dir(root) {
         return;
     }
     let old = |meta: &std::fs::Metadata| {

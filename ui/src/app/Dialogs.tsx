@@ -1,5 +1,6 @@
 import { t, tm } from "../i18n";
 import { Palette } from "../menu/Palette";
+import { AppsDialog } from "../ops/AppsDialog";
 import { CleanupDialog } from "../ops/CleanupDialog";
 import { CompareDialog } from "../ops/CompareDialog";
 import { ConfirmDialog, PromptDialog } from "../ops/ConfirmDialog";
@@ -8,6 +9,8 @@ import { FreeSpaceDialog } from "../ops/FreeSpaceDialog";
 import { HabitsDialog } from "../ops/HabitsDialog";
 import { ImagesDialog } from "../ops/ImagesDialog";
 import { NamesDialog } from "../ops/NamesDialog";
+import { PerformanceDialog } from "../ops/PerformanceDialog";
+import { PoorPhotosDialog } from "../ops/PoorPhotosDialog";
 import { RenameDialog } from "../ops/RenameDialog";
 import { RoundupDialog } from "../ops/RoundupDialog";
 import { SimilarDialog } from "../ops/SimilarDialog";
@@ -24,7 +27,7 @@ const freedText = ({ bytes, left, binError }: Freed) =>
     action. */
 export function Dialogs({ app }: { app: AppApi }) {
   const { ipc, dialogs, actions: { ops, report, pinned }, explorer: { setProblem, failed } } = app;
-  const { destroy, renameTile, password, cleanup, names, rules, habits, roundup, renameMany, images, duplicates, similar, versions, freeSpace, compare, palette } = dialogs.shown;
+  const { destroy, renameTile, password, cleanup, names, rules, habits, roundup, renameMany, images, duplicates, similar, poorPhotos, versions, freeSpace, apps, performance, compare, palette } = dialogs.shown;
   return (
     <>
       {destroy && (
@@ -144,6 +147,19 @@ export function Dialogs({ app }: { app: AppApi }) {
           }}
         />
       )}
+      {poorPhotos && (
+        <PoorPhotosDialog
+          ipc={ipc}
+          path={poorPhotos.path}
+          onClose={() => dialogs.close("poorPhotos")}
+          onApply={(chosen) => {
+            dialogs.close("poorPhotos");
+            report(ipc.deletePoorPhotos(chosen).then((summary) => summary.message));
+          }}
+        />
+      )}
+      {apps && <AppsDialog ipc={ipc} onClose={() => dialogs.close("apps")} />}
+      {performance && <PerformanceDialog ipc={ipc} onClose={() => dialogs.close("performance")} />}
       {versions && (
         <VersionsDialog
           ipc={ipc}

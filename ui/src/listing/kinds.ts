@@ -29,6 +29,9 @@ const NAMED: Record<string, string> = {
 };
 const byExt = new Map(GROUPS.flatMap(([icon, label, list]) => list.split(" ").map((ext) => [ext, { icon, label }] as const)));
 
+/** Extensions belonging to the file type drawn with this icon. */
+export const extsOf = (icon: IconName): string[] => GROUPS.find((group) => group[0] === icon)?.[2].split(" ") ?? [];
+
 export const iconOf = (row: Pick<Row, "kind" | "ext">): IconName => (row.kind === "folder" ? "folder" : (byExt.get(row.ext)?.icon ?? "file"));
 
 export function typeName(row: Pick<Row, "kind" | "ext">): string {

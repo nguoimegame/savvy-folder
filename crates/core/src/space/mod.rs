@@ -9,4 +9,4 @@ mod watch;
 pub use filter::Filter;
 pub use layout::{Tile, TileKind, TileMap, TileRequest};
 pub use scan::{Space, SpaceEvent};
-pub use tree::SpaceRow;
+pub use tree::{ExtTotal, SpaceRow};

@@ -43,3 +43,15 @@ Same machine, release build of `main` (`5aa073f`), run sequentially.
 | Open a 20,000-item ZIP, first time | **266 ms** (184–291) | 1,703 ms (1,350–1,851) | 6.4x faster |
 | Reopen that ZIP | 264 ms (198–292) | **184 ms** (168–205) | File Explorer faster |
 | RAM while 100,000 files are open (1 run) | 194 MB, 10 processes | **162 MB**, 1 process | File Explorer lighter |
+
+## Cleanup and performance tools (2026-12-30)
+
+Same machine, release build of `feat/don-dep-va-hieu-nang`. `gate-space` ran before a last change that only shortens very long extension lists.
+
+| Check | Measurement | Budget | Result |
+|---|---|---|---|
+| `gate-space` | First tile, 100,000-file folder | 500 ms | 75 ms |
+| `gate-space` | Idle RAM 5 minutes after leaving Space map | 300 MB | 145 MB |
+| `check-tools` | Listing 165 installed apps | none | 2.4 s, of which up to 2 s measures folders without a declared size |
+| `check-tools` | Free up space on C:, eight kinds | none | 10.6 s |
+| `check-tools` | Sample app: listed, unlisted, listed again, SavvyFolder closed | efficiency mode on, off, on, off | as expected |

@@ -598,3 +598,7 @@ main.miller .c-extra { display: none; }
 [dir="rtl"] .tab.current::after { background: radial-gradient(circle at 0 0, transparent 8px, var(--chrome) 8px); }
 [dir="rtl"] :is(.address, .space-frame, .side-pane > header nav, .hints dt) { direction: ltr; }
 [dir="rtl"] :is(.name span, .num, .popup-label, .crumb .name, .tab [role="tab"] > span, .files button span, .space-tip, kbd) { unicode-bidi: plaintext; }
+
+/* Cleanup and performance tools */
+.types td:nth-child(3) { min-width: 120px; }
+.sizes td:nth-child(2) { white-space: nowrap; }

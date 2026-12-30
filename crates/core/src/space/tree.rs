@@ -58,6 +58,23 @@ pub struct SpaceRow {
     pub unreadable: bool,
 }
 
+/// Space taken by every file with the same extension.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ExtTotal {
+    /// Lowercase, without the dot; empty for files without one.
+    pub ext: String,
+    pub size: u64,
+    pub files: u64,
+}
+
+/// Extension of a UTF-16 name, cut the same way as `Path::extension`.
+fn wide_extension(name: &[u16]) -> &[u16] {
+    match name.iter().rposition(|&c| c == u16::from(b'.')) {
+        Some(at) if at > 0 => &name[at + 1..],
+        _ => &[],
+    }
+}
+
 pub(crate) struct Tree {
     nodes: Vec<Node>,
     names: Vec<u16>,
@@ -333,6 +350,33 @@ impl Tree {
         found
     }
 
+    /// Totals per extension of every file beneath `id`, largest first.
+    pub(crate) fn ext_totals(&self, id: u32) -> Vec<ExtTotal> {
+        let mut found: HashMap<String, (u64, u64)> = HashMap::new();
+        // Most files share a few spellings, so only build a string for each new one.
+        let mut spelled: HashMap<&[u16], (u64, u64)> = HashMap::new();
+        let mut pending = vec![id];
+        while let Some(at) = pending.pop() {
+            for child in self.children(at) {
+                if self.is_folder(child) {
+                    pending.push(child);
+                    continue;
+                }
+                let total = spelled.entry(wide_extension(self.name(child))).or_default();
+                total.0 += self.nodes[child as usize].size;
+                total.1 += 1;
+            }
+        }
+        for (ext, (size, files)) in spelled {
+            let total = found.entry(String::from_utf16_lossy(ext).to_lowercase()).or_default();
+            total.0 += size;
+            total.1 += files;
+        }
+        let mut totals: Vec<ExtTotal> = found.into_iter().map(|(ext, (size, files))| ExtTotal { ext, size, files }).collect();
+        totals.sort_by(|a, b| b.size.cmp(&a.size).then_with(|| a.ext.cmp(&b.ext)));
+        totals
+    }
+
     pub(crate) fn row(&self, id: u32) -> Option<SpaceRow> {
         let node = self.node(id)?;
         let name = OsString::from_wide(self.name(id));
@@ -390,6 +434,24 @@ impl Tree {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn extensions_are_totalled_below_a_folder_only() {
+        let mut tree = Tree::new(&wide("r"));
+        let a = tree.add(ROOT, &wide("a.mp4"), DIR, 0, 0);
+        let b = tree.add(a, &wide("b"), DIR, 0, 0);
+        for (parent, name, size) in [(ROOT, "x.iso", 999), (a, "1.MP4", 5), (b, "2.mp4", 6), (b, ".gitignore", 1), (b, "tên.", 2), (a, "ảnh.JPG", 20)] {
+            tree.add(parent, &wide(name), 0, size, 0);
+        }
+        tree.add(b, &wide("l.mp4"), LINK, 7, 0);
+        let gone = tree.add(b, &wide("3.zip"), 0, 50, 0);
+        tree.remove(b, &HashSet::from([gone]));
+        let totals: Vec<_> = tree.ext_totals(a).into_iter().map(|t| (t.ext, t.size, t.files)).collect();
+        assert_eq!(totals, [("jpg".into(), 20, 1), ("mp4".into(), 11, 2), (String::new(), 3, 2)]);
+        for name in ["a.b.c", ".a", "a.", "a", "..", ".a.b"] {
+            assert_eq!(String::from_utf16_lossy(wide_extension(&wide(name))), extension(name), "{name}");
+        }
+    }
 
     #[test]
     fn nodes_stay_small() {

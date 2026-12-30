@@ -5,37 +5,14 @@ import { useLoaded } from "../lib/hooks";
 import { flipped } from "../lib/sets";
 import { formatSize } from "../listing/format";
 import { Dialog, Pending } from "./Dialog";
-
-type Queue = <T>(job: () => Promise<T>) => Promise<T>;
-
-/** Each thumbnail holds a waiting thread in Rust, so request only a few at a time. */
-function queue(lanes: number): Queue {
-  let busy = 0;
-  const waiting: (() => void)[] = [];
-  return async (job) => {
-    if (busy < lanes) busy++;
-    else await new Promise<void>((go) => waiting.push(go));
-    try {
-      return await job();
-    } finally {
-      const next = waiting.shift();
-      if (next) next();
-      else busy--;
-    }
-  };
-}
-
-function Thumb({ ipc, ask, group, index }: { ipc: Ipc; ask: Queue; group: number; index: number }) {
-  const image = useLoaded(() => ask(() => ipc.similarThumb(group, index)), [ipc, ask, group, index]).value;
-  return image ? <img src={image} alt="" width={96} height={96} style={{ objectFit: "contain" }} /> : null;
-}
+import { Thumb, useQueue } from "./thumbs";
 
 /** Similar pictures by group. None are preselected: the user must inspect them before deleting. */
 export function SimilarDialog({ ipc, path, onApply, onClose }: { ipc: Ipc; path: string; onApply(chosen: [number, number][]): void; onClose(): void }) {
   const search = useLoaded(() => ipc.findSimilar(path), [ipc, path]);
   const found = search.value;
   const [picked, setPicked] = useState(new Set<string>());
-  const [ask] = useState(() => queue(4));
+  const ask = useQueue();
   const chosen = [...picked].map((key) => key.split(":").map(Number) as [number, number]);
   const bytes = chosen.reduce((sum, [g, f]) => sum + (found?.groups[g]?.[f]?.size ?? 0), 0);
   const others = (group: SimilarFound["groups"][number], g: number) =>
@@ -67,7 +44,7 @@ export function SimilarDialog({ ipc, path, onApply, onClose }: { ipc: Ipc; path:
               {group.map((file, f) => (
                 <label key={file.path} className="check">
                   <input type="checkbox" aria-label={file.path} checked={picked.has(`${g}:${f}`)} onChange={() => setPicked(flipped(picked, `${g}:${f}`))} />
-                  <Thumb ipc={ipc} ask={ask} group={g} index={f} />
+                  <Thumb ask={ask} name={file.path} load={() => ipc.similarThumb(g, f)} />
                   <span>
                     {file.path}
                     <small className="mute">

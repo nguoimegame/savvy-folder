@@ -62,7 +62,7 @@ export function MainPane({ app }: { app: AppApi }) {
 }
 
 function MapPane({ app: { ipc, theme, prefs, explorer, actions: { ops } } }: { app: AppApi }) {
-  const { tabs, path, mapFilter, mapReload, requests, go, setSpaceRow, setSpaceSession, setProblem } = explorer;
+  const { tabs, path, mapFilter, setMapFilter, mapReload, requests, go, setSpaceRow, setSpaceSession, setProblem } = explorer;
   return (
     <SpaceMap
       key={tabs.active}
@@ -74,6 +74,7 @@ function MapPane({ app: { ipc, theme, prefs, explorer, actions: { ops } } }: { a
       focus={requests.map}
       menuHidden={prefs.menuHidden}
       onGo={go}
+      onFilter={setMapFilter}
       onSelect={(row, session) => {
         setSpaceRow(row);
         setSpaceSession(session);

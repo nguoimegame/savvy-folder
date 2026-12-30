@@ -1,4 +1,4 @@
-import type { AiView, CleanupItem, GitStatus, Growth, Habit, NameSuggestion, SimilarFound, VersionsFound, DiffLine, QueueState, RoundupItem, SortRule, UserCommand, ComparedItem, Comparison, DuplicateFound, FreeSpace, Freed, Ipc, Junk, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, NewVersion, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View, WebArea, WebSite } from "../ipc";
+import type { ExtTotal, InstalledApp, PerformanceView, PoorPhotosFound, AiView, CleanupItem, GitStatus, Growth, Habit, NameSuggestion, SimilarFound, VersionsFound, DiffLine, QueueState, RoundupItem, SortRule, UserCommand, ComparedItem, Comparison, DuplicateFound, FreeSpace, Freed, Ipc, Junk, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, NewVersion, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View, WebArea, WebSite } from "../ipc";
 
 const folder: SpaceRow = { id: 0, name: "x", ext: "", kind: "folder", size: 0, files: 0, modifiedMs: 0, unreadable: false };
 
@@ -125,6 +125,14 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     cleanupApply: async (_session: number, _names: string[]) => ({ message: "", names: [], undoable: false }),
     suggestNames: async (_session: number, _ids: number[]): Promise<NameSuggestion[]> => [],
     findSimilar: async (_path: string): Promise<SimilarFound> => ({ groups: [], complete: true }),
+    findPoorPhotos: async (_path: string): Promise<PoorPhotosFound> => ({ photos: [], complete: true }),
+    poorPhotoThumb: async (_index: number): Promise<string | null> => null,
+    deletePoorPhotos: (_chosen: number[]) => summary(),
+    installedApps: async (): Promise<InstalledApp[]> => [],
+    uninstallApp: async (_id: string) => {},
+    performanceLook: async (): Promise<PerformanceView> => ({ apps: [], startup: [] }),
+    setAppSleeping: async (_exe: string, _on: boolean) => {},
+    setStartupApp: async (_id: string, _on: boolean) => {},
     similarThumb: async (_group: number, _index: number): Promise<string | null> => null,
     moveTargets: async (_session: number, _ids: number[]): Promise<string[]> => [],
     moveTo: async (_session: number, _ids: number[], _dest: string): Promise<OpSummary> => ({ message: "Đã chuyển 1 mục", names: [], undoable: true }),
@@ -252,6 +260,7 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     spaceProperties: async (_session: number, _id: number) => {},
     spaceOpenItem: async (_session: number, _id: number) => {},
     spaceStop: async (_session: number) => {},
+    spaceTypes: async (_session: number, _id: number): Promise<ExtTotal[]> => [],
     spaceGrowth: async (_session: number): Promise<Growth | null> => null,
     spaceClose: async () => {},
   };

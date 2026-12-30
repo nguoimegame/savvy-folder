@@ -14,6 +14,9 @@ const KINDS: Record<Kind, [name: string, about: string, ready: boolean]> = {
   thumbnails: [msg("Ảnh thu nhỏ"), msg("Windows tự tạo lại khi cần"), true],
   shaders: [msg("Bộ đệm đồ họa DirectX"), msg("Game và app tự tạo lại"), true],
   internet: [msg("File Internet tạm"), msg("Bản lưu của trang web đã xem"), true],
+  chrome: [msg("Bộ đệm Chrome"), msg("Tự tạo lại, không mất đăng nhập hay lịch sử"), true],
+  edge: [msg("Bộ đệm Edge"), msg("Tự tạo lại, không mất đăng nhập hay lịch sử"), true],
+  firefox: [msg("Bộ đệm Firefox"), msg("Tự tạo lại, không mất đăng nhập hay lịch sử"), true],
   reports: [msg("Báo cáo lỗi"), msg("Ghi lại lúc app bị hỏng, để tìm nguyên nhân"), false],
   bin: [msg("Thùng rác"), msg("Mọi mục đã xóa của ổ này"), false],
 };
@@ -23,8 +26,8 @@ export function FreeSpaceDialog({ ipc, path, onApply, onSystem, onClose }: { ipc
   const scan = useLoaded(() => ipc.freeSpaceScan(path), [ipc, path]);
   const found = scan.value;
   const [changed, setChanged] = useState(new Set<Kind>());
-  const items = found ? [...found.junk, { kind: "bin" as const, bytes: found.bin }].filter((i) => i.bytes > 0) : [];
-  const picked = items.filter((i) => KINDS[i.kind][2] !== changed.has(i.kind));
+  const items = found ? [...found.junk, { kind: "bin" as const, bytes: found.bin, running: false }].filter((i) => i.bytes > 0) : [];
+  const picked = items.filter((i) => (KINDS[i.kind][2] && !i.running) !== changed.has(i.kind));
   const total = picked.reduce((sum, i) => sum + i.bytes, 0);
   return (
     <Dialog
@@ -56,7 +59,7 @@ export function FreeSpaceDialog({ ipc, path, onApply, onSystem, onClose }: { ipc
           <p className="mute">{t("Các mục đã chọn bị xóa hẳn, không qua Thùng rác và không hoàn tác được.")}</p>
           <table aria-label={t("Rác trên ổ")}>
             <tbody>
-              {items.map(({ kind, bytes }) => (
+              {items.map(({ kind, bytes, running }) => (
                 <tr key={kind}>
                   <td>
                     <label className="check">
@@ -64,7 +67,7 @@ export function FreeSpaceDialog({ ipc, path, onApply, onSystem, onClose }: { ipc
                       {t(KINDS[kind][0])}
                     </label>
                   </td>
-                  <td className="mute">{t(KINDS[kind][1])}</td>
+                  <td className="mute">{running ? t("Đang mở, nên đóng trước khi dọn") : t(KINDS[kind][1])}</td>
                   <td>{formatSize(bytes)}</td>
                 </tr>
               ))}

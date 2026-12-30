@@ -10,6 +10,7 @@ import type { MenuCommand } from "../menu/commands";
 import type { Point } from "../menu/Menu";
 import { draw } from "./draw";
 import { GrowthDialog } from "./GrowthDialog";
+import { TypesDialog } from "./TypesDialog";
 import { hit, isItem, keyOf, neighbour, type Arrow } from "./tiles";
 import { useSpace, type Opening } from "./useSpace";
 
@@ -26,6 +27,8 @@ export interface SpaceMapProps {
   /** Commands the user has hidden from the context menu. */
   menuHidden?: readonly MenuCommand[];
   onGo(path: string): void;
+  /** Replaces the text in the filter box. */
+  onFilter?(filter: string): void;
   /** Selected tile, or none; grouped and free-space tiles count as none. */
   onSelect(row?: SpaceRow, session?: number): void;
   /** Context menu command that the app itself must execute. */
@@ -69,7 +72,7 @@ function emptiness({ map, phase, version }: Opening): string {
   return phase === "done" ? t("Thư mục này không chiếm dung lượng") : "";
 }
 
-export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, onGo, onSelect, onProblem, onCommand }: SpaceMapProps) {
+export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, onGo, onFilter, onSelect, onProblem, onCommand }: SpaceMapProps) {
   const [depth, setDepth] = useState(3);
   const [frame, setFrame] = useState({ width: 0, height: 0, scale: 1 });
   const box = useRef<HTMLDivElement>(null);
@@ -225,6 +228,7 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, 
 
   const [growth, setGrowth] = useState<{ session: number; found: Growth }>();
   const [listing, setListing] = useState(false);
+  const [typesOf, setTypesOf] = useState<Opening>();
   // When scanning finishes, diff against the previous scan and save this one. Rescans get a new
   // session.
   useEffect(() => {
@@ -261,6 +265,11 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, 
         {grown && (
           <button type="button" className="secondary" onClick={() => setListing(true)}>
             {t("{0} chỗ phình ra", grown.items.length)}
+          </button>
+        )}
+        {!at.error && at.phase !== "scanning" && session !== undefined && (
+          <button type="button" className="secondary" onClick={() => setTypesOf(at)}>
+            {t("Theo loại file")}
           </button>
         )}
         <p className="space-picked" aria-live="polite">
@@ -332,6 +341,7 @@ export function SpaceMap({ ipc, path, filter, theme, reload, focus, menuHidden, 
         )}
       </div>
       {opened && isCurrent(opened.from) && menuOf(opened)}
+      {typesOf && isCurrent(typesOf) && session !== undefined && <TypesDialog ipc={ipc} session={session} id={at.focus} onClose={() => setTypesOf(undefined)} onFilter={(next) => onFilter?.(next)} />}
       {listing && grown && <GrowthDialog growth={grown} onClose={() => setListing(false)} onGo={onGo} />}
     </section>
   );

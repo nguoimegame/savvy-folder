@@ -53,14 +53,15 @@ node scripts/bench-explorer.mjs
 | Navigation | Tabs (reorder, detach into a window, reopen closed ones), dual pane, nested columns, pinned folders, folder tree, address bar with suggestions that understands `%APPDATA%` and `shell:` |
 | File list | 8 views, thumbnails, sorting by any column, grouping by name, date, type or size, folder sizes in the list, automatic refresh when other apps change files |
 | Search | All subfolders, accent-insensitive; filters for extension, size and date; file contents and text inside images and PDFs; plain-language queries in English or Vietnamese, such as `docs under 1gb` |
-| Space map | See which folder takes up space, then delete or move it right there; shows which folders grew since the last scan |
+| Space map | See which folder takes up space, then delete or move it right there; shows size by file type and which folders grew since the last scan |
 | File operations | Undo and redo, suggested destination folders, batch rename with preview, rules that sort folders after you approve, file name suggestions based on content, a copy queue with pause, a shelf for collecting files from several places |
-| Cleanup | Free up disk space, find duplicates and similar photos, group versions of a document and compare their text, and review Downloads. Files change only after you choose and confirm |
+| Cleanup | Free up disk space, including Chrome, Edge and Firefox caches; uninstall apps, largest first; find duplicates, similar photos, and blurry or dark ones; group versions of a document and compare their text, and review Downloads. Files change only after you choose and confirm |
 | Compare | Two files or two folders side by side: changed lines and words, contents of equal-looking files, copying either way. Built as an extension, so you can replace it |
 | Archives | Browse ZIP files like folders, drop files into a ZIP, password-protected ZIP; extract RAR, 7z and TAR |
 | Preview | Space for quick look; images, video, audio, PDF, highlighted source code, Markdown, CSV, JSON, fonts, HEIC, TIFF, Photoshop, EPUB, 3D models, SQLite, email; text from Word, Excel and PowerPoint; MD5 and SHA-256 |
 | Advanced | Command palette, custom shortcuts, custom commands, Git status, color labels, batch image conversion, open Terminal here |
 | Appearance | 12 built-in themes (6 light, 6 dark), can follow Windows, or write your own; 88 languages |
+| Performance | Put chosen apps in Windows efficiency mode while you are not using them; choose which apps start with Windows |
 | System | Right-click commands from other apps, Recycle Bin, network drives, FTP, WSL, OneDrive status, Google Drive, OneDrive, Dropbox, MEGA and TeraBox websites in the main pane, can be the default for folders and Win E |
 
 ### Search syntax

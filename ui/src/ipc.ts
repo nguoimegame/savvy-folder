@@ -87,9 +87,10 @@ export interface IndexView {
   progress: { images: number; imagesTotal: number; documents: number; documentsTotal: number };
 }
 /** Drive cleanup category, excluding the Recycle Bin. */
-export type Junk = "temp" | "thumbnails" | "shaders" | "internet" | "reports";
+export type Junk = "temp" | "thumbnails" | "shaders" | "internet" | "chrome" | "edge" | "firefox" | "reports";
 export interface FreeSpace {
-  junk: { kind: Junk; bytes: number }[];
+  /** `running`: the browser owning this cache is open. */
+  junk: { kind: Junk; bytes: number; running: boolean }[];
   /** Recycle Bin size for this drive only. */
   bin: number;
   /** Windows system drive. */
@@ -142,6 +143,30 @@ export interface Growth {
 export interface SimilarFound {
   groups: { path: string; size: number; width: number; height: number }[][];
   complete: boolean;
+}
+/** Space taken by files with one extension; `ext` is empty for files without one. */
+export interface ExtTotal {
+  ext: string;
+  size: number;
+  files: number;
+}
+/** Pictures that look blurry or too dark. */
+export interface PoorPhotosFound {
+  photos: { path: string; size: number; dark: boolean }[];
+  complete: boolean;
+}
+export interface InstalledApp {
+  id: string;
+  name: string;
+  publisher: string;
+  version: string;
+  size: number | null;
+}
+export interface PerformanceView {
+  /** Running apps, busiest first, plus sleeping ones that are not running (`bytes` is 0). */
+  apps: { exe: string; name: string; bytes: number; cpu: number; sleeping: boolean }[];
+  /** `locked`: applies to every user, so only an administrator can change it. */
+  startup: { id: string; name: string; command: string; enabled: boolean; locked: boolean }[];
 }
 /** Versions of each document; newest version first. */
 export interface VersionsFound {
@@ -525,6 +550,16 @@ export interface Ipc {
   suggestNames(session: number, ids: number[]): Promise<NameSuggestion[]>;
   findSimilar(path: string): Promise<SimilarFound>;
   similarThumb(group: number, index: number): Promise<string | null>;
+  findPoorPhotos(path: string): Promise<PoorPhotosFound>;
+  poorPhotoThumb(index: number): Promise<string | null>;
+  deletePoorPhotos(chosen: number[]): Promise<OpSummary>;
+  installedApps(): Promise<InstalledApp[]>;
+  /** Opens the app's own uninstaller without waiting for it. */
+  uninstallApp(id: string): Promise<void>;
+  /** Takes about a second to measure processor use. */
+  performanceLook(): Promise<PerformanceView>;
+  setAppSleeping(exe: string, on: boolean): Promise<void>;
+  setStartupApp(id: string, on: boolean): Promise<void>;
   moveTargets(session: number, ids: number[]): Promise<string[]>;
   moveTo(session: number, ids: number[], dest: string): Promise<OpSummary>;
   findVersions(path: string): Promise<VersionsFound>;
@@ -647,6 +682,8 @@ export interface Ipc {
   spaceOpenItem(session: number, id: number): Promise<void>;
   spaceStop(session: number): Promise<void>;
   spaceGrowth(session: number): Promise<Growth | null>;
+  /** Largest first. */
+  spaceTypes(session: number, id: number): Promise<ExtTotal[]>;
   spaceClose(): Promise<void>;
 }
 
@@ -707,6 +744,14 @@ export const tauriIpc: Ipc = {
   cleanupApply: (session, names) => invoke("cleanup_apply", { session, names }),
   suggestNames: (session, ids) => invoke("suggest_names", { session, ids }),
   findSimilar: (path) => invoke("find_similar", { path }),
+  findPoorPhotos: (path) => invoke("find_poor_photos", { path }),
+  poorPhotoThumb: (index) => invoke("poor_photo_thumb", { index }),
+  deletePoorPhotos: (chosen) => invoke("delete_poor_photos", { chosen }),
+  installedApps: () => invoke("installed_apps"),
+  uninstallApp: (id) => invoke("uninstall_app", { id }),
+  performanceLook: () => invoke("performance_look"),
+  setAppSleeping: (exe, on) => invoke("set_app_sleeping", { exe, on }),
+  setStartupApp: (id, on) => invoke("set_startup_app", { id, on }),
   similarThumb: (group, index) => invoke("similar_thumb", { group, index }),
   moveTargets: (session, ids) => invoke("move_targets", { session, ids }),
   moveTo: (session, ids, dest) => invoke("move_to", { session, ids, dest }),
@@ -850,5 +895,6 @@ export const tauriIpc: Ipc = {
   spaceOpenItem: (session, id) => invoke("space_open_item", { session, id }),
   spaceStop: (session) => invoke("space_stop", { session }),
   spaceGrowth: (session) => invoke("space_growth", { session }),
+  spaceTypes: (session, id) => invoke("space_types", { session, id }),
   spaceClose: () => invoke("space_close"),
 };
