@@ -566,7 +566,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "Ka tikiake a SavvyFolder i te putanga hou, ka tāuta, ā, ka tuwhera anō.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Kāore i taea te whakahōu aunoa. Ka taea e koe te tikiake mai i savvyfolder.com.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Kāore te kōnae i tikiakehia i ōrite ki tōna hāhi SHA-256, nā reira kua mukua.",
-"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Ka katia e te whakahou ngā whārangi Google Drive me OneDrive e tuwhera ana. Ka mutu ngā kōnae e tukuatu ana.",
+"Cập nhật sẽ đóng các trang {0} đang mở. File đang tải lên sẽ bị dừng.": "Ka katia e te whakahou ngā whārangi {0} e tuwhera ana. Ka mutu ngā kōnae e tukuatu ana.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Kei te tāruatia, kei te mukua, kei te kōpeke tonutia rānei ētahi kōnae. Whakahōungia ina oti tērā.",
 "{0} trình xem lỗi": "{0} kaitiro hē",
 "File cài đặt hỏng": "Kōnae tautuhinga pakaru",

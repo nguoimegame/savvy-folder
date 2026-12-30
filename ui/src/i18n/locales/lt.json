@@ -646,7 +646,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "„SavvyFolder“ atsisiųs naują versiją, ją įdiegs ir vėl atsidarys.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Nepavyko atnaujinti automatiškai. Galite ją atsisiųsti iš savvyfolder.com.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Atsisiųstas failas neatitiko savo SHA-256 kontrolinės sumos ir buvo ištrintas.",
-"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Atnaujinimas uždarys atidarytus „Google Drive“ ir „OneDrive“ puslapius. Įkeliami failai bus sustabdyti.",
+"Cập nhật sẽ đóng các trang {0} đang mở. File đang tải lên sẽ bị dừng.": "Atnaujinimas uždarys atidarytus „{0}“ puslapius. Įkeliami failai bus sustabdyti.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Failai vis dar kopijuojami, trinami arba glaudinami. Atnaujinkite, kai tai bus baigta.",
 "{0} trình xem lỗi": {
 "other": "{0} sugadintų žiūryklių",

@@ -620,7 +620,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder laadib uue versiooni alla, paigaldab selle ja avaneb uuesti.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Automaatne uuendamine ebaõnnestus. Saad selle alla laadida aadressilt savvyfolder.com.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Allalaaditud fail ei vastanud oma SHA-256 räsile ja kustutati.",
-"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Värskendamine sulgeb avatud Google Drive'i ja OneDrive'i lehed. Pooleliolev failide üleslaadimine peatub.",
+"Cập nhật sẽ đóng các trang {0} đang mở. File đang tải lên sẽ bị dừng.": "Värskendamine sulgeb avatud {0}'i lehed. Pooleliolev failide üleslaadimine peatub.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Faile veel kopeeritakse, kustutatakse või pakitakse. Uuenda, kui see on lõppenud.",
 "{0} trình xem lỗi": {
 "other": "{0} vigast vaaturit",

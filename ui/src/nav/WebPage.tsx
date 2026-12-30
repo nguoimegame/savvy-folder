@@ -29,7 +29,7 @@ const inOrder = (site: WebSite, call: () => Promise<void>) => {
 };
 export const closeWebsite = (ipc: Ipc, site: WebSite) => void inOrder(site, () => ipc.webClose(site)).catch(() => {});
 
-/** Google Drive or OneDrive, laid over an empty box in the main pane. */
+/** A cloud storage website, laid over an empty box in the main pane. */
 export function WebPage({ ipc, website: { site, label }, reload, onError }: { ipc: Ipc; website: (typeof WEBSITES)[number]; reload: number; onError(message: string): void }) {
   const box = useRef<HTMLElement>(null);
   const fail = useLatest((e: SfeError) => onError(e.message));

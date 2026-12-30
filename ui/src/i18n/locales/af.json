@@ -626,7 +626,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder sal die nuwe weergawe aflaai, dit installeer en weer oopmaak.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Kon nie outomaties opdateer nie. Jy kan dit van savvyfolder.com aflaai.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Die afgelaaide lêer het nie met sy SHA-256-kontrolesom ooreengestem nie en is uitgevee.",
-"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Die opdatering sal die oop Google Drive- en OneDrive-bladsye toemaak. Lêers wat tans opgelaai word, sal stop.",
+"Cập nhật sẽ đóng các trang {0} đang mở. File đang tải lên sẽ bị dừng.": "Die opdatering sal die oop {0}-bladsye toemaak. Lêers wat tans opgelaai word, sal stop.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Lêers word steeds gekopieer, uitgevee of saamgepers. Dateer op sodra dit klaar is.",
 "{0} trình xem lỗi": {
 "other": "{0} foutiewe kykers",

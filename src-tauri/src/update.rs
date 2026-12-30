@@ -146,10 +146,11 @@ fn refuse_while_working() -> Result<(), SfeError> {
 
 /// Closing the app would stop a website's upload or lose an unsaved document.
 fn refuse_while_browsing(app: &AppHandle, close_pages: bool) -> Result<(), SfeError> {
-    if close_pages || !web::any_open(app) {
+    let open = web::open_names(app);
+    if close_pages || open.is_empty() {
         return Ok(());
     }
-    Err(SfeError::new(ErrorCode::PagesOpen, "Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng."))
+    Err(SfeError::new(ErrorCode::PagesOpen, format!("Cập nhật sẽ đóng các trang {} đang mở. File đang tải lên sẽ bị dừng.", open.join(", "))))
 }
 
 /// Downloads the latest release, checks it, hands over to its installer and closes this window. The

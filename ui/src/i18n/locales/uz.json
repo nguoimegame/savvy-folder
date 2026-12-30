@@ -566,7 +566,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder yangi versiyani yuklab oladi, oʻrnatadi va qayta ochiladi.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Avtomatik yangilab boʻlmadi. Uni savvyfolder.com saytidan yuklab olishingiz mumkin.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Yuklab olingan fayl SHA-256 xeshiga mos kelmadi va oʻchirib tashlandi.",
-"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Yangilash ochiq Google Drive va OneDrive sahifalarini yopadi. Yuklanayotgan fayllar toʻxtatiladi.",
+"Cập nhật sẽ đóng các trang {0} đang mở. File đang tải lên sẽ bị dừng.": "Yangilash ochiq {0} sahifalarini yopadi. Yuklanayotgan fayllar toʻxtatiladi.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Fayllar hali nusxalanmoqda, oʻchirilmoqda yoki siqilmoqda. Bu tugagach yangilang.",
 "{0} trình xem lỗi": "{0} ta nosoz koʻruvchi",
 "File cài đặt hỏng": "Shikastlangan sozlamalar fayli",

@@ -68,6 +68,7 @@ it("điền chỗ trống và dịch câu của phần Rust", () => {
   expect(translateMessage("vi", "Đã xóa 2 mục")).toBe("Đã xóa 2 mục");
   expect(translateMessage("en", "Đã xóa 2 mục")).toBe("Deleted 2 items");
   expect(translateMessage("en", "Đã xóa 1 mục")).toBe("Deleted 1 item");
+  expect(translateMessage("en", "Cập nhật sẽ đóng các trang Dropbox, MEGA đang mở. File đang tải lên sẽ bị dừng.")).toBe("Updating will close the open Dropbox, MEGA pages. Files still uploading will stop.");
   expect(translate("en", "{0} mục", 1)).toBe("1 item");
   expect(translate("en", "{0} mục", 21)).toBe("21 items");
 });

@@ -1,10 +1,11 @@
-# Google Drive and OneDrive pages inside the app
+# Cloud storage pages inside the app
 
 The user asked for the two websites to be embedded in SavvyFolder "like an iframe".
 
 | Code | Implementation |
 |---|---|
 | SYS-24 | A **Web** group in the sidebar with Google Drive and OneDrive. Each opens the real website in the main pane, as a virtual page (`sfe:web:google`, `sfe:web:onedrive`) with tabs and history like Home |
+| SYS-25 | Dropbox, MEGA and TeraBox in the same group (`sfe:web:dropbox`, `sfe:web:mega`, `sfe:web:terabox`), with the same behavior and isolation |
 
 ## Approaches
 
@@ -18,7 +19,7 @@ The user asked for the two websites to be embedded in SavvyFolder "like an ifram
 
 - The page keeps running, uploads included, while any tab shows it or can return to it with Back or Forward. It closes with the last such tab.
 - Returning to the app without a click (`Alt Tab`) gives focus back to the page if it had it.
-- Updating closes the app, so with a page open it asks first.
+- Updating closes the app, so with a page open it asks first, naming the open pages.
 - A native window always covers HTML, so the page hides while a menu, dialog or suggestion list overlaps it.
 - The page fills the main pane edge to edge, with the same rounded corners. No bar of its own: the app's Refresh and F5 reload it, and `Alt ←` goes back while the page has focus. The host name is therefore not shown (the user asked to drop the bar).
 - Links that open a new window get a window of the app sharing the same sign-in, with the real host in its title. It outlives the main window, so an open document is not lost.
@@ -35,6 +36,8 @@ The user asked for the two websites to be embedded in SavvyFolder "like an ifram
 
 ## Non-goals
 
+- More sites for now (Box, iCloud Drive, Proton Drive, pCloud, Yandex Disk): each takes a row in the sidebar for everyone. Add them once there is a way to choose which ones show.
+- Handing files to a site's own desktop program (`mega://` and the like): only Office and mail links leave the app.
 - Listing cloud files in the app's own table, or signing in through an API: needs registered OAuth apps and stored tokens.
 - App shortcuts while the web page has focus: keys belong to the page.
 - An allowlist of hosts: company accounts sign in through their own domains.

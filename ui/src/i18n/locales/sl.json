@@ -656,7 +656,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder bo prenesel novo različico, jo namestil in se znova odprl.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Samodejna posodobitev ni uspela. Prenesete jo lahko s savvyfolder.com.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Prenesena datoteka se ni ujemala s svojo kontrolno vsoto SHA-256 in je bila izbrisana.",
-"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Posodobitev bo zaprla odprte strani Google Drive in OneDrive. Nalaganje datotek v teku se bo ustavilo.",
+"Cập nhật sẽ đóng các trang {0} đang mở. File đang tải lên sẽ bị dừng.": "Posodobitev bo zaprla odprte strani {0}. Nalaganje datotek v teku se bo ustavilo.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Datoteke se še kopirajo, brišejo ali stiskajo. Posodobite, ko bo to končano.",
 "{0} trình xem lỗi": {
 "one": "{0} poškodovan pregledovalnik",

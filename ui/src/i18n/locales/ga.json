@@ -680,7 +680,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "Íoslódálfaidh SavvyFolder an leagan nua, suiteálfaidh sé é agus osclóidh sé arís.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Níorbh fhéidir nuashonrú go huathoibríoch. Is féidir leat é a íoslódáil ó savvyfolder.com.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Níor mheaitseáil an comhad a íoslódáladh a shuim sheiceála SHA-256 agus scriosadh é.",
-"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Dúnfaidh an nuashonrú na leathanaigh Google Drive agus OneDrive atá oscailte. Stopfar comhaid atá á n-uaslódáil.",
+"Cập nhật sẽ đóng các trang {0} đang mở. File đang tải lên sẽ bị dừng.": "Dúnfaidh an nuashonrú na leathanaigh {0} atá oscailte. Stopfar comhaid atá á n-uaslódáil.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Tá comhaid fós á gcóipeáil, á scriosadh nó á gcomhbhrú. Nuashonraigh nuair a bheidh sin críochnaithe.",
 "{0} trình xem lỗi": {
 "other": "{0} amharcán briste",

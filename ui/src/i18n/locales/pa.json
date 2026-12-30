@@ -620,7 +620,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder ਨਵਾਂ ਸੰਸਕਰਣ ਡਾਊਨਲੋਡ ਕਰੇਗਾ, ਇੰਸਟਾਲ ਕਰੇਗਾ ਅਤੇ ਮੁੜ ਖੁੱਲ੍ਹੇਗਾ।",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "ਆਪਣੇ-ਆਪ ਅੱਪਡੇਟ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਤੁਸੀਂ ਇਸਨੂੰ savvyfolder.com ਤੋਂ ਡਾਊਨਲੋਡ ਕਰ ਸਕਦੇ ਹੋ।",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "ਡਾਊਨਲੋਡ ਕੀਤੀ ਫ਼ਾਈਲ ਆਪਣੇ SHA-256 ਹੈਸ਼ ਨਾਲ ਮੇਲ ਨਹੀਂ ਖਾਂਦੀ ਸੀ ਅਤੇ ਮਿਟਾ ਦਿੱਤੀ ਗਈ।",
-"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "ਅੱਪਡੇਟ ਕਰਨ ਨਾਲ ਖੁੱਲ੍ਹੇ Google Drive ਅਤੇ OneDrive ਪੰਨੇ ਬੰਦ ਹੋ ਜਾਣਗੇ। ਅੱਪਲੋਡ ਹੋ ਰਹੀਆਂ ਫ਼ਾਈਲਾਂ ਰੁਕ ਜਾਣਗੀਆਂ।",
+"Cập nhật sẽ đóng các trang {0} đang mở. File đang tải lên sẽ bị dừng.": "ਅੱਪਡੇਟ ਕਰਨ ਨਾਲ ਖੁੱਲ੍ਹੇ {0} ਪੰਨੇ ਬੰਦ ਹੋ ਜਾਣਗੇ। ਅੱਪਲੋਡ ਹੋ ਰਹੀਆਂ ਫ਼ਾਈਲਾਂ ਰੁਕ ਜਾਣਗੀਆਂ।",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "ਫ਼ਾਈਲਾਂ ਹਾਲੇ ਵੀ ਕਾਪੀ, ਮਿਟਾਈਆਂ ਜਾਂ ਸੰਕੁਚਿਤ ਕੀਤੀਆਂ ਜਾ ਰਹੀਆਂ ਹਨ। ਇਹ ਪੂਰਾ ਹੋਣ ਤੋਂ ਬਾਅਦ ਅੱਪਡੇਟ ਕਰੋ।",
 "{0} trình xem lỗi": "{0} ਖਰਾਬ ਵਿਊਅਰ",
 "File cài đặt hỏng": "ਖਰਾਬ ਸੈਟਿੰਗਾਂ ਫ਼ਾਈਲ",

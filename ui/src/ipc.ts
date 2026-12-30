@@ -402,7 +402,7 @@ export interface LoadedMenu {
 /** `canInstall`: this copy came from the installer, so it can update itself. */
 export type NewVersion = { version: string; canInstall: boolean };
 
-export type WebSite = "google" | "onedrive";
+export type WebSite = "google" | "onedrive" | "dropbox" | "mega" | "terabox";
 export interface WebArea {
   x: number;
   y: number;

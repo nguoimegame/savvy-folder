@@ -31,6 +31,9 @@ const WEB = "sfe:web:";
 export const WEBSITES: { site: WebSite; label: string; path: string }[] = [
   { site: "google", label: "Google Drive", path: `${WEB}google` },
   { site: "onedrive", label: "OneDrive", path: `${WEB}onedrive` },
+  { site: "dropbox", label: "Dropbox", path: `${WEB}dropbox` },
+  { site: "mega", label: "MEGA", path: `${WEB}mega` },
+  { site: "terabox", label: "TeraBox", path: `${WEB}terabox` },
 ];
 export const websiteOf = (path: string) => WEBSITES.find((w) => w.path === path);
 /** The Vietnamese locale keeps these two names as in File Explorer. */

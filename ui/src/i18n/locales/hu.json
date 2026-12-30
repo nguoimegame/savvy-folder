@@ -566,7 +566,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "A SavvyFolder letölti az új verziót, telepíti, majd újra megnyílik.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Az automatikus frissítés sikertelen volt. Letöltheti a savvyfolder.com oldalról.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "A letöltött fájl nem egyezett az SHA-256 ellenőrzőösszegével, és törölve lett.",
-"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "A frissítés bezárja a megnyitott Google Drive- és OneDrive-oldalakat. A folyamatban lévő fájlfeltöltések leállnak.",
+"Cập nhật sẽ đóng các trang {0} đang mở. File đang tải lên sẽ bị dừng.": "A frissítés bezárja a megnyitott {0}-oldalakat. A folyamatban lévő fájlfeltöltések leállnak.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Fájlok másolása, törlése vagy tömörítése még folyamatban van. Frissítsen, amint ez befejeződött.",
 "{0} trình xem lỗi": "{0} hibás megjelenítő",
 "File cài đặt hỏng": "Sérült beállításfájl",
