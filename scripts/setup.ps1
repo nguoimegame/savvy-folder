@@ -23,7 +23,7 @@ if (-not (Test-Path (Join-Path $nsis 'nsis-3.13\makensis.exe'))) { Expand-Archiv
 $version = [regex]::Match((Get-Content -Raw (Join-Path $root 'Cargo.toml')), '(?m)^version = "([\d.]+)"').Groups[1].Value
 $size = [math]::Ceiling((Get-ChildItem -Recurse -File $payload | Measure-Object Length -Sum).Sum / 1KB)
 $out = Join-Path $root "target\package\$App-$version-setup.exe"
-# Installer sidebar image: light theme blue background and app icon, 2x the standard 164x314 for
+# Installer sidebar image: light theme green background and app icon, 2x the standard 164x314 for
 # HiDPI displays.
 Add-Type -AssemblyName System.Drawing
 $icon = Join-Path $root 'src-tauri\icons\icon.ico'

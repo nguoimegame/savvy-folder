@@ -31,7 +31,7 @@ export interface Opening {
   stale: boolean;
   /** Latest `changed` version not yet drawn on the map; 0 if none. */
   changed: number;
-  /** On error, this open ends: no more requests or responses are accepted. */
+  /** On error, this session ends: no more requests are sent or responses accepted. */
   error?: SfeError;
   map?: Painted;
 }

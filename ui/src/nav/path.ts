@@ -75,5 +75,5 @@ export const nameOf = (path: string): string => path.replace(/\\+$/, "").split("
 
 const comparable = (path: string) => path.replace(/\//g, "\\").replace(/\\+$/, "").toLowerCase();
 
-/** Two paths refer to the same folder, ignoring case, "/" and trailing "\". */
+/** Two paths refer to the same folder, ignoring case, "/" vs "\", and trailing "\". */
 export const samePath = (a: string, b: string) => comparable(a) === comparable(b);

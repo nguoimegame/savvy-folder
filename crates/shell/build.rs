@@ -2,8 +2,8 @@
 // without Visual C++ installed lack this DLL.
 fn main() {
     static_vcruntime::metabuild();
-    // File name and version in Properties, matching the main app. The signing service requires every
-    // .exe to declare the same metadata.
+    // Name and version in the file's Properties, matching the main app. The signing service requires
+    // every .exe to declare the same values.
     let mut resource = winresource::WindowsResource::new();
     resource.set("ProductName", "SavvyFolder").set("FileDescription", "SavvyFolder Windows Shell host");
     resource.compile().expect("ghi được thông tin phiên bản vào file .exe");

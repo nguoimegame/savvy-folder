@@ -66,7 +66,7 @@ Shares the filter input. In Space map, it accepts SpaceSniffer-style syntax, sep
 Name patterns combine with OR; all other conditions must match. Invalid syntax shows an error and keeps the current map displayed. Filtering does not rescan.
 
 ## Live updates on file changes
-Active only while in Space map. Debounces changes every 500 ms, re-reads only the modified folder, resizes tiles with a brief flash (no flash when Windows animations are disabled). If changes arrive too fast or the drive is unsupported, show "May be outdated, press F5 to rescan".
+Active only while in Space map. Batches changes every 500 ms, re-reads only the modified folder, resizes tiles with a brief flash (no flash when Windows animations are disabled). If changes arrive too fast or the drive is unsupported, show "May be outdated, press F5 to rescan".
 
 ## How sizes are counted
 - Size is logical file length. NTFS compressed or sparse files may occupy less space on disk.

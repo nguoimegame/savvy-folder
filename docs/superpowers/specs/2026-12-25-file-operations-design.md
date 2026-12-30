@@ -86,7 +86,7 @@ Each command records one log entry containing only what Windows **reported as co
 | Move | Move back to the original folder |
 | Delete | Restore from Recycle Bin to the original location |
 
-- **Overwrites and folder merges:** files that were "Replaced" cannot be recovered. Undo does not delete replaced files or pre-existing folders; it only processes newly created items and reports "N overwritten items cannot be recovered".
+- **Overwrites and folder merges:** files that were "Replaced" cannot be recovered. Undo does not delete the replacement files or pre-existing folders; it only processes newly created items and reports "N overwritten items cannot be recovered".
 - **Changed since then** (file size or modification date changed, newly created folder now has contents, item is no longer there, Recycle Bin was emptied): skip that item and report the skipped count.
 - **Copied or newly created folder that later had other items added inside:** skip the entire folder.
 - **Drives without a Recycle Bin:** undo never permanently deletes; items that would need deletion on such a drive are skipped.

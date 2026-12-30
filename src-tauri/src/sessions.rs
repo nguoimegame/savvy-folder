@@ -204,7 +204,7 @@ impl Sessions {
         Ok(plain(listing.dir()))
     }
 
-    /// Like `dir`, formatted to pass to Windows or external programs.
+    /// Like `dir`, for passing to Windows or external programs.
     pub(crate) fn shell_dir(&self, session: u32) -> Result<PathBuf, SfeError> {
         let dir = self.dir(session)?;
         refuse_ambiguous(std::slice::from_ref(&dir))?;

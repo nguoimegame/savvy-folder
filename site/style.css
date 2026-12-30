@@ -10,7 +10,7 @@
   --head: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   --tight: 1; --lead: 0; --unit: 6em;
 }
-/* Non-Latin scripts: Windows system font for that script, no tight tracking, taller headings */
+/* Non-Latin scripts: Windows system font for that script, no tight tracking, taller heading lines */
 :root:lang(zh) { --text: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", sans-serif; --head: var(--text); --tight: 0; --lead: .1; }
 :root:lang(ja) { --text: "Segoe UI", "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", sans-serif; --head: var(--text); --tight: 0; --lead: .1; }
 :root:lang(hi) { --text: "Nirmala UI", "Segoe UI", "Noto Sans Devanagari", system-ui, sans-serif; --head: var(--text); --tight: 0; --lead: .2; }

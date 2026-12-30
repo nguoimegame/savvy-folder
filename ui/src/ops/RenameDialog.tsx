@@ -4,7 +4,7 @@ import { formatCount } from "../listing/format";
 import { Dialog } from "./Dialog";
 import { planNames, type RenameItem, type RenameRule } from "./renamePlan";
 
-/** Previewing more than this is unreadable and only slows things down. */
+/** Previewing more than this goes unread and only slows things down. */
 const SHOWN = 200;
 
 export function RenameDialog({ items, onDone, onClose }: { items: RenameItem[]; onDone(names: string[]): void; onClose(): void }) {

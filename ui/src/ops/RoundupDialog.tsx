@@ -23,7 +23,7 @@ function why(item: RoundupItem): string {
 
 const sum = (items: RoundupItem[]) => items.reduce((all, i) => all + i.size, 0);
 
-/** One place to review files in the folder that may be removable. Nothing is deleted until clicked. */
+/** One place to review files in the folder that may be removable. Nothing is deleted until the button is clicked. */
 export function RoundupDialog({ ipc, session, onApply, onClose }: { ipc: Ipc; session: number; onApply(names: string[]): void; onClose(): void }) {
   const found = useLoaded(() => ipc.roundupLook(session), [ipc, session]);
   const items = found.value;

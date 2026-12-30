@@ -1,4 +1,4 @@
-// Context menu gate: time from right-click to menu painted, on first open and subsequent opens.
+// Context menu gate: time from right-click to menu painted, right after app launch and on later opens.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { launch, sleep, targetDir } from "./app.mjs";

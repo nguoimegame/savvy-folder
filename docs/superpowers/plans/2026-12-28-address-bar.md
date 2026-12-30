@@ -7,7 +7,7 @@
 ## Review Focus
 - Fast typing: late suggestions for older text must not overwrite newer text.
 - Switching tabs while an address is being resolved: must not navigate the wrong tab.
-- Non-existent `%BIẾN%`, string containing only `%`.
+- Non-existent `%VAR%`, string containing only `%`.
 - Broken shortcut or deleted target: open as before, Windows reports the error.
 - Mouse buttons 4/5 while Settings is open: do nothing.
 

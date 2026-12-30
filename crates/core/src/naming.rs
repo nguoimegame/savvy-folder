@@ -25,7 +25,7 @@ pub fn clean(name: &str) -> Option<String> {
         kept.extend(word.chars().take(MOST));
     }
     let kept = kept.trim_matches([' ', '.', '-', '_', ',', ';']).to_string();
-    // Some Windows versions also treat `Con. gì đó` as a device name.
+    // Some Windows versions also treat `Con. something` as a device name.
     let first = kept.split('.').next().unwrap_or("").trim_end();
     let device = check_name(first).is_err() && !first.is_empty();
     (!kept.is_empty() && !device && check_name(&kept).is_ok()).then_some(kept)

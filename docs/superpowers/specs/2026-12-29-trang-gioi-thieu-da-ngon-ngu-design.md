@@ -16,10 +16,10 @@
 
 | Part | Implementation |
 |---|---|
-| Template and strings | `site/template.html` and `site/i18n/<mã>.json` |
+| Template and strings | `site/template.html` and `site/i18n/<code>.json` |
 | Assembly | `node scripts/build-site.mjs` outputs `target/site`; `pages.yml` runs this exact command. Missing strings, invalid tags, or bad placeholders abort the build, leaving the old site intact |
 | URLs | Vietnamese remains at root, other languages at `/en/`, `/ja/`…; each has its own `hreflang` and `canonical` |
-| Language switcher | List at the top of the page, each language written in its own script |
+| Language switcher | List at the top of the page, each name written in that language |
 | Different browser language | A single banner at the top in the visitor's language. Clicking or dismissing it prevents showing it again |
 | Interactive search box | Sample files are translated per language. Languages with accents demonstrate accent-insensitive search (`отчет` matches `Отчёт`); languages without accents demonstrate matching two words in a name |
 | Right-to-left | Arabic: `dir="rtl"`, CSS uses logical properties; commands, shortcuts, and comparison images remain left-to-right |
