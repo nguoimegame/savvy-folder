@@ -9,6 +9,7 @@
 ## Design
 
 - Order: hero, table, batch rename, quick look and duplicates, space map, search, themes, speed, safety, everyday features, install. Speed is now supporting evidence instead of the headline.
+- English is now the default language, at the root; Vietnamese moved to `/vi/` and `/en/` redirects to the root.
 - The visual identity stays: app colors, app fonts, contour lines. In the table, the SavvyFolder column is one bright panel and File Explorer stays on the page background.
 - The table is honest in both directions. Where File Explorer does part of a job (numbering when renaming, a preview pane), the cell says so; the line below lists what SavvyFolder does not replace.
 - The rename demo follows `ui/src/ops/renamePlan.ts` (`{name}`, `{date}`, `{n}`, extension kept). If the app syntax changes, update `site/main.js` too.

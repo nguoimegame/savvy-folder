@@ -12,7 +12,7 @@ const { chromium } = createRequire(new URL("../ui/package.json", import.meta.url
 const IMAGES = "site/images";
 const VIEW = { width: 1280, height: 800, deviceScaleFactor: 1.5625, mobile: false }; // outputs 2000 × 1250
 
-const built = readFileSync("target/site/en/index.html", "utf8");
+const built = readFileSync("target/site/index.html", "utf8");
 const { files } = JSON.parse(/<script type="application\/json" id="words">(.*?)<\/script>/s.exec(built)[1]);
 const project = files[0][1];
 // Placed in a shared folder so screenshots do not expose the username.
@@ -141,7 +141,7 @@ try {
     const path = new URL(route.request().url()).pathname;
     return route.fulfill({ path: join(targetDir, "site", path.endsWith("/") ? `${path}index.html` : path) });
   });
-  await page.goto("http://site/en/", { waitUntil: "networkidle" });
+  await page.goto("http://site/", { waitUntil: "networkidle" });
   await page.addStyleTag({ content: `
     .top nav, .langs, .gh, .get, .offer { display: none !important; }
     .wrap { width: 1128px; }

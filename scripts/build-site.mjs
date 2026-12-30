@@ -12,10 +12,11 @@ const HOME = "https://savvyfolder.com/";
 const RELEASE = { version: "0.2.0", mb: 8, sha: "4f0e1dff4924c3a796201e8334655982c82914be416ea84c0c27d7f508eff8e6" };
 const MEASURED = new Date(Date.UTC(2026, 11, 29));
 
-// id is the string filename and site subdirectory; Vietnamese lives at the root.
+// id is the string filename and site subdirectory. The default language lives at the root.
+const DEFAULT = "en";
 const LANGS = [
-  { id: "vi", tag: "vi", og: "vi_VN", name: "Tiếng Việt" },
   { id: "en", tag: "en", og: "en_US", name: "English" },
+  { id: "vi", tag: "vi", og: "vi_VN", name: "Tiếng Việt" },
   { id: "zh", tag: "zh-Hans", og: "zh_CN", name: "简体中文" },
   { id: "hi", tag: "hi", og: "hi_IN", name: "हिन्दी" },
   { id: "es", tag: "es", og: "es_ES", name: "Español" },
@@ -76,7 +77,7 @@ function check(id, words) {
 }
 
 const template = readFileSync(join(SITE, "template.html"), "utf8");
-const pages = LANGS.map((lang) => ({ ...lang, words: read(lang.id), path: lang.id === "vi" ? "" : `${lang.id}/` }));
+const pages = LANGS.map((lang) => ({ ...lang, words: read(lang.id), path: lang.id === DEFAULT ? "" : `${lang.id}/` }));
 for (const { id, words } of pages) check(id, words);
 const extra = readdirSync(join(SITE, "i18n")).map((f) => basename(f, ".json")).filter((id) => !LANGS.some((l) => l.id === id));
 if (extra.length) throw new Error(`Chưa khai báo trong LANGS: ${extra}`);
@@ -133,6 +134,18 @@ for (const page of pages) {
   mkdirSync(join(OUT, page.path), { recursive: true });
   writeFileSync(join(OUT, page.path, "index.html"), render(page));
 }
+// English lived at /en/ until it became the default: keep old links working.
+mkdirSync(join(OUT, DEFAULT), { recursive: true });
+writeFileSync(join(OUT, DEFAULT, "index.html"), `<!doctype html>
+<html lang="${DEFAULT}">
+<meta charset="utf-8">
+<title>SavvyFolder</title>
+<link rel="canonical" href="${HOME}">
+<script>location.replace("../" + location.hash)</script>
+<meta http-equiv="refresh" content="0; url=../">
+<a href="../">SavvyFolder</a>
+</html>
+`);
 // The app reads this file to notify about new versions and to verify the installer it downloads.
 writeFileSync(join(OUT, "latest.json"), JSON.stringify({ version: RELEASE.version, sha256: RELEASE.sha }));
 console.log(`${pages.length} ngôn ngữ, ra ${OUT}`);
