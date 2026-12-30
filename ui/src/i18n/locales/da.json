@@ -616,6 +616,11 @@
 "Báo khi có bản mới": "Giv mig besked om nye versioner",
 "Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Spørger savvyfolder.com én gang om dagen. Der sendes intet om dig eller dine filer.",
 "Đã có SavvyFolder {0}.": "SavvyFolder {0} er tilgængelig.",
+"Cập nhật": "Opdater",
+"SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder henter den nye version, installerer den og åbner igen.",
+"Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Kunne ikke opdatere automatisk. Du kan hente den fra savvyfolder.com.",
+"File tải về không khớp mã SHA-256 nên đã bị xóa.": "Den hentede fil stemte ikke overens med sin SHA-256-kontrolsum og blev slettet.",
+"Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Filer bliver stadig kopieret, slettet eller komprimeret. Opdater, når det er færdigt.",
 "{0} trình xem lỗi": {
 "other": "{0} defekte fremvisere",
 "one": "{0} defekt fremviser"

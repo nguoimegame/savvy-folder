@@ -21,6 +21,7 @@ SetCompressor /SOLID lzma
 !include MUI2.nsh
 !include LogicLib.nsh
 !include WinVer.nsh
+!include FileFunc.nsh
 
 Name "${APP}"
 OutFile "${OUT}"
@@ -38,8 +39,13 @@ VIAddVersionKey LegalCopyright "Copyright (C) 2026 nguoimegame, GPL-3.0-only"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "${SIDE}"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${EXE}"
+; `/UPDATE`: started by the app itself, which is closing. Shows only the progress page, then opens
+; the app again.
+Var Updating
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfUpdating
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfUpdating
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -119,6 +125,8 @@ LangString NoWebView ${LANG_VIETNAMESE} "${APP} cần Microsoft Edge WebView2, n
 LangString GetWebView ${LANG_VIETNAMESE} "Trình duyệt đang tải WebView2 từ Microsoft. Hãy mở file vừa tải để cài, rồi bấm OK ở đây."
 
 ; A running .exe cannot be opened for writing. Prompt before copying to avoid a partial install.
+; When updating, the app is still closing: give it 15 seconds first.
+Var Patience
 !macro WaitClosed name
   ${Do}
     ${IfNot} ${FileExists} "$INSTDIR\${name}"
@@ -130,6 +138,11 @@ LangString GetWebView ${LANG_VIETNAMESE} "Trình duyệt đang tải WebView2 t�
     ${IfNot} ${Errors}
       FileClose $0
       ${ExitDo}
+    ${EndIf}
+    ${If} $Patience > 0
+      IntOp $Patience $Patience - 1
+      Sleep 250
+      ${Continue}
     ${EndIf}
     ${If} ${Cmd} `MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(Running)" /SD IDCANCEL IDCANCEL`
       SetErrorLevel 2
@@ -159,6 +172,25 @@ Function .onInit
     MessageBox MB_OK|MB_ICONSTOP "$(Old)" /SD IDOK
     SetErrorLevel 3
     Quit
+  ${EndIf}
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/UPDATE" $1
+  ${IfNot} ${Errors}
+    StrCpy $Updating 1
+    StrCpy $Patience 60
+  ${EndIf}
+FunctionEnd
+
+Function SkipIfUpdating
+  ${If} $Updating == 1
+    Abort
+  ${EndIf}
+FunctionEnd
+
+Function .onInstSuccess
+  ${If} $Updating == 1
+    Exec '"$INSTDIR\${EXE}"'
   ${EndIf}
 FunctionEnd
 

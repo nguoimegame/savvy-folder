@@ -6,7 +6,7 @@
 2. Push tag `savvyfolder-<version>` on that exact commit. The `release` workflow builds the installer on GitHub's runner and creates a **draft** release with SHA-256 hashes.
 3. Download the file from the draft release and test on a clean machine: `scripts/sandbox/start.ps1 -Setup <file>` ([guide](gates/may-sach.md)).
 4. Write release notes and publish.
-5. Update `RELEASE` in `scripts/build-site.mjs` (version, size in MB, SHA-256) and merge. The website updates the download button, and `latest.json` notifies users who enabled update checks. **Do this after step 4**, otherwise the site points to a file that does not exist yet.
+5. Update `RELEASE` in `scripts/build-site.mjs` (version, size in MB, SHA-256) and merge. The website updates the download button, and `latest.json` notifies users who enabled update checks; their app verifies the installer against this SHA-256, so a wrong hash blocks updating. **Do this after step 4**, otherwise the site points to a file that does not exist yet.
 6. Submit the winget package (below).
 
 Running the `release` workflow manually only produces a build artifact for testing and does not create a release.

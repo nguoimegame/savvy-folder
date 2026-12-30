@@ -10,6 +10,8 @@ use sfe_core::archive::{Job, extract_with};
 use sfe_core::error::SfeError;
 use sfe_core::sync::lock;
 
+use crate::support::Working;
+
 /// Last entered password, kept in memory for this run only.
 static PASSWORD: Mutex<Option<String>> = Mutex::new(None);
 static RUNNING: Mutex<Option<Arc<Job>>> = Mutex::new(None);
@@ -19,13 +21,13 @@ pub(crate) fn password() -> Option<String> {
 }
 
 /// Active job; cleared on drop. If two jobs run at once, the progress bar tracks the later one.
-pub(crate) struct Running(pub Arc<Job>);
+pub(crate) struct Running(pub Arc<Job>, #[expect(dead_code, reason = "held until drop")] Working);
 
 impl Running {
     pub(crate) fn start() -> Self {
         let job = Arc::new(Job::default());
         *lock(&RUNNING) = Some(job.clone());
-        Self(job)
+        Self(job, Working::start())
     }
 }
 

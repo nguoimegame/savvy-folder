@@ -30,7 +30,7 @@ use engine::{OpSummary, Verb, same_path};
 
 use crate::sessions::{Sessions, refuse_ambiguous};
 use crate::space::Spaces;
-use crate::support::blocking;
+use crate::support::{Working, blocking};
 use crate::zips;
 
 /// Shared operation log and helper process location.
@@ -72,6 +72,7 @@ struct Operator {
 impl Operator {
     /// Run in the helper process without logging.
     fn run(&self, request: &OpRequest) -> Result<Report, SfeError> {
+        let _working = Working::start();
         run_op(&self.exe, &OpRequest { ops: request.ops.clone(), owner: self.owner, ..*request })
     }
 

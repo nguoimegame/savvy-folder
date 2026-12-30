@@ -187,6 +187,7 @@ Compared against Files, File Pilot, OneCommander, XYplorer, Directory Opus, Tota
 - [x] **SYS-20** Installer notifies when WebView2 is missing and opens Microsoft's download link ([design](superpowers/specs/2026-12-29-trinh-cai-exe-design.md)) ([PR 100](https://github.com/nguoimegame/savvy-folder/pull/100))
 - [x] **SYS-21** Update notifications, off by default ([design](superpowers/specs/2026-12-30-bao-ban-moi-design.md)) ([PR 101](https://github.com/nguoimegame/savvy-folder/pull/101))
 - [x] **SYS-22** Installer built on GitHub with provenance attestation; ready for winget and code signing ([how-to](releasing.md)) ([PR 102](https://github.com/nguoimegame/savvy-folder/pull/102))
+- [ ] **SYS-23** Update from inside the app: download, verify, install, reopen ([design](superpowers/specs/2026-12-30-tu-cap-nhat-design.md)) (in progress: feat/tu-cap-nhat)
 - [x] **PREV-9** Source code viewer: syntax highlighting, line numbers (https://github.com/nguoimegame/savvy-folder/pull/62)
 - [x] **PREV-10** Formatted Markdown viewer (https://github.com/nguoimegame/savvy-folder/pull/62)
 - [x] **PREV-11** Table CSV viewer with column sorting (https://github.com/nguoimegame/savvy-folder/pull/62)

@@ -642,6 +642,11 @@
 "Báo khi có bản mới": "Pranešti apie naujas versijas",
 "Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Kartą per dieną klausia savvyfolder.com. Apie jus ar jūsų failus nieko nesiunčiama.",
 "Đã có SavvyFolder {0}.": "Išleista SavvyFolder {0}.",
+"Cập nhật": "Atnaujinti",
+"SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "„SavvyFolder“ atsisiųs naują versiją, ją įdiegs ir vėl atsidarys.",
+"Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Nepavyko atnaujinti automatiškai. Galite ją atsisiųsti iš savvyfolder.com.",
+"File tải về không khớp mã SHA-256 nên đã bị xóa.": "Atsisiųstas failas neatitiko savo SHA-256 kontrolinės sumos ir buvo ištrintas.",
+"Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Failai vis dar kopijuojami, trinami arba glaudinami. Atnaujinkite, kai tai bus baigta.",
 "{0} trình xem lỗi": {
 "other": "{0} sugadintų žiūryklių",
 "one": "{0} sugadinta žiūryklė",

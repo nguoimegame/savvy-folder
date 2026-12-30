@@ -622,6 +622,11 @@
 "Báo khi có bản mới": "Stel my in kennis van nuwe weergawes",
 "Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Vra savvyfolder.com een keer per dag. Niks oor jou of jou lêers word gestuur nie.",
 "Đã có SavvyFolder {0}.": "SavvyFolder {0} is beskikbaar.",
+"Cập nhật": "Dateer op",
+"SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder sal die nuwe weergawe aflaai, dit installeer en weer oopmaak.",
+"Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Kon nie outomaties opdateer nie. Jy kan dit van savvyfolder.com aflaai.",
+"File tải về không khớp mã SHA-256 nên đã bị xóa.": "Die afgelaaide lêer het nie met sy SHA-256-kontrolesom ooreengestem nie en is uitgevee.",
+"Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Lêers word steeds gekopieer, uitgevee of saamgepers. Dateer op sodra dit klaar is.",
 "{0} trình xem lỗi": {
 "other": "{0} foutiewe kykers",
 "one": "{0} foutiewe kyker"

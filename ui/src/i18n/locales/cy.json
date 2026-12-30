@@ -688,6 +688,11 @@
 "Báo khi có bản mới": "Rhoi gwybod i mi am fersiynau newydd",
 "Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Yn holi savvyfolder.com unwaith y dydd. Does dim byd amdanoch chi na'ch ffeiliau yn cael ei anfon.",
 "Đã có SavvyFolder {0}.": "Mae SavvyFolder {0} ar gael.",
+"Cập nhật": "Diweddaru",
+"SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "Bydd SavvyFolder yn lawrlwytho'r fersiwn newydd, yn ei osod ac yn ailagor.",
+"Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Ni ellid diweddaru'n awtomatig. Gallwch ei lawrlwytho o savvyfolder.com.",
+"File tải về không khớp mã SHA-256 nên đã bị xóa.": "Nid oedd y ffeil a lawrlwythwyd yn cyfateb i'w swm prawf SHA-256 ac fe'i dilëwyd.",
+"Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Mae ffeiliau'n dal i gael eu copïo, eu dileu neu eu cywasgu. Diweddarwch ar ôl i hynny orffen.",
 "{0} trình xem lỗi": {
 "zero": "{0} o welyddion diffygiol",
 "one": "{0} gwelydd diffygiol",

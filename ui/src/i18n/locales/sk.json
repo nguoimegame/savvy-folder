@@ -634,6 +634,11 @@
 "Báo khi có bản mới": "Upozorniť na nové verzie",
 "Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Raz denne sa opýta na savvyfolder.com. O vás ani vašich súboroch sa nič neodosiela.",
 "Đã có SavvyFolder {0}.": "K dispozícii je SavvyFolder {0}.",
+"Cập nhật": "Aktualizovať",
+"SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder stiahne novú verziu, nainštaluje ju a znova sa otvorí.",
+"Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Automatická aktualizácia zlyhala. Môžete si ju stiahnuť zo savvyfolder.com.",
+"File tải về không khớp mã SHA-256 nên đã bị xóa.": "Stiahnutý súbor sa nezhodoval so svojím kontrolným súčtom SHA-256 a bol odstránený.",
+"Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Súbory sa ešte kopírujú, odstraňujú alebo komprimujú. Aktualizujte, keď sa to skončí.",
 "{0} trình xem lỗi": {
 "one": "{0} poškodený zobrazovač",
 "few": "{0} poškodené zobrazovače",

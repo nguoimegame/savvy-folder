@@ -652,6 +652,11 @@
 "Báo khi có bản mới": "Сообщать о новых версиях",
 "Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Раз в день обращается к savvyfolder.com. Никакие сведения о вас и ваших файлах не отправляются.",
 "Đã có SavvyFolder {0}.": "Доступна версия SavvyFolder {0}.",
+"Cập nhật": "Обновить",
+"SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder скачает новую версию, установит её и откроется снова.",
+"Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Не удалось обновить автоматически. Её можно скачать с savvyfolder.com.",
+"File tải về không khớp mã SHA-256 nên đã bị xóa.": "Скачанный файл не совпал со своей контрольной суммой SHA-256 и был удалён.",
+"Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Файлы ещё копируются, удаляются или сжимаются. Обновите, когда это закончится.",
 "{0} trình xem lỗi": {
 "one": "{0} поврежденный модуль просмотра",
 "few": "{0} поврежденных модуля просмотра",

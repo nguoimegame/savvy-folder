@@ -16,6 +16,6 @@ The UI still has no network access: only this Rust command goes out, and only to
 
 ## Non-goals
 
-- Auto-downloading and installing the new version: the installer is unsigned, so there is no reliable way to verify the downloaded file is genuine.
+- Auto-downloading and installing the new version. Added later, on a click, in [SYS-23](2026-12-30-tu-cap-nhat-design.md).
 - Querying the GitHub API: adds a third party that sees the user's address.
 - Re-checking while the app stays open for multiple days: checking on the next launch is enough.

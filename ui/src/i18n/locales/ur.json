@@ -613,6 +613,11 @@
 "Báo khi có bản mới": "نیا ورژن آنے پر مجھے بتائیں",
 "Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "دن میں ایک بار savvyfolder.com سے پوچھتا ہے۔ آپ یا آپ کی فائلوں کے بارے میں کچھ نہیں بھیجا جاتا۔",
 "Đã có SavvyFolder {0}.": "SavvyFolder {0} دستیاب ہے۔",
+"Cập nhật": "اپ ڈیٹ کریں",
+"SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder نیا ورژن ڈاؤن لوڈ کر کے انسٹال کرے گا اور دوبارہ کھلے گا۔",
+"Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "خودکار طور پر اپ ڈیٹ نہیں ہو سکا۔ آپ اسے savvyfolder.com سے ڈاؤن لوڈ کر سکتے ہیں۔",
+"File tải về không khớp mã SHA-256 nên đã bị xóa.": "ڈاؤن لوڈ کی گئی فائل اپنے SHA-256 ہیش سے مماثل نہیں تھی اور حذف کر دی گئی۔",
+"Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "فائلیں ابھی کاپی، حذف یا کمپریس ہو رہی ہیں۔ یہ مکمل ہونے کے بعد اپ ڈیٹ کریں۔",
 "{0} trình xem lỗi": {
 "one": "{0} خراب ویور",
 "other": "{0} خراب ویورز"

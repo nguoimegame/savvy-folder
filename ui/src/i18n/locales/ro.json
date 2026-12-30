@@ -634,6 +634,11 @@
 "Báo khi có bản mới": "Anunță-mă când apar versiuni noi",
 "Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Întreabă savvyfolder.com o dată pe zi. Nu se trimite nimic despre tine sau fișierele tale.",
 "Đã có SavvyFolder {0}.": "SavvyFolder {0} este disponibil.",
+"Cập nhật": "Actualizează",
+"SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder va descărca versiunea nouă, o va instala și se va redeschide.",
+"Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Actualizarea automată nu a reușit. O poți descărca de pe savvyfolder.com.",
+"File tải về không khớp mã SHA-256 nên đã bị xóa.": "Fișierul descărcat nu corespundea sumei de control SHA-256 și a fost șters.",
+"Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Încă se copiază, se șterg sau se comprimă fișiere. Actualizează după ce se termină.",
 "{0} trình xem lỗi": {
 "one": "{0} vizualizator deteriorat",
 "few": "{0} vizualizatoare deteriorate",
