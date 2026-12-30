@@ -622,6 +622,11 @@
 "Báo khi có bản mới": "Ilmoita uusista versioista",
 "Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Kysyy kerran päivässä osoitteesta savvyfolder.com. Sinusta tai tiedostoistasi ei lähetetä mitään.",
 "Đã có SavvyFolder {0}.": "SavvyFolder {0} on saatavilla.",
+"Cập nhật": "Päivitä",
+"SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder lataa uuden version, asentaa sen ja avautuu uudelleen.",
+"Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Automaattinen päivitys epäonnistui. Voit ladata sen osoitteesta savvyfolder.com.",
+"File tải về không khớp mã SHA-256 nên đã bị xóa.": "Ladattu tiedosto ei vastannut sen SHA-256-tiivistettä ja poistettiin.",
+"Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Tiedostoja kopioidaan, poistetaan tai pakataan yhä. Päivitä, kun se on valmis.",
 "{0} trình xem lỗi": {
 "other": "{0} rikkinäistä katseluohjelmaa",
 "one": "{0} rikkinäinen katseluohjelma"

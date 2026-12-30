@@ -642,6 +642,11 @@
 "Báo khi có bản mới": "Avisarme cuando haya una versión nueva",
 "Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Consulta savvyfolder.com una vez al día. No se envía nada sobre ti ni sobre tus archivos.",
 "Đã có SavvyFolder {0}.": "SavvyFolder {0} está disponible.",
+"Cập nhật": "Actualizar",
+"SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder descargará la versión nueva, la instalará y volverá a abrirse.",
+"Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "No se pudo actualizar automáticamente. Puedes descargarla desde savvyfolder.com.",
+"File tải về không khớp mã SHA-256 nên đã bị xóa.": "El archivo descargado no coincidió con su suma de verificación SHA-256 y se eliminó.",
+"Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Todavía se están copiando, eliminando o comprimiendo archivos. Actualiza cuando termine.",
 "{0} trình xem lỗi": {
 "other": "{0} visores dañados",
 "one": "{0} visor dañado",

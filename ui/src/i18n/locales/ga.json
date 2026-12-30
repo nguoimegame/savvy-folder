@@ -676,6 +676,11 @@
 "Báo khi có bản mới": "Cuir leaganacha nua in iúl dom",
 "Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Fiafraíonn sé de savvyfolder.com uair sa lá. Ní sheoltar aon rud fút féin ná faoi do chomhaid.",
 "Đã có SavvyFolder {0}.": "Tá SavvyFolder {0} ar fáil.",
+"Cập nhật": "Nuashonraigh",
+"SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "Íoslódálfaidh SavvyFolder an leagan nua, suiteálfaidh sé é agus osclóidh sé arís.",
+"Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Níorbh fhéidir nuashonrú go huathoibríoch. Is féidir leat é a íoslódáil ó savvyfolder.com.",
+"File tải về không khớp mã SHA-256 nên đã bị xóa.": "Níor mheaitseáil an comhad a íoslódáladh a shuim sheiceála SHA-256 agus scriosadh é.",
+"Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Tá comhaid fós á gcóipeáil, á scriosadh nó á gcomhbhrú. Nuashonraigh nuair a bheidh sin críochnaithe.",
 "{0} trình xem lỗi": {
 "other": "{0} amharcán briste",
 "one": "{0} amharcán briste",

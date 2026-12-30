@@ -628,6 +628,11 @@
 "Báo khi có bản mới": "አዲስ ስሪት ሲኖር አሳውቀኝ",
 "Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "በቀን አንድ ጊዜ savvyfolder.com ይጠይቃል። ስለ እርስዎ ወይም ስለ ፋይሎችዎ ምንም አይላክም።",
 "Đã có SavvyFolder {0}.": "SavvyFolder {0} ይገኛል።",
+"Cập nhật": "አዘምን",
+"SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder አዲሱን ስሪት ያወርዳል፣ ይጭነዋል፣ ከዚያም እንደገና ይከፈታል።",
+"Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "በራስ-ሰር ማዘመን አልተቻለም። ከsavvyfolder.com ማውረድ ይችላሉ።",
+"File tải về không khớp mã SHA-256 nên đã bị xóa.": "የወረደው ፋይል ከSHA-256 ማረጋገጫ ዋጋው ጋር አልተዛመደም፣ ስለዚህ ተሰርዟል።",
+"Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "ፋይሎች አሁንም እየተቀዱ፣ እየተሰረዙ ወይም እየተጨመቁ ናቸው። ይህ ሲያልቅ ያዘምኑ።",
 "{0} trình xem lỗi": {
 "one": "{0} የተበላሸ መመልከቻ",
 "other": "{0} የተበላሹ መመልከቻዎች"

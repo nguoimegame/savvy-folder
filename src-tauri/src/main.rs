@@ -197,6 +197,8 @@ fn main() {
         system::is_default_explorer,
         system::set_default_explorer,
         update::newer_version,
+        update::install_update,
+        update::cancel_update,
         update::open_home_page,
         preferences::extension_problems,
         preferences::themes,

@@ -634,6 +634,11 @@
 "Báo khi có bản mới": "Обавести ме о новим верзијама",
 "Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Једном дневно проверава savvyfolder.com. Не шаље се ништа о вама ни вашим датотекама.",
 "Đã có SavvyFolder {0}.": "Доступан је SavvyFolder {0}.",
+"Cập nhật": "Ажурирај",
+"SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder ће преузети нову верзију, инсталирати је и поново се отворити.",
+"Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Аутоматско ажурирање није успело. Можете је преузети са savvyfolder.com.",
+"File tải về không khớp mã SHA-256 nên đã bị xóa.": "Преузета датотека се не поклапа са својим SHA-256 хешом и избрисана је.",
+"Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Датотеке се још копирају, бришу или компримују. Ажурирајте када се то заврши.",
 "{0} trình xem lỗi": {
 "one": "{0} оштећен приказивач",
 "few": "{0} оштећена приказивача",

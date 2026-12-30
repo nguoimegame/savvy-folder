@@ -2,7 +2,7 @@
 
 2026-12-30. The user wants "strangers to feel safe installing it". Someone on 0.1.0 has no way to know that 0.1.1 with bug fixes is out.
 
-The app promises not to send anything out on its own, so it is **off by default**; users turn it on in Settings > System.
+The app promises not to send anything out on its own, so it is **off by default**; users turn it on in Settings > System. Changed the same day: on by default, see [SYS-23](2026-12-30-tu-cap-nhat-design.md).
 
 | Part | Implementation |
 |---|---|
@@ -16,6 +16,6 @@ The UI still has no network access: only this Rust command goes out, and only to
 
 ## Non-goals
 
-- Auto-downloading and installing the new version: the installer is unsigned, so there is no reliable way to verify the downloaded file is genuine.
+- Auto-downloading and installing the new version. Added later, on a click, in [SYS-23](2026-12-30-tu-cap-nhat-design.md).
 - Querying the GitHub API: adds a third party that sees the user's address.
 - Re-checking while the app stays open for multiple days: checking on the next launch is enough.

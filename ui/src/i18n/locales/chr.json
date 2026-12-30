@@ -628,6 +628,11 @@
 "Báo khi có bản mới": "ᎢᏤ ᎠᏁᏟᏴᏍᏔᏅ ᏱᎩ ᏍᎩᏃᎲᏏ",
 "Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "ᏌᏉ ᎢᏳᏩᎪᏗ ᏂᏚᎩᏨᏂᏒ ᎠᏛᏛᎲᏍᎪ savvyfolder.com. ᎥᏝ ᎪᎱᏍᏗ ᏨᏒ ᎠᎴ ᏗᏣᏤᎵ ᎠᏍᏆᏂᎪᏙᏗ ᏯᏓᏅᏍᎪ.",
 "Đã có SavvyFolder {0}.": "SavvyFolder {0} ᎡᎭ.",
+"Cập nhật": "ᎭᏤᎢᏍᏓ",
+"SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder ᎢᏤ ᎠᏁᏟᏴᏍᏔᏅ ᏓᏠᎯᏍᏔᏂ, ᏓᏝᎥᏏ, ᎠᎴ ᏔᎵᏁ ᏓᏍᏚᎢᏏ.",
+"Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "ᎥᏝ ᎤᏩᏒ ᏰᎵ ᏳᏤᎢᏍᏔᏁ. ᏰᎵᏉ ᏣᏠᎯᏍᏗ savvyfolder.com ᏅᏓᏳᎶᏒ.",
+"File tải về không khớp mã SHA-256 nên đã bị xóa.": "ᎪᏪᎵ ᎤᏠᎯᏍᏔᏅ ᎥᏝ ᎤᏠᏱ ᏱᎨᏎ ᎤᏤᎵ SHA-256 ᎠᏎᏍᏙᏗ ᎠᎴ ᎤᏲᏍᏔᏅ.",
+"Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "ᏗᎪᏪᎵ Ꮟ ᏕᎨᏥᏟᎶᏍᏗᎭ, ᏕᎨᏥᏲᏍᏗᎭ, ᎠᎴ ᏕᎨᏥᏜᏏᏍᏗᎭ. ᎾᏍᎩ ᎠᏍᏆᏛᎭ ᎭᏤᎢᏍᏓ.",
 "{0} trình xem lỗi": {
 "other": "{0} ᎤᏲᏨ ᏗᎪᏩᏛᏗᏍᎩ",
 "one": "{0} ᎤᏲᏨ ᎠᎪᏩᏛᏗᏍᎩ"

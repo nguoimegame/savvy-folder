@@ -399,6 +399,9 @@ export interface LoadedMenu {
   items: MenuItem[];
 }
 
+/** `canInstall`: this copy came from the installer, so it can update itself. */
+export type NewVersion = { version: string; canInstall: boolean };
+
 export interface Ipc {
   fileDelete(session: number, ids: number[]): Promise<OpSummary>;
   fileClipboard(session: number, ids: number[], cut: boolean): Promise<void>;
@@ -454,7 +457,11 @@ export interface Ipc {
   isDefaultExplorer(): Promise<boolean>;
   setDefaultExplorer(on: boolean): Promise<void>;
   /** Newer release than the running one from savvyfolder.com; `null` if up to date. */
-  newerVersion(): Promise<string | null>;
+  newerVersion(): Promise<NewVersion | null>;
+  /** Download, verify, and run the installer; the app closes and reopens as the new version. */
+  installUpdate(): Promise<void>;
+  /** Stop the download; `installUpdate` then rejects. */
+  cancelUpdate(): Promise<void>;
   openHomePage(): Promise<void>;
   itemProps(session: number, id: number): Promise<Props | null>;
   setItemProps(session: number, id: number, props: Props): Promise<void>;
@@ -655,6 +662,8 @@ export const tauriIpc: Ipc = {
   isDefaultExplorer: () => invoke("is_default_explorer"),
   setDefaultExplorer: (on) => invoke("set_default_explorer", { on }),
   newerVersion: () => invoke("newer_version"),
+  installUpdate: () => invoke("install_update"),
+  cancelUpdate: () => invoke("cancel_update"),
   openHomePage: () => invoke("open_home_page"),
   itemProps: (session, id) => invoke("item_props", { session, id }),
   setItemProps: (session, id, props) => invoke("set_item_props", { session, id, props }),

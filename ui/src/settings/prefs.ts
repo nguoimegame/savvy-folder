@@ -17,7 +17,7 @@ export interface Prefs {
   git?: boolean;
   /** Column view mode. */
   miller?: boolean;
-  /** Ask savvyfolder.com daily for a new version. The app never connects on its own; must be opted in. */
+  /** Ask savvyfolder.com daily for a new version. On unless turned off; the only request the app makes by itself. */
   updates?: boolean;
   /** Show the details pane. */
   details: boolean;
@@ -36,7 +36,7 @@ export function loadPrefs(): Prefs {
     folderSizes: read.folderSizes === true,
     git: read.git === true,
     miller: read.miller === true,
-    updates: read.updates === true,
+    updates: read.updates !== false,
     keys: Object.fromEntries(Object.entries(read.keys ?? {}).filter(([, key]) => typeof key === "string")),
     columns: readColumns(read.columns),
     menuHidden: readHidden(read.menuHidden),

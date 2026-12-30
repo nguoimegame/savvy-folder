@@ -138,7 +138,7 @@ Most general shortcuts can be changed in Settings.
 
 ## Privacy and safety
 
-- **Nothing is sent out on its own.** The interface has no network access. Semantic search and AI summaries are off by default; when on, they only call a model running on your own machine (LM Studio, Ollama). Update notices are also off by default; when on, the app asks savvyfolder.com for the latest version number once a day.
+- **Your files stay on your PC.** The interface has no network access. Semantic search and AI summaries are off by default; when on, they only call a model running on your own machine (LM Studio, Ollama). Once a day the app asks savvyfolder.com for the latest version number. The request carries nothing about you or your files; as with any website, the server sees your IP address. Turn it off in Settings > System. It downloads the new installer from GitHub only when you click Update, and checks its SHA-256 before running it.
 - **Normal deletes go to the Recycle Bin** and can be undone. `Shift Delete` and the disk cleanup tool delete permanently.
 - **Commands from other apps run in a separate process.** If a right-click extension hangs, SavvyFolder keeps working.
 - **Third-party file viewers are sandboxed:** no network, and they can read only the file being viewed.
@@ -150,7 +150,7 @@ Settings, themes and your own viewers are stored in `%APPDATA%\SavvyFolder`.
 Releases are not code-signed yet, so Windows SmartScreen may warn you. Compare the SHA-256 on the release page with your download. We are applying to the [SignPath Foundation](https://signpath.org) for free code signing; the application has not been approved yet.
 
 - Committer, reviewer and release approver: [nguoimegame](https://github.com/nguoimegame).
-- Privacy: this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+- Privacy: once a day, this program requests the latest version number from savvyfolder.com, unless the user turns that off in Settings > System. It will not transfer any other information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
 ## Extending
 

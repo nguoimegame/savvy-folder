@@ -34,4 +34,11 @@ export function load(): Saved | undefined {
   return { tabs, active: tabs[active] ? active : 0 };
 }
 
-export const save = (saved: Saved) => writeStored(KEY, saved);
+export const save = (saved: Saved | undefined) => writeStored(KEY, saved ?? null);
+
+/** `now` added after the tabs of `before` that it does not already contain. */
+export function joined(before: Saved | undefined, now: Saved): Saved {
+  const open = new Set(now.tabs.map((t) => t.path));
+  const others = (before?.tabs ?? []).filter((t) => !open.has(t.path));
+  return { tabs: [...others, ...now.tabs], active: others.length + now.active };
+}

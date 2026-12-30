@@ -616,6 +616,11 @@
 "Báo khi có bản mới": "Iwwer nei Versioune informéieren",
 "Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Freet eemol am Dag bei savvyfolder.com no. Et gëtt näischt iwwer Iech oder Är Fichiere geschéckt.",
 "Đã có SavvyFolder {0}.": "SavvyFolder {0} ass disponibel.",
+"Cập nhật": "Aktualiséieren",
+"SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder lued déi nei Versioun erof, installéiert se a mécht sech nees op.",
+"Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Automatesch aktualiséieren huet net geklappt. Dir kënnt se vu savvyfolder.com eroflueden.",
+"File tải về không khớp mã SHA-256 nên đã bị xóa.": "Déi erofgeluede Datei huet net mat hirer SHA-256-Préifzomm iwwereneegestëmmt a gouf geläscht.",
+"Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Et ginn nach Dateie kopéiert, geläscht oder kompriméiert. Aktualiséiert, wann dat fäerdeg ass.",
 "{0} trình xem lỗi": {
 "one": "{0} futtis Usiicht",
 "other": "{0} futtis Usiichten"
