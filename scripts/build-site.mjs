@@ -38,6 +38,12 @@ const FILES = [
 const HITS = [0, 16, 17, 18, 21];
 const EXCLUDED = 18;
 
+// Demo batch rename: camera file name, date modified.
+const PHOTOS = [
+  ["IMG_2041.jpg", "2026-12-12"], ["IMG_2042.jpg", "2026-12-12"], ["IMG_2057.jpg", "2026-12-13"],
+  ["DSC_0113.jpg", "2026-12-13"], ["DSC_0127.jpg", "2026-12-14"], ["VID_0007.mp4", "2026-12-14"],
+];
+
 const attr = (s) => s.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 const fill = (s, values) => s.replace(/\{(\w+)\}/g, (all, k) => values[k] ?? all);
 // Same as fold in site/main.js.
@@ -87,6 +93,7 @@ function render({ id, tag, og, dir = "ltr", name, words, path }) {
   const live = {
     number: `${tag}-u-nu-latn`, kb: words["unit.kb"], mb: words["unit.mb"], count: words["find.count"], all: words["find.all"], none: words["find.none"],
     copied: words.copied, fail: words["copy.fail"], close: words.close, themes: words["themes.names"], files,
+    photos: PHOTOS, empty: words["ren.empty"], bad: words["ren.bad"], same: words["ren.same"],
     offers: pages.filter((p) => p.id !== id).map((p) => ({ tag: p.tag, dir: p.dir ?? "ltr", href: root + p.path || "./", text: p.words["lang.offer"] })),
   };
   const special = {
@@ -94,6 +101,7 @@ function render({ id, tag, og, dir = "ltr", name, words, path }) {
     alternates: pages.map((p) => `<link rel="alternate" hreflang="${p.tag}" href="${HOME}${p.path}">`).concat(`<link rel="alternate" hreflang="x-default" href="${HOME}">`).join("\n"),
     langs: pages.map((p) => `<li><a href="${root + p.path || "./"}" lang="${p.tag}" hreflang="${p.tag}"${p.id === id ? ' aria-current="page"' : ""}>${p.name}</a></li>`).join("\n        "),
     hits: HITS.map((i) => `<li><span class="name">${attr(files[i][0])}</span><span class="dir">${attr(files[i][1])}</span><span class="size">${size(files[i][2])}</span></li>`).join("\n        "),
+    renames: PHOTOS.map(([old], i) => `<li><span class="old">${old}</span><span class="new" dir="ltr">${attr(words["ren.word"])} ${String(i + 1).padStart(2, "0")}${old.slice(old.lastIndexOf("."))}</span></li>`).join("\n        "),
     project: words.dirs[0],
     count: fill(words["find.count"], { n: HITS.length, m: FILES.length }),
     words: JSON.stringify(live).replaceAll("<", "\\u003c"),

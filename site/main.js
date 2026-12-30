@@ -105,7 +105,7 @@ const number = new Intl.NumberFormat(WORDS.number, { maximumFractionDigits: 1 })
 const bytes = (b) => (b < 1e3 ? `\u2066${b} B\u2069` : b < 1e6 ? `${number.format(n(b / 1e3))} ${WORDS.kb}` : `${number.format(b / 1e6)} ${WORDS.mb}`);
 const span = (className, textContent) => Object.assign(document.createElement("span"), { className, textContent });
 const box = $("#q");
-const tries = [...document.querySelectorAll(".tries button")];
+const tries = [...document.querySelectorAll(".find .tries button")];
 
 // Icons by file type, colored from the active theme.
 const KINDS = { doc: ["md", "txt", "pdf", "docx"], sheet: ["xlsx"], img: ["jpg", "png", "psd"], vid: ["mp4", "pptx"], folder: ["zip"] };
@@ -136,8 +136,32 @@ function search() {
 }
 box.addEventListener("input", search);
 for (const b of tries) b.addEventListener("click", () => { box.value = b.dataset.q; search(); });
-$(".tries").hidden = false;
+$(".find .tries").hidden = false;
 search();
+
+// Demo batch rename, same rules as ui/src/ops/renamePlan.ts: {name}, {date}, {n} with more n's for
+// zero padding; the extension never changes.
+const pattern = $("#mau");
+const patterns = [...document.querySelectorAll(".ren .tries button")];
+function rename() {
+  const names = WORDS.photos.map(([old, date], i) => {
+    const dot = old.lastIndexOf(".");
+    const stem = pattern.value.replace(/\{(name|date|n+)\}/g, (_, k) => (k === "name" ? old.slice(0, dot) : k === "date" ? date : String(i + 1).padStart(k.length, "0")));
+    return stem.trim() && stem + old.slice(dot);
+  });
+  const problem = names.some((x) => !x) ? WORDS.empty
+    : names.some((x) => /[\\/:*?"<>|]/.test(x)) ? WORDS.bad
+    : new Set(names.map((x) => x.toLowerCase())).size < names.length ? WORDS.same : "";
+  $(".oops").textContent = problem;
+  pattern.setAttribute("aria-invalid", !!problem);
+  $(".renames").classList.toggle("stale", !!problem);
+  if (!problem) document.querySelectorAll(".renames .new").forEach((el, i) => (el.textContent = names[i]));
+  for (const b of patterns) b.setAttribute("aria-pressed", b.dataset.q === pattern.value);
+}
+pattern.addEventListener("input", rename);
+for (const b of patterns) b.addEventListener("click", () => { pattern.value = b.dataset.q; rename(); });
+$(".ren .tries").hidden = false;
+rename();
 
 if (navigator.clipboard) {
   for (const copy of document.querySelectorAll(".copy")) {

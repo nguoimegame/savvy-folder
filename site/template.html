@@ -29,9 +29,9 @@
   <header class="wrap top">
     <a class="logo" href="#" aria-label="{{@top}}"><img src="{{=root}}images/icon.svg" alt="" width="30" height="30">SavvyFolder</a>
     <nav aria-label="{{@nav}}">
-      <a href="#tim">{{nav.find}}</a>
-      <a href="#theme">{{nav.themes}}</a>
+      <a href="#khac-biet">{{nav.diff}}</a>
       <a href="#ban-do">{{nav.map}}</a>
+      <a href="#tim">{{nav.find}}</a>
       <a href="#so-sanh">{{nav.bench}}</a>
       <a href="#cai-dat">{{nav.install}}</a>
     </nav>
@@ -60,13 +60,87 @@
 <main id="noi-dung">
   <figure class="wrap compare">
     <div class="split">
-      <img src="{{=root}}images/list-2000.webp" srcset="{{=root}}images/list-1000.webp 1000w, {{=root}}images/list-2000.webp 2000w" sizes="(max-width: 1240px) 94vw, 1180px" width="2000" height="1250" alt="{{@shot.light}}" fetchpriority="high">
-      <img class="over" src="{{=root}}images/dark-2000.webp" srcset="{{=root}}images/dark-1000.webp 1000w, {{=root}}images/dark-2000.webp 2000w" sizes="(max-width: 1240px) 94vw, 1180px" width="2000" height="1250" alt="{{@shot.dark}}">
+      <img src="{{=root}}images/dual-2000.webp" srcset="{{=root}}images/dual-1000.webp 1000w, {{=root}}images/dual-2000.webp 2000w" sizes="(max-width: 1240px) 94vw, 1180px" width="2000" height="1250" alt="{{@shot.light}}" fetchpriority="high">
+      <img class="over" src="{{=root}}images/dual-dark-2000.webp" srcset="{{=root}}images/dual-dark-1000.webp 1000w, {{=root}}images/dual-dark-2000.webp 2000w" sizes="(max-width: 1240px) 94vw, 1180px" width="2000" height="1250" alt="{{@shot.dark}}">
       <input type="range" min="0" max="100" value="62" aria-label="{{@shot.range}}">
       <span class="handle" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M6 4 2 8l4 4M10 4l4 4-4 4"/></svg></span>
     </div>
     <figcaption>{{shot.caption}}</figcaption>
   </figure>
+
+  <section class="wrap diff" id="khac-biet">
+    <h2>{{diff.h}}</h2>
+    <p class="lead">{{diff.lead}}</p>
+    <table role="table">
+      <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col"><span class="hush">{{diff.tool}}</span></th><th role="columnheader" scope="col" class="sf"><img src="{{=root}}images/icon.svg" alt="" width="24" height="24">SavvyFolder</th><th role="columnheader" scope="col" class="fe">{{bench.fe}}</th></tr></thead>
+      <tbody role="rowgroup">
+        <tr role="row"><th role="rowheader" scope="row">{{diff.1t}}</th><td role="cell" class="sf"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg><span>{{diff.1d}}</span></td><td role="cell" class="fe part" data-l="{{@bench.fe}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/></svg><span>{{diff.1f}}</span></td></tr>
+        <tr role="row"><th role="rowheader" scope="row">{{diff.2t}}</th><td role="cell" class="sf"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg><span>{{diff.2d}}</span></td><td role="cell" class="fe part" data-l="{{@bench.fe}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/></svg><span>{{diff.2f}}</span></td></tr>
+        <tr role="row"><th role="rowheader" scope="row">{{diff.3t}}</th><td role="cell" class="sf"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg><span>{{diff.3d}}</span></td><td role="cell" class="fe" data-l="{{@bench.fe}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg><span>{{diff.no}}</span></td></tr>
+        <tr role="row"><th role="rowheader" scope="row">{{diff.4t}}</th><td role="cell" class="sf"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg><span>{{diff.4d}}</span></td><td role="cell" class="fe part" data-l="{{@bench.fe}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/></svg><span>{{diff.4f}}</span></td></tr>
+        <tr role="row"><th role="rowheader" scope="row">{{diff.5t}}</th><td role="cell" class="sf"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg><span>{{diff.5d}}</span></td><td role="cell" class="fe" data-l="{{@bench.fe}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg><span>{{diff.no}}</span></td></tr>
+        <tr role="row"><th role="rowheader" scope="row">{{diff.6t}}</th><td role="cell" class="sf"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg><span>{{diff.6d}}</span></td><td role="cell" class="fe part" data-l="{{@bench.fe}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/></svg><span>{{diff.6f}}</span></td></tr>
+        <tr role="row"><th role="rowheader" scope="row">{{diff.7t}}</th><td role="cell" class="sf"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg><span>{{diff.7d}}</span></td><td role="cell" class="fe part" data-l="{{@bench.fe}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/></svg><span>{{diff.7f}}</span></td></tr>
+        <tr role="row"><th role="rowheader" scope="row">{{diff.8t}}</th><td role="cell" class="sf"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg><span>{{diff.8d}}</span></td><td role="cell" class="fe" data-l="{{@bench.fe}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg><span>{{diff.no}}</span></td></tr>
+        <tr role="row"><th role="rowheader" scope="row">{{diff.9t}}</th><td role="cell" class="sf"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg><span>{{diff.9d}}</span></td><td role="cell" class="fe" data-l="{{@bench.fe}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg><span>{{diff.no}}</span></td></tr>
+        <tr role="row"><th role="rowheader" scope="row">{{diff.10t}}</th><td role="cell" class="sf"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg><span>{{diff.10d}}</span></td><td role="cell" class="fe" data-l="{{@bench.fe}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg><span>{{diff.no}}</span></td></tr>
+        <tr role="row"><th role="rowheader" scope="row">{{diff.11t}}</th><td role="cell" class="sf"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg><span>{{diff.11d}}</span></td><td role="cell" class="fe" data-l="{{@bench.fe}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg><span>{{diff.no}}</span></td></tr>
+        <tr role="row"><th role="rowheader" scope="row">{{diff.12t}}</th><td role="cell" class="sf"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg><span>{{diff.12d}}</span></td><td role="cell" class="fe" data-l="{{@bench.fe}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg><span>{{diff.no}}</span></td></tr>
+        <tr role="row"><th role="rowheader" scope="row">{{diff.13t}}</th><td role="cell" class="sf"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg><span>{{diff.13d}}</span></td><td role="cell" class="fe" data-l="{{@bench.fe}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg><span>{{diff.no}}</span></td></tr>
+      </tbody>
+    </table>
+    <p class="fine">{{diff.fine|https://github.com/nguoimegame/savvy-folder#known-limits}}</p>
+  </section>
+
+  <section class="ren" id="doi-ten">
+    <div class="wrap">
+      <div class="ren-text">
+        <h2>{{ren.h}}</h2>
+        <p>{{ren.p1}}</p>
+        <p>{{ren.p2}}</p>
+        <ul class="tries" hidden>
+          <li><button type="button" data-q="{{@ren.word}} {nn}"><code>{{ren.word}} {nn}</code> {{ren.t1}}</button></li>
+          <li><button type="button" data-q="{date} {{@ren.word}} {n}"><code>{date} {{ren.word}} {n}</code> {{ren.t2}}</button></li>
+          <li><button type="button" data-q="{name} {{@ren.word}}"><code>{name} {{ren.word}}</code> {{ren.t3}}</button></li>
+        </ul>
+      </div>
+      <div class="demo">
+        <label class="field"><span>{{ren.box}}</span>
+          <input id="mau" value="{{@ren.word}} {nn}" dir="auto" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="mau-loi">
+        </label>
+        <p class="oops" id="mau-loi" role="status"></p>
+        <p class="pair" aria-hidden="true"><span>{{ren.old}}</span><span>{{ren.new}}</span></p>
+        <ul class="renames">
+        {{=renames}}
+        </ul>
+        <p class="fine">{{find.fine}}</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap look">
+    <div class="peek">
+      <img src="{{=root}}images/peek.webp" width="1200" height="845" loading="lazy" alt="{{@peek.alt}}">
+      <h2>{{peek.h}}</h2>
+      <p>{{peek.p}}</p>
+    </div>
+    <div class="twins">
+      <h2>{{twins.h}}</h2>
+      <p>{{twins.p}}</p>
+      <img src="{{=root}}images/twins.webp" width="1200" height="610" loading="lazy" alt="{{@twins.alt}}">
+    </div>
+  </section>
+
+  <section class="map" id="ban-do">
+    <div class="wrap">
+      <div class="map-text">
+        <h2>{{map.h}}</h2>
+        <p>{{map.p1}}</p>
+        <p>{{map.p2}}</p>
+      </div>
+      <img src="{{=root}}images/map-2000.webp" srcset="{{=root}}images/map-1000.webp 1000w, {{=root}}images/map-2000.webp 2000w" sizes="(max-width: 900px) 94vw, 820px" width="2000" height="1250" loading="lazy" alt="{{@map.alt}}">
+    </div>
+  </section>
 
   <section class="wrap find" id="tim">
     <div class="find-text">
@@ -103,17 +177,6 @@
       </div>
       <div class="swatches" role="group" aria-label="{{@themes.group}}"></div>
       <p class="reset"><button type="button" hidden>{{themes.reset}}</button></p>
-    </div>
-  </section>
-
-  <section class="map" id="ban-do">
-    <div class="wrap">
-      <div class="map-text">
-        <h2>{{map.h}}</h2>
-        <p>{{map.p1}}</p>
-        <p>{{map.p2}}</p>
-      </div>
-      <img src="{{=root}}images/map-2000.webp" srcset="{{=root}}images/map-1000.webp 1000w, {{=root}}images/map-2000.webp 2000w" sizes="(max-width: 900px) 94vw, 820px" width="2000" height="1250" loading="lazy" alt="{{@map.alt}}">
     </div>
   </section>
 
