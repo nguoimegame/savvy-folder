@@ -37,13 +37,16 @@ it("Web: ẩn trang khi menu đè lên, hiện lại khi đóng menu", async () 
   await waitFor(() => expect(show).toHaveBeenCalledTimes(2));
 });
 
-it("Web: rời trang thì ẩn và đóng; tab khác thì chỉ ẩn", async () => {
+it("Web: rời trang thì chỉ ẩn để không ngắt lượt tải lên; đóng tab mới đóng trang", async () => {
   const { show, hide, close } = start();
-  fireEvent.click(link("Google Drive"));
-  await waitFor(() => expect(show).toHaveBeenCalled());
+  await screen.findByText("a.txt");
   fireEvent.click(link("Tab mới"));
-  fireEvent.click(await waitFor(() => link("Mạng")));
+  fireEvent.click(await waitFor(() => link("Google Drive")));
+  await waitFor(() => expect(show).toHaveBeenCalled());
+  fireEvent.click(link("Mạng"));
   await waitFor(() => expect(hide).toHaveBeenCalledWith("google"));
+  fireEvent.click(link("Quay lại"));
+  await waitFor(() => expect(show).toHaveBeenCalledTimes(2));
   expect(close).not.toHaveBeenCalled();
   fireEvent.click(link("Đóng tab Google Drive"));
   await waitFor(() => expect(close).toHaveBeenCalledWith("google"));
@@ -57,14 +60,27 @@ it("Web: F5 đọc lại trang", async () => {
   await waitFor(() => expect(reloaded).toHaveBeenCalledWith("google"));
 });
 
-it("Web: rời trang khi trang chưa mở xong thì đóng sau khi mở xong", async () => {
+it("Web: mở lỗi thì F5 mở lại", async () => {
+  const { show, reloaded } = start();
+  show.mockRejectedValueOnce({ code: "io", message: "lỗi thử" });
+  fireEvent.click(link("Google Drive"));
+  await screen.findByText("lỗi thử");
+  expect(show).toHaveBeenCalledTimes(1);
+  act(() => void fireEvent.keyDown(document.body, { key: "F5" }));
+  await waitFor(() => expect(show).toHaveBeenCalledTimes(2));
+  expect(reloaded).not.toHaveBeenCalled();
+});
+
+it("Web: đóng tab khi trang chưa mở xong thì đóng trang sau khi mở xong", async () => {
   const { show, close } = start();
   let opened = () => {};
   show.mockImplementation(() => new Promise<void>((resolve) => (opened = resolve)));
-  fireEvent.click(link("Google Drive"));
+  await screen.findByText("a.txt");
+  fireEvent.click(link("Tab mới"));
+  fireEvent.click(await waitFor(() => link("Google Drive")));
   await waitFor(() => expect(show).toHaveBeenCalled());
-  fireEvent.click(link("Mạng"));
-  await screen.findByRole("button", { name: "Lên một cấp" });
+  fireEvent.click(link("Đóng tab Google Drive"));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Đóng tab Google Drive" })).toBeNull());
   expect(close).not.toHaveBeenCalled();
   opened();
   await waitFor(() => expect(close).toHaveBeenCalledWith("google"));

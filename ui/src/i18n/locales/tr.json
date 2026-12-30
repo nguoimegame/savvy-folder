@@ -566,6 +566,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder yeni sürümü indirecek, yükleyecek ve yeniden açılacak.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Otomatik olarak güncellenemedi. Yeni sürümü savvyfolder.com adresinden indirebilirsiniz.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "İndirilen dosya SHA-256 özetiyle eşleşmedi ve silindi.",
+"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Güncelleme, açık Google Drive ve OneDrive sayfalarını kapatır. Yüklenmekte olan dosyalar durdurulur.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Dosyalar hâlâ kopyalanıyor, siliniyor veya sıkıştırılıyor. Bu bitince güncelleyin.",
 "{0} trình xem lỗi": "{0} bozuk görüntüleyici",
 "File cài đặt hỏng": "Bozuk ayarlar dosyası",

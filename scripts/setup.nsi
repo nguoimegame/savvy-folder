@@ -16,6 +16,10 @@ SetCompressor /SOLID lzma
 !ifndef CLASSES
   !define CLASSES "Software\Classes"
 !endif
+; Folder in %LOCALAPPDATA% named after `identifier` in tauri.conf.json.
+!ifndef PROFILE
+  !define PROFILE "app.savvyfolder"
+!endif
 !define WIN_E "${CLASSES}\CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}\shell\opennewwindow"
 
 !include MUI2.nsh
@@ -283,4 +287,17 @@ Section Uninstall
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
   DeleteRegKey HKCU "${UNINSTALL}"
+  ; Google and Microsoft sign-ins must not outlive the app; its other data stays. The browser
+  ; process may hold files for a moment after the app closes.
+  StrCpy $1 20
+  ${DoWhile} ${FileExists} "$LOCALAPPDATA\${PROFILE}\web\*.*"
+    RMDir /r "$LOCALAPPDATA\${PROFILE}\web"
+    IntOp $1 $1 - 1
+    ${If} $1 == 0
+      ${ExitDo}
+    ${EndIf}
+    ${If} ${FileExists} "$LOCALAPPDATA\${PROFILE}\web\*.*"
+      Sleep 250
+    ${EndIf}
+  ${Loop}
 SectionEnd

@@ -620,6 +620,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder lued déi nei Versioun erof, installéiert se a mécht sech nees op.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Automatesch aktualiséieren huet net geklappt. Dir kënnt se vu savvyfolder.com eroflueden.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Déi erofgeluede Datei huet net mat hirer SHA-256-Préifzomm iwwereneegestëmmt a gouf geläscht.",
+"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Den Update mécht déi oppe Säite vu Google Drive an OneDrive zou. Fichieren, déi grad eropgeluede ginn, ginn ënnerbrach.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Et ginn nach Dateie kopéiert, geläscht oder kompriméiert. Aktualiséiert, wann dat fäerdeg ass.",
 "{0} trình xem lỗi": {
 "one": "{0} futtis Usiicht",

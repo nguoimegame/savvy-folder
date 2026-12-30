@@ -35,8 +35,8 @@ export function App(props: AppProps) {
   const { ipc, prefs, changePrefs, settingsOpen, setSettingsOpen, theme, explorer, actions, shelf, selection } = app;
   const { path, listing, scroller, atHome, searching } = explorer;
 
-  // A website stays alive behind other tabs, and closes once no tab is on it.
-  const open = WEBSITES.filter((w) => explorer.tabs.tabs.some((tab) => tab.history.now.path === w.path)).map((w) => w.site).join();
+  // A website stays alive while any tab can still return to it: leaving must not stop an upload.
+  const open = WEBSITES.filter((w) => explorer.tabs.tabs.some(({ history: h }) => [...h.back, h.now, ...h.forward].some((p) => p.path === w.path))).map((w) => w.site).join();
   const wasOpen = useRef("");
   useEffect(() => {
     for (const { site } of WEBSITES) if (wasOpen.current.includes(site) && !open.includes(site)) closeWebsite(ipc, site);

@@ -14,10 +14,11 @@ use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::hashes::hashes;
 use sfe_core::settings::data_dir;
 use sfe_core::update::{Release, newer};
-use tauri::WebviewWindow;
+use tauri::{AppHandle, Manager, WebviewWindow};
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 use crate::support::{Working, app_exe, blocking};
+use crate::web;
 
 const HOME: &str = "https://savvyfolder.com/";
 
@@ -143,25 +144,40 @@ fn refuse_while_working() -> Result<(), SfeError> {
     if Working::any() { Err(SfeError::new(ErrorCode::Io, "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.")) } else { Ok(()) }
 }
 
+/// Closing the app would stop a website's upload or lose an unsaved document.
+fn refuse_while_browsing(app: &AppHandle, close_pages: bool) -> Result<(), SfeError> {
+    if close_pages || !web::any_open(app) {
+        return Ok(());
+    }
+    Err(SfeError::new(ErrorCode::PagesOpen, "Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng."))
+}
+
 /// Downloads the latest release, checks it, hands over to its installer and closes this window. The
-/// installer waits for the app to close, replaces it and opens it again.
+/// installer waits for the app to close, replaces it and opens it again. Open websites need the
+/// user's consent, `close_pages`.
 #[tauri::command]
-pub async fn install_update(window: WebviewWindow) -> Result<(), SfeError> {
+pub async fn install_update(window: WebviewWindow, close_pages: bool) -> Result<(), SfeError> {
     refuse_while_working()?;
+    let app = window.app_handle().clone();
+    refuse_while_browsing(&app, close_pages)?;
     CANCELLED.store(false, Ordering::SeqCst);
-    blocking(|| {
+    let asked = app.clone();
+    blocking(move || {
         let dir = installed_in(&app_exe()?).ok_or_else(cannot)?;
         let release = latest().ok().flatten().ok_or_else(cannot)?;
         let sha256 = release.sha256.as_deref().ok_or_else(cannot)?;
         let setup = download(&release.url(), sha256, &downloads().ok_or_else(cannot)?);
         refuse_if_cancelled()?;
         let setup = setup?;
-        // The download can take minutes; the user may have started copying since.
+        // The download can take minutes; the user may have started copying or opened a site since.
         refuse_while_working()?;
+        refuse_while_browsing(&asked, close_pages)?;
         // NSIS wants `/D=` last and unquoted, even with spaces.
         Command::new(setup).arg("/UPDATE").raw_arg(format!("/D={}", dir.display())).spawn().map(drop).map_err(|_| cannot())
     })
     .await?;
+    // Their windows would keep the app running, and the installer waiting.
+    web::close_all(&app);
     window.close().map_err(|_| cannot())
 }
 

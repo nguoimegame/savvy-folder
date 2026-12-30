@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
 import type { NewVersion } from "./ipc";
@@ -75,6 +75,21 @@ it("bấm Cập nhật thì cài luôn; hỏng thì nói lý do và bấm lại 
   expect(screen.queryByRole("alert")).toBeNull();
   expect(button).toHaveProperty("disabled", true);
   expect(banner()!.textContent).toContain("Đang tải…");
+});
+
+it("đang mở trang web thì hỏi trước khi cập nhật", async () => {
+  const { ipc } = setup(async () => ({ version: "9.9.9", canInstall: true }));
+  const why = "Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.";
+  ipc.installUpdate = vi.fn(async (closePages: boolean) => (closePages ? new Promise<void>(() => {}) : Promise.reject({ code: "pagesOpen", message: why })));
+  fireEvent.click(await screen.findByRole("button", { name: "Cập nhật" }));
+  const dialog = await screen.findByRole("dialog", { name: "Cập nhật" });
+  expect(dialog.textContent).toContain(why);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Hủy" }));
+  expect(ipc.installUpdate).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "Cập nhật" }));
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cập nhật" }));
+  await waitFor(() => expect(ipc.installUpdate).toHaveBeenLastCalledWith(true));
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 /** `installUpdate` that waits until cancelled. */

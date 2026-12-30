@@ -572,6 +572,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder-ek bertsio berria deskargatuko du, instalatuko du eta berriro irekiko da.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Ezin izan da automatikoki eguneratu. savvyfolder.com helbidetik deskarga dezakezu.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Deskargatutako fitxategia ez zetorren bat bere SHA-256 egiaztapen-baturarekin eta ezabatu egin da.",
+"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Eguneratzeak irekita dauden Google Drive eta OneDrive orriak itxiko ditu. Igotzen ari diren fitxategiak geldituko dira.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Fitxategiak kopiatzen, ezabatzen edo konprimitzen ari dira oraindik. Eguneratu hori amaitutakoan.",
 "{0} trình xem lỗi": "Hondatutako {0} ikustaile",
 "File cài đặt hỏng": "Hondatutako ezarpen-fitxategia",

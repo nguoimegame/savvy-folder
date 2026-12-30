@@ -33,6 +33,9 @@ export const closeWebsite = (ipc: Ipc, site: WebSite) => void inOrder(site, () =
 export function WebPage({ ipc, website: { site, label }, reload, onError }: { ipc: Ipc; website: (typeof WEBSITES)[number]; reload: number; onError(message: string): void }) {
   const box = useRef<HTMLElement>(null);
   const fail = useLatest((e: SfeError) => onError(e.message));
+  /** The last attempt to show the site failed, so there may be nothing to reload. */
+  const failed = useRef(false);
+  const again = useRef(() => {});
 
   useEffect(() => {
     let last: string | undefined;
@@ -42,7 +45,17 @@ export function WebPage({ ipc, website: { site, label }, reload, onError }: { ip
       const next = JSON.stringify(area ?? null);
       if (next === last) return;
       last = next;
-      send(() => (area ? ipc.webShow(site, area) : ipc.webHide(site)));
+      if (!area) return send(() => ipc.webHide(site));
+      send(async () => {
+        failed.current = true;
+        await ipc.webShow(site, area);
+        failed.current = false;
+      });
+    };
+    again.current = () => {
+      if (!failed.current) return send(() => ipc.webReload(site));
+      last = undefined;
+      place();
     };
     place();
     const resized = new ResizeObserver(place);
@@ -60,7 +73,7 @@ export function WebPage({ ipc, website: { site, label }, reload, onError }: { ip
 
   const first = useRef(reload);
   useEffect(() => {
-    if (first.current !== reload) void ipc.webReload(site).catch((e: SfeError) => fail.current(e));
+    if (first.current !== reload) again.current();
     first.current = reload;
   }, [reload]);
 

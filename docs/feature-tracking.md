@@ -220,7 +220,7 @@ Compared against Files, File Pilot, OneCommander, XYplorer, Directory Opus, Tota
 ## Cloud websites
 [Design](superpowers/specs/2026-12-30-web-drives-design.md)
 
-- [ ] **SYS-24** Google Drive and OneDrive websites inside the main pane ([PR 110](https://github.com/nguoimegame/savvy-folder/pull/110))
+- [x] **SYS-24** Google Drive and OneDrive websites inside the main pane ([PR 110](https://github.com/nguoimegame/savvy-folder/pull/110))
 
 ## Won't do
 - Replacing Windows Open/Save dialogs, desktop, or taskbar: excluded in the [original design](superpowers/specs/2026-12-25-smart-file-explorer-design.md), section 2.

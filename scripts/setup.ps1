@@ -45,6 +45,7 @@ $image.Save($side, [Drawing.Imaging.ImageFormat]::Bmp)
 $draw.Dispose(); $image.Dispose()
 
 $classes = if ($App -eq 'SavvyFolder') { 'Software\Classes' } else { "Software\$App\Classes" }
-& (Join-Path $nsis 'nsis-3.13\makensis.exe') /V2 /WX "/DAPP=$App" "/DCLASSES=$classes" "/DVERSION=$version" "/DPAYLOAD=$payload" "/DICON=$icon" "/DSIDE=$side" "/DOUT=$out" "/DSIZE_KB=$size" (Join-Path $PSScriptRoot 'setup.nsi') | Out-Host
+$profileName = if ($App -eq 'SavvyFolder') { 'app.savvyfolder' } else { "app.$App" }
+& (Join-Path $nsis 'nsis-3.13\makensis.exe') /V2 /WX "/DAPP=$App" "/DCLASSES=$classes" "/DPROFILE=$profileName" "/DVERSION=$version" "/DPAYLOAD=$payload" "/DICON=$icon" "/DSIDE=$side" "/DOUT=$out" "/DSIZE_KB=$size" (Join-Path $PSScriptRoot 'setup.nsi') | Out-Host
 if ($LASTEXITCODE) { throw 'Không tạo được file cài' }
 Write-Output $out

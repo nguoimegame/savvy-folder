@@ -626,6 +626,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "Το SavvyFolder θα κατεβάσει τη νέα έκδοση, θα την εγκαταστήσει και θα ανοίξει ξανά.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Δεν ήταν δυνατή η αυτόματη ενημέρωση. Μπορείτε να την κατεβάσετε από το savvyfolder.com.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Το αρχείο που κατέβηκε δεν αντιστοιχούσε στο άθροισμα ελέγχου SHA-256 του και διαγράφηκε.",
+"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Η ενημέρωση θα κλείσει τις ανοιχτές σελίδες Google Drive και OneDrive. Η μεταφόρτωση αρχείων θα διακοπεί.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Υπάρχουν ακόμη αρχεία που αντιγράφονται, διαγράφονται ή συμπιέζονται. Κάντε ενημέρωση μόλις ολοκληρωθεί.",
 "{0} trình xem lỗi": {
 "other": "{0} κατεστραμμένα προγράμματα προβολής",

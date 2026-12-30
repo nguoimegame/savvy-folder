@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { t, tm } from "../i18n";
 import type { Ipc, NewVersion, SfeError } from "../ipc";
 import { readStored, writeStored } from "../lib/store";
+import { ConfirmDialog } from "../ops/ConfirmDialog";
 
 const KEY = "sfe.updateCheck";
 const DAY = 86_400_000;
@@ -11,6 +12,8 @@ export function UpdatePrompt({ ipc, on, onUpdating }: { ipc: Ipc; on: boolean; o
   const [found, setFound] = useState<NewVersion | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Why the user must agree to close open websites first. */
+  const [asking, setAsking] = useState<string | null>(null);
   useEffect(() => {
     const last = readStored(KEY);
     // If the system clock was set back, `last` is in the future: still check.
@@ -27,12 +30,13 @@ export function UpdatePrompt({ ipc, on, onUpdating }: { ipc: Ipc; on: boolean; o
   if (!on || !found) return null;
 
   // On success the app closes, so the button stays busy until then.
-  const install = () => {
+  const install = (closePages = false) => {
     setBusy(true);
     setError(null);
     onUpdating(true);
-    ipc.installUpdate().catch((e: SfeError) => {
-      setError(e.message);
+    ipc.installUpdate(closePages).catch((e: SfeError) => {
+      if (e.code === "pagesOpen") setAsking(e.message);
+      else setError(e.message);
       setBusy(false);
       onUpdating(false);
     });
@@ -44,7 +48,7 @@ export function UpdatePrompt({ ipc, on, onUpdating }: { ipc: Ipc; on: boolean; o
         {found.canInstall && ` ${t(busy ? "Đang tải…" : "SavvyFolder sẽ tải bản mới, cài rồi mở lại.")}`}
       </p>
       {found.canInstall && (
-        <button type="button" className="primary" disabled={busy} onClick={install}>
+        <button type="button" className="primary" disabled={busy} onClick={() => install()}>
           {t("Cập nhật")}
         </button>
       )}
@@ -64,6 +68,18 @@ export function UpdatePrompt({ ipc, on, onUpdating }: { ipc: Ipc; on: boolean; o
         <p role="alert" className="warn">
           {tm(error)}
         </p>
+      )}
+      {asking && (
+        <ConfirmDialog
+          title={t("Cập nhật")}
+          text={tm(asking)}
+          action={t("Cập nhật")}
+          onConfirm={() => {
+            setAsking(null);
+            install(true);
+          }}
+          onClose={() => setAsking(null)}
+        />
       )}
     </section>
   );

@@ -19,4 +19,7 @@ foreach ($name in 'savvyfolder.exe', 'sfe-shell-host.exe', 'sfe.exe', 'install.p
     $path = Join-Path $PSScriptRoot $name
     if (Test-Path $path) { Remove-Item -Recurse -Force $path }
 }
+# Google and Microsoft sign-ins must not outlive the app; its other data stays.
+$web = Join-Path $env:LOCALAPPDATA 'app.savvyfolder\web'
+if (Test-Path $web) { Remove-Item -Recurse -Force $web }
 if (-not (Get-ChildItem $PSScriptRoot)) { Remove-Item -Force $PSScriptRoot }

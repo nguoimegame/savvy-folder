@@ -632,6 +632,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder አዲሱን ስሪት ያወርዳል፣ ይጭነዋል፣ ከዚያም እንደገና ይከፈታል።",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "በራስ-ሰር ማዘመን አልተቻለም። ከsavvyfolder.com ማውረድ ይችላሉ።",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "የወረደው ፋይል ከSHA-256 ማረጋገጫ ዋጋው ጋር አልተዛመደም፣ ስለዚህ ተሰርዟል።",
+"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "ዝማኔው የተከፈቱትን የGoogle Drive እና OneDrive ገጾች ይዘጋል። በመስቀል ላይ ያሉ ፋይሎች ይቆማሉ።",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "ፋይሎች አሁንም እየተቀዱ፣ እየተሰረዙ ወይም እየተጨመቁ ናቸው። ይህ ሲያልቅ ያዘምኑ።",
 "{0} trình xem lỗi": {
 "one": "{0} የተበላሸ መመልከቻ",
