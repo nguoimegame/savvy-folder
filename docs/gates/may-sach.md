@@ -56,5 +56,6 @@ Chưa có lượt nào tự làm tay hết kịch bản.
 | 30/12/2026 | 0.1.0 | Hỏng: `sfe-shell-host.exe` báo thiếu `VCRUNTIME140.dll`. Sửa ở 0.1.1 ([PR 97](https://github.com/nguoimegame/savvy-folder/pull/97)) |
 | 30/12/2026 | Bản sửa trước khi ra 0.1.1 | Hết hộp lỗi. Chưa thử đặt mặc định và gỡ |
 | 30/12/2026 | 0.1.1 | Cài, mở, dùng, đặt mặc định: đạt. Gỡ im lặng (`uninstall.exe /S`, do Claude chạy): app đang mở thì không gỡ, đóng app thì gỡ sạch và thư mục mở lại bằng File Explorer. Không có lần sập nào |
+| 30/12/2026 | 0.2.0 | Đạt, do script của Claude tự bấm, không phải người thử. Cài mới và cài đè lên 0.1.1 bằng cửa sổ: app đang mở thì trình cài nhắc đóng. Cài đè giữ thiết lập và lựa chọn mặc định. Xem trước, tìm không dấu, ZIP, xóa rồi Ctrl Z, hỏi bản mới từ savvyfolder.com: đạt. Gỡ khi app đang mở và đang là mặc định: có nhắc đóng app, gỡ sạch, thư mục mở lại bằng File Explorer. Không có lần sập nào |
 
-Chưa biết từ lượt 0.1.1: trình gỡ có cửa sổ nhắc đóng app (câu trả lời là có, nhưng lúc đó app chưa hề đóng), mở lại từ Start, ngôn ngữ ở lần mở đầu, cảnh báo SmartScreen và hộp xin quyền (Sandbox tắt UAC).
+Chưa thử với 0.2.0: tải bằng trình duyệt (nên chưa biết cảnh báo SmartScreen), hộp xin quyền (Sandbox tắt UAC), phím Win E, menu chuột phải, đổi tên rồi Ctrl Z, mở từ Start. Chữ "đang chạy, hãy đóng app" của trình cài chỉ có tiếng Việt và tiếng Anh, nên máy tiếng Nhật thấy câu tiếng Anh.
