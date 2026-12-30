@@ -20,7 +20,7 @@ fn lists_and_copies_through_the_shell() {
     assert!(!found[0].folder && found[1].folder);
 
     let items = found.iter().map(|e| e.parsing.clone()).collect();
-    // Không in ra mục nào nên chỉ cần không lỗi.
+    // Prints no items, so just verify it does not error.
     browse(exe, &BrowseRequest::Copy { items, dest: text(&to), silent: true }, wait).unwrap();
     assert!(to.join("sub").is_dir());
     assert_eq!(std::fs::read_to_string(to.join("a.txt")).unwrap(), "x");

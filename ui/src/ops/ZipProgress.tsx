@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import type { Ipc } from "../ipc";
 import { usePolled } from "../lib/hooks";
 
-/** Tiến độ nén, giải nén và nút Hủy. Lệnh xong nhanh thì không kịp hiện. */
+/** Compress/extract progress and Cancel button. Fast operations finish before this appears. */
 export function ZipProgress({ ipc }: { ipc: Ipc }) {
   const now = usePolled(() => ipc.zipProgress(), 300, false);
   if (!now) return null;

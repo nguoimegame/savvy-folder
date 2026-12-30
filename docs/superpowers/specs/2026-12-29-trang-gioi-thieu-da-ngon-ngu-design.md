@@ -1,37 +1,37 @@
-# Trang giới thiệu bằng 12 ngôn ngữ (SYS-18)
+# Landing page in 12 languages (SYS-18)
 
-Ngày 29/12/2026. Người dùng yêu cầu: "thêm multi language cho static page này, hỗ trợ 12 ngôn ngữ phổ biến nhất". Các lựa chọn dưới đây do Claude chọn, theo lời dặn tự quyết thiết kế.
+2026-12-29. User request: "add multi-language support for this static page, supporting the 12 most popular languages". The choices below were made by Claude, as requested to decide the design independently.
 
-**12 ngôn ngữ:** Việt, Anh, Trung (giản thể), Hindi, Tây Ban Nha, Ả Rập, Pháp, Bồ Đào Nha (Brazil), Nga, Indonesia, Đức, Nhật. Chọn theo số người nói, có ưu tiên tiếng được dùng nhiều trên web: vì vậy có Đức và Nhật, chưa có Bengal và Urdu.
+**12 languages:** Vietnamese, English, Chinese (Simplified), Hindi, Spanish, Arabic, French, Portuguese (Brazil), Russian, Indonesian, German, Japanese. Chosen by speaker count with priority given to languages heavily used on the web: hence German and Japanese are included, while Bengali and Urdu are not yet.
 
-## Cách tiếp cận
+## Approach
 
-| Cách | Được | Mất |
+| Approach | Pros | Cons |
 |---|---|---|
-| **Mỗi ngôn ngữ một trang tĩnh, ghép từ một khung lúc đưa lên Pages (chọn)** | Máy tìm kiếm thấy từng tiếng; chia sẻ đúng tiếng; tắt script vẫn đọc và đổi tiếng được | Cần một bước ghép |
-| Một trang, script đổi chữ | Không cần ghép | Máy tìm kiếm chỉ thấy tiếng Việt; chữ nháy khi mở |
-| 12 file HTML viết tay | Không cần script | Sửa một chỗ phải sửa 12 lần |
+| **One static page per language, assembled from one template on Pages deploy (chosen)** | Search engines index each language; links share the exact language; readable and switchable with scripts disabled | Requires a build step |
+| Single page with client-side script swapping text | No build step | Search engines only see Vietnamese; text flickers on load |
+| 12 hand-written HTML files | No script needed | Every edit must be repeated 12 times |
 
-## Cách làm
+## Implementation
 
-| Phần | Cách làm |
+| Part | Implementation |
 |---|---|
-| Khung và chữ | `site/template.html` và `site/i18n/<mã>.json` |
-| Ghép | `node scripts/build-site.mjs` ra `target/site`; `pages.yml` chạy đúng lệnh này. Thiếu câu, sai thẻ, sai chỗ điền thì dừng, trang cũ giữ nguyên |
-| Địa chỉ | Tiếng Việt ở gốc như cũ, tiếng khác ở `/en/`, `/ja/`…; có `hreflang` và `canonical` riêng |
-| Đổi tiếng | Danh sách ở đầu trang, tên viết bằng chính tiếng đó |
-| Trình duyệt dùng tiếng khác | Một dòng mời ở trên cùng, bằng tiếng của người xem. Bấm hoặc đóng thì không mời lại |
-| Ô tìm thử | File mẫu dịch theo tiếng. Tiếng có dấu thì cho thấy tìm không cần dấu (`отчет` ra `Отчёт`); tiếng không có dấu thì cho thấy tìm bằng hai chữ trong tên |
-| Phải sang trái | Tiếng Ả Rập: `dir="rtl"`, CSS dùng thuộc tính logic; lệnh, phím và ảnh so sánh vẫn trái sang phải |
-| Ảnh | `node scripts/shots.mjs` mở bản release ở tiếng Anh với file mẫu của trang tiếng Anh, rồi chụp lại mọi ảnh trong `site/images` và `docs/images/app.png` |
-| Ra bản mới | Chỉ sửa `RELEASE` ở đầu `scripts/build-site.mjs` |
+| Template and strings | `site/template.html` and `site/i18n/<mã>.json` |
+| Assembly | `node scripts/build-site.mjs` outputs `target/site`; `pages.yml` runs this exact command. Missing strings, invalid tags, or bad placeholders abort the build, leaving the old site intact |
+| URLs | Vietnamese remains at root, other languages at `/en/`, `/ja/`…; each has its own `hreflang` and `canonical` |
+| Language switcher | List at the top of the page, each language written in its own script |
+| Different browser language | A single banner at the top in the visitor's language. Clicking or dismissing it prevents showing it again |
+| Interactive search box | Sample files are translated per language. Languages with accents demonstrate accent-insensitive search (`отчет` matches `Отчёт`); languages without accents demonstrate matching two words in a name |
+| Right-to-left | Arabic: `dir="rtl"`, CSS uses logical properties; commands, shortcuts, and comparison images remain left-to-right |
+| Screenshots | `node scripts/shots.mjs` launches the release build in English with the English page's sample files, then retakes all images in `site/images` and `docs/images/app.png` |
+| New releases | Only update `RELEASE` at the top of `scripts/build-site.mjs` |
 
-## Không làm
+## Non-goals
 
-- Tự chuyển trang theo ngôn ngữ trình duyệt: Google đọc trang bằng tiếng Anh nên trang tiếng Việt ở gốc có thể mất khỏi kết quả tìm kiếm, và người xem không quay lại được trang vừa mở.
-- Chụp ảnh app riêng cho từng ngôn ngữ: mọi trang và README dùng chung một bộ ảnh tiếng Anh.
-- Dịch README và tài liệu trên GitHub: link từ trang vẫn dẫn tới bản tiếng Việt.
+- Auto-redirecting based on browser language: Google crawls in English, so the Vietnamese root page could drop out of search results, and visitors could not return to the page they just opened.
+- Capturing separate app screenshots for each language: all pages and the README share one English screenshot set.
+- Translating the README and documentation on GitHub: links from the page still point to the Vietnamese versions.
 
-## Giới hạn
+## Limitations
 
-Bản dịch do máy làm, chưa có người bản ngữ đọc lại. Script ghép chỉ chứng minh được đủ câu và đúng dạng.
+Translations are machine-generated and have not been reviewed by native speakers. The build script only verifies string completeness and valid formatting.

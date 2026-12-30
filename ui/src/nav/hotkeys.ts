@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 
-/** Đổi phím tắt: phím người dùng đặt được dịch về phím mặc định, phím mặc định cũ thì bỏ. */
+/** Shortcut remapping: user-bound keys map to the default key, and the old default is ignored. */
 
 export const ACTIONS = [
   ["newTab", t("Tab mới"), "Ctrl+T"],
@@ -31,7 +31,7 @@ interface Press {
 
 const MODIFIERS = ["control", "shift", "alt", "meta", "altgraph"];
 
-/** `Ctrl+Shift+T`; `null` khi phím không đặt làm phím tắt được (chữ trơn, Tab, phím bổ trợ). */
+/** `Ctrl+Shift+T`; `null` if the key cannot be bound (plain letters, Tab, modifier keys). */
 export function combo(e: Press): string | null {
   const key = e.key.toLowerCase();
   if (MODIFIERS.includes(key) || key === "tab" || key === "escape") return null;
@@ -46,7 +46,7 @@ const parts = (text: string): Press => {
   return { key: key.length === 1 ? key.toLowerCase() : key, ctrlKey: names.includes("Ctrl"), shiftKey: names.includes("Shift"), altKey: names.includes("Alt") };
 };
 
-/** Phím đang bấm ứng với phím mặc định nào: chính nó, phím khác, hay `null` là đã bị bỏ. */
+/** Default key corresponding to the pressed key: itself, another key, or `null` if disabled. */
 export function translate(e: Press, keys: Keys): Press | null {
   const pressed = combo(e);
   if (!pressed) return e;

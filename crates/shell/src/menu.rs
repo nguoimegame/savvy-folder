@@ -1,5 +1,5 @@
-//! Luồng STA duy nhất: nhận yêu cầu qua một cửa sổ ẩn, để các hộp thoại do menu mở
-//! (Properties...) vẫn được bơm thông điệp trong lúc chờ yêu cầu tiếp theo.
+//! Single STA thread: receives requests through a hidden window so dialogs opened by the menu
+//! (Properties, etc.) keep pumping messages while waiting for the next request.
 
 use std::cell::RefCell;
 use std::io::BufRead;
@@ -30,16 +30,16 @@ const WM_REQUEST: u32 = WM_APP + 1;
 const FIRST_ID: u32 = 1;
 const LAST_ID: u32 = 0x7FFF;
 
-/// Lần hỏi menu đầu tiên của tiến trình mới khiến Windows nạp extension kiểu mới (WinRAR,
-/// VS Code...) ở nền, và menu lần đó thiếu chúng. Windows không báo lúc nạp xong; đo được
-/// 0,5-1 giây, nên chờ dư ra.
+/// The first menu query in a new process makes Windows load modern shell extensions (WinRAR,
+/// VS Code, etc.) in the background, leaving them out of that first menu. Windows does not signal
+/// when loading finishes; measured at 0.5-1 seconds, so we wait with extra margin.
 const LOAD_TIME: Duration = Duration::from_millis(1500);
 static LOAD_STARTED: OnceLock<Instant> = OnceLock::new();
 
 thread_local! {
-    /// Menu đang mở, để wndproc chuyển tiếp thông điệp vẽ và nạp menu con cho extension.
+    /// Currently open menu, so wndproc can forward draw and submenu-population messages to extensions.
     static ACTIVE: RefCell<Option<IContextMenu>> = const { RefCell::new(None) };
-    /// Menu đã nạp cho app tự vẽ, chờ người dùng chọn.
+    /// Menu loaded for the app to draw itself, waiting for the user to pick an item.
     static LOADED: RefCell<Option<Loaded>> = const { RefCell::new(None) };
 }
 
@@ -49,7 +49,7 @@ struct Loaded {
     _menu: Menu,
 }
 
-/// `menus`: nạp sẵn extension vì tiến trình này sẽ được hỏi menu.
+/// `menus`: preload extensions because this process will be queried for menus.
 pub fn run(menus: bool) {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -66,7 +66,7 @@ pub fn run(menus: bool) {
             DispatchMessageW(&msg);
         }
         LOADED.take();
-        // Lệnh Copy/Cut để dữ liệu trong tiến trình này; đẩy vào clipboard trước khi thoát.
+        // Copy/Cut commands keep data in this process; flush to the clipboard before exiting.
         let _ = OleFlushClipboard();
     }
 }
@@ -172,8 +172,8 @@ fn parse(path: &Path) -> Result<Pidl, SfeError> {
     Ok(Pidl(pidl))
 }
 
-/// Các đường dẫn phải cùng một thư mục cha: Windows nhận một thư mục và tên các mục con, nên mục
-/// của thư mục khác sẽ thành file trùng tên trong thư mục đầu.
+/// Paths must share the same parent folder: Windows takes one folder plus child names, so items
+/// from another folder would resolve to same-named files in the first folder.
 fn ui_object<T: Interface>(hwnd: HWND, paths: &[PathBuf]) -> Result<T, SfeError> {
     if !same_folder(paths) {
         return Err(SfeError::new(ErrorCode::Unsupported, MIXED_FOLDERS));
@@ -191,7 +191,7 @@ fn ui_object<T: Interface>(hwnd: HWND, paths: &[PathBuf]) -> Result<T, SfeError>
     unsafe { folder.GetUIObjectOf(hwnd, &children, None) }.map_err(win_error)
 }
 
-/// Hỏi một menu rồi bỏ đi, chỉ để Windows bắt đầu nạp extension.
+/// Queries a menu and discards it just to make Windows start loading extensions.
 fn load_extensions(hwnd: HWND) {
     if let Ok(exe) = std::env::current_exe() {
         let _ = ui_object::<IContextMenu>(hwnd, &[exe]).and_then(|context| fill(&context));
@@ -221,9 +221,9 @@ impl Drop for Menu {
     }
 }
 
-/// Như bấm đúp trong File Explorer: chạy bằng chương trình mặc định, trong thư mục chứa file.
+/// Like double-clicking in File Explorer: runs with the default program in the file's folder.
 fn open(hwnd: HWND, path: &Path) -> Result<Reply, SfeError> {
-    // Kiểm tra trước, để mục không còn thì trả lỗi thay vì hiện hộp thoại của Windows.
+    // Check upfront so missing items return an error instead of showing a Windows dialog.
     parse(path)?;
     let file = wide::encode_z(path);
     let folder = path.parent().map(wide::encode_z);
@@ -240,7 +240,7 @@ fn open(hwnd: HWND, path: &Path) -> Result<Reply, SfeError> {
     Ok(Reply::Outcome(MenuOutcome::Invoked))
 }
 
-/// Như lệnh Properties trong menu của Windows.
+/// Same as the Properties command in the Windows context menu.
 fn properties(hwnd: HWND, paths: &[PathBuf]) -> Result<Reply, SfeError> {
     let _ = unsafe { SetForegroundWindow(hwnd) };
     if let [path] = paths {
@@ -266,7 +266,7 @@ fn first(paths: &[PathBuf]) -> Result<&PathBuf, SfeError> {
     paths.first().ok_or_else(|| SfeError::new(ErrorCode::Invalid, "Chưa chọn mục nào."))
 }
 
-/// Gọi một lệnh theo tên, như bấm vào nó trong menu của Windows.
+/// Invokes a command by name, as if clicking it in the Windows context menu.
 fn run_verb(hwnd: HWND, verb: WinVerb, paths: &[PathBuf]) -> Result<Reply, SfeError> {
     let name: PCSTR = match verb {
         WinVerb::Share => PCSTR(c"Windows.ModernShare".as_ptr().cast()),
@@ -291,12 +291,12 @@ fn open_with(hwnd: HWND, paths: &[PathBuf]) -> Result<Reply, SfeError> {
     let file = wide::encode_z(first(paths)?);
     let info = OPENASINFO { pcszFile: PCWSTR(file.as_ptr()), pcszClass: PCWSTR::null(), oaifInFlags: OAIF_EXEC | OAIF_ALLOW_REGISTRATION };
     let _ = unsafe { SetForegroundWindow(hwnd) };
-    // Người dùng đóng hộp thoại cũng trả lỗi, nên bỏ qua.
+    // Closing the dialog also returns an error, so ignore it.
     let _ = unsafe { SHOpenWithDialog(Some(hwnd), &info) };
     Ok(Reply::Outcome(MenuOutcome::Invoked))
 }
 
-/// Như chọn một đích trong "Gửi đến": thả các file vào đích đó.
+/// Like picking a target under "Send to": drops the files onto that destination.
 fn send_to(hwnd: HWND, paths: &[PathBuf]) -> Result<Reply, SfeError> {
     let target = std::slice::from_ref(first(paths)?);
     let drop_target: IDropTarget = ui_object(hwnd, target)?;
@@ -338,7 +338,7 @@ fn handle(hwnd: HWND, request: &Request) -> Result<Reply, SfeError> {
         Action::SendTo => return send_to(hwnd, &request.paths()),
         Action::Background => return background(hwnd, &request.paths(), request.at),
         Action::Invoke { token, id } => {
-            // Lấy hẳn ra: lệnh có thể mở hộp thoại, và mỗi menu chỉ chạy một lệnh.
+            // Take it out: the command may open a dialog, and each menu only runs one command.
             let loaded = take_loaded(token).ok_or_else(expired)?;
             let mut at = POINT::default();
             let _ = unsafe { GetCursorPos(&mut at) };
@@ -410,10 +410,10 @@ fn invoke(hwnd: HWND, context: &IContextMenu, id: u32, point: POINT) -> Result<R
     Ok(Reply::Outcome(MenuOutcome::Invoked))
 }
 
-/// Tên chuẩn của lệnh, không phụ thuộc ngôn ngữ. Nhiều extension không đặt tên.
+/// Canonical language-independent verb name. Many extensions leave it unset.
 fn verb_of(context: &IContextMenu, id: usize) -> Option<String> {
     let mut name = [0u16; 64];
-    // Với `GCS_VERBW` thì chỗ nhận là chuỗi UTF-16, dù kiểu khai báo là byte.
+    // With `GCS_VERBW`, the output buffer is a UTF-16 string even though the type is declared as bytes.
     unsafe { context.GetCommandString(id, GCS_VERBW, None, PSTR(name.as_mut_ptr().cast()), name.len() as u32) }.ok()?;
     let end = name.iter().position(|&c| c == 0)?;
     Some(String::from_utf16_lossy(&name[..end]))
@@ -425,12 +425,12 @@ fn delegated(verb: &str) -> Option<MenuOutcome> {
         .find_map(|(name, outcome)| verb.eq_ignore_ascii_case(name).then_some(outcome))
 }
 
-/// Lệnh mà menu của app đã có.
+/// Commands the app's own menu already provides.
 fn in_app(verb: &str) -> bool {
     ["open", "cut", "copy", "paste", "delete", "rename", "properties"].iter().any(|own| verb.eq_ignore_ascii_case(own))
 }
 
-/// Bỏ dấu & đánh phím tắt (`&&` là dấu & thật) và phần "\tCtrl+C".
+/// Strips & access-key markers (`&&` becomes a literal &) and any "\tCtrl+C" suffix.
 fn plain_title(raw: &str) -> String {
     let mut title = String::new();
     let mut chars = raw.split('\t').next().unwrap_or_default().chars();
@@ -444,8 +444,8 @@ fn plain_title(raw: &str) -> String {
     title
 }
 
-/// Đọc các mục, kể cả menu con mà extension chỉ nạp khi được mở. Có `for_app` thì bỏ lệnh app đã có
-/// và đọc cả icon.
+/// Reads menu items, including submenus that extensions only populate when opened. With `for_app`,
+/// skips commands the app already provides and also reads icons.
 fn read_items(menu: HMENU, depth: u32, for_app: Option<&IContextMenu>) -> Vec<MenuItem> {
     let count = unsafe { GetMenuItemCount(Some(menu)) }.max(0) as u32;
     let mut items = Vec::new();
@@ -481,7 +481,7 @@ fn read_items(menu: HMENU, depth: u32, for_app: Option<&IContextMenu>) -> Vec<Me
             Vec::new()
         };
         if title.is_empty() || (for_app.is_some() && submenu && children.iter().all(|c| c.separator)) {
-            // Mục tự vẽ không có chữ: chỉ dùng được trong menu của Windows.
+            // Owner-drawn items without text: only usable in the Windows menu.
             if children.is_empty() || for_app.is_some() {
                 continue;
             }
@@ -499,7 +499,7 @@ fn read_items(menu: HMENU, depth: u32, for_app: Option<&IContextMenu>) -> Vec<Me
     items
 }
 
-/// Bỏ vạch ngăn thừa: ở đầu, ở cuối, và hai vạch liền nhau.
+/// Drops redundant separators: leading, trailing, and consecutive ones.
 fn tidy(items: Vec<MenuItem>) -> Vec<MenuItem> {
     let mut kept: Vec<MenuItem> = Vec::new();
     for mut item in items {

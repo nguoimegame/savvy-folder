@@ -1,6 +1,6 @@
-// Cổng của tìm kiếm: dòng kết quả đầu, tốc độ khi gõ, và RAM sau khi rời tìm kiếm.
-// Chạy sau: cargo test -p sfe-core --release --test perf -- --ignored
-// `--no-idle` bỏ phần chờ 5 phút (dữ liệu đọc xong được giữ 5 phút rồi mới trả RAM).
+// Search gate: first result row, typing latency, and RAM after leaving search.
+// Run after: cargo test -p sfe-core --release --test perf -- --ignored
+// `--no-idle` skips the 5-minute wait (scanned data is cached for 5 minutes before releasing RAM).
 import { join } from "node:path";
 import { launch, privateMemoryMb, sleep, targetDir } from "./app.mjs";
 
@@ -10,7 +10,10 @@ const result = {};
 const BOX = "[role=searchbox][aria-label^='Tìm trong']";
 const median = (list) => Math.round(list.sort((a, b) => a - b)[list.length >> 1]);
 
-/** Gõ `query` vào ô tìm, trả về số ms tới khi bảng hiện kết quả của câu đó. Số kết quả phải khác câu trước. */
+/**
+ * Type `query` into the search box and return ms until the list displays its results.
+ * Result count must differ from the previous query.
+ */
 const type = (page, query) =>
   page.evaluate(
     ({ query, selector }) =>
@@ -35,8 +38,8 @@ const type = (page, query) =>
 try {
   const { page, child } = app;
   await page.waitForSelector(".row:not(.placeholder)", { timeout: 30_000 });
-  await sleep(500); // ngay sau khi mở, WebView2 đôi khi chưa nhận phím từ công cụ gỡ lỗi
-  // Mở tìm kiếm và gõ ngay, khi app còn chưa đọc xong.
+  await sleep(500); // right after launch, WebView2 sometimes drops key events from the debugger
+  // Open search and type immediately while the app is still scanning.
   await page.keyboard.press("Control+k");
   await page.waitForSelector(BOX);
   result.openAndTypeMs = Math.round(await type(page, "bao cao"));
@@ -45,7 +48,7 @@ try {
   const firsts = [];
   for (let i = 0; i < 5; i++) {
     await page.evaluate(() => performance.clearMarks());
-    await page.keyboard.press("F5"); // đọc lại từ đầu với câu đang gõ
+    await page.keyboard.press("F5"); // restart scan with the current query
     await page.waitForFunction(() => performance.getEntriesByName("sfe:first-row").length > 0, null, { timeout: 30_000 });
     firsts.push(await page.evaluate(() => performance.getEntriesByName("sfe:first-row")[0].startTime - performance.getEntriesByName("sfe:open")[0].startTime));
     await read();
@@ -53,7 +56,7 @@ try {
   }
   result.firstResultMs = median(firsts);
 
-  // Tên trong thư mục mẫu là "Tài liệu báo cáo {số}.docx", nên thêm mỗi chữ số thì số kết quả lại khác.
+  // Fixture names follow "Tài liệu báo cáo {n}.docx", so each added digit changes the result count.
   const keys = [];
   for (const digits of ["12345", "98765", "40404"]) {
     for (let n = 1; n <= digits.length; n++) keys.push(await type(page, `bao cao ${digits.slice(0, n)}`));

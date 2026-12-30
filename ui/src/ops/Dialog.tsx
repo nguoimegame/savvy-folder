@@ -1,14 +1,14 @@
 import type { ReactNode } from "react";
 import { t, tm } from "../i18n";
 
-/** Khung chung của các hộp thoại lớn: tiêu đề, nội dung, hàng nút. Có `onSubmit` thì là một form. */
+/** Shared layout for large dialogs: title, body, button row. Acts as a form when `onSubmit` is set. */
 export function Dialog({ label, title = label, close = t("Hủy"), actions, onClose, onSubmit, children }: {
-  /** Tên cho trình đọc màn hình. */
+  /** Accessible name for screen readers. */
   label: string;
   title?: string;
-  /** Chữ trên nút đóng. */
+  /** Label on the close button. */
   close?: string;
-  /** Các nút sau nút đóng. */
+  /** Buttons after the close button. */
   actions: ReactNode;
   onClose(): void;
   onSubmit?(): void;
@@ -19,7 +19,7 @@ export function Dialog({ label, title = label, close = t("Hủy"), actions, onCl
       <h2>{title}</h2>
       {children}
       <div className="confirm-actions">
-        {/* Form thì con trỏ đứng ở ô nhập đầu tiên. */}
+        {/* In a form, focus starts on the first input. */}
         <button type="button" className="secondary" autoFocus={!onSubmit} onClick={onClose}>
           {close}
         </button>
@@ -49,7 +49,7 @@ export function Dialog({ label, title = label, close = t("Hủy"), actions, onCl
   );
 }
 
-/** Dòng báo đang chờ, hoặc lỗi, của một lần `useLoaded`. */
+/** Loading or error status line for a `useLoaded` call. */
 export function Pending({ of, text }: { of: { value?: unknown; error: string }; text: string }) {
   if (of.error) return <p role="alert">{tm(of.error)}</p>;
   return of.value === undefined ? <p className="mute">{text}</p> : null;

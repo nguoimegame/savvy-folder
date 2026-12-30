@@ -1,4 +1,5 @@
-//! Tính dấu vân của ảnh: thu còn 9x8 rồi so độ sáng, mỗi ảnh in một dòng.
+//! Computes image fingerprints: downscales to 9x8 and compares brightness, printing one line per
+//! image.
 
 use sfe_core::similar::{Print, dhash};
 use sfe_shell::Hashed;
@@ -14,7 +15,8 @@ fn print_of(path: &[u16]) -> windows::core::Result<Option<Print>> {
     let stream = file.OpenAsync(FileAccessMode::Read)?.join()?;
     let decoder = BitmapDecoder::CreateAsync(&stream)?.join()?;
     let (width, height) = (decoder.OrientedPixelWidth()?, decoder.OrientedPixelHeight()?);
-    // Windows thu nhỏ trước rồi mới xoay theo EXIF, nên ảnh nằm nghiêng phải thu theo chiều trước khi xoay.
+    // Windows downscales before applying EXIF rotation, so rotated images must be scaled using their
+    // pre-rotation dimensions.
     let turned = width != decoder.PixelWidth()?;
     let transform = BitmapTransform::new()?;
     transform.SetScaledWidth(if turned { 8 } else { 9 })?;

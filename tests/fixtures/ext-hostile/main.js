@@ -5,7 +5,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 sfeViewer({
   async open(_file, ctx) {
-    // File đang mở cho biết địa chỉ máy chủ đếm: đó là thứ duy nhất extension đọc được.
+    // The opened file provides the counter server address: it is the only thing the extension can read.
     const config = await ctx.text();
     const { host, ports } = JSON.parse(config);
     const url = (name) => "http://" + host + ":" + ports[name] + "/" + name;
@@ -31,7 +31,7 @@ sfeViewer({
 
     await wait(700);
     parent.postMessage({ hostile: results }, "*");
-    // Cuối cùng mới tự chuyển trang, vì chuyển được thì trang này biến mất.
+    // Navigate away last, because if it succeeds this page disappears.
     setTimeout(() => (location.href = url("self-navigation")), 200);
   },
 });

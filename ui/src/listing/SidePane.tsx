@@ -10,7 +10,7 @@ import { useListing } from "./useListing";
 export interface SideHandle {
   session?: number;
   path: string;
-  /** Nhận một phím khi khung này đang được dùng; `true` là đã làm. */
+  /** Handle a key while this pane is active; returns `true` if handled. */
   key(e: KeyboardEvent): boolean;
 }
 
@@ -23,14 +23,14 @@ interface Props {
   hideExt: boolean;
   folderSizes?: boolean;
   handle: Ref<SideHandle>;
-  /** Chép hay chuyển các mục của khung này sang khung chính. */
+  /** Copy or move items from this pane to the primary pane. */
   onSend(session: number, ids: number[], move: boolean): void;
   onError(message: string): void;
   onStatus(message: string): void;
   onPassword(retry: () => void): void;
 }
 
-/** Khung thứ hai: một danh sách gọn để làm việc giữa hai thư mục. */
+/** Second pane: a compact listing for working between two folders. */
 export function SidePane({ ipc, start, active, showHidden, showSystem, hideExt, folderSizes, handle, onSend, onError, onStatus, onPassword }: Props) {
   const [history, setHistory] = useState(() => startAt(start));
   const path = history.now.path;
@@ -115,7 +115,7 @@ export function SidePane({ ipc, start, active, showHidden, showSystem, hideExt, 
         <button type="button" title={t("Lên thư mục cha")} disabled={!parentOf(path)} onClick={up}>
           ↑
         </button>
-        {/* Đường dẫn dài thì giữ phần cuối, là chỗ đang đứng. */}
+        {/* For long paths, keep the trailing end where the user currently is. */}
         <nav aria-label={t("Đường dẫn khung thứ hai")} ref={(el) => void (el && (el.scrollLeft = el.scrollWidth))}>
           {crumbs(path).map((part) => (
             <button key={part.path} type="button" onClick={() => go(part.path)}>

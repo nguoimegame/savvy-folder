@@ -1,13 +1,13 @@
-# Đợt 2: tính năng thông minh
+# Batch 2: smart features
 
-Ngày 28/12/2026. Người dùng bảo làm hết, không hỏi lại: mọi lựa chọn dưới đây là do Claude chọn.
+Date: 2026-12-28. The user asked to build everything without asking back: all choices below were made by Claude.
 
-**Ràng buộc đã kiểm trên máy:** app không tự tải model. Windows ở máy này chỉ có OCR tiếng Anh và Nhật. LM Studio có một model chat, không có model embedding.
+**Constraints verified on this machine:** the app does not download models automatically. Windows on this machine only has English and Japanese OCR packs installed. LM Studio has a chat model, but no embedding model.
 
-| Mã | Cách làm |
+| Code | Approach |
 |---|---|
-| FIND-5 | Câu thường (Việt, Anh) được đổi sang cú pháp tìm sẵn có (`ext:`, `size:`, `dm:`, tên). Luật, không dùng model. Hiện từng điều kiện đã hiểu, bỏ được; người dùng bấm mới áp dụng. |
-| FIND-6 | Tìm theo nghĩa qua máy chủ model **trên máy** (LM Studio, Ollama: `/v1/embeddings`), chỉ gọi `127.0.0.1`. Mặc định tắt; chưa có model thì nói rõ cách bật. Thay cho ONNX Runtime trong thiết kế gốc: không phải kèm model vài trăm MB. |
-| FIND-7 | Nút "Tìm chữ trong ảnh": OCR của Windows chạy trong tiến trình phụ, nhớ kết quả theo đường dẫn, cỡ, ngày sửa. So chữ không dấu, nên engine tiếng Anh vẫn tìm được chữ Việt ở mức gần đúng. |
-| OPS-16 | Luật: bộ cài cũ, bản chép trùng nội dung `(1)`, thư mục trống, file lẻ cũ chia theo loại. Màn duyệt có ô chọn; chỉ chạy khi bấm Áp dụng, qua đúng đường xóa và di chuyển có hoàn tác. |
-| PREV-7 | Tóm tắt: model chat trên máy nếu đã bật, không thì trích những câu chính. File liên quan: cùng thư mục, so từ khóa; không cần model. |
+| FIND-5 | Natural-language queries (Vietnamese, English) are converted into existing search syntax (`ext:`, `size:`, `dm:`, name). Rule-based, no model. Shows each parsed filter as removable; applied only when the user clicks. |
+| FIND-6 | Semantic search via a **local** model server (LM Studio, Ollama: `/v1/embeddings`), calling `127.0.0.1` only. Off by default; if no model is configured, clearly explains how to enable it. Replaces ONNX Runtime from the original design to avoid bundling a multi-hundred-MB model. |
+| FIND-7 | "Search text in images" button: Windows OCR runs in a helper process, caching results by path, size, and modified date. Matches without accents, so the English engine can still approximate Vietnamese text. |
+| OPS-16 | Rules: old installers, content-identical `(1)` copies, empty folders, old loose files grouped by type. Review screen has checkboxes; runs only when clicking Apply, using the standard undoable delete and move paths. |
+| PREV-7 | Summarization: local chat model if enabled, otherwise extracts key sentences. Related files: same folder, keyword matching; no model required. |

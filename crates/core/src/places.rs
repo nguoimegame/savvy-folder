@@ -1,4 +1,4 @@
-//! Danh sách ổ đĩa trên máy và dung lượng trống.
+//! Lists drives on this PC and their free space.
 
 use crate::attributes::{ATTR_DIRECTORY, ATTR_HIDDEN};
 use crate::error::SfeError;
@@ -36,11 +36,11 @@ pub struct Drive {
     pub path: String,
     pub free: Option<u64>,
     pub total: Option<u64>,
-    /// USB, thẻ nhớ, ổ đĩa quang: đẩy ra được.
+    /// USB, memory card, optical drive: can be ejected.
     pub removable: bool,
 }
 
-/// Đổi nhãn ổ đĩa. Ổ cứng thường cần quyền quản trị.
+/// Renames a drive label. Fixed drives usually require administrator privileges.
 pub fn set_label(root: &std::path::Path, label: &str) -> Result<(), SfeError> {
     use std::os::windows::ffi::OsStrExt;
     let wide = |s: &std::ffi::OsStr| s.encode_wide().chain([0]).collect::<Vec<u16>>();
@@ -51,7 +51,7 @@ pub fn set_label(root: &std::path::Path, label: &str) -> Result<(), SfeError> {
     Ok(())
 }
 
-/// Tạm tắt hộp thoại "insert disk" khi hỏi dung lượng ổ tháo lắp.
+/// Temporarily suppresses the "insert disk" dialog when querying removable drive space.
 struct ErrorMode {
     previous: u32,
     active: bool,
@@ -76,37 +76,37 @@ impl Drop for ErrorMode {
     }
 }
 
-/// Chỗ trống và tổng dung lượng của một ổ.
+/// Free space and total capacity of a drive.
 fn space(root: [u16; 4]) -> (Option<u64>, Option<u64>) {
     let (mut avail, mut cap) = (0u64, 0u64);
     let ok = unsafe { GetDiskFreeSpaceExW(root.as_ptr(), &mut avail, &mut cap, std::ptr::null_mut()) };
     if ok != 0 { (Some(avail), Some(cap)) } else { (None, None) }
 }
 
-/// Ổ cố định hay tháo được; hỏi thư mục trên đó không phải chờ mạng hay đĩa quang.
+/// Fixed or removable drive; querying folders on it does not wait on network or optical media.
 pub(crate) fn is_local(letter: u8) -> bool {
     let root = [u16::from(letter), u16::from(b':'), u16::from(b'\\'), 0];
     matches!(unsafe { GetDriveTypeW(root.as_ptr()) }, DRIVE_REMOVABLE | DRIVE_FIXED | DRIVE_RAMDISK)
 }
 
-/// Ổ mang chữ cái này. Chỉ hỏi đúng ổ đó, không đánh thức các ổ khác.
+/// Drive with this letter. Queries only that drive without waking other drives.
 pub(crate) fn drive(letter: u8) -> Drive {
     let letter = letter.to_ascii_uppercase();
     let _mode = ErrorMode::suppress_dialogs();
     let root = [u16::from(letter), u16::from(b':'), u16::from(b'\\'), 0];
     let kind = unsafe { GetDriveTypeW(root.as_ptr()) };
-    // Không hỏi dung lượng ổ đĩa quang vì có thể đứng chờ rất lâu; ổ mạng thì chỉ chờ một lúc.
+    // Skip optical drive space queries (can hang a long time); network drives wait only briefly.
     let (free, total) = if matches!(kind, DRIVE_REMOVABLE | DRIVE_FIXED | DRIVE_RAMDISK) {
         space(root)
     } else if kind == DRIVE_REMOTE {
-        // Máy chủ mất kết nối có thể giữ lệnh hỏi hàng chục giây.
+        // A disconnected server can block the query for tens of seconds.
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || tx.send(space(root)));
         rx.recv_timeout(std::time::Duration::from_secs(1)).unwrap_or((None, None))
     } else {
         (None, None)
     };
-    // 2: tháo lắp, 5: ổ quang.
+    // 2: removable, 5: optical drive.
     let removable = matches!(kind, DRIVE_REMOVABLE | 5);
     Drive { path: format!("{}:\\", letter as char), free, total, removable }
 }
@@ -143,8 +143,8 @@ mod tests {
     }
 }
 
-/// Tên các thư mục con của `dir` bắt đầu bằng `prefix`, xếp như Danh sách. Đọc lỗi thì không có gì.
-/// Thư mục ẩn chỉ hiện khi `show_hidden`, hoặc người dùng đã gõ dấu chấm đầu tên.
+/// Names of subfolders of `dir` starting with `prefix`, sorted like the listing. Empty on read
+/// error. Hidden folders are shown only if `show_hidden` is set or the user typed a leading dot.
 pub fn subfolders(dir: &Path, prefix: &str, show_hidden: bool, limit: usize) -> Vec<String> {
     let needle = fold(prefix);
     let hidden_too = show_hidden || prefix.starts_with('.');

@@ -9,7 +9,7 @@ export interface View {
   desc: boolean;
   filter: string;
   showHidden: boolean;
-  /** File hệ thống được bảo vệ; chỉ có tác dụng khi `showHidden`. */
+  /** Protected system files; only takes effect when `showHidden` is enabled. */
   showSystem?: boolean;
   group?: SortKey;
 }
@@ -22,9 +22,9 @@ export interface Row {
   modifiedMs: number;
   createdMs?: number;
   cloudOnly: boolean;
-  /** Chỉ có với mục trong OneDrive. */
+  /** Present only for items in OneDrive. */
   sync?: "cloud" | "local" | "pinned" | null;
-  /** Thư mục chứa, tính từ thư mục đang tìm. Chỉ có trong kết quả tìm kiếm. */
+  /** Parent folder relative to the search root. Present only in search results. */
   folder?: string | null;
 }
 export interface Page {
@@ -34,11 +34,11 @@ export interface Page {
   groups?: Group[];
 }
 export interface Group {
-  /** Nhóm theo loại thì là đuôi file; còn lại là chữ để hiện. */
+  /** File extension when grouping by type; otherwise display text. */
   label: string;
   count: number;
 }
-/** Thư mục nhận: một dòng của bảng, một đường dẫn, hoặc thư mục đang mở. */
+/** Target folder: a table row, a path, or the currently open folder. */
 export interface DropTarget {
   session?: number;
   id?: number;
@@ -47,7 +47,7 @@ export interface DropTarget {
 export interface Dropping {
   type: "over" | "drop" | "leave";
   paths: string[];
-  /** Theo điểm ảnh CSS của cửa sổ. */
+  /** In CSS pixels of the window. */
   x: number;
   y: number;
 }
@@ -80,28 +80,28 @@ export interface ModelSettings {
   embed: string;
   chat: string;
 }
-/** Chỉ mục nền: thư mục được đọc trước và đã đọc được bao nhiêu. */
+/** Background index: pre-read folders and how much has been read. */
 export interface IndexView {
   enabled: boolean;
   roots: string[];
   progress: { images: number; imagesTotal: number; documents: number; documentsTotal: number };
 }
-/** Loại rác trên ổ đĩa, không tính Thùng rác. */
+/** Drive cleanup category, excluding the Recycle Bin. */
 export type Junk = "temp" | "thumbnails" | "shaders" | "internet" | "reports";
 export interface FreeSpace {
   junk: { kind: Junk; bytes: number }[];
-  /** Dung lượng Thùng rác của riêng ổ này. */
+  /** Recycle Bin size for this drive only. */
   bin: number;
-  /** Ổ cài Windows. */
+  /** Windows system drive. */
   system: boolean;
 }
 export interface Freed {
   bytes: number;
-  /** Số file đang được dùng nên còn lại. */
+  /** Number of in-use files left behind. */
   left: number;
   binError: string | null;
 }
-/** Luật tự sắp xếp: file trong `folder` khớp mọi điều kiện thì đề xuất chuyển vào `dest`. */
+/** Auto-sort rule: files in `folder` matching all conditions are suggested to move to `dest`. */
 export interface SortRule {
   name: string;
   folder: string;
@@ -112,42 +112,42 @@ export interface SortRule {
   olderDays: number;
   dest: string;
 }
-/** Một file có lẽ bỏ được, theo bảng tổng kết thư mục. */
+/** A file that can probably be removed, from the folder roundup. */
 export interface RoundupItem {
   name: string;
   kind: "installer" | "duplicate" | "oldVersion" | "unused";
   size: number;
   modifiedMs: number;
-  /** Lần cuối thấy file được tải về, sửa hay mở. */
+  /** Last time the file was seen downloaded, modified, or opened. */
   usedMs: number;
-  /** File được giữ lại thay cho file này. */
+  /** File kept in place of this one. */
   kept: string | null;
-  /** Chương trình đã cài có vẻ từ bộ cài này. */
+  /** Installed program that appears to come from this installer. */
   program: string | null;
 }
-/** Loại file hay được chuyển từ thư mục đang mở tới cùng một chỗ. */
+/** File type frequently moved from the current folder to the same destination. */
 export interface Habit {
   exts: string[];
   dest: string;
   files: number;
-  /** Số đợt chuyển. */
+  /** Number of move batches. */
   times: number;
 }
-/** Thư mục lớn lên từ lần quét lúc `sinceMs`. */
+/** Folder that grew since the scan at `sinceMs`. */
 export interface Growth {
   sinceMs: number;
   items: { path: string; size: number; before: number }[];
 }
-/** Ảnh gần giống theo nhóm; tấm nên giữ đứng đầu. */
+/** Grouped similar pictures; the recommended one to keep comes first. */
 export interface SimilarFound {
   groups: { path: string; size: number; width: number; height: number }[][];
   complete: boolean;
 }
-/** Các phiên bản của từng tài liệu; bản mới nhất đứng đầu. */
+/** Versions of each document; newest version first. */
 export interface VersionsFound {
   groups: { name: string; size: number; modifiedMs: number }[][];
 }
-/** `+` thêm, `-` bỏ, `…` đoạn được lược. */
+/** `+` added, `-` removed, `…` omitted section. */
 export interface DiffLine {
   mark: string;
   text: string;
@@ -159,7 +159,7 @@ export interface NameSuggestion {
 }
 export interface CleanupItem {
   name: string;
-  /** Thư mục con sẽ chuyển vào; null là đưa vào Thùng rác. */
+  /** Subfolder to move into; null moves to the Recycle Bin. */
   folder: string | null;
   reason: string;
   size: number;
@@ -187,7 +187,7 @@ export interface QueueState {
 type GitState = "modified" | "added" | "untracked" | "deleted" | "renamed" | "conflicted";
 export interface GitStatus {
   branch: string;
-  /** Theo tên viết thường của mục con. */
+  /** Keyed by lowercase child item name. */
   entries: Record<string, GitState>;
 }
 export interface Summary {
@@ -244,15 +244,15 @@ export interface Manifest {
 export interface AiView {
   enabled: boolean;
   roots: string[];
-  /** Đường dẫn của sfe.exe để chép vào cấu hình MCP. */
+  /** Path to sfe.exe to copy into MCP config. */
   mcpCommand: string;
-  /** Bản settings.json hỏng đã được giữ lại, nếu có. */
+  /** Backed-up corrupted settings.json, if any. */
   broken?: string | null;
 }
 interface Drive {
   removable?: boolean;
   path: string;
-  /** `null` khi không hỏi được, ví dụ ổ mạng hay ổ đĩa quang. */
+  /** `null` when unavailable, e.g. network or optical drives. */
   free: number | null;
   total: number | null;
 }
@@ -274,7 +274,7 @@ export interface Places {
 export interface HomeFile {
   name: string;
   path: string;
-  /** Thư mục chứa. */
+  /** Parent folder. */
   folder: string;
 }
 export interface HomeFiles {
@@ -284,7 +284,10 @@ export interface HomeFiles {
 export type ListEvent =
   | { type: "progress" | "done" | "changed"; version: number; total: number }
   | { type: "failed"; error: SfeError };
-/** Một ô trên bản đồ. Ô `rest`, `free` mang `id` của thư mục chứa, nên không được mở hay đưa cho menu. */
+/**
+ * A tile on the space map. `rest` and `free` tiles carry the parent folder's `id`, so never open
+ * them or pass them to context menus.
+ */
 export interface Tile {
   id: number;
   kind: "folder" | "file" | "rest" | "free";
@@ -292,12 +295,12 @@ export interface Tile {
   y: number;
   w: number;
   h: number;
-  /** 1 với con trực tiếp của thư mục đang xem. */
+  /** 1 for direct children of the current folder. */
   depth: number;
   name: string;
   ext: string;
   size: number;
-  /** Số file; ở ô `rest` là số mục bị gộp. */
+  /** File count; on `rest` tiles, the number of merged items. */
   files: number;
   unreadable: boolean;
 }
@@ -320,19 +323,19 @@ export interface TileRequest {
 }
 export interface TileMap {
   version: number;
-  /** Thư mục đang xem, dung lượng và số file tính sau lọc. */
+  /** Current folder; size and file count are computed after filtering. */
   focus: SpaceRow;
   tiles: Tile[];
 }
 export interface SpaceOpened {
   session: number;
   focus: number;
-  /** Lúc quét xong; `null` khi chưa xong. */
+  /** Timestamp when the scan finished; `null` while still running. */
   scannedMs: number | null;
-  /** Đã từng ngừng theo dõi sau lần quét, nên có thể sót thay đổi. */
+  /** Watching was interrupted after the scan, so changes may have been missed. */
   gap: boolean;
 }
-/** Số file và số byte là của cả vùng đã quét, không phải của thư mục đang xem. */
+/** File count and bytes cover the whole scanned tree, not just the current folder. */
 export type SpaceEvent =
   | { type: "progress"; version: number; files: number; bytes: number }
   | { type: "done" | "stopped"; version: number; files: number; bytes: number; unreadable: number }
@@ -349,48 +352,48 @@ export interface SearchView {
 export interface SearchStatus {
   version: number;
   total: number;
-  /** Số mục khớp đang bị ẩn. */
+  /** Number of matching hidden items. */
   hidden: number;
-  /** Số mục đã đọc trong thư mục đang tìm. */
+  /** Number of items scanned in the search root. */
   read: number;
   unreadable: number;
   phase: "reading" | "done" | "stopped";
-  /** Kết quả có thể đã cũ. */
+  /** Results may be stale. */
   stale: boolean;
   finishedMs: number | null;
 }
 export type SearchEvent = ({ type: "status" } & SearchStatus) | { type: "failed"; error: SfeError };
 export interface SearchOpened {
   session: number;
-  /** Số của lần đọc. `id` của một mục chỉ có nghĩa trong cùng một lần đọc. */
+  /** Read generation number. An item's `id` is only valid within the same generation. */
   tree: number;
-  /** Đã từng ngừng theo dõi, nên có thể sót thay đổi. */
+  /** Watching was interrupted, so changes may have been missed. */
   gap: boolean;
-  /** Câu tìm viết sai nên được coi như trống. */
+  /** Invalid search query, treated as empty. */
   error: SfeError | null;
 }
 
 export interface OpSummary {
   message: string;
-  /** Tên các mục mới nằm trong thư mục đích. */
+  /** Names of the new items in the destination folder. */
   names: string[];
   undoable: boolean;
 }
-/** `delete`, `paste`, `rename`: người dùng chọn lệnh trong menu mà app tự chạy. */
+/** `delete`, `paste`, `rename`: user picked a menu command handled by the app itself. */
 export type MenuOutcome = "invoked" | "cancelled" | "delete" | "paste" | "rename";
 
-/** Một mục trong menu của Windows. `id` là 0 thì không chạy được (vạch ngăn, menu con). */
+/** An entry in the Windows context menu. `id` of 0 is non-invocable (separator, submenu). */
 export interface MenuItem {
   id: number;
   title: string;
   separator: boolean;
   disabled: boolean;
   checked: boolean;
-  /** Ảnh PNG dạng `data:`. */
+  /** PNG image as a `data:` URL. */
   icon: string | null;
   children: MenuItem[];
 }
-/** Các lệnh của app khác cho một menu; `token` để chạy lệnh trong đúng menu đó. */
+/** Third-party shell commands for a menu; `token` invokes a command in that specific menu. */
 export interface LoadedMenu {
   token: number;
   items: MenuItem[];
@@ -406,64 +409,64 @@ export interface Ipc {
   fileUndo(session: number): Promise<OpSummary>;
   spaceDelete(session: number, id: number): Promise<OpSummary>;
   spaceClipboard(session: number, id: number, cut: boolean): Promise<void>;
-  /** `explicit`: thư mục được chỉ định bằng `--open`. */
+  /** `explicit`: folder passed via `--open`. */
   initialPath(): Promise<{ path: string; explicit: boolean }>;
-  /** Những đường dẫn ổ đĩa không còn là thư mục. */
+  /** Paths on disk that are no longer folders. */
   missingDirs(paths: string[]): Promise<string[]>;
   newWindow(path: string): Promise<void>;
   pin(path: string): Promise<void>;
   unpin(path: string): Promise<void>;
-  /** Đổi `%BIẾN%`, `shell:` trong chữ gõ ở thanh địa chỉ ra đường dẫn. */
+  /** Expand `%VAR%` and `shell:` typed in the address bar into a path. */
   resolveAddress(text: string): Promise<string>;
   home(): Promise<HomeFiles>;
   favorite(path: string): Promise<void>;
   unfavorite(path: string): Promise<void>;
   openPath(path: string): Promise<void>;
-  /** Ảnh `data:` của một mục; `null` khi Windows không vẽ được. */
+  /** `data:` image for an item; `null` if Windows cannot render it. */
   thumbnail(session: number, id: number, size: number, iconOnly: boolean): Promise<string | null>;
   itemDetails(session: number, id: number): Promise<Details | null>;
-  /** Vị trí mục đầu tiên có tên bắt đầu bằng `prefix`, tìm vòng từ `from`. */
+  /** Index of the first item whose name starts with `prefix`, wrapping around from `from`. */
   fileRedo(session: number): Promise<OpSummary>;
-  /** Đổi tên `ids` thành `name (1)`, `name (2)`…; `first` là mục đang gõ tên. */
+  /** Rename `ids` to `name (1)`, `name (2)`…; `first` is the item being edited. */
   fileRenameMany(session: number, ids: number[], first: number, name: string): Promise<OpSummary>;
   renameItems(session: number, ids: number[]): Promise<RenameItem[]>;
-  /** `names[i]` là tên mới của `ids[i]`. */
+  /** `names[i]` is the new name for `ids[i]`. */
   fileRenameList(session: number, ids: number[], names: string[]): Promise<OpSummary>;
   newTypes(): Promise<NewType[]>;
-  /** `label` là tên loại file đã dịch, để đặt tên cho file mới. */
+  /** `label` is the localized file type name used to name the new file. */
   fileNewFrom(session: number, ext: string, label: string): Promise<OpSummary>;
   newShortcut(session: number): Promise<void>;
   filePasteAt(path: string): Promise<OpSummary>;
   spaceRename(session: number, id: number, name: string): Promise<OpSummary>;
-  /** Các mục của thư mục đang mở đã được Cắt. */
+  /** Items in the current folder that have been cut. */
   cutIds(session: number): Promise<number[]>;
   binList(): Promise<Trashed[]>;
-  /** `network`, hay tên Shell đọc được (`\\máy`, `ftp://…`). */
-  /** Điện thoại, máy ảnh đang cắm. */
+  /** `network`, or a Shell-readable name (`\\server`, `ftp://…`). */
+  /** Connected phones and cameras. */
   devices(): Promise<ShellEntry[]>;
   shellList(place: string): Promise<ShellEntry[]>;
   shellOpen(parsing: string): Promise<void>;
-  /** Trả về thư mục đích. */
+  /** Returns the destination folder. */
   shellCopyToDownloads(items: string[]): Promise<string>;
-  /** Chép file trên clipboard vào nơi đang mở; trả về câu báo. */
+  /** Copy files from the clipboard into the current location; returns a status message. */
   shellPaste(place: string): Promise<string>;
   mapDrive(connect: boolean): Promise<void>;
   isDefaultExplorer(): Promise<boolean>;
   setDefaultExplorer(on: boolean): Promise<void>;
-  /** Bản mới hơn bản đang chạy, hỏi ở savvyfolder.com; `null` khi đang dùng bản mới nhất. */
+  /** Newer release than the running one from savvyfolder.com; `null` if up to date. */
   newerVersion(): Promise<string | null>;
   openHomePage(): Promise<void>;
   itemProps(session: number, id: number): Promise<Props | null>;
   setItemProps(session: number, id: number, props: Props): Promise<void>;
-  /** Phần chữ của docx, xlsx, pptx. */
+  /** Text content of docx, xlsx, and pptx files. */
   officeText(session: number, id: number): Promise<string>;
-  /** Tìm bằng bộ tìm kiếm của Windows; `path` là `null` thì tìm cả máy. */
+  /** Search via Windows Search; searches the whole PC when `path` is `null`. */
   findWindows(query: string, path: string | null): Promise<WindowsFound>;
   findInImages(query: string, path: string): Promise<WindowsFound>;
   indexSettings(): Promise<IndexView>;
   setIndexSettings(enabled: boolean, roots: string[]): Promise<IndexView>;
   userCommands(): Promise<UserCommand[]>;
-  /** Lệnh do extension đề xuất. */
+  /** Command suggested by an extension. */
   extensionCommands(): Promise<UserCommand[]>;
   setUserCommands(commands: UserCommand[]): Promise<void>;
   runUserCommand(session: number, ids: number[], name: string): Promise<void>;
@@ -497,7 +500,7 @@ export interface Ipc {
   roundupLook(session: number): Promise<RoundupItem[]>;
   roundupApply(session: number, names: string[]): Promise<OpSummary>;
   ruleHabits(session: number): Promise<Habit[]>;
-  /** Tạo luật cho một thói quen. */
+  /** Create a rule from a detected habit. */
   acceptHabit(session: number, exts: string[], dest: string, name: string, nameHas: string): Promise<void>;
   declineHabit(session: number, exts: string[], dest: string): Promise<void>;
   rulesApply(session: number, names: string[]): Promise<OpSummary>;
@@ -509,47 +512,47 @@ export interface Ipc {
   binRestore(ids: string[]): Promise<OpSummary>;
   binEmpty(): Promise<void>;
   zipCompress(session: number, ids: number[]): Promise<OpSummary>;
-  /** Các file ZIP đang chọn, hoặc (đang ở trong ZIP) các mục đang chọn; `ids` rỗng là tất cả. */
+  /** Selected ZIP files, or (inside a ZIP) selected entries; empty `ids` means all. */
   zipExtract(session: number, ids: number[]): Promise<OpSummary>;
-  /** Mật khẩu cho file ZIP, giữ tới khi đóng app. */
+  /** Password for a ZIP file, kept until the app closes. */
   zipPassword(password: string): Promise<void>;
-  /** Việc nén, giải nén đang chạy; `total` bằng 0 khi không biết trước. */
+  /** Active archive/extract job; `total` is 0 when unknown in advance. */
   zipProgress(): Promise<{ done: number; total: number } | null>;
   zipCancel(): Promise<void>;
-  /** Xóa vĩnh viễn; hỏi người dùng trước khi gọi. */
+  /** Permanently delete; prompt the user before calling. */
   fileDestroy(session: number, ids: number[]): Promise<OpSummary>;
   fileDrop(paths: string[], target: DropTarget, effect?: DropEffect): Promise<OpSummary>;
-  /** Nút chuột phải đang được giữ: lần kéo này thả xuống thì phải hỏi. */
+  /** Right mouse button held: prompt on drop for this drag. */
   rightHeld(): Promise<boolean>;
-  /** Ảnh trong thư mục Ảnh, mới nhất trước. */
+  /** Photos in the Pictures folder, newest first. */
   gallery(): Promise<Photo[]>;
   photoThumb(path: string): Promise<string | null>;
-  /** File đang được kéo qua cửa sổ (`over`) hay vừa thả. Trả về hàm thôi nghe. */
+  /** Files being dragged over the window (`over`) or just dropped. Returns an unlisten function. */
   onDrop(handler: (drop: Dropping) => void): Promise<() => void>;
   findPrefix(session: number, prefix: string, from: number): Promise<number | null>;
-  /** Tổng dung lượng; `null` khi trong đó có thư mục. */
+  /** Total size; `null` if selection includes a folder. */
   sizeOf(session: number, ids: number[]): Promise<number | null>;
-  /** Thư mục con khớp chữ đang gõ dở. */
+  /** Subfolders matching the partial text being typed. */
   suggest(text: string, showHidden: boolean): Promise<Named[]>;
   subfolders(path: string, showHidden: boolean): Promise<Named[]>;
-  /** Thư mục mà lối tắt trỏ tới; `null` thì mở như một file. */
+  /** Folder targeted by the shortcut; `null` to open as a file. */
   linkFolder(session: number, id: number): Promise<string | null>;
-  /** Tổng mọi file bên dưới một thư mục; `null` khi không tính được. */
+  /** Total size of all files under a folder; `null` if it cannot be computed. */
   folderSize(session: number, id: number): Promise<number | null>;
-  /** Cửa sổ lệnh ở thư mục của phiên. */
+  /** Open a terminal window in the session's folder. */
   openTerminal(session: number): Promise<void>;
-  /** Đóng cửa sổ này. */
+  /** Close this window. */
   closeWindow(): Promise<void>;
   toggleFullscreen(): Promise<void>;
   minimizeWindow(): Promise<void>;
-  /** Phóng to, đang to thì thu về. */
+  /** Maximize the window, or restore if already maximized. */
   toggleMaximize(): Promise<void>;
   isMaximized(): Promise<boolean>;
-  /** Mỗi bit là một chữ ổ đĩa đang có. */
+  /** Each bit represents a present drive letter. */
   driveMask(): Promise<number>;
-  /** Đưa mục ghim `path` tới chỗ của mục `before`. */
+  /** Move pinned item `path` to the position of `before`. */
   movePin(path: string, before: string): Promise<void>;
-  /** `pane`: mỗi khung giữ một thư mục đang mở; 0 là khung chính. */
+  /** `pane`: each pane holds an open folder; 0 is the primary pane. */
   openDir(path: string, view: View, onEvent: (e: ListEvent) => void, pane?: number): Promise<number>;
   rows(session: number, start: number, len: number): Promise<Page>;
   setView(session: number, view: View): Promise<number>;
@@ -561,29 +564,29 @@ export interface Ipc {
   fileProperties(session: number, ids: number[]): Promise<void>;
   shareItems(session: number, ids: number[]): Promise<void>;
   openWith(session: number, id: number): Promise<void>;
-  /** Tên các đích của "Gửi đến". */
+  /** Names of "Send to" destinations. */
   sendTargets(): Promise<string[]>;
   sendTo(session: number, ids: number[], target: string): Promise<void>;
   showFolderMenu(session: number): Promise<MenuOutcome>;
   driveCommand(path: string, verb: "Eject" | "Format"): Promise<void>;
   driveRename(path: string, label: string): Promise<void>;
   freeSpaceScan(path: string): Promise<FreeSpace>;
-  /** Xóa hẳn các loại đã chọn của ổ `path`. */
+  /** Permanently delete the selected categories on drive `path`. */
   freeSpaceClean(path: string, kinds: Junk[], bin: boolean): Promise<Freed>;
-  /** Mở Disk Cleanup của Windows bằng quyền quản trị. */
+  /** Open Windows Disk Cleanup with administrator privileges. */
   freeSpaceSystem(path: string): Promise<void>;
   openItem(session: number, id: number): Promise<void>;
   findIds(session: number, names: string[]): Promise<number[]>;
-  /** `id` ở các vị trí `start..=end` theo thứ tự đang hiện. */
+  /** Item `id`s at positions `start..=end` in the current order. */
   idsIn(session: number, start: number, end: number): Promise<number[]>;
-  /** Những `id` không bị bộ lọc hay chế độ ẩn file che mất. */
+  /** `id`s not hidden by the filter or hidden-file setting. */
   visibleIds(session: number, ids: number[]): Promise<number[]>;
   namesOf(session: number, ids: number[]): Promise<string[]>;
   places(): Promise<Places>;
   extensionProblems(): Promise<ThemeList["problems"]>;
   startDrag(session: number, ids: number[]): Promise<"dropped" | "cancelled">;
   closeDir(session: number): Promise<void>;
-  /** Tìm trong `path` và mọi cấp bên dưới. Phiên trả về dùng được với `rows`, `openItem`… */
+  /** Search `path` and all subfolders. The returned session works with `rows`, `openItem`, etc. */
   searchOpen(path: string, force: boolean, view: SearchView, onEvent: (e: SearchEvent) => void): Promise<SearchOpened>;
   searchSetView(session: number, view: SearchView): Promise<number>;
   searchStop(session: number): Promise<void>;
@@ -595,7 +598,7 @@ export interface Ipc {
   setAiEnabled(enabled: boolean): Promise<AiView>;
   addAiRoot(path: string): Promise<AiView>;
   removeAiRoot(path: string): Promise<AiView>;
-  /** Sự kiện có thể tới trước khi lời hứa này xong. */
+  /** Events may arrive before this promise resolves. */
   spaceOpen(path: string, force: boolean, onEvent: (e: SpaceEvent) => void): Promise<SpaceOpened>;
   spaceTiles(session: number, request: TileRequest): Promise<TileMap>;
   spaceRow(session: number, id: number): Promise<SpaceRow>;
@@ -715,7 +718,7 @@ export const tauriIpc: Ipc = {
   gallery: () => invoke("gallery"),
   photoThumb: (path) => invoke("photo_thumb", { path }),
   onDrop: (handler) => {
-    // Đường dẫn chỉ có lúc vào và lúc thả; lúc rê qua thì giữ lại của lúc vào.
+    // Paths are only present on enter and drop; reuse the enter paths during drag-over.
     let paths: string[] = [];
     return getCurrentWebview().onDragDropEvent(({ payload }) => {
       if (payload.type === "leave") return handler({ type: "leave", paths, x: 0, y: 0 });

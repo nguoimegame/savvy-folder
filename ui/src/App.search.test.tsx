@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { fakeIpc } from "./listing/fakeIpc";
 
-/** Bấm phải rồi mở menu của Windows. */
+/** Right-click and open the Windows context menu. */
 const windowsMenu = (on: Element) => {
   fireEvent.contextMenu(on);
   fireEvent.click(screen.getByRole("menuitem", { name: "Menu Windows đầy đủ…" }));
@@ -32,7 +32,7 @@ const rowOf = (name: string) => screen.getByRole("row", { name: new RegExp(`^${n
 const picked = () => screen.queryAllByRole("row").filter((r) => r.getAttribute("aria-selected") === "true").map((r) => r.querySelector(".name")!.textContent);
 const scroller = () => document.querySelector(".scroller")!;
 
-/** Mở tìm kiếm và gõ câu. */
+/** Open search and type a query. */
 async function search(query: string) {
   await screen.findByText("khac");
   key("k", { ctrlKey: true });
@@ -170,7 +170,7 @@ it("bấm đúp mà kết quả dịch dòng giữa hai lần bấm thì không 
   ipc.openItem = vi.fn(async () => {});
   const row = rowOf("ke hoach");
   fireEvent.click(row, { detail: 1 });
-  // Trình duyệt gửi lần bấm sau tới cùng phần tử, lúc này đã hiện file khác.
+  // The browser sends the second click to the same element, which now shows a different file.
   fireEvent.click(rowOf("ke khai"), { detail: 2 });
   fireEvent.doubleClick(rowOf("ke khai"), { detail: 2 });
   await act(async () => {});
@@ -191,7 +191,7 @@ it("mở thư mục chứa bằng ô Thư mục và Ctrl Enter", async () => {
   await waitFor(() => expect(picked()).toEqual(["ke khai"]));
   expect(ipc.findIds).toHaveBeenCalledWith(expect.anything(), ["ke khai"]);
 
-  // File nằm ngay trong thư mục đang tìm: vẫn sang Danh sách và chọn nó.
+  // File is directly inside the searched folder: still switch to List view and select it.
   fireEvent.click(button("Quay lại"));
   await waitFor(() => expect(box().value).toBe("ke"));
   ipc.rowPath = async () => "C:\\x\\ke khai";
@@ -218,7 +218,7 @@ it("kết quả thêm vào phía trên thì con trỏ vẫn ở mục cũ", asyn
   const { ipc } = await found();
   key("ArrowDown", {}, box());
   await waitFor(() => expect(picked()).toEqual(["ke hoach"]));
-  // Danh sách mới có thêm một dòng ở đầu.
+  // The refreshed list has an extra row at the top.
   const rows = ipc.rows;
   ipc.rows = async (session, start, len) => {
     const page = await rows(session, start, len);
@@ -243,7 +243,7 @@ it("menu: không đọc lại, và báo khi các mục ở nhiều thư mục", 
   ipc.showContextMenu = () => Promise.reject({ code: "invalid", message: "Các mục đang chọn nằm ở nhiều thư mục." });
   windowsMenu(rowOf("ke khai"));
   await waitFor(() => expect(screen.getByRole("status").textContent).toContain("nằm ở nhiều thư mục"));
-  // Lệnh trong menu có thể đã đổi thư mục, nên Danh sách phải đọc lại khi quay về.
+  // A menu command may have changed the folder, so List view must refresh on return.
   key("Escape", {}, box());
   await waitFor(() => expect(opened).toHaveLength(2));
 });
@@ -265,7 +265,7 @@ it("đi sang chỗ khác thì rời tìm kiếm", async () => {
   expect(opened.at(-1)).toBe("C:\\");
   fireEvent.click(button("Quay lại"));
   expect(box().value).toBe("ke");
-  // Bấm vào chính thư mục đang tìm: về Danh sách của nó.
+  // Clicking the searched folder itself returns to its List view.
   fireEvent.click(button("x"));
   noBox();
 });
@@ -329,7 +329,7 @@ it("không đọc được thư mục: Thử lại và Lên thư mục cha", asy
   expect(opened.at(-1)).toBe("C:\\");
 });
 
-/** Mở Bản đồ với các lệnh của nó được ghi lại theo thứ tự gọi. */
+/** Open Space map with its commands recorded in call order. */
 async function onMap() {
   const ctx = new Proxy({ measureText: () => ({ width: 0 }) } as Record<string, unknown>, { get: (target, name: string) => target[name] ?? (() => {}) });
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation((() => ctx) as never);
@@ -391,7 +391,7 @@ it("mở kết quả khi tìm từ Bản đồ thì sang Danh sách", async () =
   await waitFor(() => expect(opened.at(-1)).toBe("C:\\x\\ke khai"));
   expect(pressed()).toEqual(["Danh sách"]);
   expect(map()).toBeNull();
-  // Mở thư mục chứa cũng vậy, kể cả khi đó là thư mục đang tìm.
+  // Same for Open file location, even when it is the searched folder.
   fireEvent.click(button("Bản đồ"));
   fireEvent.click(button("Quay lại"));
   await waitFor(() => expect(box().value).toBe("ke"));
@@ -422,7 +422,7 @@ it("đóng tìm kiếm thì Danh sách còn nguyên mục đang chọn và chỗ
   expect(scroller().scrollTop).toBe(300);
   expect(opened).toHaveLength(1);
 
-  // Đã chạy lệnh trong menu thì đọc lại, vẫn giữ chỗ.
+  // After running a menu command, refresh while keeping position.
   await search("ke");
   ipc.showContextMenu = async () => "invoked" as never;
   ipc.findIds = async () => [1];
@@ -435,7 +435,7 @@ it("đóng tìm kiếm thì Danh sách còn nguyên mục đang chọn và chỗ
 });
 
 it("hỏi về mục đang chọn mà phiên vừa đóng thì bỏ qua, không rơi lỗi ra ngoài", async () => {
-  // Vitest tự báo hỏng khi có lỗi không ai bắt.
+  // Vitest fails automatically on unhandled errors.
   const { ipc, opened } = await found({ folders: ["ke khai"] });
   const gone = vi.fn(async () => Promise.reject({ code: "notFound", message: "Thư mục này đã đóng." }));
   ipc.rowPath = async () => "C:\\x\\ke khai";
@@ -452,7 +452,7 @@ it("hỏi về mục đang chọn mà phiên vừa đóng thì bỏ qua, không 
   fireEvent.click(button("Quay lại"));
   await waitFor(() => expect(ipc.searches).toHaveLength(2));
   await screen.findByText("ke hoach");
-  // Mở thư mục chứa: Danh sách tìm lại mục theo tên.
+  // Open file location: List view finds the item again by name.
   key("Enter", { ctrlKey: true });
   fireEvent.click(rowOf("ke khai").querySelector("button")!);
   await waitFor(() => expect(opened.length).toBeGreaterThan(2));

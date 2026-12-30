@@ -1,4 +1,4 @@
-//! Nhãn màu, mã băm, file trùng và so sánh thư mục.
+//! Color labels, checksums, duplicate files, and folder comparison.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -24,12 +24,12 @@ use crate::support::{blocking, change_settings, host_exe};
 
 const COLORS: [&str; 6] = ["red", "orange", "yellow", "green", "blue", "purple"];
 
-/// Đưa nhãn của những file đã đổi tên hay chuyển chỗ sang đường dẫn mới. Trả về có đổi gì không.
+/// Updates labels for renamed or moved files to their new paths. Returns whether anything changed.
 fn follow(settings: &mut Settings) -> bool {
     let mut changed = false;
     for at in settings.labels.keys().cloned().collect::<Vec<_>>() {
         let path = Path::new(&at);
-        // Còn ở chỗ cũ: ghi mã file hiện giờ (nhiều app lưu file bằng cách thay file mới).
+        // Still at the same path: record the current file ID (many apps save by replacing the file).
         if let Some(id) = fileid::id_of(path) {
             changed |= settings.label_ids.insert(at.clone(), id.clone()) != Some(id);
             continue;
@@ -37,7 +37,7 @@ fn follow(settings: &mut Settings) -> bool {
         let Some(id) = settings.label_ids.get(&at) else { continue };
         let Some(found) = fileid::find(id, path) else { continue };
         let to = key(&found);
-        // Đang ở Thùng rác thì giữ nguyên, để khôi phục là có lại nhãn.
+        // Keep intact while in the Recycle Bin so restoring brings the label back.
         if to == at || to.contains(r"\$recycle.bin\") || settings.labels.contains_key(&to) {
             continue;
         }
@@ -54,7 +54,7 @@ fn follow(settings: &mut Settings) -> bool {
 pub fn labels() -> std::collections::BTreeMap<String, String> {
     let mut settings = load_settings(&data_dir());
     if follow(&mut settings) {
-        // Không ghi được cài đặt thì lần sau tìm lại.
+        // If saving settings fails, re-resolve next time.
         let _ = change_settings(|saved| {
             follow(saved);
         });
@@ -62,7 +62,7 @@ pub fn labels() -> std::collections::BTreeMap<String, String> {
     settings.labels
 }
 
-/// `color` là `None` thì bỏ nhãn.
+/// Removes the label when `color` is `None`.
 #[tauri::command]
 pub async fn set_labels(sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>, color: Option<String>) -> Result<(), SfeError> {
     if color.as_deref().is_some_and(|c| !COLORS.contains(&c)) {
@@ -86,7 +86,7 @@ pub async fn set_labels(sessions: State<'_, Sessions>, session: u32, ids: Vec<u3
     .await
 }
 
-/// `c:\...` thành `C:\...`.
+/// Normalizes `c:\...` to `C:\...`.
 fn drive_upper(path: &str) -> String {
     let mut chars: Vec<char> = path.chars().collect();
     if chars.get(1) == Some(&':') {
@@ -95,7 +95,7 @@ fn drive_upper(path: &str) -> String {
     chars.into_iter().collect()
 }
 
-/// Các mục có nhãn nằm trong `path` (kể cả thư mục con), mục đã mất thì bỏ qua.
+/// Labeled items under `path` (including subfolders); missing items are skipped.
 fn labelled_in(labels: &std::collections::BTreeMap<String, String>, path: &Path, color: Option<&str>) -> Vec<FoundFile> {
     let below = format!("{}\\", key(path));
     labels
@@ -103,7 +103,7 @@ fn labelled_in(labels: &std::collections::BTreeMap<String, String>, path: &Path,
         .filter(|(at, has)| at.starts_with(&below) && color.is_none_or(|c| c == has.as_str()))
         .filter_map(|(at, _)| {
             let at = PathBuf::from(at);
-            // Khóa đã bị viết thường; lấy lại tên đúng như trên đĩa.
+            // Keys are lowercased; recover the exact casing from disk.
             let at = long(&at).map(|p| plain(&p)).unwrap_or(at);
             let found = FoundFile::read(&at)?;
             Some(FoundFile { folder: drive_upper(&found.folder), ..found })
@@ -133,17 +133,17 @@ pub async fn file_hashes(sessions: State<'_, Sessions>, session: u32, id: u32) -
     .await
 }
 
-/// Lần tìm trùng gần nhất: lệnh xóa chỉ được chỉ vào những file này.
+/// Most recent duplicate scan: delete commands may only target these files.
 #[derive(Default)]
 pub struct Duplicates(pub(crate) Mutex<Vec<Vec<PathBuf>>>, AtomicU64);
 
 impl Duplicates {
-    /// Cấp số cho một lần tìm.
+    /// Allocates a sequence number for a scan.
     fn start(&self) -> u64 {
         self.1.fetch_add(1, SeqCst) + 1
     }
 
-    /// Lần tìm cũ về muộn không được ghi đè: người dùng đang chọn trên kết quả của lần mới.
+    /// Ignore a late older scan: the user is selecting from the newer result.
     fn keep(&self, order: u64, groups: Vec<Vec<PathBuf>>) -> Result<(), SfeError> {
         let mut held = lock(&self.0);
         if self.1.load(SeqCst) != order {
@@ -183,7 +183,7 @@ pub async fn find_duplicates(sessions: State<'_, Sessions>, duplicates: State<'_
     })
 }
 
-/// Nhiều hơn thế này thì một lần chờ quá lâu; lần sau đọc tiếp nhờ bộ nhớ đệm.
+/// More than this takes too long in one pass; subsequent runs continue from the cache.
 const HASHED_AT_ONCE: usize = 2000;
 
 #[derive(Serialize)]
@@ -196,7 +196,7 @@ pub struct SimilarFile {
 
 #[derive(Serialize)]
 pub struct SimilarFound {
-    /// Tấm nên giữ đứng đầu mỗi nhóm.
+    /// The image to keep comes first in each group.
     groups: Vec<Vec<SimilarFile>>,
     complete: bool,
 }
@@ -204,7 +204,7 @@ pub struct SimilarFound {
 #[tauri::command]
 pub async fn find_similar(sessions: State<'_, Sessions>, duplicates: State<'_, Duplicates>, path: String) -> Result<SimilarFound, SfeError> {
     let order = duplicates.start();
-    // Windows Storage không nhận "/" hay `\\?\`: nhớ nhầm là "không đọc được" thì ảnh bị bỏ qua mãi.
+    // Windows Storage rejects "/" and `\\?\`: caching it as "unreadable" would skip the image forever.
     let root: PathBuf = plain(&sessions.resolve(&path)).components().collect();
     let exe = host_exe()?;
     let (found, complete) = blocking({
@@ -212,7 +212,7 @@ pub async fn find_similar(sessions: State<'_, Sessions>, duplicates: State<'_, D
         move || {
             let pictures: Vec<&str> = smart::PICTURES.iter().copied().filter(|e| *e != "pdf").collect();
             let (mut docs, cut) = smart::collect(&root, &pictures, smart::WALKED, true);
-            // Shell hiểu các tên này thành file khác, nên không được đề xuất xóa.
+            // The Shell resolves these names to different files, so never suggest them for deletion.
             docs.retain(|d| !is_ambiguous(&d.path));
             let mut cache: Cache<Option<Print>> = Cache::open("phash.json");
             let unread: Vec<PathBuf> = docs.iter().filter(|d| cache.get(d).is_none()).take(HASHED_AT_ONCE).map(|d| d.path.clone()).collect();
@@ -225,7 +225,7 @@ pub async fn find_similar(sessions: State<'_, Sessions>, duplicates: State<'_, D
                         cache.put(doc, print);
                     }
                 });
-                // Ảnh đầu làm hết cả giờ: nhớ là không đọc được, kẻo lần nào cũng kẹt ở nó.
+                // First image hit the timeout: mark it unreadable so we don't stall on it every time.
                 if matches!(read, Ok(false)) && got == 0 {
                     if let Some(doc) = by_path.get(unread[0].as_path()) {
                         cache.put(doc, None);
@@ -242,14 +242,15 @@ pub async fn find_similar(sessions: State<'_, Sessions>, duplicates: State<'_, D
         }
     })
     .await?;
-    // Xóa đi qua cùng đường với file trùng: chỉ xóa được file đã đề xuất, mỗi nhóm giữ ít nhất một.
+    // Deletion shares the duplicate-file path: only suggested files can be deleted, keeping at least
+    // one per group.
     duplicates.keep(order, found.iter().map(|g| g.iter().map(|f| f.0.clone()).collect()).collect())?;
     let shown = |p: &Path| p.strip_prefix(&root).unwrap_or(p).to_string_lossy().into_owned();
     let groups = found.iter().map(|g| g.iter().map(|(path, size, print)| SimilarFile { path: shown(path), size: *size, width: print.width, height: print.height }).collect()).collect();
     Ok(SimilarFound { groups, complete })
 }
 
-/// Ảnh nhỏ của một file trong kết quả vừa tìm.
+/// Thumbnail for a file from the latest scan results.
 #[tauri::command]
 pub async fn similar_thumb(thumbs: State<'_, std::sync::Arc<ThumbHost>>, duplicates: State<'_, Duplicates>, group: usize, index: usize) -> Result<Option<String>, SfeError> {
     let Some(path) = lock(&duplicates.0).get(group).and_then(|g| g.get(index)).cloned() else { return Ok(None) };
@@ -267,7 +268,7 @@ pub struct VersionFile {
 
 #[derive(Serialize)]
 pub struct VersionsFound {
-    /// Bản mới sửa nhất đứng đầu mỗi nhóm.
+    /// Most recently modified version comes first in each group.
     groups: Vec<Vec<VersionFile>>,
 }
 
@@ -275,7 +276,8 @@ pub struct VersionsFound {
 pub struct VersionDiff {
     lines: Vec<versions::Line>,
     cut: bool,
-    /// Hai file giống nhau từng byte. Chữ giống nhau thì chưa chắc: còn định dạng, ảnh, phần chưa so.
+    /// Byte-for-byte identical. Matching text isn't enough: formatting, images, or unread parts may
+    /// differ.
     identical: bool,
 }
 
@@ -294,30 +296,32 @@ pub async fn find_versions(sessions: State<'_, Sessions>, duplicates: State<'_, 
             .collect::<Vec<_>>())
     })
     .await?;
-    // Xóa đi qua cùng đường với file trùng: chỉ xóa được file đã liệt kê, mỗi nhóm giữ ít nhất một.
+    // Deletion shares the duplicate-file path: only listed files can be deleted, keeping at least
+    // one per group.
     duplicates.keep(order, found.iter().map(|g| g.iter().map(|f| f.0.clone()).collect()).collect())?;
     Ok(VersionsFound { groups: found.into_iter().map(|g| g.into_iter().map(|f| f.1).collect()).collect() })
 }
 
-/// File quá lớn thì không đọc để so: coi như chưa biết có giống không.
+/// Skip comparing files above this size: treat equality as unknown.
 fn same_bytes(a: &Path, b: &Path) -> bool {
     let size = |p: &Path| std::fs::metadata(exact(p)).map(|m| m.len()).ok();
     size(a).is_some_and(|n| n <= 50 << 20 && size(b) == Some(n)) && matches!((std::fs::read(exact(a)), std::fs::read(exact(b))), (Ok(a), Ok(b)) if a == b)
 }
 
-/// So phần chữ của hai file trong kết quả vừa tìm, từ `older` sang `newer`.
+/// Diffs the text of two files from the latest scan results, from `older` to `newer`.
 #[tauri::command]
 pub async fn diff_versions(duplicates: State<'_, Duplicates>, group: usize, older: usize, newer: usize) -> Result<VersionDiff, SfeError> {
     let pair = lock(&duplicates.0).get(group).and_then(|g| Some((g.get(older)?.clone(), g.get(newer)?.clone())));
     let Some((old, new)) = pair else { return Err(SfeError::new(ErrorCode::NotFound, "Không tìm thấy mục này.")) };
     blocking(move || {
-        // Excel: chỉ đọc được chữ, không đọc số trong ô, nên so sẽ báo giống nhau trong khi số đã đổi.
+        // Excel: only text is extracted, not cell numbers, so a diff would report equal even if numbers
+        // changed.
         let readable = |p: &Path| p.extension().is_some_and(|e| !e.eq_ignore_ascii_case("xlsx") && smart::TEXTS.iter().any(|t| e.eq_ignore_ascii_case(t)));
         if !readable(&old) {
             return Err(SfeError::new(ErrorCode::Invalid, "Không so được chữ của loại file này."));
         }
         let (old_text, new_text) = (smart::read_part(&old), smart::read_part(&new));
-        // Không đọc được mà báo "giống nhau" thì người dùng xóa nhầm.
+        // Reporting unreadable files as "identical" would cause accidental deletion.
         if old_text.0.is_empty() || new_text.0.is_empty() {
             return Err(SfeError::new(ErrorCode::Io, "Không đọc được chữ trong file."));
         }
@@ -334,7 +338,7 @@ pub struct FileSource {
     site: String,
 }
 
-/// Địa chỉ file được tải về, hay trang đã dẫn tới nó.
+/// URL the file was downloaded from, or its referring page.
 #[tauri::command]
 pub async fn file_source(sessions: State<'_, Sessions>, session: u32, id: u32) -> Result<Option<FileSource>, SfeError> {
     let Ok(path) = sessions.shell_path(session, id) else { return Ok(None) };
@@ -353,7 +357,7 @@ pub struct SameSource {
     folder: String,
 }
 
-/// Các file khác trong cùng thư mục tải từ cùng một trang.
+/// Other files in the same folder downloaded from the same site.
 #[tauri::command]
 pub async fn same_source(sessions: State<'_, Sessions>, session: u32, id: u32) -> Result<Vec<SameSource>, SfeError> {
     let path = sessions.shell_path(session, id)?;
@@ -377,7 +381,7 @@ pub async fn same_source(sessions: State<'_, Sessions>, session: u32, id: u32) -
     .await
 }
 
-/// Các file được chọn để xóa. Nhóm nào bị chọn hết thì bản đầu được giữ lại.
+/// Files selected for deletion. If an entire group is selected, its first item is kept.
 pub(crate) fn chosen_copies(groups: &[Vec<PathBuf>], chosen: &[(usize, usize)]) -> Vec<PathBuf> {
     groups
         .iter()
@@ -423,7 +427,7 @@ mod tests {
         std::fs::create_dir(dir.path().join("sau")).unwrap();
         std::fs::rename(&from, &to).unwrap();
         assert!(follow(&mut settings));
-        // Thư mục tạm có thể viết bằng tên ngắn, nên so theo tên đầy đủ.
+        // Temp directories may use short 8.3 names, so compare using full paths.
         let found = key(&plain(&long(&to).unwrap()));
         assert_eq!(settings.labels.keys().map(|k| key(Path::new(k))).collect::<Vec<_>>(), [found]);
         assert!(!follow(&mut settings));

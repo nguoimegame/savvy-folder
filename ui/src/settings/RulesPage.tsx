@@ -5,19 +5,19 @@ import { Group } from "./parts";
 
 const EMPTY: SortRule = { name: "", folder: "", ext: "", nameHas: "", textHas: "", fromSite: "", olderDays: 0, dest: "" };
 
-/** Luật tự sắp xếp. App chỉ đề xuất; file được chuyển khi người dùng bấm Áp dụng. */
+/** Sorting rules. The app only suggests; files move only when the user clicks Apply. */
 export function RulesPage({ ipc, currentFolder, open, onChange }: { ipc: Ipc; currentFolder: string; open: boolean; onChange(): void }) {
-  // Chưa đọc xong thì chưa cho sửa: lưu đè lên danh sách rỗng là mất hết luật cũ.
+  // Block edits until loaded: saving over an empty list would wipe existing rules.
   const [rules, setRules] = useState<SortRule[]>();
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState(EMPTY);
-  /** `null`: chưa sửa ô thư mục nguồn, lấy thư mục đang mở. */
+  /** `null`: source folder input untouched, defaults to the currently open folder. */
   const [from, setFrom] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
   useEffect(() => {
     if (open) void ipc.sortRules().then(setRules, (e: SfeError) => setProblem(e.message));
   }, [ipc, open]);
-  // Home, Thùng rác... là trang ảo, không phải thư mục.
+  // Home, Recycle Bin, etc. are virtual pages, not folders.
   const here = currentFolder.startsWith("sfe:") ? "" : currentFolder;
   const folder = from ?? here;
   const busy = !rules || saving;

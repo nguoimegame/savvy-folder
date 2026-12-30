@@ -5,24 +5,24 @@ import type { Explorer } from "./useExplorer";
 
 const NONE: ReadonlySet<number> = new Set();
 
-/** Những gì biết được về các mục đang chọn. */
+/** Known information about the selected items. */
 export function useSelection(ipc: Ipc, explorer: Explorer) {
   const { rows, selected, setSelected, only, searching, onMap, atHome, current } = explorer;
   const { session, version } = rows;
 
-  /** Tổng dung lượng các mục đang chọn; có thư mục thì không biết. */
+  /** Total size of selected items; unknown if a folder is included. */
   const size = useLoaded(
     async () => (searching || session === undefined || !selected.size ? null : ipc.sizeOf(session, [...selected])),
     [ipc, selected, session, version, searching],
   ).value;
 
-  // Nhớ dòng đang xem để khung xem không chớp khi danh sách được sắp xếp lại.
+  // Remember the previewed row so the viewer does not flicker when the list re-sorts.
   const picked = useRef<{ session: number; row: Row }>(undefined);
   const one = only === undefined ? undefined : rows.find(only);
   if (one && session !== undefined) picked.current = { session, row: one };
   const viewed = picked.current?.row.id === only && picked.current?.session === session ? picked.current : undefined;
 
-  /** Các mục đã Cắt, vẽ mờ. Quay về cửa sổ thì hỏi lại: app khác có thể đã đổi clipboard. */
+  /** Cut items, drawn dimmed. Re-query on window focus: another app may have changed the clipboard. */
   const [clipTick, setClipTick] = useState(0);
   const clipboardChanged = () => setClipTick((n) => n + 1);
   useWindowEvent("focus", clipboardChanged);
@@ -34,7 +34,7 @@ export function useSelection(ipc: Ipc, explorer: Explorer) {
     return () => void (stale = true);
   }, [ipc, session, version, clipTick, searching]);
 
-  /** Đang xem nhanh. Chỉ xem được đúng một mục của bảng; chọn khác đi thì đóng. */
+  /** Quick Look active. Only previews a single table item; closes if selection changes. */
   const [peeking, setPeeking] = useState(false);
   useEffect(() => {
     if (selected.size !== 1 || onMap || atHome) setPeeking(false);

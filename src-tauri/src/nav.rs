@@ -1,4 +1,4 @@
-//! Lệnh cho thanh địa chỉ và lối tắt: đổi chữ gõ ra đường dẫn, liệt kê thư mục con.
+//! Address bar and shortcut commands: resolve typed text to a path and list subfolders.
 
 use std::path::{Path, PathBuf};
 
@@ -9,7 +9,7 @@ use tauri::State;
 
 use crate::sessions::Sessions;
 
-/// Số gợi ý khi đang gõ, và số mục của menu ở dấu `›`.
+/// Number of autocomplete suggestions while typing, and items in the `›` chevron menu.
 const SUGGESTED: usize = 10;
 const LISTED: usize = 500;
 
@@ -19,7 +19,7 @@ pub struct Named {
     path: String,
 }
 
-/// Đổi `%BIẾN%` thành giá trị. Biến không có thì để nguyên, như File Explorer.
+/// Expands `%VAR%` to its value. Unknown variables are left as is, matching File Explorer.
 fn expand(text: &str, var: impl Fn(&str) -> Option<String>) -> String {
     let mut out = String::new();
     let mut rest = text;
@@ -43,7 +43,8 @@ fn env(text: &str) -> String {
     expand(text, |name| (!name.is_empty()).then(|| std::env::var(name).ok()).flatten())
 }
 
-/// Chữ gõ dở: thư mục cha phải liệt kê, và phần đầu tên đang gõ. `None` khi chưa có thư mục cha.
+/// Partial input: parent folder to list and typed name prefix. `None` if there is no parent
+/// folder yet.
 fn split(text: &str) -> Option<(String, String)> {
     let text = text.replace('/', "\\");
     let at = text.rfind('\\')?;
@@ -79,7 +80,7 @@ pub fn subfolders(sessions: State<'_, Sessions>, path: String, show_hidden: bool
     named(&sessions, &sessions.resolve(&path), "", show_hidden, LISTED)
 }
 
-/// Thư mục mà lối tắt ở dòng này trỏ tới; `None` thì mở nó như một file.
+/// Folder targeted by the shortcut on this row; if `None`, open it as a file.
 #[tauri::command(async)]
 pub fn link_folder(sessions: State<'_, Sessions>, session: u32, id: u32) -> Result<Option<String>, SfeError> {
     let path: PathBuf = sessions.shell_path(session, id)?;

@@ -1,4 +1,4 @@
-//! Bộ lọc theo tên, kích thước và tuổi cho Bản đồ dung lượng.
+//! Name, size, and age filter for the space map.
 
 use std::cell::RefCell;
 
@@ -27,7 +27,7 @@ thread_local! {
     static FOLD_BUF: RefCell<String> = const { RefCell::new(String::new()) };
 }
 
-/// Bỏ dấu và chữ hoa vào bộ đệm có sẵn; kết quả khớp tuyệt đối với `crate::text::fold`.
+/// Strips accents and folds case into an existing buffer; matches `crate::text::fold` exactly.
 pub(crate) fn fold_into(s: &str, buf: &mut String) {
     buf.clear();
     if s.is_ascii() {
@@ -56,9 +56,9 @@ pub(crate) fn fold_into(s: &str, buf: &mut String) {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum NamePattern {
-    /// Khớp cả tên với `*` và `?` trên chuỗi đã bỏ dấu.
+    /// Matches the full name with `*` and `?` against the accent-folded string.
     Glob(Vec<char>),
-    /// Khớp chuỗi con trên chuỗi đã bỏ dấu.
+    /// Substring match against the accent-folded string.
     Contains(String),
 }
 
@@ -118,7 +118,7 @@ struct AgeRule {
 
 impl AgeRule {
     fn matches(self, modified_ms: i64) -> bool {
-        // Tuổi > D tương đương modified_ms < now_ms - D; tuổi < D tương đương modified_ms > now_ms - D.
+        // Age > D equals modified_ms < now_ms - D; age < D equals modified_ms > now_ms - D.
         let hit = match self.op {
             CmpOp::Greater => modified_ms < self.cutoff_ms,
             CmpOp::Less => modified_ms > self.cutoff_ms,
@@ -127,7 +127,7 @@ impl AgeRule {
     }
 }
 
-/// Bộ lọc chuỗi dạng `*.jpg;>1mb;<3months`. Giá trị mặc định không lọc mục nào.
+/// Filter string like `*.jpg;>1mb;<3months`. The default matches everything.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Filter {
     include_names: Vec<NamePattern>,
@@ -137,7 +137,7 @@ pub struct Filter {
 }
 
 impl Filter {
-    /// Phân tích chuỗi lọc tại thời điểm `now_ms` (mili giây Unix).
+    /// Parses a filter string at timestamp `now_ms` (Unix milliseconds).
     pub fn parse(text: &str, now_ms: i64) -> Result<Filter, SfeError> {
         let mut filter = Filter::default();
         for raw in text.split(';') {
@@ -180,7 +180,7 @@ impl Filter {
             && self.age_rules.is_empty()
     }
 
-    /// Có điều kiện theo tên không; không có thì `matches` không đọc `name`.
+    /// Whether there is a name condition; if not, `matches` does not read `name`.
     pub(super) fn uses_names(&self) -> bool {
         !self.include_names.is_empty() || !self.exclude_names.is_empty()
     }
@@ -292,7 +292,8 @@ fn invalid(token: &str) -> SfeError {
     )
 }
 
-/// So khớp mẫu có `*` và `?` trên cả chuỗi bằng vòng lặp quay lui một dấu `*`, không đệ quy.
+/// Matches a pattern with `*` and `?` against the whole string using a single-`*` backtracking
+/// loop without recursion.
 pub(crate) fn glob_match(pat: &[char], text: &str) -> bool {
     let mut p = 0;
     let mut t = 0;

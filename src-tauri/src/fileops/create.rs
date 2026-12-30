@@ -1,4 +1,4 @@
-//! Tạo thư mục, file mới theo mẫu và lối tắt.
+//! Create folders, new files from templates, and shortcuts.
 
 use std::path::Path;
 
@@ -72,7 +72,7 @@ pub async fn file_new_from(
     .await
 }
 
-/// Lối tắt mới bằng trình hướng dẫn của Windows: nó hỏi đích rồi ghi vào file rỗng này.
+/// New shortcut via the Windows wizard: it asks for the target and writes into this empty file.
 #[tauri::command(async)]
 pub fn new_shortcut(sessions: State<'_, Sessions>, session: u32, name: String) -> Result<(), SfeError> {
     let dir = sessions.shell_dir(session)?;
@@ -85,7 +85,7 @@ pub fn new_shortcut(sessions: State<'_, Sessions>, session: u32, name: String) -
 fn shortcut_wizard(path: &Path) -> std::process::Command {
     use std::os::windows::process::CommandExt;
     let mut command = std::process::Command::new("rundll32.exe");
-    // Không đóng nháy: rundll32 lấy cả phần còn lại làm đường dẫn, có nháy thì nó thoát ngay.
+    // Do not quote: rundll32 takes the rest of the line as the path and exits immediately if quoted.
     command.raw_arg(format!("appwiz.cpl,NewLinkHere {}", path.display()));
     command
 }

@@ -57,7 +57,7 @@ sfeViewer({
       article.replaceChildren(content.node);
       back.disabled = index === 0;
       next.disabled = index === spine.length - 1;
-      // Mục lục có thể có nhiều mục trong một chương, hoặc chương không có mục nào: chọn mục gần nhất phía trước.
+      // The TOC may have multiple entries in one chapter, or none at all: pick the nearest preceding entry.
       let mark = toc.findIndex((t) => t.path === path && t.fragment === fragment);
       if (mark < 0) mark = toc.findLastIndex((t) => spine.indexOf(t.path) < index || (t.path === path && !fragment));
       list.selectedIndex = mark;
@@ -71,7 +71,7 @@ sfeViewer({
         urls.push(url);
         img.src = url;
       }
-      // Ảnh hiện ra làm trang dài thêm: về lại đúng chỗ.
+      // Loaded images lengthen the page: scroll back to the right spot.
       if (fragment) await Promise.allSettled(pictures.map(([img]) => img.decode()));
       if (fragment && mine === turn) content.anchors.get(fragment)?.scrollIntoView();
     }

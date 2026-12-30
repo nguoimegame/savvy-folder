@@ -1,12 +1,13 @@
-﻿; Trình cài và gỡ SavvyFolder cho người dùng hiện tại, không cần quyền quản trị.
-; Biên dịch bằng scripts/setup.ps1, nơi đặt VERSION, PAYLOAD, ICON, SIDE, OUT, SIZE_KB.
+﻿; Per-user SavvyFolder installer and uninstaller, no administrator privileges required.
+; Compiled by scripts/setup.ps1, which defines VERSION, PAYLOAD, ICON, SIDE, OUT, and SIZE_KB.
 Unicode true
 ManifestDPIAware true
 ManifestSupportedOS all
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 
-; Đổi APP và CLASSES khi thử, để bản thử không đụng lối tắt, mục gỡ và lựa chọn mặc định của bản đang cài.
+; Override APP and CLASSES when testing so test builds do not collide with the installed build's
+; shortcuts, uninstall entry, or default-explorer setting.
 !ifndef APP
   !define APP "SavvyFolder"
 !endif
@@ -43,7 +44,8 @@ VIAddVersionKey LegalCopyright "Copyright (C) 2026 nguoimegame, GPL-3.0-only"
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 
-; NSIS chọn theo ngôn ngữ Windows; không có thì dùng ngôn ngữ đầu tiên. Các câu riêng chỉ có tiếng Việt và tiếng Anh.
+; NSIS picks based on Windows language, falling back to the first language. Custom strings are
+; only in Vietnamese and English.
 !macro Language name
   !insertmacro MUI_LANGUAGE "${name}"
   LangString Running ${LANG_${name}} "${APP} is running. Close it, then click Retry."
@@ -116,13 +118,13 @@ LangString Old ${LANG_VIETNAMESE} "${APP} cần Windows 11."
 LangString NoWebView ${LANG_VIETNAMESE} "${APP} cần Microsoft Edge WebView2, nhưng máy này chưa có. Thiếu nó thì ${APP} không mở được.$\n$\nTải từ Microsoft ngay bây giờ?"
 LangString GetWebView ${LANG_VIETNAMESE} "Trình duyệt đang tải WebView2 từ Microsoft. Hãy mở file vừa tải để cài, rồi bấm OK ở đây."
 
-; File .exe đang chạy thì không mở để ghi được. Hỏi trước khi chép, để không cài dở dang.
+; A running .exe cannot be opened for writing. Prompt before copying to avoid a partial install.
 !macro WaitClosed name
   ${Do}
     ${IfNot} ${FileExists} "$INSTDIR\${name}"
       ${ExitDo}
     ${EndIf}
-    ; Đọc cờ lỗi là xóa cờ, nên chỉ hỏi một lần.
+    ; Checking the error flag clears it, so only prompt once.
     ClearErrors
     FileOpen $0 "$INSTDIR\${name}" a
     ${IfNot} ${Errors}
@@ -141,7 +143,8 @@ LangString GetWebView ${LANG_VIETNAMESE} "Trình duyệt đang tải WebView2 t�
   !insertmacro WaitClosed "sfe.exe"
 !macroend
 
-; Đọc đúng giá trị mà WebView2 dùng để tìm bản đã cài, và phải có file thật: registry có thể còn ghi bản đã mất.
+; Read the exact value WebView2 uses to locate an install, and verify the file exists: the
+; registry may still point to a deleted build.
 !define WEBVIEW "Microsoft\EdgeUpdate\ClientState\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 !macro FindWebView root key
   ReadRegStr $1 ${root} "${key}" "EBWebView"
@@ -162,11 +165,12 @@ FunctionEnd
 Section
   SetRegView 64
   !insertmacro WaitAllClosed
-  ; Bản mới có thể bỏ bớt file, nên thay cả thư mục trình xem. Chỉ xóa ở nơi đúng là đã cài app.
+  ; Newer releases may drop files, so replace the whole viewers folder. Only delete inside a
+  ; verified app install directory.
   ${If} ${FileExists} "$INSTDIR\${EXE}"
     RMDir /r "$INSTDIR\extensions"
   ${EndIf}
-  ; Hai script của bản cài bằng zip.
+  ; The two scripts from the zip distribution.
   Delete "$INSTDIR\install.ps1"
   Delete "$INSTDIR\uninstall.ps1"
   SetOutPath "$INSTDIR"
@@ -185,7 +189,8 @@ Section
   WriteRegDWORD HKCU "${UNINSTALL}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL}" "NoRepair" 1
 
-  ; Chỉ hỏi, không chặn: kiểm nhầm thì người dùng vẫn cài được. Cài im lặng (/S) thì không hỏi.
+  ; Prompt only, do not block: if the check misfires, the user can still install. Silent install
+  ; (/S) skips the prompt.
   StrCpy $0 0
   !insertmacro FindWebView HKLM "SOFTWARE\WOW6432Node\${WEBVIEW}"
   !insertmacro FindWebView HKCU "Software\${WEBVIEW}"
@@ -196,7 +201,8 @@ Section
   ${EndIf}
 SectionEnd
 
-; Trả lại File Explorer, chỉ khi khóa đang trỏ vào đúng bản này. Khớp `write_default` trong src-tauri/src/system.rs.
+; Restore File Explorer only if the key points to this build. Matches `write_default` in
+; src-tauri/src/system.rs.
 !macro ReleaseShell kind
   ReadRegStr $0 HKCU "${CLASSES}\${kind}\shell\sfe\command" ""
   ${If} $0 == '"$INSTDIR\${EXE}" --open "%1"'

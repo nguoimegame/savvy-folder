@@ -1,15 +1,15 @@
 import type { Group } from "../ipc";
 
-/** Một hàng trên màn hình: tiêu đề nhóm, hoặc `n` mục bắt đầu từ vị trí `start`. */
+/** A visual row on screen: a group header, or `n` items starting at `start`. */
 export interface Line {
   header?: Group;
   start: number;
   n: number;
 }
 
-/** Cách xếp `total` mục thành các hàng `across` ô, mỗi nhóm bắt đầu một hàng mới. */
+/** Layout of `total` items into rows of `across` cells, starting each group on a new row. */
 export function lines(total: number, across: number, groups: Group[] = []) {
-  // Nhóm của thứ tự cũ không khớp số mục mới thì tạm bỏ.
+  // Ignore groups from the previous order if they do not match the new item count.
   const grouped = groups.length > 0 && groups.reduce((sum, g) => sum + g.count, 0) === total;
   let line = 0;
   let start = 0;
@@ -19,7 +19,7 @@ export function lines(total: number, across: number, groups: Group[] = []) {
     start += group.count;
     return part;
   });
-  /** Phần cuối cùng có `key` không quá `value`. */
+  /** Last element whose `key` is at most `value`. */
   const last = (key: "first" | "start", value: number) => {
     let low = 0;
     let high = parts.length - 1;
@@ -40,7 +40,7 @@ export function lines(total: number, across: number, groups: Group[] = []) {
     const part = last("start", index);
     return part.first + part.head + Math.floor((index - part.start) / across);
   };
-  /** Mục ở hàng cách `by` hàng, giữ cột; tiêu đề nhóm không tính. */
+  /** Item `by` rows away in the same column, skipping group headers. */
   const move = (index: number, by: number) => {
     let here = lineOf(index);
     const column = index - at(here).start;

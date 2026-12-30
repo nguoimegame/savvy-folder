@@ -22,7 +22,7 @@ export function load(): Saved | undefined {
   const tabs = (Array.isArray(read?.tabs) ? read.tabs : [])
     .filter((t) => typeof t?.path === "string" && t.path)
     .map((t): SavedTab => ({
-      // Hai trang đã bỏ: tab lưu từ bản cũ thì về Home.
+      // Two removed pages: tabs saved from older versions fall back to Home.
       path: t.path === "sfe:pc" || t.path === "sfe:libraries" ? HOME : t.path,
       key: t.key === "size" || t.key === "modified" || t.key === "type" ? t.key : "name",
       desc: t.desc === true,

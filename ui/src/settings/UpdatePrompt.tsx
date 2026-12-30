@@ -6,12 +6,12 @@ import { readStored, writeStored } from "../lib/store";
 const KEY = "sfe.updateCheck";
 const DAY = 86_400_000;
 
-/** Bật thì mỗi ngày hỏi một lần, có bản mới thì báo. Mất mạng thì im lặng, lần mở sau hỏi lại. */
+/** When enabled, checks daily for a new version. Fails silently offline and retries next launch. */
 export function UpdatePrompt({ ipc, on }: { ipc: Ipc; on: boolean }) {
   const [version, setVersion] = useState<string | null>(null);
   useEffect(() => {
     const last = readStored(KEY);
-    // Đồng hồ máy bị vặn lùi thì `last` nằm ở tương lai: vẫn hỏi.
+    // If the system clock was set back, `last` is in the future: still check.
     if (!on || (typeof last === "number" && Math.abs(Date.now() - last) < DAY)) return;
     void ipc.newerVersion().then((found) => {
       writeStored(KEY, Date.now());

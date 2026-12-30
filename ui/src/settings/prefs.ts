@@ -1,4 +1,4 @@
-/** Lựa chọn hiển thị chỉ giao diện dùng, nhớ qua lần mở sau. */
+/** UI-only display preferences, persisted across sessions. */
 import { readStored, writeStored } from "../lib/store";
 import { type Column, readColumns } from "../listing/columns";
 import { type MenuCommand, readHidden } from "../menu/commands";
@@ -9,21 +9,21 @@ export interface Prefs {
   hideExt: boolean;
   showSystem: boolean;
   checkboxes: boolean;
-  /** Tính và hiện dung lượng thư mục trong danh sách. */
+  /** Compute and display folder sizes in the list. */
   folderSizes?: boolean;
-  /** Phím tắt người dùng đặt lại, theo mã lệnh. */
+  /** User-rebound keyboard shortcuts, keyed by command ID. */
   keys?: Partial<Record<string, string>>;
-  /** Chấm trạng thái Git trong danh sách. */
+  /** Git status dots in the list. */
   git?: boolean;
-  /** Kiểu xem cột lồng nhau. */
+  /** Column view mode. */
   miller?: boolean;
-  /** Hỏi savvyfolder.com mỗi ngày xem có bản mới. App không tự nối mạng, nên phải do người dùng bật. */
+  /** Ask savvyfolder.com daily for a new version. The app never connects on its own; must be opted in. */
   updates?: boolean;
-  /** Hiện khung chi tiết. */
+  /** Show the details pane. */
   details: boolean;
   detailsWidth: number;
   columns: Column[];
-  /** Lệnh bị ẩn khỏi menu chuột phải. */
+  /** Commands hidden from the context menu. */
   menuHidden: MenuCommand[];
 }
 

@@ -5,7 +5,7 @@ import type { Mode } from "../nav/TopBar";
 import type { Layout } from "../listing/layouts";
 import type { Saved } from "./saved";
 
-/** Cách xem của một tab, giữ lại lúc tab không hiện. */
+/** View state of a tab, preserved while the tab is hidden. */
 export interface Kept {
   key: SortKey;
   desc: boolean;
@@ -15,7 +15,7 @@ export interface Kept {
   mapFilter: string;
   layout: Layout;
   group?: SortKey;
-  /** Tên các mục đang chọn; `id` đổi sau mỗi lần đọc. */
+  /** Names of selected items; `id` changes after each load. */
   names: string[];
   top: number;
 }
@@ -38,14 +38,17 @@ export function useTabs(initialPath: string, saved?: Saved) {
   const shown = state.tabs.find((t) => t.id === state.active)!;
   const now = shown.history;
 
-  /** Đổi lịch sử của tab đang xem, tính lúc áp dụng nên đi đúng tab dù đang chờ chuyển. */
+  /**
+   * Update the active tab's history, evaluated on apply so it targets the right tab even while a
+   * switch is pending.
+   */
   const step = (change: (h: History) => History) =>
     set((s) => ({ ...s, tabs: s.tabs.map((t) => (t.id === s.active ? { ...t, history: change(t.history) } : t)) }));
 
   return {
     tabs: state.tabs,
     active: state.active,
-    /** Cách xem cất của tab đang xem; chỉ dùng lúc mở app. */
+    /** Saved view state of the active tab; only used on app startup. */
     kept: shown.kept,
     history: {
       path: now.now.path,
@@ -57,21 +60,21 @@ export function useTabs(initialPath: string, saved?: Saved) {
       back: () => step(goBack),
       forward: () => step(goForward),
       jump: (by: number) => step((h) => jump(h, by)),
-      /** Các chỗ đã qua và sắp tới, gần nhất đứng đầu. */
+      /** Past and forward locations, most recent first. */
       backList: [...now.back].reverse(),
       forwardList: now.forward,
     },
-    /** Thêm tab, chưa chuyển sang. */
+    /** Add a tab without switching to it. */
     add(path: string, kept: Partial<Kept> = {}): Tab {
       const tab = { id: ++next.current, history: startAt(path), kept: { ...fresh, ...kept } };
       set((s) => ({ ...s, tabs: [...s.tabs, tab] }));
       return tab;
     },
-    /** Cất cách xem vào tab đang xem rồi chuyển sang `id`. */
+    /** Save view state into the active tab and switch to `id`. */
     activate(id: number, keep: Kept) {
       set((s) => ({ active: id, tabs: s.tabs.map((t) => (t.id === s.active ? { ...t, kept: keep } : t)) }));
     },
-    /** Đưa tab `id` tới chỗ của tab `to`. */
+    /** Move tab `id` to the position of tab `to`. */
     move(id: number, to: number) {
       set((s) => {
         const moved = s.tabs.find((t) => t.id === id);

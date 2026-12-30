@@ -1,22 +1,22 @@
-# Kết quả kiểm tra: thao tác file
+# Gate results: file operations
 
-Máy đo: cùng máy với giai đoạn 1. Bản release.
+Test machine: same machine as phase 1. Release build.
 
-## Tự động (25/12/2026)
-- `cargo test --workspace --locked`: đạt hết.
-- `npm --prefix ui test -- --run`: 190 đạt (chạy lại sau khi sửa theo rà soát); `npm --prefix ui run build`: đạt.
-- `node scripts/gate-scroll.mjs`: dòng đầu dưới 100 ms (lần đo đầu 43 ms), cuộn p95 16,8 ms (tối đa 20), RAM rảnh 212 MB (dưới 300).
+## Automated (2026-12-25)
+- `cargo test --workspace --locked`: all passed.
+- `npm --prefix ui test -- --run`: 190 passed (re-run after review fixes); `npm --prefix ui run build`: passed.
+- `node scripts/gate-scroll.mjs`: first row under 100 ms (first run 43 ms), scroll p95 16.8 ms (max 20), idle RAM 212 MB (under 300).
 
-## Chạy thử trong app thật, chỉ với file mẫu (25/12/2026)
-Đạt: Ctrl Shift N rồi đặt tên; F2 đổi tên giữ đuôi; Ctrl C rồi Ctrl V sang thư mục khác; Delete vào Thùng rác; Ctrl Z lấy lại; Ctrl X rồi Ctrl V, rồi Ctrl Z trả về chỗ cũ.
-Build giao diện (`npm --prefix ui run build`) trước khi build app, nếu không app đóng gói giao diện cũ.
-Dán lần hai vào chỗ đã có file cùng tên: hộp thoại "Replace or Skip Files" của Windows hiện ra.
+## Smoke test in real app, sample files only (2026-12-25)
+Passed: Ctrl Shift N then name; F2 rename preserving extension; Ctrl C then Ctrl V to another folder; Delete to Recycle Bin; Ctrl Z restore; Ctrl X then Ctrl V, then Ctrl Z move back.
+Build the UI (`npm --prefix ui run build`) before building the app, otherwise the app bundles the old UI.
+Pasting a second time into a folder that already has a file with the same name: the Windows "Replace or Skip Files" dialog appears.
 
-## Cần người thử tay (chỉ dùng file mẫu)
-1. Hộp thoại trùng tên: chọn Thay thế, rồi Ctrl Z. App phải báo mục đã ghi đè không khôi phục được.
-2. Chép file lớn: xem tiến độ, bấm Dừng giữa chừng, rồi Ctrl Z.
-3. Cắt trong app rồi dán ở File Explorer, và ngược lại.
-4. Xóa trên USB hoặc ổ mạng: Windows phải hỏi trước khi xóa hẳn.
-5. Delete, Paste, Rename chọn từ menu chuột phải.
-6. Đóng app lúc đang chép: hộp thoại chép phải chạy nốt.
-7. Hộp thoại của Windows có hiện trước cửa sổ app không.
+## Needs manual testing (sample files only)
+1. Name conflict dialog: choose Replace, then Ctrl Z. App must report that overwritten items cannot be recovered.
+2. Copy a large file: observe progress, click Stop midway, then Ctrl Z.
+3. Cut in the app and paste in File Explorer, and vice versa.
+4. Delete on a USB or network drive: Windows must confirm before permanent deletion.
+5. Delete, Paste, Rename triggered from the context menu.
+6. Close the app during a copy: the copy dialog must finish on its own.
+7. Verify whether Windows dialogs appear in front of the app window.

@@ -1,12 +1,12 @@
 name: release
 
-# Build file cài từ mã nguồn, trên máy của GitHub. Đẩy tag `savvyfolder-<bản>` thì tạo bản phát hành ở dạng nháp;
-# chạy tay thì chỉ ra file để thử. Người giữ repo xem lại rồi mới bấm phát hành.
+# Build the installer from source on GitHub runners. Pushing a `savvyfolder-<version>` tag creates a
+# draft release; manual runs only produce test artifacts. Maintainers review before publishing.
 on:
   push:
     tags: ["savvyfolder-*"]
   workflow_dispatch:
-  # Sửa phần đóng gói thì build thử ngay trong PR.
+  # Test-build packaging changes right inside the PR.
   pull_request:
     paths: [.github/workflows/release.yml, scripts/package.ps1, scripts/setup.ps1, scripts/setup.nsi, crates/*/build.rs]
 
@@ -36,7 +36,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      # Không dùng cache: file phát hành phải ra từ đúng mã nguồn này.
+      # No cache: release artifacts must be built strictly from this source.
       - run: rustup default stable
       - run: npm ci
         working-directory: ui
@@ -51,7 +51,8 @@ jobs:
         shell: bash
         working-directory: target/package
         run: sha256sum SavvyFolder-*-setup.exe | tee SHA256SUMS.txt "$GITHUB_STEP_SUMMARY"
-      # Ai tải file về cũng kiểm được nó ra từ repo này: gh attestation verify <file> -R nguoimegame/savvy-folder
+      # Anyone downloading the file can verify it came from this repo:
+      # gh attestation verify <file> -R nguoimegame/savvy-folder
       - uses: actions/attest-build-provenance@v4
         if: github.event_name != 'pull_request'
         with:

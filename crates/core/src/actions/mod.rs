@@ -1,4 +1,4 @@
-//! Các hành động chỉ đọc của giai đoạn 1. Mỗi hành động một file.
+//! Read-only actions for phase 1. One file per action.
 
 pub mod file_info;
 pub mod find_by_name;
@@ -21,7 +21,7 @@ use crate::error::{ErrorCode, SfeError};
 use crate::listing::Kind;
 use crate::path::plain;
 
-/// Một file hoặc thư mục trong kết quả. `path` dùng lại được làm đầu vào.
+/// A file or folder in the results. `path` can be passed back as input.
 #[derive(Serialize)]
 pub(crate) struct Item {
     path: String,
@@ -53,11 +53,11 @@ pub(crate) fn input<T: DeserializeOwned>(value: Value) -> Result<T, SfeError> {
     serde_json::from_value(value).map_err(|e| SfeError::new(ErrorCode::Invalid, format!("Tham số không hợp lệ: {e}")))
 }
 
-/// ISO 8601 (UTC) từ mili giây Unix.
+/// ISO 8601 (UTC) from Unix milliseconds.
 pub fn iso8601(ms: i64) -> String {
     let seconds = ms.div_euclid(1000);
     let (days, time) = (seconds.div_euclid(86_400), seconds.rem_euclid(86_400));
-    // Đổi số ngày sang năm, tháng, ngày (thuật toán civil_from_days của Howard Hinnant).
+    // Convert day count to year, month, day (Howard Hinnant's civil_from_days algorithm).
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
     let day_of_era = z.rem_euclid(146_097);
@@ -70,7 +70,7 @@ pub fn iso8601(ms: i64) -> String {
     format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z", time / 3600, time / 60 % 60, time % 60)
 }
 
-/// File chỉ có trên đám mây thì không đọc: đọc sẽ tải nó về.
+/// Do not read online-only cloud files: reading would trigger a download.
 pub fn refuse_cloud(attributes: u32) -> Result<(), SfeError> {
     if is_cloud_only(attributes) {
         return Err(SfeError::new(ErrorCode::CloudOnly, "File này chỉ có trên đám mây. Hãy tải về máy trước."));

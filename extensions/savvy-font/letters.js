@@ -1,11 +1,11 @@
-/** Mọi chữ có dấu của tiếng Việt, thường rồi hoa. */
+/** All Vietnamese accented letters, lowercase then uppercase. */
 const marked = [..."aăâeêioôơuưy"].flatMap((base) => ["", "\u0300", "\u0301", "\u0309", "\u0303", "\u0323"].map((tone) => (base + tone).normalize("NFC")));
 const small = [...marked.filter((letter) => !/[a-z]/.test(letter)), "đ"];
 export const vietnamese = [...small, ...small.map((letter) => letter.toUpperCase())];
 
 /**
- * Các chữ mà font `family` không có. Chữ thiếu được vẽ bằng font dự phòng, nên bề rộng của nó
- * đổi theo font dự phòng; chữ có sẵn thì không đổi.
+ * Letters missing from font `family`. Missing letters render in the fallback font, so their width
+ * changes with the fallback font; present letters keep the same width.
  */
 export function missingLetters(context, family, letters = vietnamese) {
   const widths = (fallback) => {

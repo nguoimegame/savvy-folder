@@ -1,29 +1,29 @@
-# Sáu trình xem nữa: JSON, ảnh đặc biệt, ebook, 3D, SQLite, email (PREV-13 đến PREV-18)
+# Six more viewers: JSON, special images, ebook, 3D, SQLite, email (PREV-13 to PREV-18)
 
-Ngày 29/12/2026. Người dùng yêu cầu: "làm tiếp các extension nên làm sau". Các lựa chọn dưới đây do Claude chọn, theo lời dặn tự quyết thiết kế. Làm tiếp [bốn trình xem đầu](2026-12-29-bon-trinh-xem-design.md), giữ nguyên các quy ước ở đó.
+2026-12-29. User request: "build the next batch of recommended extensions". Choices below were made by Claude under autonomous design instructions. Continues from the [first four viewers](2026-12-29-bon-trinh-xem-design.md), keeping all conventions established there.
 
-## Cách làm
+## Approach
 
-| Mã | Extension | Cách làm |
+| Code | Extension | Approach |
 |---|---|---|
-| PREV-13 | `savvy-json` | Cây thu gọn được cho `json`, `jsonl`, `ndjson`, `geojson`. Tự đọc thay vì `JSON.parse`, để giữ đúng thứ tự khóa, khóa trùng và số dài hơn 2^53. File sai cú pháp thì báo dòng, cột và hiện chữ gốc |
-| PREV-14 | `savvy-photo` | HEIC bằng `libheif` (WebAssembly), TIFF nhiều trang bằng `utif2`, PSD và PSB tự đọc ảnh gộp ở cuối file |
-| PREV-15 | `savvy-epub` | Tự đọc ZIP theo đoạn, chỉ giải nén chương đang xem. Có mục lục, nút chương trước và sau |
-| PREV-16 | `savvy-3d` | `three.js` cho `stl`, `obj`, `glb`. Kéo để xoay; ghi kích thước và số tam giác. Chỉ vẽ lại khi có thay đổi |
-| PREV-17 | `savvy-sqlite` | `sql.js` (WebAssembly) trên bản sao trong bộ nhớ, nên file gốc không bao giờ bị ghi. Chọn bảng, cuộn tới đâu đọc tới đó |
-| PREV-18 | `savvy-email` | `postal-mime` đọc `eml`. Hiện người gửi, nội dung, danh sách file đính kèm |
+| PREV-13 | `savvy-json` | Collapsible tree for `json`, `jsonl`, `ndjson`, `geojson`. Custom parser instead of `JSON.parse` to preserve key order, duplicate keys, and numbers beyond 2^53. Invalid files report line and column and show the raw text |
+| PREV-14 | `savvy-photo` | HEIC via `libheif` (WebAssembly), multi-page TIFF via `utif2`, PSD and PSB by reading the merged image data at the end of the file directly |
+| PREV-15 | `savvy-epub` | Custom chunked ZIP reader, decompressing only the active chapter. Includes table of contents and previous/next chapter buttons |
+| PREV-16 | `savvy-3d` | `three.js` for `stl`, `obj`, `glb`. Drag to rotate; displays dimensions and triangle count. Re-renders only on change |
+| PREV-17 | `savvy-sqlite` | `sql.js` (WebAssembly) on an in-memory copy so the source file is never written. Table picker, lazy row loading on scroll |
+| PREV-18 | `savvy-email` | `postal-mime` reads `eml`. Shows sender, body, and attachment list |
 
-- **HTML lạ** trong email và ebook đi qua `savvy-email/html.js`: dựng lại bằng DOM, chỉ giữ thẻ trình bày, bỏ mọi kiểu và thuộc tính. Link ngoài chỉ hiện địa chỉ thật khi rê chuột.
-- **Ảnh ngoài trong email** không tải, nên người gửi không biết thư đã được mở. Ảnh nằm trong thư vẫn hiện.
-- **Thư viện nhiều file** được `scripts/vendor-viewers.mjs` gói thành một file bằng `rolldown` có sẵn của Vite. Dòng đầu ghi phiên bản, test so với `ui/package.json`.
-- **Giấy phép:** `libheif` là LGPL-3.0, dùng được trong app GPL-3.0; còn lại là MIT, MIT-0.
-- **Giải mã ảnh chạy sau khi báo đã mở**, vì ảnh điện thoại đời mới có thể cần hơn 5 giây.
+- **Untrusted HTML** in emails and ebooks goes through `savvy-email/html.js`: rebuilt via DOM, keeping only presentational tags and stripping all styles and attributes. External links reveal their real URL on hover only.
+- **External images in emails** are not fetched, so senders cannot tell a message was opened. Embedded images still display.
+- **Multi-file libraries** are bundled into a single file by `scripts/vendor-viewers.mjs` using Vite's built-in `rolldown`. The first line records the version, verified against `ui/package.json` by a test.
+- **Licenses:** `libheif` is LGPL-3.0, compatible with a GPL-3.0 app; the rest are MIT or MIT-0.
+- **Image decoding runs after signaling open**, since modern phone photos can take more than 5 seconds.
 
-## Không làm
+## Non-goals
 
-- Lưu hay mở file đính kèm từ email: khung cách ly không ghi file được.
-- Dòng dữ liệu SQLite còn nằm trong file `-wal`: trình xem chỉ đọc được file đang chọn.
-- Màu của `obj` (file `.mtl` riêng), `gltf` tách file, GLB nén Draco hoặc Meshopt, ảnh KTX2.
-- Xem từng lớp của PSD; hồ sơ màu ICC, nên ảnh CMYK có thể lệch màu.
-- Sách có khóa bản quyền; font và kiểu riêng của sách.
-- `msg` của Outlook: định dạng khác hẳn, chưa ai yêu cầu.
+- Saving or opening email attachments: the sandbox frame cannot write files.
+- SQLite rows still in a `-wal` file: the viewer can only read the selected file.
+- `obj` materials (separate `.mtl` file), multi-file `gltf`, Draco- or Meshopt-compressed GLB, KTX2 textures.
+- Individual PSD layers; ICC color profiles, so CMYK images may have shifted colors.
+- DRM-protected ebooks; embedded book fonts and custom styles.
+- Outlook `msg`: completely different format, not requested yet.

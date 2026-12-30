@@ -12,20 +12,20 @@ use crate::sync::lock;
 pub struct Settings {
     pub theme: String,
     pub ai: AiSettings,
-    /// Thư mục ghim vào cột trái, theo thứ tự ghim.
+    /// Folders pinned to the sidebar, in pinned order.
     pub pins: Vec<PathBuf>,
-    /// File đánh dấu Yêu thích, theo thứ tự thêm.
+    /// Files marked as Favorites, in the order added.
     pub favorites: Vec<PathBuf>,
     pub model: ModelSettings,
     pub index: IndexSettings,
-    /// Luật tự sắp xếp, theo thứ tự ưu tiên.
+    /// Sorting rules, in priority order.
     pub rules: Vec<SortRule>,
-    /// Nhãn màu theo đường dẫn viết thường.
+    /// Color labels keyed by lowercase path.
     pub labels: std::collections::BTreeMap<String, String>,
-    /// Mã file của từng mục có nhãn, để nhãn theo file khi nó bị đổi tên ngoài app.
+    /// File ID of each labeled item, so labels follow files renamed outside the app.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub label_ids: std::collections::BTreeMap<String, String>,
-    /// Lệnh người dùng tự đặt.
+    /// User-defined custom commands.
     pub commands: Vec<UserCommand>,
 }
 
@@ -36,7 +36,7 @@ pub struct AiSettings {
     pub roots: Vec<PathBuf>,
 }
 
-/// Thư mục app đọc trước ở nền, để tìm chữ trong ảnh và tìm theo nghĩa có kết quả ngay.
+/// Folders pre-indexed in the background so image OCR and semantic search return immediately.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct IndexSettings {
@@ -44,21 +44,21 @@ pub struct IndexSettings {
     pub roots: Vec<PathBuf>,
 }
 
-/// Máy chủ model chạy trên máy này (LM Studio, Ollama), dùng khi người dùng bật.
+/// Local model server running on this PC (LM Studio, Ollama), used when enabled by the user.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ModelSettings {
     pub enabled: bool,
     pub port: u16,
-    /// Tên model embedding, cho tìm theo nghĩa.
+    /// Embedding model name, for semantic search.
     pub embed: String,
-    /// Tên model chat, cho tóm tắt.
+    /// Chat model name, for summarization.
     pub chat: String,
 }
 
 impl Default for ModelSettings {
     fn default() -> Self {
-        // Cổng mặc định của LM Studio.
+        // Default LM Studio port.
         Self { enabled: false, port: 1234, embed: String::new(), chat: String::new() }
     }
 }
@@ -68,7 +68,7 @@ impl Default for ModelSettings {
 pub struct UserCommand {
     pub name: String,
     pub program: String,
-    /// Tham số, có `{path}`, `{paths}`, `{dir}`.
+    /// Arguments, supporting `{path}`, `{paths}`, `{dir}`.
     pub args: String,
 }
 
@@ -78,7 +78,7 @@ impl Default for Settings {
     }
 }
 
-/// Thư mục dữ liệu của app. `SFE_DATA_DIR` cho phép test và bản chạy thử dùng chỗ khác.
+/// App data directory. `SFE_DATA_DIR` lets tests and preview builds use a different location.
 pub fn data_dir() -> PathBuf {
     match std::env::var_os("SFE_DATA_DIR") {
         Some(dir) => PathBuf::from(dir),
@@ -86,10 +86,10 @@ pub fn data_dir() -> PathBuf {
     }
 }
 
-/// Chỉ đọc, không đụng vào đĩa. Chưa có file thì là mặc định; không đọc được hay sai định
-/// dạng (`Invalid`) là lỗi, để không ai ghi đè lên cài đặt thật bằng mặc định.
+/// Read-only, never writes to disk. Missing file returns defaults; unreadable or malformed
+/// (`Invalid`) is an error so nobody overwrites real settings with defaults.
 pub fn read_settings(dir: &Path) -> Result<Settings, SfeError> {
-    // Thiếu APPDATA thì đường dẫn thành tương đối: không được tin file nằm ở thư mục hiện hành.
+    // Without APPDATA, the path becomes relative: never trust a file in the current directory.
     if !dir.is_absolute() {
         return Err(SfeError::new(ErrorCode::Io, "Không xác định được thư mục dữ liệu của app."));
     }
@@ -109,15 +109,15 @@ fn backup_name(n: u32) -> String {
     }
 }
 
-/// Bản hỏng mới nhất đã được giữ lại, nếu có.
+/// Most recent corrupted settings file that was backed up, if any.
 pub fn broken_copy(dir: &Path) -> Option<PathBuf> {
     (1..).map(|n| dir.join(backup_name(n))).take_while(|p| p.exists()).last()
 }
 
-/// Một lần chỉ một nơi sửa file, để hai lần lưu không chen nhau.
+/// Only one writer modifies the file at a time so concurrent saves do not race.
 static WRITING: Mutex<()> = Mutex::new(());
 
-/// Đọc dưới khóa; file sai định dạng được chuyển sang tên chưa dùng rồi thay bằng mặc định.
+/// Reads under lock; a malformed file is moved to an unused name and replaced with defaults.
 fn take(dir: &Path) -> Result<Settings, SfeError> {
     match read_settings(dir) {
         Err(e) if e.code == ErrorCode::Invalid => {
@@ -129,13 +129,15 @@ fn take(dir: &Path) -> Result<Settings, SfeError> {
     }
 }
 
-/// Cài đặt để app dùng: hỏng hay không đọc được thì dùng mặc định, bản hỏng được giữ lại.
+/// Settings for app use: falls back to defaults if corrupted or unreadable, keeping the corrupted
+/// copy.
 pub fn load_settings(dir: &Path) -> Settings {
     let _guard = lock(&WRITING);
     take(dir).unwrap_or_default()
 }
 
-/// Đọc, sửa, ghi. Không đọc được file cũ hay không giữ lại được bản hỏng thì không ghi.
+/// Read, modify, write. Refuses to write if the old file cannot be read or the corrupted copy
+/// cannot be backed up.
 pub fn update_settings(
     dir: &Path,
     change: impl FnOnce(&mut Settings) -> Result<(), SfeError>,
@@ -147,7 +149,7 @@ pub fn update_settings(
     Ok(settings)
 }
 
-/// Ghi ra file tạm rồi đổi tên, để mất điện giữa chừng không làm hỏng file cũ.
+/// Writes to a temporary file then renames, so power loss mid-write cannot corrupt the old file.
 pub fn save_settings(dir: &Path, settings: &Settings) -> Result<(), SfeError> {
     std::fs::create_dir_all(dir).map_err(|e| SfeError::from_io(&e))?;
     let json = serde_json::to_vec_pretty(settings).map_err(|e| SfeError::new(ErrorCode::Io, e.to_string()))?;

@@ -1,10 +1,11 @@
-﻿# Mở Windows Sandbox để thử file cài trên máy Windows sạch. Hướng dẫn: docs/gates/may-sach.md.
-# Mặc định: tải bản đã phát hành bằng trình duyệt trong Sandbox, giống người dùng thật.
-# Thử file vừa build, chưa phát hành: -Setup target\package\SavvyFolder-<bản>-setup.exe
+﻿# Launch Windows Sandbox to test the installer on a clean machine. Guide: docs/gates/may-sach.md.
+# Default: download the published release in Sandbox's browser, like a real user.
+# Test an unreleased local build: -Setup target\package\SavvyFolder-<version>-setup.exe
 param([string]$Setup, [switch]$NoLaunch)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot)
-# Hỏi trạng thái tính năng, không tìm file .exe: chỗ đặt file đổi theo bản Windows. 1 là đã bật.
+# Query the feature state instead of searching for the .exe: its path varies by Windows version.
+# 1 means enabled.
 if (-not $NoLaunch -and (Get-CimInstance Win32_OptionalFeature -Filter "Name='Containers-DisposableClientVM'").InstallState -ne 1) {
     throw 'Máy chưa bật Windows Sandbox. Xem mục Chuẩn bị trong docs/gates/may-sach.md.'
 }
@@ -15,7 +16,7 @@ if (Test-Path $in) { Remove-Item -Recurse -Force $in }
 New-Item -ItemType Directory -Force $in, $out | Out-Null
 Copy-Item (Join-Path $PSScriptRoot 'check.ps1'), (Join-Path $PSScriptRoot 'fix-webview.ps1') $in
 
-# Phiên bản và mã SHA-256 của bản phát hành chỉ ghi ở một chỗ: scripts/build-site.mjs.
+# Release version and SHA-256 are stored in one place: scripts/build-site.mjs.
 $site = Get-Content -Raw -Encoding UTF8 (Join-Path $root 'scripts\build-site.mjs')
 if ($site -notmatch 'version: "([^"]+)".*?sha: "([0-9a-f]{64})"') { throw 'Không đọc được bản phát hành trong scripts/build-site.mjs' }
 $expect = @{ version = $Matches[1]; sha = $Matches[2]; local = $false }

@@ -1,4 +1,4 @@
-//! Kéo file ra khỏi app: chạy vòng kéo của Windows trên luồng giao diện.
+//! Drag files out of the app: run the Windows drag loop on the UI thread.
 
 use std::path::PathBuf;
 use std::sync::mpsc;
@@ -10,7 +10,7 @@ fn failed(what: impl std::fmt::Display) -> SfeError {
     SfeError::new(ErrorCode::Io, format!("Không kéo được file: {what}"))
 }
 
-/// Gọi từ luồng nền; thao tác kéo chạy trên luồng giao diện đến khi người dùng thả.
+/// Called from a background thread; the drag runs on the UI thread until the user drops.
 pub fn start(window: WebviewWindow, paths: Vec<PathBuf>) -> Result<&'static str, SfeError> {
     let (tx, rx) = mpsc::channel();
     let handle = window.hwnd().map_err(failed)?.0 as isize;

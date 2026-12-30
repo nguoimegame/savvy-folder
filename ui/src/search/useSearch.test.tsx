@@ -109,7 +109,7 @@ it("rời tìm kiếm", async () => {
   act(() => ipc.searchStatus());
   expect(first.result.current.status).toBeUndefined();
 
-  // Đã rời rồi `searchOpen` mới trả lời.
+  // Already left before `searchOpen` resolved.
   let answer = (_: SearchOpened) => {};
   ipc.searchOpen = () => new Promise((resolve) => (answer = resolve));
   const second = render(ipc, "ke");

@@ -12,17 +12,17 @@ import { Tree } from "./Tree";
 
 const ICONS: Record<Folder["kind"], IconName> = { downloads: "folder", documents: "doc", desktop: "app", pictures: "image", music: "audio", videos: "video", onedrive: "folder", cloud: "folder", home: "folder" };
 
-/** Ổ dùng từ chừng này trở lên thì báo bằng màu. */
+/** Drives at or above this usage level are highlighted with color. */
 const NEARLY_FULL = 0.9;
 
-/** Tên các nhóm đang thu gọn, nhớ cho lần sau. */
+/** Names of collapsed groups, persisted across sessions. */
 const CLOSED = "sfe.side";
 
 interface Props {
   ipc: Ipc;
   path: string;
   showHidden: boolean;
-  /** Đổi thì đọc lại danh sách ghim. */
+  /** Reloads the pinned list whenever this changes. */
   pins: number;
   onGo(path: string): void;
   onNewTab(path: string): void;
@@ -39,17 +39,19 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
   const [changes, setChanges] = useState(0);
   const [closed, setClosed] = useState(() => texts(readStored(CLOSED)));
 
-  // Đọc lại khi quay về cửa sổ: USB vừa cắm, dung lượng vừa đổi, cửa sổ khác vừa ghim.
+  // Reload on window focus: a USB may have been plugged in, sizes changed, or another window pinned
+  // an item.
   const load = () => void ipc.places().then(setPlaces, () => {});
   useEffect(load, [ipc, pins, changes]);
   useWindowEvent("focus", load);
-  // Điện thoại không có chữ ổ: hỏi lúc mở app và mỗi lần quay về cửa sổ.
+  // Phones have no drive letter: query at startup and on every window focus.
   const [devices, setDevices] = useState<ShellEntry[]>([]);
   const find = () => void ipc.devices().then(setDevices, () => {});
   useEffect(find, [ipc]);
   useWindowEvent("focus", find);
 
-  // Cắm hay rút ổ lúc app đang mở: chỉ hỏi chữ ổ (rẻ), đổi mới đọc lại cả cột.
+  // Drive plugged or unplugged while open: poll drive letters (cheap) and reload sidebar only on
+  // change.
   useEffect(() => {
     let known: number | undefined;
     const timer = setInterval(() => {
@@ -64,7 +66,7 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
     return () => clearInterval(timer);
   }, [ipc]);
 
-  /** Phần chung của mọi mục: mở, mở bằng nút giữa, menu. */
+  /** Shared props for every item: open, middle-click open, context menu. */
   const place = (at: string, pinned = false) => ({
     type: "button" as const,
     "aria-current": samePath(at, path) ? ("page" as const) : undefined,
@@ -78,7 +80,7 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
     },
   });
   const fail = (e: SfeError) => onError(e.message);
-  /** Kéo một mục ghim thả lên mục ghim khác để đổi thứ tự. */
+  /** Drag a pinned item onto another pinned item to reorder. */
   const hold = (e: MouseEvent, path: string) => {
     if (e.button !== 0) return;
     const drop = (up: globalThis.MouseEvent) => {
@@ -88,7 +90,7 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
     };
     window.addEventListener("mouseup", drop);
   };
-  /** Lệnh riêng của ổ đĩa. */
+  /** Drive-specific commands. */
   const driveEntries = (at: string): Entry[] => {
     const drive = places.drives.find((d) => d.path === at);
     if (!drive) return [];
@@ -97,7 +99,7 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
       ...(drive.removable ? [{ label: t("Đẩy ổ ra"), run: () => void ipc.driveCommand(at, "Eject").then(() => setChanges((n) => n + 1), fail) }] : []),
       { label: t("Giải phóng dung lượng…"), run: () => onFreeSpace(at) },
       { label: t("Đổi tên ổ…"), icon: "rename", run: () => setRenaming(at) },
-      // Ổ hệ thống thì Windows không cho format.
+      // Windows does not allow formatting the system drive.
       ...(at.toUpperCase() === "C:\\" ? [] : [{ label: t("Format…"), run: () => void ipc.driveCommand(at, "Format").catch(fail) }]),
     ];
   };
@@ -110,7 +112,7 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
       : []),
   ];
 
-  /** Một mục ở cột trái cùng cây thư mục dưới nó. */
+  /** A sidebar item along with the folder tree beneath it. */
   const branch = (at: string, name: string, row: ReactNode) => (
     <Tree key={at} ipc={ipc} path={at} name={name} showHidden={showHidden} item={place}>
       {row}
@@ -122,7 +124,7 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
     setClosed(next);
     writeStored(CLOSED, next);
   };
-  /** Một nhóm có tiêu đề bấm được để thu gọn; nhóm rỗng thì không hiện. */
+  /** A group with a clickable header to collapse it; empty groups are hidden. */
   const group = (title: string, rows: ReactNode[]) => {
     if (!rows.length) return null;
     const open = !closed.includes(title);
@@ -131,7 +133,7 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
         <h2>
           <button type="button" aria-expanded={open} onClick={() => toggle(title)}>
             <Icon name="right" />
-            {/* Tên nhóm ở số nhiều, khác với loại "Folder" trong danh sách. */}
+            {/* Group name is plural, distinct from the "Folder" type in the list. */}
             {lang !== "vi" && title === msg("Thư mục") ? t("Các thư mục") : t(title)}
           </button>
         </h2>

@@ -16,7 +16,7 @@ const STATUS: Record<DiffStatus, string> = {
 const fromLeft: DiffStatus[] = ["onlyLeft", "newerLeft", "different"];
 const fromRight: DiffStatus[] = ["onlyRight", "newerRight", "different"];
 
-/** Khác biệt giữa hai khung; chép những dòng đã chọn sang một bên. Không xóa gì. */
+/** Differences between two panes; copy selected rows to one side. Nothing is deleted. */
 export function CompareDialog({ ipc, left, right, onSync, onClose }: {
   ipc: Ipc;
   left: string;

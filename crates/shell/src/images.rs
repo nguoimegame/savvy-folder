@@ -1,4 +1,4 @@
-//! Đổi định dạng và cỡ ảnh bằng bộ giải mã của Windows, mỗi ảnh ra một file mới.
+//! Convert and resize images using Windows codecs, writing each result to a new file.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -18,13 +18,13 @@ use crate::stdio;
 fn convert(source: &[u16], target: &Path, job: &ImageJob) -> windows::core::Result<()> {
     let file = StorageFile::GetFileFromPathAsync(&HSTRING::from_wide(source))?.join()?;
     let decoder = BitmapDecoder::CreateAsync(&file.OpenAsync(FileAccessMode::Read)?.join()?)?.join()?;
-    // Cỡ sau khi đã xoay theo EXIF, để ảnh chụp dọc không bị thu sai cạnh.
+    // Dimensions after EXIF rotation so portrait photos scale along the right edge.
     let (width, height) = (decoder.OrientedPixelWidth()?, decoder.OrientedPixelHeight()?);
     let longest = width.max(height);
     let scale = if job.max_side > 0 && longest > job.max_side { f64::from(job.max_side) / f64::from(longest) } else { 1.0 };
     let sized = |side: u32| ((f64::from(side) * scale).round() as u32).max(1);
     let transform = BitmapTransform::new()?;
-    // Kích thước thu nhỏ tính trên ảnh chưa xoay.
+    // Scaled dimensions are computed on the unrotated image.
     transform.SetScaledWidth(sized(decoder.PixelWidth()?))?;
     transform.SetScaledHeight(sized(decoder.PixelHeight()?))?;
     transform.SetInterpolationMode(BitmapInterpolationMode::Fant)?;
@@ -54,7 +54,7 @@ fn convert(source: &[u16], target: &Path, job: &ImageJob) -> windows::core::Resu
     reader.LoadAsync(size)?.join()?;
     let mut bytes = vec![0; size as usize];
     reader.ReadBytes(&mut bytes)?;
-    // `create_new`: không bao giờ ghi đè file đã có.
+    // `create_new`: never overwrite an existing file.
     let mut out = std::fs::OpenOptions::new().write(true).create_new(true).open(target).map_err(|_| Error::from(HRESULT(-1)))?;
     if out.write_all(&bytes).is_err() {
         drop(out);
@@ -64,7 +64,7 @@ fn convert(source: &[u16], target: &Path, job: &ImageJob) -> windows::core::Resu
     Ok(())
 }
 
-/// Tên đích chưa ai dùng, cạnh ảnh gốc.
+/// Unused destination name next to the original image.
 fn target(source: &Path, format: &str) -> PathBuf {
     let dir = source.parent().unwrap_or(source);
     let stem = source.file_stem().unwrap_or_default().to_string_lossy().into_owned();

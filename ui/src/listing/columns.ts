@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { DATE_WIDTH } from "./format";
 import type { SortKey } from "../ipc";
 
-/** Cột ngoài cột Tên. `sort` là cột sắp xếp được. */
+/** Columns other than Name. `sort` marks sortable columns. */
 export const COLUMNS = {
   modified: { label: t("Sửa lần cuối"), width: DATE_WIDTH, sort: "modified" },
   created: { label: t("Ngày tạo"), width: DATE_WIDTH, sort: "created" },
@@ -21,7 +21,7 @@ export interface Column {
 export const DEFAULT_COLUMNS: Column[] = (["modified", "type", "size"] as const).map((id) => ({ id, width: COLUMNS[id].width }));
 export const MIN_WIDTH = 60;
 
-/** Đọc lại danh sách cột đã lưu; hỏng thì dùng mặc định. */
+/** Load saved column list; fall back to defaults if corrupted. */
 export function readColumns(saved: unknown): Column[] {
   if (!Array.isArray(saved)) return DEFAULT_COLUMNS;
   const seen = new Set<string>();
@@ -33,7 +33,7 @@ export function readColumns(saved: unknown): Column[] {
   });
 }
 
-/** Đưa cột `id` tới chỗ của cột `target`. */
+/** Move column `id` to the position of `target`. */
 export function moveColumn(columns: Column[], id: ColumnId, target: ColumnId): Column[] {
   const moved = columns.find((c) => c.id === id);
   const at = columns.findIndex((c) => c.id === target);

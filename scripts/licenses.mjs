@@ -1,6 +1,6 @@
-// Gom giấy phép của mọi thư viện nằm trong app thành một file, để gửi kèm gói cài.
-// Dùng: node scripts/licenses.mjs <file ra>
-// Thư viện chỉ dùng lúc build hay test thì không tính: chúng không nằm trong gói.
+// Collect licenses for all libraries shipped in the app into one file for the installer package.
+// Usage: node scripts/licenses.mjs <output-file>
+// Build-only and test-only dependencies are excluded since they are not shipped.
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -14,7 +14,7 @@ if (!out) {
 }
 const cargo = (...args) => execFileSync("cargo", args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 });
 
-/** Nội dung các file giấy phép và ghi chú bản quyền trong thư mục của một thư viện. */
+/** Contents of license files and copyright notices in a library's directory. */
 const textsIn = (dir) =>
   readdirSync(dir)
     .filter((name) => /^(licen[cs]e|copying|copyright|notice|unlicense)/i.test(name) && statSync(join(dir, name)).isFile())
@@ -42,11 +42,12 @@ function modules() {
     });
 }
 
-/** Thư viện chuẩn của Rust cũng nằm trong file exe. */
+/** The Rust standard library is also linked into the exe. */
 function rust() {
   const doc = join(execFileSync("rustc", ["--print", "sysroot"], { encoding: "utf8" }).trim(), "share", "doc", "rust");
   if (!existsSync(doc)) throw new Error(`Không thấy giấy phép của Rust ở ${doc}`);
-  // `COPYRIGHT.html` nói về cả trình biên dịch, thứ không nằm trong app. Bản của thư viện thì bỏ thẻ HTML.
+  // `COPYRIGHT.html` also covers the compiler, which is not shipped. Strip HTML tags from the
+  // library notice.
   const plain = readFileSync(join(doc, "COPYRIGHT-library.html"), "utf8")
     .replace(/<(style|script|head)[\s\S]*?<\/\1>/g, "")
     .replace(/<[^>]+>/g, "")
@@ -60,7 +61,7 @@ function rust() {
   return { name: "Rust standard library", version, license: "MIT OR Apache-2.0", by: "The Rust Project Developers", url: "https://github.com/rust-lang/rust", texts };
 }
 
-/** Thư viện không kèm file giấy phép: bản văn chuẩn của giấy phép nó khai báo. */
+/** Libraries without a bundled license file: standard text of their declared license. */
 function standard({ name, license, by }) {
   const file = join(root, "scripts", "licenses", `${license}.txt`);
   if (!existsSync(file)) return [];
@@ -77,7 +78,7 @@ if (missing.length) {
   process.exit(1);
 }
 
-// Nhiều thư viện dùng chung một bản văn: mỗi bản chỉ ghi một lần.
+// Many libraries share the same license text: include each text only once.
 const texts = new Map();
 for (const p of all) for (const text of p.texts) texts.set(text, [...(texts.get(text) ?? []), `${p.name} ${p.version}`]);
 const line = "=".repeat(80);

@@ -1,4 +1,4 @@
-//! Hằng số và chuyển đổi từ API của Windows.
+//! Constants and conversions for Windows APIs.
 
 use std::ffi::c_void;
 use std::ptr::null;
@@ -17,7 +17,7 @@ unsafe extern "system" {
     fn TzSpecificLocalTimeToSystemTimeEx(zone: *const c_void, local: *const SystemTime, utc: *mut SystemTime) -> i32;
 }
 
-/// `SYSTEMTIME` của Windows.
+/// Windows `SYSTEMTIME`.
 #[repr(C)]
 #[derive(Default)]
 struct SystemTime {
@@ -25,31 +25,31 @@ struct SystemTime {
     month: u16,
     weekday: u16,
     day: u16,
-    /// Giờ, phút, giây, mili giây.
+    /// Hour, minute, second, millisecond.
     clock: [u16; 4],
 }
 
 const CSTR_EQUAL: i32 = 2;
 const THREAD_PRIORITY_BELOW_NORMAL: i32 = -1;
 
-/// Hai tên có trùng nhau theo cách Windows so tên file (không phân biệt hoa thường) không.
+/// Whether two names match under Windows case-insensitive file name comparison.
 pub(crate) fn same_name_ignoring_case(a: &[u16], b: &[u16]) -> bool {
     unsafe { CompareStringOrdinal(a.as_ptr(), a.len() as i32, b.as_ptr(), b.len() as i32, 1) == CSTR_EQUAL }
 }
 
-/// Mỗi bit là một chữ ổ đĩa đang có (bit 0 là A). Rẻ, không chạm vào ổ.
+/// Each bit represents an available drive letter (bit 0 is A). Cheap; does not touch drives.
 pub fn drive_mask() -> u32 {
     unsafe { GetLogicalDrives() }
 }
 
-/// Luồng chạy nền nhường CPU cho giao diện. Không hạ được thì thôi.
+/// Lower background thread priority so the UI stays responsive; ignore failures.
 pub(crate) fn lower_thread_priority() {
     unsafe {
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
     }
 }
 
-/// 0 giờ của ngày này theo giờ máy (mili giây Unix). `None` nếu không có ngày đó.
+/// Local midnight for this date in Unix milliseconds, or `None` if the date is invalid.
 pub(crate) fn local_midnight_ms(year: i32, month: u32, day: u32) -> Option<i64> {
     let part = |n: u32| u16::try_from(n).ok();
     let local = SystemTime {
@@ -60,7 +60,7 @@ pub(crate) fn local_midnight_ms(year: i32, month: u32, day: u32) -> Option<i64> 
     };
     let (mut utc, mut filetime) = (SystemTime::default(), 0);
     let ok = unsafe {
-        // Kiểm tra ngày trước: bước đổi múi giờ có thể nhận cả ngày 30/2.
+        // Validate the date first: timezone conversion can silently accept Feb 30.
         SystemTimeToFileTime(&local, &mut filetime) != 0
             && TzSpecificLocalTimeToSystemTimeEx(null(), &local, &mut utc) != 0
             && SystemTimeToFileTime(&utc, &mut filetime) != 0
@@ -68,13 +68,13 @@ pub(crate) fn local_midnight_ms(year: i32, month: u32, day: u32) -> Option<i64> 
     ok.then(|| unix_ms(filetime))
 }
 
-/// Năm, tháng, ngày theo giờ máy.
+/// Year, month, and day in local time.
 pub fn local_date(ms: i64) -> (i32, u32, u32) {
     let [year, month, day, ..] = local_parts(ms);
     (i32::from(year), u32::from(month), u32::from(day))
 }
 
-/// Năm, tháng, ngày, giờ, phút, giây theo giờ máy.
+/// Year, month, day, hour, minute, and second in local time.
 pub(crate) fn local_parts(ms: i64) -> [u16; 6] {
     let filetime = (ms.saturating_add(11_644_473_600_000).max(0) as u64).saturating_mul(10_000);
     let (mut utc, mut local) = (SystemTime::default(), SystemTime::default());

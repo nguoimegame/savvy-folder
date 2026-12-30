@@ -1,4 +1,4 @@
-//! Các dòng của bảng file: mở thư mục, đọc từng trang, đổi cách xem, kéo đi.
+//! File table rows: open folder, paginate reads, change view, and drag out.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -15,7 +15,7 @@ use crate::sessions::{Sessions, not_found};
 use crate::space::Spaces;
 use crate::support::blocking;
 
-/// Đồng bộ để các lần mở chạy đúng thứ tự; việc đọc nằm ở luồng nền.
+/// Synchronous so open calls run in order; reading happens on a background thread.
 #[tauri::command]
 pub fn open_dir(sessions: State<'_, Sessions>, path: String, view: View, on_event: Channel<ListEvent>, pane: Option<u32>) -> u32 {
     sessions.open_folder(pane.unwrap_or(0), &sessions.resolve(&path), view, move |event| {
@@ -39,7 +39,7 @@ pub async fn set_view(sessions: State<'_, Sessions>, thumbs: State<'_, Arc<Thumb
     let thumbs = thumbs.inner().clone();
     blocking(move || {
         if view.key.is_property() {
-            // Chừa một tiến trình để ảnh thu nhỏ vẫn vẽ được trong lúc đọc.
+            // Leave one worker free so thumbnails can still render while reading.
             read_properties(&listing, (thumbs.at_once() - 1).max(1), |path| {
                 let read = thumbs.details(path).unwrap_or_default();
                 Properties { dimensions: read.dimensions, author: read.author }
@@ -50,8 +50,8 @@ pub async fn set_view(sessions: State<'_, Sessions>, thumbs: State<'_, Arc<Thumb
     .await
 }
 
-/// Đọc những thuộc tính danh sách còn thiếu, `at_once` file một lúc. Mỗi file phải mở ra mới biết,
-/// nên thư mục nhiều file thì lâu; phiên đóng giữa chừng thì thôi.
+/// Reads missing listing properties, `at_once` files at a time. Each file must be opened, so
+/// large folders take a while; stops early if the session closes.
 fn read_properties(listing: &Listing, at_once: usize, read: impl Fn(&Path) -> Properties + Sync) {
     let missing = listing.missing_properties();
     let next = AtomicUsize::new(0);
@@ -61,7 +61,7 @@ fn read_properties(listing: &Listing, at_once: usize, read: impl Fn(&Path) -> Pr
                 let mine = std::iter::from_fn(|| missing.get(next.fetch_add(1, Ordering::Relaxed)))
                     .take_while(|_| !listing.is_cancelled())
                     .map(|(name, at, path)| (name.clone(), *at, read(path)));
-                // Gom trước: `add_properties` giữ khóa của danh sách.
+                // Collect first: `add_properties` holds the listing lock.
                 let mine: Vec<_> = mine.collect();
                 listing.add_properties(mine);
             });
@@ -80,7 +80,7 @@ pub fn find_prefix(sessions: State<'_, Sessions>, session: u32, prefix: String, 
     Ok(sessions.folder(session)?.find_prefix(&prefix, from))
 }
 
-/// Tổng dung lượng một thư mục của danh sách; `None` khi phiên đã đóng hay đang ở trong ZIP.
+/// Total size of a folder in the listing; `None` if the session closed or is inside a ZIP.
 #[tauri::command]
 pub async fn folder_size(sessions: State<'_, Sessions>, session: u32, id: u32) -> Result<Option<u64>, SfeError> {
     let listing = sessions.folder(session)?;
@@ -157,7 +157,7 @@ mod tests {
             peak.fetch_max(busy.fetch_add(1, SeqCst) + 1, SeqCst);
             std::thread::sleep(Duration::from_millis(20));
             busy.fetch_sub(1, SeqCst);
-            // Tên càng lớn thì ảnh càng nhỏ, nên sắp theo kích thước là đảo ngược tên.
+            // Higher name means smaller image, so sorting by dimensions reverses the name order.
             let i: u32 = path.file_stem().unwrap().to_str().unwrap().parse().unwrap();
             Properties { dimensions: format!("{} x 1", 100 - i), author: String::new() }
         });

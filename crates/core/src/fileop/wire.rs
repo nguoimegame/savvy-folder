@@ -1,4 +1,4 @@
-//! Đường dẫn đi qua JSON dưới dạng mã UTF-16: serde từ chối tên không phải Unicode.
+//! Paths pass through JSON as UTF-16 code units: serde rejects non-Unicode names.
 
 use std::ffi::OsString;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};

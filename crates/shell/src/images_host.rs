@@ -1,4 +1,4 @@
-//! Phía app của `sfe-shell-host --images`.
+//! App-side client for `sfe-shell-host --images`.
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -12,21 +12,21 @@ pub const IMAGES: &str = "--images";
 
 #[derive(Serialize, Deserialize)]
 pub struct ImageJob {
-    /// Mã UTF-16 của từng ảnh.
+    /// UTF-16 code units of each image path.
     pub sources: Vec<Vec<u16>>,
-    /// `jpg`, `png` hoặc `bmp`.
+    /// `jpg`, `png`, or `bmp`.
     pub format: String,
-    /// Cạnh dài tối đa; 0 là giữ cỡ.
+    /// Maximum long edge; 0 keeps the original size.
     pub max_side: u32,
 }
 
 #[derive(Serialize, Deserialize)]
 pub struct ImageDone {
-    /// `None`: không đọc hay không ghi được ảnh này.
+    /// `None` if this image could not be read or written.
     pub made: Option<Vec<u16>>,
 }
 
-/// File mới đã tạo và số ảnh không làm được.
+/// Newly created files and the count of images that failed.
 pub fn convert_images(exe: &Path, job: &ImageJob) -> Result<(Vec<PathBuf>, usize), SfeError> {
     let mut made = Vec::new();
     one_shot::run(exe, IMAGES, job, Stdio::null(), None, |done: ImageDone| {

@@ -1,4 +1,4 @@
-//! Giải phóng dung lượng: chỉ xóa đúng loại rác, để lại file mới, liên kết và file đang dùng.
+//! Disk cleanup: remove only the targeted junk, keeping recent files, links, and files in use.
 
 use std::fs;
 use std::os::windows::fs::OpenOptionsExt;
@@ -15,7 +15,7 @@ fn write(root: &Path, rel: &str, bytes: usize) {
     fs::write(path, vec![b'x'; bytes]).unwrap();
 }
 
-/// Lúc mà mọi thứ vừa tạo trong test đã quá hạn giữ.
+/// Timestamp by which everything just created in the test is past the retention period.
 fn later() -> i64 {
     now_ms() + TEMP_KEEP_MS + 60_000
 }
@@ -33,7 +33,7 @@ fn measuring_changes_nothing_and_matches_what_cleaning_removes() {
     assert_eq!(measure(root, Junk::Temp, later()), tally(30, 2, 0));
     assert!(root.join(r"Temp\sau\hon\b.tmp").exists());
     assert_eq!(clean(root, Junk::Temp, later()), tally(30, 2, 0));
-    // Thư mục Temp phải còn, bên trong thì sạch.
+    // The Temp folder itself must remain, with its contents cleared.
     assert_eq!(fs::read_dir(root.join("Temp")).unwrap().count(), 0);
 }
 
@@ -50,7 +50,7 @@ fn recent_temp_files_stay_even_when_their_modified_date_is_old() {
     assert!(root.join(r"Temp\vua giai nen.txt").exists());
     assert!(root.join(r"Temp\moi").exists());
 
-    // Vừa sửa thì cũng giữ, dù đã tạo từ lâu.
+    // Keep recently modified files even if they were created long ago.
     let file = fs::File::options().write(true).open(root.join(r"Temp\vua giai nen.txt")).unwrap();
     file.set_modified(UNIX_EPOCH + Duration::from_millis(later() as u64)).unwrap();
     drop(file);
@@ -94,7 +94,7 @@ fn links_are_not_followed() {
         let made = Command::new("cmd").args(["/c", "mklink", "/J"]).arg(at).arg(outside.path()).output().unwrap();
         assert!(made.status.success());
     };
-    // Cả liên kết nằm trong thư mục tạm lẫn chính thư mục rác là liên kết.
+    // Both links inside the temp folder and a junk folder that is itself a link.
     junction(&root.join(r"Temp\lien ket"));
     junction(&root.join("CrashDumps"));
     assert_eq!(clean(root, Junk::Temp, later()), tally(0, 0, 0));

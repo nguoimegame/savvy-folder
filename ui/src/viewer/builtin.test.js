@@ -1,4 +1,4 @@
-/// Các trình xem có sẵn trong extensions/: phần không cần trình duyệt thật.
+/// Built-in viewers in extensions/: parts that do not require a real browser.
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
@@ -28,7 +28,7 @@ it("thư viện chép trong extensions/ khớp bản khai báo ở package.json"
   ]) {
     expect(read(to) === lines(join(modules, from)).replace(/\n\/\/# sourceMappingURL=.*\s*$/, "\n"), `${to}: chạy node scripts/vendor-viewers.mjs`).toBe(true);
   }
-  // Thư viện được gói lại: dòng đầu ghi phiên bản đã gói.
+  // Bundled libraries: the first line records the bundled version.
   for (const [name, to] of [["three", "savvy-3d/vendor/three.js"], ["utif2", "savvy-photo/vendor/utif.js"], ["sql.js", "savvy-sqlite/vendor/sql.js"], ["postal-mime", "savvy-email/vendor/postal-mime.js"]]) {
     const { version } = JSON.parse(lines(join(modules, name, "package.json")));
     expect(read(to).split("\n")[0], `${to}: chạy node scripts/vendor-viewers.mjs`).toContain(` ${name} ${version} `);

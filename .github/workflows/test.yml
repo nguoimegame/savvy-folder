@@ -1,7 +1,7 @@
 name: test
 
-# Tự chạy cho mọi PR và mỗi lần vào main khi repo công khai (Actions miễn phí).
-# Repo còn riêng tư thì bỏ qua để tiết kiệm phút, chỉ chạy tay: tab Actions > test > Run workflow.
+# Runs automatically on every PR and push to main when the repo is public (free Actions).
+# Skip while private to save minutes; run manually via Actions tab > test > Run workflow.
 on:
   pull_request:
   push:
@@ -25,9 +25,9 @@ jobs:
         with:
           fetch-depth: 2
 
-      # PR chỉ sửa tài liệu thì bỏ qua build và test. Job vẫn phải chạy và báo xanh, vì `main` bắt buộc có nó.
-      # Chỉ liệt kê file mà không test nào đọc: `docs/extending/*.json` và `extensions/` có test riêng nên không nằm đây.
-      # Không chắc thì chạy đủ.
+      # Skip build and test on docs-only PRs. The job must still run and pass because `main` requires it.
+      # Only list files no test reads: `docs/extending/*.json` and `extensions/` have their own tests, so
+      # they are excluded here. When unsure, run everything.
       - name: Xem PR sửa những gì
         id: scope
         shell: bash
@@ -63,7 +63,7 @@ jobs:
           key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: cargo-${{ runner.os }}-
 
-      # Giao diện build trước: phần Tauri nhúng ui/dist lúc biên dịch.
+      # Build UI first: Tauri embeds ui/dist at compile time.
       - name: Cài gói giao diện
         if: steps.scope.outputs.docs_only != 'true'
         run: npm ci

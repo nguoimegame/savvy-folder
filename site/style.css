@@ -1,4 +1,4 @@
-/* Màu lấy từ themes/light.json và themes/dark.json của app. Không tải font hay file từ máy chủ khác. */
+/* Colors from the app's themes/light.json and themes/dark.json. No external fonts or assets. */
 :root {
   --bg: #eef1f0; --panel: #f7f9f8; --surface: #fff; --ink: #1a2023; --mute: #4f5a62; --line: #d3dbd8;
   --folder: #d99a2b; --doc: #2f66b5; --img: #8a4fa8; --vid: #b8472f; --sheet: #2c7a45; --app: #5f6b73;
@@ -10,7 +10,7 @@
   --head: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   --tight: 1; --lead: 0; --unit: 6em;
 }
-/* Chữ không phải Latinh: phông của Windows cho chữ đó, không ép sát chữ, dòng tiêu đề cao hơn */
+/* Non-Latin scripts: Windows system font for that script, no tight tracking, taller headings */
 :root:lang(zh) { --text: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", sans-serif; --head: var(--text); --tight: 0; --lead: .1; }
 :root:lang(ja) { --text: "Segoe UI", "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", sans-serif; --head: var(--text); --tight: 0; --lead: .1; }
 :root:lang(hi) { --text: "Nirmala UI", "Segoe UI", "Noto Sans Devanagari", system-ui, sans-serif; --head: var(--text); --tight: 0; --lead: .2; }
@@ -23,7 +23,7 @@
     --folder: #e3ae4c; --doc: #7fb0f2; --img: #cb9be4; --vid: #f09078; --sheet: #7cc992; --app: #a3aeb0;
   }
 }
-/* Đang thử một theme: main.js đặt màu của app, phần màu riêng của trang suy ra từ màu nhấn. */
+/* Previewing a theme: main.js sets the app's colors; page-only colors derive from the accent. */
 @supports (color: oklch(from red l c h)) {
   :root[data-theme] {
     --deep: oklch(from var(--acc) .37 min(c, .085) h); --mint: oklch(from var(--acc) .85 min(c, .1) h); --onmint: oklch(from var(--acc) .25 min(c, .05) h);
@@ -54,7 +54,7 @@ img { display: block; max-width: 100%; height: auto; }
 .skip { position: absolute; inset-inline-start: 16px; top: -60px; z-index: 9; padding: 8px 16px; background: var(--surface); }
 .skip:focus { top: 12px; }
 
-/* Mở đầu */
+/* Hero */
 .hero { position: relative; isolation: isolate; overflow: hidden; background: var(--deep); color: var(--ondeep); padding-bottom: clamp(150px, 25vw, 320px); }
 .hero a { color: inherit; }
 .hero :focus-visible, .safe :focus-visible, .install :focus-visible { outline-color: var(--mint); }
@@ -100,7 +100,7 @@ img { display: block; max-width: 100%; height: auto; }
 .hero .btn.ghost { background: transparent; color: inherit; border-color: color-mix(in srgb, var(--mint) 53%, transparent); }
 .hero .btn.ghost:hover { background: #ffffff1c; border-color: var(--mint); }
 
-/* Ảnh sáng/tối */
+/* Light/dark screenshots */
 .compare { margin-top: calc(-1 * clamp(150px, 25vw, 320px)); position: relative; }
 .split { direction: ltr; --at: 62%; position: relative; border-radius: 12px; overflow: hidden; box-shadow: 0 36px 80px -30px #04201890, 0 6px 18px -8px #04201855; }
 .split .over { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--at)); }
@@ -110,7 +110,7 @@ img { display: block; max-width: 100%; height: auto; }
 .split input:focus-visible ~ .handle svg { outline: 3px solid var(--amber); outline-offset: 2px; }
 figcaption { margin-top: 18px; color: var(--mute); font-size: .95rem; }
 
-/* Tìm */
+/* Search */
 .find { display: grid; grid-template-columns: 1fr 1.15fr; gap: clamp(32px, 6vw, 88px); padding-block: var(--pad); align-items: start; }
 .tries { list-style: none; margin: 28px 0 0; padding: 0; }
 .tries button { width: 100%; text-align: start; font: inherit; font-size: .97rem; color: var(--mute); background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 8px; cursor: pointer; }
@@ -139,7 +139,7 @@ figcaption { margin-top: 18px; color: var(--mute); font-size: .95rem; }
 .files .none { display: block; padding: 24px 8px; color: var(--mute); }
 .demo .fine { margin: 10px 8px 0; }
 
-/* Thử theme: mỗi ô là một cửa sổ thu nhỏ, tự mang bảng màu của theme đó */
+/* Theme preview: each card is a miniature window carrying that theme's palette */
 .themes { background: var(--panel); border-top: 1px solid var(--line); padding-block: var(--pad); }
 .themes-text { display: grid; grid-template-columns: 1.25fr 1fr; gap: 0 clamp(28px, 5vw, 72px); align-items: end; margin-bottom: 40px; }
 .themes-text > * { margin: 0; }
@@ -161,13 +161,13 @@ figcaption { margin-top: 18px; color: var(--mute); font-size: .95rem; }
 .reset { min-height: 44px; margin: 20px 0 0; }
 .reset button { font: inherit; color: var(--acc); background: none; border: 0; padding: 8px 0; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
 
-/* Bản đồ: nền vàng của thư mục */
+/* Space map: yellow folder background */
 .map { background: var(--amber); color: #2b1f05; padding-block: var(--pad); }
 .map .wrap { display: grid; grid-template-columns: 1fr 2fr; gap: clamp(32px, 5vw, 72px); align-items: center; }
 .map img { border-radius: 12px; box-shadow: 0 30px 60px -28px #4a3200b0; }
 .map h2 { font-size: clamp(1.85rem, 3.2vw, 2.6rem); }
 
-/* So sánh */
+/* Comparison */
 .bench { padding-block: var(--pad); }
 .lead { font-size: 1.125rem; margin-bottom: 2.4em; }
 .legend { display: flex; gap: 28px; margin: 0 0 14px; font-size: .95rem; color: var(--mute); }
@@ -185,14 +185,14 @@ td.win { color: var(--ink); font-weight: 700; }
 td.verdict { grid-area: 1 / 3 / 3 / 4; white-space: normal; }
 td.verdict.far { color: var(--acc); font-weight: 700; font-size: 1.1rem; }
 
-/* An toàn */
+/* Safety */
 .safe { background: var(--deep); color: var(--ondeep); padding-block: var(--pad); }
 .safe dl { margin: 0; }
 .safe dl div { display: grid; grid-template-columns: 1fr 1.5fr; gap: 8px clamp(24px, 5vw, 72px); padding-block: 24px; border-top: 1px solid color-mix(in srgb, var(--mint) 25%, transparent); }
 .safe dt { font-size: 1.3rem; font-weight: 600; line-height: 1.35; }
 .safe dd { margin: 0; color: var(--ondeep-mute); max-width: 62ch; }
 
-/* Còn lại */
+/* Rest */
 .more { padding-block: var(--pad); }
 .more h2 { margin-bottom: 1em; }
 .more dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px clamp(28px, 4vw, 56px); margin: 0 0 44px; }

@@ -8,10 +8,10 @@ const size = (bytes, lang) => {
   const [value, unit] = bytes < 1024 ? [bytes, "B"] : bytes < 1048576 ? [bytes / 1024, "KB"] : [bytes / 1048576, "MB"];
   return `${value.toLocaleString(lang, { maximumFractionDigits: 1 })} ${unit}`;
 };
-/** Ảnh `cid:` nằm trong thư thì vẽ; ảnh ở ngoài thì chỉ ghi tên, vì khung cách ly không có mạng. */
+/** Render embedded `cid:` images; external ones show by name only (sandbox frame has no network). */
 const imageFrom = (attachments, drawn) => (src, alt) => {
   const id = /^cid:(.+)$/i.exec(src)?.[1];
-  // Địa chỉ `cid:` có thể viết mã hóa kiểu %40, còn `Content-ID` thì không.
+  // `cid:` URLs may be percent-encoded like %40, whereas `Content-ID` is not.
   const found = id && attachments.find((a) => a.mimeType.startsWith("image/") && [id, unescape(id)].includes(a.contentId?.replace(/^<|>$/g, "")));
   if (found) drawn.add(found);
   if (found || /^data:image\//i.test(src)) {
@@ -20,7 +20,7 @@ const imageFrom = (attachments, drawn) => (src, alt) => {
     img.alt = alt;
     return img;
   }
-  // Ảnh ngoài không có chữ thay thế thường là ảnh theo dõi 1 điểm.
+  // External images without alt text are usually 1-pixel tracking pixels.
   if (!alt.trim()) return null;
   const span = document.createElement("span");
   span.className = "picture";
@@ -53,7 +53,7 @@ sfeViewer({
     const drawn = new Set();
     if (mail.html) {
       const page = new DOMParser().parseFromString(mail.html, "text/html");
-      // Khung cách ly không mở được trang ngoài: rê chuột để xem địa chỉ thật của link.
+      // The sandbox frame cannot open external pages: hover to see the link's real URL.
       const { node } = cleanHtml(page.body, { image: imageFrom(mail.attachments, drawn), link: (a, href) => (a.title = href) });
       main.append(node);
     } else {
@@ -62,7 +62,8 @@ sfeViewer({
     }
 
     for (const file of mail.attachments) {
-      // Ảnh đã hiện trong thư thì không liệt kê nữa. Ảnh khác vẫn phải có tên, kể cả khi thư ghi nó là phần phụ.
+      // Images already shown in the message are not listed again. Other images must still be listed,
+      // even if the message marks them as inline parts.
       if (drawn.has(file)) continue;
       const [li, note] = [document.createElement("li"), document.createElement("span")];
       note.textContent = ` ${size(file.content.byteLength ?? file.content.length, ctx.lang)}`;

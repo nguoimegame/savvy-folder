@@ -1,4 +1,4 @@
-//! Chia ô của Bản đồ dung lượng.
+//! Tile layout for the space map.
 mod common;
 
 use std::fs;
@@ -49,7 +49,7 @@ fn nested() -> TempDir {
     d
 }
 
-/// Mỗi ô con nằm gọn trong ô của thư mục chứa, và ô cha đứng trước.
+/// Each child tile fits within its parent folder tile, and parents come first.
 fn assert_nested(space: &Space, map: &TileMap, width: f32, height: f32) {
     const SLACK: f32 = 0.01;
     for (i, tile) in map.tiles.iter().enumerate() {
@@ -87,7 +87,7 @@ fn children_stay_inside_parents() {
     assert!(map.version > 0);
     assert_nested(&space, &map, 800.0, 600.0);
 
-    // Ba cấp: `d.bin` ở cấp 4 chưa hiện.
+    // Three levels: `d.bin` at level 4 is not shown yet.
     let names: Vec<&str> = map.tiles.iter().map(|t| t.name.as_str()).collect();
     for name in ["a", "g", "i.jpg", "b", "f.jpg", "h.txt", "c", "e.bin"] {
         assert!(names.contains(&name), "thiếu {name} trong {names:?}");
@@ -98,9 +98,9 @@ fn children_stay_inside_parents() {
     assert_eq!((a.kind, a.size, a.files, a.depth, a.ext.as_str()), (TileKind::Folder, 9000, 3, 1, ""));
     let f = named(&map, "f.jpg").unwrap();
     assert_eq!((f.kind, f.size, f.files, f.depth, f.ext.as_str()), (TileKind::File, 2000, 1, 2, "jpg"));
-    // Diện tích ở cấp đầu tỉ lệ với dung lượng.
+    // Top-level tile areas are proportional to size.
     assert!((a.w * a.h - 800.0 * 600.0 * 9000.0 / 10500.0).abs() < 1.0, "{a:?}");
-    // Thư mục to chừa 18 px cho nhãn và lề 2 px.
+    // Large folders reserve 18 px for the label and 2 px for padding.
     for child in map.tiles.iter().filter(|t| t.name == "b" || t.name == "f.jpg") {
         assert!(child.y >= a.y + 18.0 - 0.01 && child.x >= a.x + 2.0 - 0.01, "{child:?} trong {a:?}");
     }
@@ -167,13 +167,13 @@ fn filter_keeps_only_matching_sizes() {
     let a = named(&map, "a").unwrap();
     assert_eq!((a.size, a.files), (2000, 1));
 
-    // Đứng ở thư mục con: chỉ tính phần bên dưới nó.
+    // Rooted at a subfolder: only lay out what is beneath it.
     let focus = space.find(&d.path().join("a")).unwrap();
     let inside = space.tiles(&TileRequest { focus, ..filtered }).unwrap();
     assert_eq!((inside.focus.id, inside.focus.size, inside.focus.files), (focus, 2000, 1));
     assert_eq!(inside.tiles.len(), 1);
 
-    // Lọc không sửa cây.
+    // Filtering does not mutate the tree.
     assert_eq!(space.tiles(&request(800.0, 600.0)).unwrap().focus.size, 10500);
     assert_eq!(space.row(focus).unwrap().size, 9000);
 }
@@ -243,7 +243,7 @@ fn unreadable_folder_keeps_a_tile_without_counting() {
     assert_eq!(map.tiles.len(), 2);
     assert_nested(&space, &map, 800.0, 600.0);
 
-    // Đang lọc thì không có ô này.
+    // This tile is omitted while filtering.
     for filter in ["*", "*.bin", ">0b"] {
         let map = space.tiles(&TileRequest { filter: filter.into(), ..request(800.0, 600.0) }).unwrap();
         assert!(named(&map, "kin").is_none(), "{filter}: {:?}", map.tiles);

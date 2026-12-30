@@ -86,7 +86,7 @@ fn chep_thu_muc_de_quy_va_thu_muc_rong() {
 
     assert!(!outcome.cancelled);
     assert!(outcome.failed.is_empty(), "{:?}", outcome.failed);
-    // `created` chỉ liệt kê mục đích cấp cao nhất.
+    // `created` only lists top-level destination items.
     assert_eq!(outcome.created, vec![dich.path().join("du_an")]);
 
     let dich_goc = dich.path().join("du_an");
@@ -115,7 +115,7 @@ fn khong_ghi_de_khi_trung_ten_file_va_thu_muc() {
     let nguon_b = tempdir().unwrap();
     let dich = tempdir().unwrap();
 
-    // Tạo sẵn các mục trùng tên ở đích.
+    // Pre-create colliding items at the destination.
     fs::write(dich.path().join("bao cao.txt"), b"ban goc").unwrap();
     fs::write(dich.path().join("bao cao (2).txt"), b"ban hai").unwrap();
     fs::write(dich.path().join("README"), b"readme cu").unwrap();
@@ -159,14 +159,14 @@ fn khong_ghi_de_khi_trung_ten_file_va_thu_muc() {
         ]
     );
 
-    // Các file và thư mục cũ không bị ghi đè.
+    // Existing files and folders are not overwritten.
     assert_eq!(fs::read(dich.path().join("bao cao.txt")).unwrap(), b"ban goc");
     assert_eq!(fs::read(dich.path().join("bao cao (2).txt")).unwrap(), b"ban hai");
     assert_eq!(fs::read(dich.path().join("README")).unwrap(), b"readme cu");
     assert_eq!(fs::read(dich.path().join(".env")).unwrap(), b"env cu");
     assert_eq!(fs::read(dich.path().join("ban.1.0").join("giu.txt")).unwrap(), b"khong mat");
 
-    // Các bản mới có đúng nội dung.
+    // New copies have the expected contents.
     assert_eq!(fs::read(dich.path().join("bao cao (3).txt")).unwrap(), b"ban moi");
     assert_eq!(fs::read(dich.path().join("README (2)")).unwrap(), b"readme moi");
     assert_eq!(fs::read(dich.path().join(".env (2)")).unwrap(), b"env moi");
@@ -174,7 +174,7 @@ fn khong_ghi_de_khi_trung_ten_file_va_thu_muc() {
     assert_eq!(fs::read(dich.path().join("trung.txt")).unwrap(), b"tu a");
     assert_eq!(fs::read(dich.path().join("trung (2).txt")).unwrap(), b"tu b");
 
-    // Chép file vào chính thư mục cha của nó cũng phải tạo bản sao thay vì ghi đè.
+    // Copying a file into its own parent folder must create a copy instead of overwriting.
     let ban_sao_tai_cho = copy(&[dich.path().join("bao cao.txt")], dich.path(), &Control::default());
     assert!(ban_sao_tai_cho.failed.is_empty());
     assert_eq!(ban_sao_tai_cho.created, vec![dich.path().join("bao cao (4).txt")]);
@@ -191,7 +191,7 @@ fn tu_choi_chep_thu_muc_vao_chinh_no_hoac_thu_muc_con() {
     fs::create_dir(&thu_muc_khac).unwrap();
     fs::write(thu_muc.join("x.txt"), b"12345").unwrap();
 
-    // Chép vào chính nó.
+    // Copy into itself.
     let ctrl_chinh = Control::default();
     let kq_chinh = copy(&[thu_muc.clone()], &thu_muc, &ctrl_chinh);
     assert!(!kq_chinh.cancelled);
@@ -200,7 +200,7 @@ fn tu_choi_chep_thu_muc_vao_chinh_no_hoac_thu_muc_con() {
     assert_eq!(kq_chinh.failed[0].0, thu_muc);
     assert_eq!(ctrl_chinh.total_bytes.load(Ordering::Relaxed), 0);
 
-    // Chép vào thư mục con sâu bên trong, kèm khác biệt hoa thường.
+    // Copy into a deeply nested subfolder with differing case.
     let thu_muc_thuong = goc.path().join("thumuc");
     let file_hop_le = goc.path().join("hop_le.txt");
     fs::write(&file_hop_le, b"ok").unwrap();
@@ -213,7 +213,7 @@ fn tu_choi_chep_thu_muc_vao_chinh_no_hoac_thu_muc_con() {
     assert_eq!(ctrl_con.total_bytes.load(Ordering::Relaxed), 2);
     assert_eq!(ctrl_con.done_bytes.load(Ordering::Relaxed), 2);
 
-    // Thư mục anh em có chung tiền tố tên vẫn phải chép được bình thường.
+    // Sibling folder sharing a name prefix must still copy normally.
     let kq_anh_em = copy(&[thu_muc.clone()], &thu_muc_khac, &Control::default());
     assert!(kq_anh_em.failed.is_empty(), "{:?}", kq_anh_em.failed);
     assert_eq!(kq_anh_em.created, vec![thu_muc_khac.join("ThuMuc")]);
@@ -228,7 +228,7 @@ fn bo_qua_junction_cap_cao_va_junction_vong_lap_ben_trong() {
 
     fs::write(ngoai.path().join("bi_mat.txt"), b"khong chep").unwrap();
 
-    // Junction ở cấp cao nhất.
+    // Top-level junction.
     let lien_ket_ngoai = nguon.path().join("lien_ket_ngoai");
     let ok = std::process::Command::new("cmd")
         .args(["/c", "mklink", "/J"])
@@ -238,7 +238,7 @@ fn bo_qua_junction_cap_cao_va_junction_vong_lap_ben_trong() {
         .unwrap();
     assert!(ok.status.success());
 
-    // Thư mục chứa file thật và một junction trỏ ngược lên chính nó.
+    // Folder containing a real file and a junction pointing back to itself.
     let cay = nguon.path().join("cay");
     fs::create_dir(&cay).unwrap();
     fs::write(cay.join("that.txt"), b"noi dung that").unwrap();
@@ -254,7 +254,7 @@ fn bo_qua_junction_cap_cao_va_junction_vong_lap_ben_trong() {
     let control = Control::default();
     let outcome = copy(&[lien_ket_ngoai.clone(), cay.clone()], dich.path(), &control);
 
-    // Dọn junction trước khi xóa thư mục tạm.
+    // Remove junctions before deleting the temp folder.
     fs::remove_dir(&lien_ket_ngoai).unwrap();
     fs::remove_dir(&vong_lap).unwrap();
 
@@ -285,19 +285,19 @@ fn tam_dung_va_tiep_tuc() {
     let ctrl_clone = Arc::clone(&control);
     let worker = thread::spawn(move || copy(&[src_clone], &dich_path, &ctrl_clone));
 
-    // `total_bytes` phải được tính trước khi chép, kể cả khi đang tạm dừng.
+    // `total_bytes` must be computed before copying starts, even while paused.
     let han = Instant::now() + Duration::from_secs(3);
     while control.total_bytes.load(Ordering::Acquire) == 0 && Instant::now() < han {
         thread::sleep(Duration::from_millis(10));
     }
     assert_eq!(control.total_bytes.load(Ordering::Acquire), payload.len() as u64);
 
-    // Trong lúc tạm dừng không được chép byte nào.
+    // No bytes may be copied while paused.
     thread::sleep(Duration::from_millis(150));
     assert_eq!(control.done_bytes.load(Ordering::Acquire), 0);
     assert!(!dich.path().join("du_lieu.bin").exists());
 
-    // Bỏ tạm dừng để chép xong.
+    // Resume to finish copying.
     control.paused.store(false, Ordering::Release);
     let outcome = worker.join().unwrap();
     assert!(!outcome.cancelled);
@@ -329,7 +329,7 @@ fn huy_khi_dang_tam_dung() {
     }
     assert_eq!(control.total_bytes.load(Ordering::Acquire), b"du lieu".len() as u64);
 
-    // Hủy trong khi vẫn giữ `paused = true`.
+    // Cancel while keeping `paused = true`.
     let luc_huy = Instant::now();
     control.cancelled.store(true, Ordering::Release);
     let outcome = worker.join().unwrap();
@@ -367,7 +367,7 @@ fn huy_giua_chung_xoa_file_dang_do_va_giu_file_da_xong() {
         kq
     });
 
-    // Chờ file đầu xong và file thứ hai đã ghi ít nhất một khúc rồi mới hủy.
+    // Wait for the first file to finish and the second to write at least one chunk before canceling.
     while control.done_bytes.load(Ordering::Relaxed) <= MOT_MIB as u64 {
         if xong.load(Ordering::Acquire) {
             break;
@@ -389,13 +389,13 @@ fn bao_loi_khi_nguon_hoac_dich_khong_hop_le() {
     let nguon = tempdir().unwrap();
     let dich = tempdir().unwrap();
 
-    // Danh sách rỗng.
+    // Empty list.
     let kq_rong = copy(&[], dich.path(), &Control::default());
     assert!(!kq_rong.cancelled);
     assert!(kq_rong.created.is_empty());
     assert!(kq_rong.failed.is_empty());
 
-    // Một nguồn không tồn tại kèm một nguồn hợp lệ.
+    // One nonexistent source alongside a valid source.
     let mat = nguon.path().join("khong_co.txt");
     let co = nguon.path().join("co.txt");
     fs::write(&co, b"ton tai").unwrap();
@@ -405,14 +405,14 @@ fn bao_loi_khi_nguon_hoac_dich_khong_hop_le() {
     assert_eq!(kq.failed.len(), 1);
     assert_eq!(kq.failed[0].0, mat);
 
-    // Đích không tồn tại.
+    // Nonexistent destination.
     let dich_khong_co = dich.path().join("chua_tao");
     let kq_dich_mat = copy(&[co.clone()], &dich_khong_co, &Control::default());
     assert!(kq_dich_mat.created.is_empty());
     assert_eq!(kq_dich_mat.failed.len(), 1);
     assert_eq!(kq_dich_mat.failed[0].0, co);
 
-    // Đích là một file thường thay vì thư mục.
+    // Destination is a regular file instead of a folder.
     let dich_la_file = dich.path().join("la_file.txt");
     fs::write(&dich_la_file, b"x").unwrap();
     let kq_dich_file = copy(&[co.clone()], &dich_la_file, &Control::default());
@@ -433,7 +433,7 @@ fn chep_file_co_ten_nhap_nhang_bang_duong_dan_chinh_xac() {
     let dich_cham = dich.path().join("cuoi_cham.");
 
     let noi_dung = fs::read(exact(&dich_cham)).unwrap();
-    // Xóa file tên đặc biệt qua `exact` trước khi dọn thư mục tạm.
+    // Delete oddly named file via `exact` before cleaning up the temp folder.
     fs::remove_file(exact(&file_cham)).unwrap();
     fs::remove_file(exact(&dich_cham)).unwrap();
 

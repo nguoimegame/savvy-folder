@@ -1,177 +1,177 @@
-# Tìm file trong thư mục đang mở: kế hoạch triển khai
+# Search files in the open folder: implementation plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Bước dùng checkbox `- [ ]`.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use `- [ ]` checkboxes.
 
-**Goal:** Ctrl K tìm theo tên trong thư mục đang mở và mọi cấp bên dưới, nhanh kiểu Everything, không cần quyền quản trị.
-**Architecture:** `crates/core/src/search/` phân tích câu tìm và quét tên trên cây `Space` có sẵn của Bản đồ. `src-tauri` cho phiên tìm kiếm dùng chung các lệnh `rows`, `open_item`, `show_context_menu`… với phiên thư mục, nên bảng file và khung chi tiết dùng lại nguyên vẹn. `ui/src/search/` thêm ô tìm và dòng trạng thái.
+**Goal:** Ctrl K searches by name in the open folder and all levels below it, fast like Everything, without administrator privileges.
+**Architecture:** `crates/core/src/search/` parses queries and scans names over the existing `Space` tree from Space map. `src-tauri` lets search sessions share the `rows`, `open_item`, `show_context_menu`… commands with folder sessions, so the file table and details pane are reused as-is. `ui/src/search/` adds the search box and status line.
 **Tech Stack:** Rust 2024, Tauri 2, React 19, TypeScript, Vitest.
 **Spec:** `docs/superpowers/specs/2026-12-25-folder-search-design.md`
 
-## Điều kiện bắt đầu
-Nhánh `feat/space-map` đã làm xong kế hoạch `2026-12-25-space-map.md` và đã gộp. Làm trên nhánh mới `feat/folder-search` tách từ đó. Kế hoạch này viết khi Task 4 đến 8 của Bản đồ chưa xong; nếu code thật khác `space/watch.rs`, `src-tauri/src/space.rs` hay `mode` trong `App.tsx` như kế hoạch đó mô tả, sửa phần Interfaces ở đây trước khi code. Task 1 và 2 không phụ thuộc Bản đồ.
+## Prerequisites
+Branch `feat/space-map` has completed plan `2026-12-25-space-map.md` and has been merged. Work on a new branch `feat/folder-search` created from it. This plan was written before Tasks 4 through 8 of Space map were finished; if the actual code differs from `space/watch.rs`, `src-tauri/src/space.rs`, or `mode` in `App.tsx` as described in that plan, update the Interfaces sections here before coding. Tasks 1 and 2 do not depend on Space map.
 
 ## Global Constraints
-- Ở Danh sách: không đọc cây, không theo dõi, không gọi `search_open`.
-- Tối đa một cây trong RAM, chung cho Bản đồ và tìm kiếm. Số của Bản đồ không đổi.
-- Chữ giao diện và lỗi bằng tiếng Việt. Không thêm gói phụ thuộc mới; Win32 gọi qua `extern "system"`.
-- React không giữ cả danh sách và chỉ gửi `id`; việc ghép đường dẫn từ `id` nằm ở Rust.
-- App không tự ghi, xóa file người dùng; không tải file chỉ có trên đám mây.
-- Đọc bằng tối đa 8 luồng. 1 kb = 1024 byte. Dữ liệu đọc xong giữ 5 phút sau khi rời tìm kiếm; đọc dở thì bỏ.
-- Mục tiêu (release, máy này): kết quả đầu dưới 300 ms; đổi câu tìm 2 triệu mục dưới 50 ms, có `\` dưới 150 ms; RAM thêm dưới 320 MB; RAM rảnh dưới 300 MB; Danh sách giữ dòng đầu dưới 100 ms, cuộn p95 tối đa 20 ms.
-- Commit sau mỗi task trên `feat/folder-search`, chỉ thêm đúng file của task. Không push.
+- In List view: do not read the tree, do not watch, and do not call `search_open`.
+- At most one tree in RAM, shared by Space map and search. Space map numbers stay unchanged.
+- UI text and errors are in Vietnamese. No new dependencies; call Win32 via `extern "system"`.
+- React does not hold the full list and only sends `id`; resolving paths from `id` stays in Rust.
+- The app does not write or delete user files on its own; do not download online-only cloud files.
+- Read with at most 8 threads. 1 kb = 1024 bytes. Completed scan data is kept for 5 minutes after leaving search; incomplete scans are discarded.
+- Targets (release, this machine): first results under 300 ms; query change on 2 million items under 50 ms, with `\` under 150 ms; additional RAM under 320 MB; idle RAM under 300 MB; List keeps first row under 100 ms, scroll p95 at most 20 ms.
+- Commit after each task on `feat/folder-search`, staging only that task's files. Do not push.
 
 ## Review Focus
-1. Mở tìm kiếm bên trong một junction nằm dưới vùng đã đọc: phải đọc thư mục đó, không được báo "không có kết quả". (Task 3)
-2. File đang chọn bị xóa hoặc đổi tên ở app khác, rồi người dùng bấm Enter hay mở menu: báo "Không tìm thấy mục này.", không đụng file khác. (Task 3, 5)
-3. Tìm trong thư mục vốn đã ẩn như `AppData`: các mục bên trong không bị coi là ẩn vì `AppData`. (Task 4)
-4. Bấm nhanh Ctrl K, Esc, Bản đồ, Ctrl K: lệnh đóng đến muộn không được dừng cây mà màn mới đang dùng. (Task 6)
-5. Gõ tiếng Việt bằng bộ gõ, sửa chữ liên tục: kết quả cuối luôn ứng với chữ đang hiện; Enter hay Esc khi đang ghép chữ không mở file, không đóng tìm kiếm. (Task 7, 8)
+1. Opening search inside a junction under an already-read area: must read that folder, not report "no results". (Task 3)
+2. Selected file is deleted or renamed in another app, then the user presses Enter or opens the menu: report "Item not found.", without touching any other file. (Task 3, 5)
+3. Searching inside an already hidden folder such as `AppData`: items inside must not be treated as hidden because of `AppData`. (Task 4)
+4. Rapidly pressing Ctrl K, Esc, Space map, Ctrl K: a late close command must not stop the tree used by the new screen. (Task 6)
+5. Typing Vietnamese with an IME and editing continuously: final results always match the displayed text; Enter or Esc during IME composition does not open a file or close search. (Task 7, 8)
 
 ---
 
-### Task 1: Chặn menu khi các mục khác thư mục
+### Task 1: Refuse menu when items are in different folders
 **Files:** Modify `crates/core/src/path.rs`, `crates/shell/src/menu.rs`, `src-tauri/src/commands.rs`; Test `crates/core/tests/odd_names.rs`, `crates/shell/tests/menu.rs`
 
 **Interfaces — Produces:**
 ```rust
 // path.rs
 pub const MIXED_FOLDERS: &str = "Các mục đang chọn nằm ở nhiều thư mục. Chọn các mục trong cùng một thư mục để dùng menu.";
-pub fn same_folder(paths: &[PathBuf]) -> bool; // so thư mục cha, không phân biệt hoa thường; 0 hoặc 1 mục là true
+pub fn same_folder(paths: &[PathBuf]) -> bool; // compares parent folder, case-insensitive; 0 or 1 item returns true
 ```
-- [ ] **Step 1: Viết test**
-  - `same_folder_ignores_case`: `C:\a\1`, `c:\A\2` → true; `C:\a\1`, `C:\b\1` → false; `C:\1`, `C:\a\1` → false; `\\?\C:\a.\1`, `C:\a.\2` → true (so sau `plain`).
-  - `rejects_items_from_different_folders` (shell): tạo `a\x.txt`, `b\x.txt`; `host().list(&[a, b])` → lỗi `ErrorCode::Unsupported`, `message == MIXED_FOLDERS`; hai file cùng thư mục vẫn có menu.
-- [ ] **Step 2:** `cargo test -p sfe-core --test odd_names` và `cargo test -p sfe-shell --test menu` → FAIL.
-- [ ] **Step 3:** Viết `same_folder`. Gọi nó ở đầu `context_menu` trong `menu.rs` (trước `SHParseDisplayName`) và trong lệnh `show_context_menu`. Không gọi cho `start_drag`: thư viện `drag` 2.2 tạo ID từ đường dẫn đầy đủ của từng file nên không nhầm; Task 9 thử lại bằng tay.
-- [ ] **Step 4:** Chạy lại → PASS. Commit `fix(shell): refuse one menu for items in different folders`.
+- [ ] **Step 1: Write tests**
+  - `same_folder_ignores_case`: `C:\a\1`, `c:\A\2` → true; `C:\a\1`, `C:\b\1` → false; `C:\1`, `C:\a\1` → false; `\\?\C:\a.\1`, `C:\a.\2` → true (compared after `plain`).
+  - `rejects_items_from_different_folders` (shell): create `a\x.txt`, `b\x.txt`; `host().list(&[a, b])` → error `ErrorCode::Unsupported`, `message == MIXED_FOLDERS`; two files in the same folder still get a menu.
+- [ ] **Step 2:** `cargo test -p sfe-core --test odd_names` and `cargo test -p sfe-shell --test menu` → FAIL.
+- [ ] **Step 3:** Implement `same_folder`. Call it at the start of `context_menu` in `menu.rs` (before `SHParseDisplayName`) and in the `show_context_menu` command. Do not call it for `start_drag`: the `drag` 2.2 crate builds IDs from each file's full path so it does not mix them up; Task 9 will re-verify manually.
+- [ ] **Step 4:** Re-run → PASS. Commit `fix(shell): refuse one menu for items in different folders`.
 
-### Task 2: Câu tìm
+### Task 2: Search query
 **Files:** Create `crates/core/src/search/mod.rs`, `crates/core/src/search/query.rs`; Modify `crates/core/src/lib.rs` (`pub mod search;`), `crates/core/src/win.rs`; Test `crates/core/tests/search_query.rs`
 
 **Interfaces — Consumes:** `text::fold`. **Produces:**
 ```rust
 pub struct Item<'a> {
-    pub name: &'a str,                  // đã fold
-    pub path: &'a dyn Fn() -> String,   // đã fold, tính từ thư mục đang tìm, gồm cả tên; chỉ gọi khi cần
+    pub name: &'a str,                  // folded
+    pub path: &'a dyn Fn() -> String,   // folded, relative to the search root, including the name; called only when needed
     pub size: u64, pub modified_ms: i64, pub folder: bool,
 }
 #[derive(Clone, PartialEq, Default)] pub struct Query;
 impl Query {
-    pub fn parse(text: &str, now_ms: i64) -> Result<Query, SfeError>; // lỗi: ErrorCode::Invalid
+    pub fn parse(text: &str, now_ms: i64) -> Result<Query, SfeError>; // error: ErrorCode::Invalid
     pub fn is_empty(&self) -> bool;
     pub fn matches(&self, item: &Item) -> bool;
-    pub fn narrows(&self, older: &Query) -> bool;   // mọi mục khớp self chắc chắn khớp older
-    pub(crate) fn anchor(&self) -> Option<&str>;    // chuỗi tên dài nhất bắt buộc phải có
+    pub fn narrows(&self, older: &Query) -> bool;   // every item matching self is guaranteed to match older
+    pub(crate) fn anchor(&self) -> Option<&str>;    // longest required name substring
 }
-// win.rs, theo giờ máy
-pub(crate) fn local_midnight_ms(year: i32, month: u32, day: u32) -> Option<i64>; // None nếu ngày không có thật
+// win.rs, in local machine time
+pub(crate) fn local_midnight_ms(year: i32, month: u32, day: u32) -> Option<i64>; // None if the date does not exist
 pub(crate) fn local_date(ms: i64) -> (i32, u32, u32);
 ```
-Câu tìm là danh sách nhóm ghép "và"; mỗi nhóm là các vế ghép "hoặc"; mỗi vế có cờ phủ định và một hay nhiều điều kiện (`file:abc` là hai điều kiện).
+A query is a list of AND-joined groups; each group is OR-joined clauses; each clause has a negation flag and one or more conditions (`file:abc` is two conditions).
 
-- [ ] **Step 1: Viết test**, với `hit(query, name, size, age_days, folder) -> bool` và `NOW = 1_800_000_000_000`:
+- [ ] **Step 1: Write tests**, with `hit(query, name, size, age_days, folder) -> bool` and `NOW = 1_800_000_000_000`:
 ```rust
-assert!(hit("ke hoach", "Hoạch định kế.docx", 1, 0, false));       // và, bất kỳ thứ tự
+assert!(hit("ke hoach", "Hoạch định kế.docx", 1, 0, false));       // AND, any order
 assert!(!hit("\"ke hoach\"", "Hoạch định kế.docx", 1, 0, false));
 assert!(hit("\"ke hoach\"", "Kế hoạch 2026.docx", 1, 0, false));
 assert!(hit(".doc|.pdf", "a.pdf", 1, 0, false));
 assert!(hit("bao cao .doc | .pdf", "báo cáo.pdf", 1, 0, false));
-assert!(!hit("bao cao .doc | .pdf", "khác.pdf", 1, 0, false));      // | ghép trước dấu cách
+assert!(!hit("bao cao .doc | .pdf", "khác.pdf", 1, 0, false));      // | binds tighter than whitespace
 assert!(!hit("bao !nhap", "bao cao nháp.txt", 1, 0, false));
 assert!(hit("*.jpg", "A.JPG", 1, 0, false) && !hit("*.jpg", "a.jpg.txt", 1, 0, false));
 assert!(hit("anh?.png", "Ảnh1.png", 1, 0, false));
 assert!(hit("ext:docx;pdf", "a.PDF", 1, 0, false) && !hit("ext:pdf", "a.pdf", 0, 0, true));
-assert!(!hit("ext:gitignore", ".gitignore", 1, 0, false));          // như Path::extension
+assert!(!hit("ext:gitignore", ".gitignore", 1, 0, false));          // same as Path::extension
 assert!(hit("size:>10mb", "a", 10_485_761, 0, false) && !hit("size:>10mb", "a", 10_485_760, 0, false));
 assert!(hit("size:1mb..5mb", "a", 1_048_576, 0, false) && hit("size:1mb..5mb", "a", 5_242_880, 0, false));
-assert!(!hit("size:<1mb", "a", 0, 0, true) && !hit("!size:<1mb", "a", 0, 0, true)); // thư mục không bao giờ khớp
+assert!(!hit("size:<1mb", "a", 0, 0, true) && !hit("!size:<1mb", "a", 0, 0, true)); // folders never match
 assert!(hit("dm:7days", "a", 1, 6, false) && !hit("dm:7days", "a", 1, 8, false));
 assert!(hit("file:", "a", 1, 0, false) && !hit("file:", "a", 0, 0, true));
 assert!(hit("folder:abc", "abc", 0, 0, true) && !hit("folder:abc", "abc", 1, 0, false));
 for unfinished in ["", " ", "|", "!", "size:", "size:>", "size:1mb..", "dm:", "ext:", "\""] {
     assert!(Query::parse(unfinished, NOW).unwrap().is_empty(), "{unfinished}");
 }
-assert!(hit("\"ke ho", "Kế hoạch.txt", 1, 0, false));               // chưa đóng ngoặc: lấy tới hết câu
+assert!(hit("\"ke ho", "Kế hoạch.txt", 1, 0, false));               // unclosed quote: extends to end of query
 for bad in ["size:abc", "size:5mb", "size:>5parsec", "dm:2026-13", "dm:2026-02-30", "abc:1", "a<b"] {
     assert_eq!(Query::parse(bad, NOW).unwrap_err().code, ErrorCode::Invalid, "{bad}");
 }
 ```
-  - `matches_paths`: `docs\ke` với đường dẫn `docs\ke hoach.txt` → khớp, với tên `ke.txt` ở `anh\ke.txt` → không; `docs/ke` như `docs\ke`; `docs\*.pdf` khớp `docs\a.pdf` và `x\docs\a.pdf`; câu không có `\` thì `path` không được gọi (hàm `path` của test `panic!`).
-  - `dates_use_local_days`: mốc lấy từ `local_midnight_ms`: `dm:today`, `dm:yesterday` đúng ở mili giây đầu và cuối ngày; `dm:2026-12` gồm 01/12 00:00, không gồm 01/01/2027 00:00; `dm:>2026-01-15` bắt đầu từ 16/01, `dm:>=2026-01-15` từ 15/01, `dm:2026-01-01..2026-01-15` gồm trọn ngày 15.
-  - `narrowing_is_safe`: với mọi cặp trong 25 câu mẫu (có `!`, `|`, mẫu, `size:`, `\`, chuỗi nối dài) và 200 tên sinh cố định, `new.narrows(old)` thì mọi mục khớp `new` cũng khớp `old`; riêng `"ke"`→`"ke h"`, `"ke"`→`"ke ext:pdf"` phải là `true`, `"!ke"`→`"!keo"` phải là `false`.
+  - `matches_paths`: `docs\ke` with path `docs\ke hoach.txt` → matches, with name `ke.txt` at `anh\ke.txt` → does not; `docs/ke` works like `docs\ke`; `docs\*.pdf` matches `docs\a.pdf` and `x\docs\a.pdf`; for queries without `\`, `path` must not be called (the test's `path` closure calls `panic!`).
+  - `dates_use_local_days`: boundaries taken from `local_midnight_ms`: `dm:today` and `dm:yesterday` match at the first and last millisecond of the day; `dm:2026-12` includes 2026-12-01 00:00 and excludes 2027-01-01 00:00; `dm:>2026-01-15` starts from 2026-01-16, `dm:>=2026-01-15` from 2026-01-15, `dm:2026-01-01..2026-01-15` includes all of 2026-01-15.
+  - `narrowing_is_safe`: for every pair among 25 sample queries (with `!`, `|`, wildcards, `size:`, `\`, extended substrings) and 200 deterministically generated names, whenever `new.narrows(old)`, every item matching `new` also matches `old`; specifically `"ke"`→`"ke h"` and `"ke"`→`"ke ext:pdf"` must be `true`, and `"!ke"`→`"!keo"` must be `false`.
 - [ ] **Step 2:** `cargo test -p sfe-core --test search_query` → FAIL.
-- [ ] **Step 3:** Viết `query.rs`. Quy tắc:
-  - `size:` cần `>`, `>=`, `<`, `<=` hoặc khoảng; đơn vị b, kb, mb, gb, tb, không ghi là byte. `dm:` nhận `today`, `yesterday`, `Ndays|weeks|months|years` (cả số ít; tuần 7, tháng 30, năm 365 ngày; tính lùi từ `now_ms`), `YYYY`, `YYYY-MM`, `YYYY-MM-DD`, kèm so sánh và khoảng.
-  - Mẫu có `\` khớp cả đường dẫn hoặc phần bắt đầu sau một dấu `\` bất kỳ; `*` đi qua được `\`.
-  - `narrows` chỉ `true` khi mỗi nhóm cũ có nhóm mới cùng vị trí bằng nó, hoặc cả hai là một vế khẳng định gồm đúng một chuỗi tên và chuỗi mới chứa chuỗi cũ; nhóm thêm vào cuối được phép.
-  - Lỗi: `Không hiểu điều kiện "{token}". Ví dụ: ke hoach ext:docx size:>1mb dm:7days`.
-- [ ] **Step 4:** Chạy lại → PASS. Commit `feat(core): Everything-style name query`.
+- [ ] **Step 3:** Implement `query.rs`. Rules:
+  - `size:` requires `>`, `>=`, `<`, `<=`, or a range; units are b, kb, mb, gb, tb, defaulting to bytes when omitted. `dm:` accepts `today`, `yesterday`, `Ndays|weeks|months|years` (including singular forms; week = 7, month = 30, year = 365 days; counted back from `now_ms`), `YYYY`, `YYYY-MM`, `YYYY-MM-DD`, with comparisons and ranges.
+  - Patterns containing `\` match the full path or any suffix starting after a `\`; `*` can cross `\`.
+  - `narrows` is only `true` when each old group has a new group at the same position that equals it, or both are a single positive clause containing one name substring where the new substring contains the old one; extra groups appended at the end are allowed.
+  - Error: `Unrecognized filter "{token}". Example: ke hoach ext:docx size:>1mb dm:7days`.
+- [ ] **Step 4:** Re-run → PASS. Commit `feat(core): Everything-style name query`.
 
-### Task 3: Cây nhớ thêm file ẩn, liên kết, file đám mây
-**Files:** Modify `crates/core/src/space/{tree,scan,watch,layout,mod}.rs`; Test `crates/core/tests/{space_scan,space_watch,space_tiles}.rs`, test trong `tree.rs`
+### Task 3: Remember hidden files, links, and cloud files in the tree
+**Files:** Modify `crates/core/src/space/{tree,scan,watch,layout,mod}.rs`; Test `crates/core/tests/{space_scan,space_watch,space_tiles}.rs`, unit tests in `tree.rs`
 
-**Interfaces — Produces** (`tree`, `Tree`, `Node`, `ROOT`, `Space::lock` đổi thành `pub(crate)`):
+**Interfaces — Produces** (`tree`, `Tree`, `Node`, `ROOT`, `Space::lock` changed to `pub(crate)`):
 ```rust
 pub(crate) const HIDDEN: u8 = 4; pub(crate) const LINK: u8 = 8;
 pub(crate) const CLOUD: u8 = 16; pub(crate) const GONE: u8 = 32;
 impl Tree {
-    pub(crate) fn children(&self, id: u32) -> impl Iterator<Item = u32>;     // bỏ qua LINK, cho Bản đồ và `child`
-    pub(crate) fn all_children(&self, id: u32) -> impl Iterator<Item = u32>; // gồm LINK, cho việc so khi theo dõi
-    pub(crate) fn disk_size(&self, id: u32) -> u64;                          // CLOUD là 0; Bản đồ và SpaceRow dùng số này
+    pub(crate) fn children(&self, id: u32) -> impl Iterator<Item = u32>;     // skips LINK, for Space map and `child`
+    pub(crate) fn all_children(&self, id: u32) -> impl Iterator<Item = u32>; // includes LINK, for diffing during watch
+    pub(crate) fn disk_size(&self, id: u32) -> u64;                          // 0 for CLOUD; Space map and SpaceRow use this value
 }
 ```
-Quy ước cho Task 4, 5: `id` không bao giờ được dùng lại, con luôn lớn hơn cha, tên của một `id` không đổi. Mục bị xóa hay đổi tên (kể cả chỉ đổi hoa thường) thì nó và mọi mục bên trong mang `GONE`, tên mới nhận `id` mới. `path_of` và `row` trả `None` với `GONE`.
+Invariants for Tasks 4 and 5: `id` is never reused, children always have a larger ID than their parent, and the name of an `id` never changes. When an item is deleted or renamed (including case-only renames), it and everything inside it are marked `GONE`, and the new name gets a new `id`. `path_of` and `row` return `None` for `GONE`.
 
-- [ ] **Step 1: Viết test**
-  - `links_are_kept_but_not_entered`: junction trong thư mục → cây có nút `LINK | DIR` không có con; tổng `size`, `files` của gốc không đổi; `tiles` không có ô cho nó.
-  - `a_path_through_a_link_is_not_found`: `find(junction)` và `find(junction\con)` → `None`, để nơi gọi đọc mới.
-  - `cloud_files_keep_their_size` (dựng `Tree` tay): file `CLOUD` 500 byte → `node.size == 500`, `disk_size == 0`, `SpaceRow.size == 0`, tổng của cha không tăng.
-  - `hidden_is_remembered`: `attrib +h` một file → có `HIDDEN`.
-  - `renamed_items_get_a_new_id`: đổi `a.txt` thành `A.TXT`, rồi đổi tên thư mục chứa nó → `path_of(id cũ)` là `None` ở cả hai lần, `id` mới lớn hơn mọi `id` trước.
-- [ ] **Step 2:** `cargo test -p sfe-core space` → các test mới FAIL.
-- [ ] **Step 3:** Sửa code. `Node` vẫn tối đa 40 byte.
-- [ ] **Step 4:** `cargo test -p sfe-core` → PASS, mọi test cũ của Bản đồ giữ nguyên giá trị mong đợi. Commit `feat(core): remember hidden, linked and cloud items in the tree`.
+- [ ] **Step 1: Write tests**
+  - `links_are_kept_but_not_entered`: junction inside a folder → tree has a `LINK | DIR` node with no children; root total `size` and `files` are unchanged; `tiles` has no tile for it.
+  - `a_path_through_a_link_is_not_found`: `find(junction)` and `find(junction\con)` → `None`, so the caller runs a fresh scan.
+  - `cloud_files_keep_their_size` (hand-built `Tree`): 500-byte `CLOUD` file → `node.size == 500`, `disk_size == 0`, `SpaceRow.size == 0`, parent total does not increase.
+  - `hidden_is_remembered`: `attrib +h` on a file → has `HIDDEN`.
+  - `renamed_items_get_a_new_id`: rename `a.txt` to `A.TXT`, then rename its parent folder → `path_of` for the old `id` is `None` both times, and the new `id` is greater than every previous `id`.
+- [ ] **Step 2:** `cargo test -p sfe-core space` → new tests FAIL.
+- [ ] **Step 3:** Update the code. `Node` stays at most 40 bytes.
+- [ ] **Step 4:** `cargo test -p sfe-core` → PASS, all existing Space map tests keep their expected values. Commit `feat(core): remember hidden, linked and cloud items in the tree`.
 
-### Task 4: Chỉ mục tên
-**Files:** Create `crates/core/src/search/index.rs`; Modify `search/mod.rs`; Test trong `index.rs`
+### Task 4: Name index
+**Files:** Create `crates/core/src/search/index.rs`; Modify `search/mod.rs`; unit tests in `index.rs`
 
-**Interfaces — Consumes:** `Query`, `Item`, `Tree` và các cờ, `listing::SortKey`, `text::{fold, sort_key}`. **Produces:**
+**Interfaces — Consumes:** `Query`, `Item`, `Tree` and its flags, `listing::SortKey`, `text::{fold, sort_key}`. **Produces:**
 ```rust
 pub(crate) struct Index;
 impl Index {
     pub(crate) fn new() -> Self;
-    /// Thêm tối đa `limit` nút chưa có; trả số nút còn lại.
+    /// Adds up to `limit` missing nodes; returns the number of remaining nodes.
     pub(crate) fn extend(&mut self, tree: &Tree, limit: usize) -> usize;
-    /// Đổi thư mục đang tìm, và tính lại dấu "trong vùng", "ẩn", "đã mất" cho mọi nút.
+    /// Changes the search scope folder and recomputes the "in scope", "hidden", and "gone" flags for all nodes.
     pub(crate) fn mark(&mut self, tree: &Tree, scope: u32);
     pub(crate) fn len(&self) -> usize;
-    /// Các mục khớp theo thứ tự `id`: (hiện, ẩn). `among` là kết quả cũ để lọc tiếp; `None` là mọi nút từ `from`.
+    /// Matching items in `id` order: (visible, hidden). `among` filters previous results; `None` scans all nodes from `from`.
     pub(crate) fn search(&self, tree: &Tree, query: &Query, from: u32, among: Option<&[u32]>) -> (Vec<u32>, Vec<u32>);
-    /// Tính sẵn thứ tự của một cột cho cả cây; `forget_orders` khi cây đổi.
+    /// Precomputes the sort order of one column for the whole tree; call `forget_orders` when the tree changes.
     pub(crate) fn prepare_order(&mut self, tree: &Tree, key: SortKey);
     pub(crate) fn forget_orders(&mut self);
     pub(crate) fn sort(&self, tree: &Tree, ids: &mut Vec<u32>, key: SortKey, desc: bool);
-    /// Thư mục chứa, tính từ thư mục đang tìm; ngay trong đó thì là "".
+    /// Containing folder relative to the search scope; "" if directly inside the scope.
     pub(crate) fn folder_of(&self, tree: &Tree, id: u32) -> String;
 }
 ```
-- [ ] **Step 1: Viết test** trên `Tree` dựng tay
-  - `finds_names_at_every_level`; thư mục đang tìm không tự có trong kết quả; đổi `scope` sang thư mục con chỉ còn mục bên trong; `GONE` không ra.
-  - `hidden_is_relative_to_the_scope`: `AppData(ẩn)\x\a.txt`: tìm từ gốc → `a.txt` ở nhóm ẩn; tìm từ `AppData` → nhóm hiện; `.git(ẩn)\b` bên trong vẫn ẩn.
-  - `odd_names_are_safe`: tên NFD `Ke\u{302}\u{301} hoa\u{323}ch`, emoji, UTF-16 lẻ `[0xD800]`, tên 255 ký tự → `ke hoach` tìm thấy tên đầu, không panic; chuỗi tìm không khớp vắt qua hai tên cạnh nhau (`ab`, `cd` với câu `bc` → 0).
-  - `extending_in_steps_gives_the_same_answer`: thêm từng 7 nút và thêm một lần cho cùng kết quả; `search` với `among` bằng tìm lại từ đầu cho mọi cặp `narrows`.
-  - `sorts_like_the_folder_list`: cùng 200 tên và ngày, dung lượng, so với `Listing` trên thư mục thật, đủ 3 cột và 2 chiều, có và không có `prepare_order` → thứ tự tên trùng nhau.
+- [ ] **Step 1: Write tests** on a hand-built `Tree`
+  - `finds_names_at_every_level`; the search scope folder itself is excluded from results; changing `scope` to a subfolder keeps only items inside it; `GONE` items are excluded.
+  - `hidden_is_relative_to_the_scope`: `AppData(hidden)\x\a.txt`: searching from root → `a.txt` is in the hidden group; searching from `AppData` → visible group; `.git(hidden)\b` inside it stays hidden.
+  - `odd_names_are_safe`: NFD name `Ke\u{302}\u{301} hoa\u{323}ch`, emoji, unpaired UTF-16 `[0xD800]`, 255-character name → `ke hoach` finds the first name, no panic; query must not match across two adjacent names (`ab`, `cd` with query `bc` → 0).
+  - `extending_in_steps_gives_the_same_answer`: extending 7 nodes at a time vs. all at once yields the same results; `search` with `among` matches searching from scratch for every `narrows` pair.
+  - `sorts_like_the_folder_list`: same 200 names, dates, and sizes compared against `Listing` on a real folder, across all 3 columns and both directions, with and without `prepare_order` → name order matches.
 - [ ] **Step 2:** `cargo test -p sfe-core search::index` → FAIL.
-- [ ] **Step 3:** Viết code:
-  - Tên đã fold nằm trong một `String`, ngăn nhau bằng `\0`, kèm `Vec<u32>` vị trí cuối; vị trí trong mảng là `id`. Dấu của mỗi nút là một byte. Tên toàn ASCII đi đường nhanh, không qua NFD.
-  - `search`: chia đều `id` cho `available_parallelism().min(8)` luồng bằng `std::thread::scope`. Có `anchor` và không có `among` thì dùng một lượt `match_indices` trên cả đoạn văn bản rồi đi tới `id` tương ứng, chỉ gọi `matches` cho các tên trúng; không có thì xét từng mục.
-  - `sort`: đã có thứ tự tính sẵn và hơn 50.000 mục thì đánh dấu bằng bitmap rồi đi theo thứ tự đó; còn lại tính khóa và sắp xếp trực tiếp. Thư mục luôn đứng trước. Khóa sắp xếp của cả cây nằm chung một bộ đệm và được trả lại ngay sau `prepare_order`.
-- [ ] **Step 4:** Chạy lại → PASS.
-- [ ] **Step 5:** Thêm test `#[ignore] two_million_names` trong `index.rs`: cây 2 triệu mục sinh trong RAM (20 mục mỗi thư mục, tên 12 đến 40 ký tự, một phần ba có dấu), in và kiểm: `ke`, `hoach`, `e`, `*.pdf`, `ext:pdf size:>1mb`, `file:` đều dưới 50 ms tính cả sắp xếp theo tên; `docs\ke` dưới 150 ms; tổng `capacity` của cây và chỉ mục dưới 320 MB. Mỗi câu lấy trung vị 5 lần.
-  Chạy: `cargo test -p sfe-core --release two_million_names -- --ignored --nocapture` → PASS. Không đạt thì dừng lại báo người dùng kèm số đo, không nới mục tiêu. Commit `feat(core): in-memory name index`.
+- [ ] **Step 3:** Implement:
+  - Folded names live in a single `String`, separated by `\0`, with a `Vec<u32>` of end offsets; the array index is `id`. Each node's flags take one byte. Pure-ASCII names take a fast path without NFD normalization.
+  - `search`: split `id` evenly across `available_parallelism().min(8)` threads using `std::thread::scope`. When `anchor` is present and `among` is `None`, run a single `match_indices` pass over the slice and map hits back to `id`, calling `matches` only on hits; otherwise check each item.
+  - `sort`: if a precomputed order exists and there are more than 50,000 items, mark a bitmap and walk that order; otherwise compute keys and sort directly. Folders always come first. Sort keys for the whole tree share one buffer that is freed right after `prepare_order`.
+- [ ] **Step 4:** Re-run → PASS.
+- [ ] **Step 5:** Add an `#[ignore] two_million_names` test in `index.rs`: 2-million-item tree generated in RAM (20 items per folder, names 12 to 40 characters long, one-third accented); print and assert: `ke`, `hoach`, `e`, `*.pdf`, `ext:pdf size:>1mb`, `file:` are all under 50 ms including sorting by name; `docs\ke` under 150 ms; combined `capacity` of tree and index under 320 MB. Take the median of 5 runs per query.
+  Run: `cargo test -p sfe-core --release two_million_names -- --ignored --nocapture` → PASS. If targets are missed, stop and report the numbers to the user without relaxing targets. Commit `feat(core): in-memory name index`.
 
-### Task 5: Phiên tìm kiếm
-**Files:** Create `crates/core/src/search/session.rs`; Modify `search/mod.rs`, `space/scan.rs` (trường `index: Mutex<Option<Index>>` trong `Space`), `listing.rs` (`Row` thêm `folder: Option<String>`, Danh sách để `None`); Test `crates/core/tests/search_session.rs`
+### Task 5: Search session
+**Files:** Create `crates/core/src/search/session.rs`; Modify `search/mod.rs`, `space/scan.rs` (`index: Mutex<Option<Index>>` field in `Space`), `listing.rs` (add `folder: Option<String>` to `Row`, set to `None` in List); Test `crates/core/tests/search_session.rs`
 
 **Interfaces — Consumes:** `Space::{subscribe, find, path_of, is_complete, finished_ms, stop}`, `SpaceEvent`, `Index`, `Query`, `listing::{Page, Row, SortKey}`. **Produces:**
 ```rust
@@ -185,59 +185,59 @@ pub enum SearchEvent {
 }
 pub struct Search;
 impl Search {
-    /// `view.query` sai cú pháp thì coi như trống; `set_view` mới báo lỗi.
+    /// If `view.query` has invalid syntax, treat it as empty; only `set_view` reports errors.
     pub fn open(space: Arc<Space>, scope: u32, view: SearchView, on_event: impl Fn(SearchEvent) + Send + Sync + 'static) -> Arc<Search>;
-    pub fn set_view(&self, view: SearchView) -> Result<u64, SfeError>; // lỗi thì giữ kết quả cũ
+    pub fn set_view(&self, view: SearchView) -> Result<u64, SfeError>; // keeps previous results on error
     pub fn page(&self, start: u32, len: u32) -> Page;
     pub fn ids_in(&self, start: u32, end: u32) -> Vec<u32>;
     pub fn visible(&self, ids: &[u32]) -> Vec<u32>;
     pub fn names_of(&self, ids: &[u32]) -> Vec<String>;
     pub fn path_of(&self, id: u32) -> Option<PathBuf>;
     pub fn space(&self) -> &Arc<Space>;
-    pub fn close(&self); // dừng luồng riêng, không đụng tới Space
+    pub fn close(&self); // stops its own thread without touching Space
 }
 ```
-`Row.size` của tìm kiếm là dung lượng thật, kể cả file đám mây; `cloud_only` theo cờ `CLOUD`. `read` là số nút trong vùng đang tìm.
+In search, `Row.size` is the real size, including cloud files; `cloud_only` follows the `CLOUD` flag. `read` is the number of nodes inside the search scope.
 
-- [ ] **Step 1: Viết test** trên thư mục tạm, helper `wait(rx, |status| …)` tối đa 5 giây
-  - `results_arrive_then_finish`: `Done` với đúng `total`; `row.folder` là `Docs\Quý 1`; câu trống → `total == 0` nhưng `read` vẫn tăng.
-  - `a_bad_query_keeps_the_results`: `set_view("size:abc")` → `Invalid`, `page` như trước.
-  - `hidden_matches_are_counted`: `show_hidden == false` → `hidden == 1`; bật lên → `hidden == 0`, `total` tăng 1.
-  - `changes_show_up`: thêm file khớp → `total` tăng, `id` các mục cũ giữ nguyên; xóa file → `path_of(id)` là `None`, `visible(&[id])` rỗng.
-  - `searches_only_inside_the_scope`: cây của gốc, `scope` là thư mục con.
-  - `reopening_reuses_the_index`: mở phiên thứ hai trên cùng `Space` → sự kiện đầu đã là `Done`.
-  - `close_is_final`: sau `close()` thêm file → không có sự kiện trong 1 giây.
-  - `stop_reports_stopped`; tràn bộ đệm theo dõi (`SpaceEvent::Stale`) → `stale == true`; gốc bị xóa → `Failed`.
+- [ ] **Step 1: Write tests** in a temp folder, helper `wait(rx, |status| …)` up to 5 seconds
+  - `results_arrive_then_finish`: `Done` with the exact `total`; `row.folder` is `Docs\Quý 1`; empty query → `total == 0` while `read` still increases.
+  - `a_bad_query_keeps_the_results`: `set_view("size:abc")` → `Invalid`, `page` unchanged.
+  - `hidden_matches_are_counted`: `show_hidden == false` → `hidden == 1`; turning it on → `hidden == 0`, `total` increases by 1.
+  - `changes_show_up`: adding a matching file → `total` increases, existing item `id`s stay the same; deleting a file → `path_of(id)` is `None`, `visible(&[id])` is empty.
+  - `searches_only_inside_the_scope`: root tree, `scope` is a subfolder.
+  - `reopening_reuses_the_index`: opening a second session on the same `Space` → first event is already `Done`.
+  - `close_is_final`: adding a file after `close()` → no events for 1 second.
+  - `stop_reports_stopped`; watch buffer overflow (`SpaceEvent::Stale`) → `stale == true`; root deleted → `Failed`.
 - [ ] **Step 2:** `cargo test -p sfe-core --test search_session` → FAIL.
-- [ ] **Step 3:** Viết `session.rs`. Người nghe của `Space` chỉ đánh thức luồng riêng, không tính toán trong đó. Luồng riêng mỗi lượt: `extend` từng 16.384 nút để không giữ khóa cây lâu, tìm trong phần mới, sắp xếp, phát `Status`. Lượt đầu chạy ngay; các lượt sau cách nhau `max(250 ms, 4 × thời gian lượt trước)`, để câu khớp hàng triệu mục không làm chậm việc đọc. Khi `Done` thì `prepare_order` cho cột đang dùng. `Changed` → `extend`, `mark`, `forget_orders`, tìm lại từ đầu. `set_view` lọc tiếp khi `narrows`, cùng phiên bản cây; chỉ đổi cột thì chỉ sắp xếp lại.
-- [ ] **Step 4:** Chạy lại 5 lần liên tiếp → PASS cả 5. Commit `feat(core): live search session`.
+- [ ] **Step 3:** Implement `session.rs`. The `Space` listener only wakes the dedicated thread and does no work itself. On each pass, the dedicated thread runs `extend` in chunks of 16,384 nodes to avoid holding the tree lock for long, searches the new slice, sorts, and emits `Status`. The first pass runs immediately; subsequent passes are spaced by `max(250 ms, 4 × previous pass duration)` so a query matching millions of items does not slow down scanning. When `Done`, run `prepare_order` for the active column. `Changed` → `extend`, `mark`, `forget_orders`, re-search from scratch. `set_view` narrows in place when `narrows` holds on the same tree version; changing only the sort column just re-sorts.
+- [ ] **Step 4:** Re-run 5 times in a row → all 5 PASS. Commit `feat(core): live search session`.
 
-### Task 6: Lệnh Tauri
-**Files:** Create `src-tauri/src/search.rs`; Modify `src-tauri/src/{commands,space,main}.rs`; Test trong `search.rs`, `space.rs`
+### Task 6: Tauri commands
+**Files:** Create `src-tauri/src/search.rs`; Modify `src-tauri/src/{commands,space,main}.rs`; unit tests in `search.rs`, `space.rs`
 
-**Interfaces — Consumes:** `Search`, `Spaces` và cách cấp số thứ tự mở/đóng của Bản đồ, `same_folder`. **Produces:**
+**Interfaces — Consumes:** `Search`, `Spaces` and Space map's open/close sequence numbering, `same_folder`. **Produces:**
 ```rust
-pub enum Source { Folder(Arc<Listing>), Found(Arc<Search>) } // page, path_of, ids_in, visible, names_of; ids_of của Found trả rỗng
+pub enum Source { Folder(Arc<Listing>), Found(Arc<Search>) } // page, path_of, ids_in, visible, names_of; ids_of returns empty for Found
 #[serde(rename_all = "camelCase")]
 pub struct SearchOpened { session: u32, reused: bool, gap: bool }
 search_open(path: String, force: bool, view: SearchView, on_event: Channel<SearchEvent>) -> SearchOpened
 search_set_view(session: u32, view: SearchView) -> u64
 search_stop(session: u32) -> ()
-close_dir(session)   // với Found: Search::close rồi trả cây như space_close
+close_dir(session)   // for Found: Search::close then release the tree like space_close
 ```
-`rows`, `row_path`, `ids_in`, `visible_ids`, `names_of`, `open_item`, `show_context_menu`, `start_drag`, `read_range` nhận cả hai loại phiên. `open_dir` chỉ đóng phiên `Folder` cũ, `search_open` chỉ đóng phiên `Found` cũ. Sau menu trả `Invoked` trên `Found`: gọi `Space::refresh` cho từng `id`.
+`rows`, `row_path`, `ids_in`, `visible_ids`, `names_of`, `open_item`, `show_context_menu`, `start_drag`, and `read_range` accept both session kinds. `open_dir` only closes the previous `Folder` session; `search_open` only closes the previous `Found` session. After a menu returns `Invoked` on `Found`: call `Space::refresh` for each `id`.
 
-- [ ] **Step 1: Viết test**
-  - `search_and_map_share_one_tree`: mở Bản đồ xong, `search_open` cùng thư mục và thư mục con → cùng `Arc<Space>`, `reused == true`; ngược lại từ tìm kiếm sang Bản đồ cũng vậy; `force` → cây mới, câu tìm giữ nguyên.
-  - `a_late_close_does_not_stop_the_new_screen`: cấp số cho lệnh đóng phiên 1 rồi lệnh mở phiên 2, chạy theo thứ tự ngược → cây vẫn được theo dõi (thêm file có sự kiện); lặp 20 vòng tìm kiếm, đóng, Bản đồ, đóng.
-  - `keeps_a_finished_tree_only`: đóng khi đọc xong, mở lại trước `keep` → `reused`, `gap`; quá `keep` (100 ms trong test) → cây được trả (`Weak::upgrade` là `None`); đóng khi đang đọc → trả ngay.
-  - `opening_a_folder_keeps_the_search`: `open_dir` khi có phiên `Found` → phiên `Found` còn dùng được, và ngược lại.
-  - `menu_needs_one_folder`: chọn hai `x.txt` khác thư mục → `Unsupported` với `MIXED_FOLDERS`; tên `note.txt.` → `Unsupported` như hiện nay; `id` đã `GONE` → `NotFound`.
+- [ ] **Step 1: Write tests**
+  - `search_and_map_share_one_tree`: open Space map, then `search_open` on the same folder and a subfolder → same `Arc<Space>`, `reused == true`; same in reverse from search to Space map; `force` → new tree, query preserved.
+  - `a_late_close_does_not_stop_the_new_screen`: assign sequence numbers to closing session 1 then opening session 2, execute in reverse order → tree is still watched (adding a file emits an event); repeat 20 rounds of search, close, Space map, close.
+  - `keeps_a_finished_tree_only`: close after reading finishes, reopen before `keep` → `reused`, `gap`; after `keep` (100 ms in tests) → tree is dropped (`Weak::upgrade` is `None`); closing while still reading → dropped immediately.
+  - `opening_a_folder_keeps_the_search`: `open_dir` while a `Found` session exists → `Found` session remains usable, and vice versa.
+  - `menu_needs_one_folder`: select two `x.txt` files in different folders → `Unsupported` with `MIXED_FOLDERS`; name `note.txt.` → `Unsupported` as before; `GONE` `id` → `NotFound`.
 - [ ] **Step 2:** `cargo test -p smart-file-explorer` → FAIL.
-- [ ] **Step 3:** Viết code, đăng ký 3 lệnh trong `main.rs`.
+- [ ] **Step 3:** Implement the code and register the 3 commands in `main.rs`.
 - [ ] **Step 4:** `cargo test --workspace` → PASS. Commit `feat(app): search commands on the shared tree`.
 
-### Task 7: Tải kết quả ở giao diện
+### Task 7: Load results in the UI
 **Files:** Create `ui/src/listing/usePages.ts`, `ui/src/search/useSearch.ts`; Modify `ui/src/listing/useListing.ts`, `ui/src/ipc.ts`, `ui/src/listing/fakeIpc.ts`; Test `ui/src/search/useSearch.test.tsx`
 
 **Interfaces — Produces:**
@@ -251,64 +251,64 @@ interface SearchOpened { session: number; reused: boolean; gap: boolean }
 searchOpen(path: string, force: boolean, view: SearchView, onEvent: (e: SearchEvent) => void): Promise<SearchOpened>;
 searchSetView(session: number, view: SearchView): Promise<number>;
 searchStop(session: number): Promise<void>;
-// Row thêm: folder?: string | null
-// useSearch.ts; path là undefined khi không tìm: không gọi lệnh nào
+// Row adds: folder?: string | null
+// useSearch.ts; path is undefined when not searching: calls no commands
 interface SearchApi extends ListingApi { status?: SearchStatus; opened?: SearchOpened; queryError?: string; stop(): void }
 function useSearch(ipc: Ipc, path: string | undefined, view: SearchView): SearchApi;
 ```
-`usePages` là phần giữ trang, thử lại và bỏ câu trả lời cũ tách từ `useListing`; `useListing` giữ nguyên chữ ký và hành vi. `reload()` của tìm kiếm mở lại với `force = true`.
+`usePages` is the paging, retry, and stale-response-dropping logic extracted from `useListing`; `useListing` keeps its existing signature and behavior. Search's `reload()` reopens with `force = true`.
 
-- [ ] **Step 1: Viết test**
-  - `không tìm thì không gọi lệnh`: `path` rỗng → `searchOpen` 0 lần.
-  - `chỉ gửi câu mới nhất`: giữ câu trả lời của `searchSetView`, gõ `k`, `ke`, `ke h`, `ke ho` → đúng 2 lần gọi: `k` và `ke ho`; các dòng hiện ra thuộc `ke ho`.
-  - `câu sai giữ kết quả`: `searchSetView` lỗi `Invalid` → `queryError` có nội dung, các dòng cũ còn; gõ lại đúng → `queryError` mất.
-  - `rời tìm kiếm`: `closeDir` gọi một lần, kể cả khi `searchOpen` trả lời sau khi đã rời; sự kiện muộn bị bỏ.
-  - `reload`: `searchOpen` với `force === true` và câu đang gõ.
-- [ ] **Step 2:** `npx vitest --run src/search` trong `ui` → FAIL.
-- [ ] **Step 3:** Viết code. `setView` của cả hai màn: mỗi lúc một lời gọi, trong lúc chờ chỉ nhớ câu mới nhất.
-- [ ] **Step 4:** `npx vitest --run` → PASS, các test cũ của `useListing` không sửa. Commit `feat(ui): paged search results`.
+- [ ] **Step 1: Write tests**
+  - `does not call commands when not searching`: empty `path` → `searchOpen` called 0 times.
+  - `only sends the latest query`: hold the `searchSetView` response, type `k`, `ke`, `ke h`, `ke ho` → exactly 2 calls: `k` and `ke ho`; displayed rows belong to `ke ho`.
+  - `bad query keeps results`: `searchSetView` errors with `Invalid` → `queryError` is populated, old rows remain; typing a valid query again → `queryError` clears.
+  - `leaving search`: `closeDir` is called once, even if `searchOpen` resolves after leaving; late events are ignored.
+  - `reload`: `searchOpen` called with `force === true` and the current query.
+- [ ] **Step 2:** `npx vitest --run src/search` in `ui` → FAIL.
+- [ ] **Step 3:** Implement the code. For `setView` on both screens: keep at most one request in flight, remembering only the latest query while waiting.
+- [ ] **Step 4:** `npx vitest --run` → PASS, existing `useListing` tests untouched. Commit `feat(ui): paged search results`.
 
-### Task 8: Ô tìm và màn kết quả
+### Task 8: Search box and results screen
 **Files:** Create `ui/src/search/{SearchBox,SearchStatus,SearchHints}.tsx`; Modify `ui/src/{App.tsx,app.css}`, `ui/src/nav/{TopBar.tsx,useHistory.ts}`, `ui/src/listing/FileTable.tsx`; Test `ui/src/App.search.test.tsx`
 
 **Interfaces — Consumes:** `useSearch`. **Produces:**
 ```ts
-// useHistory: mỗi chỗ là một Place; push, back, forward như cũ
+// useHistory: each entry is a Place; push, back, forward work as before
 interface Place { path: string; search?: { query: string; top?: number; id?: number } }
-update(search: Place["search"]): void;   // sửa chỗ hiện tại, không thêm bước Quay lại
-// FileTable thêm
+update(search: Place["search"]): void;   // updates current entry without adding a Back step
+// FileTable adds
 showFolder?: boolean; onReveal?(row: Row): void;
 // SearchBox
 interface SearchBoxProps { folder: string; query: string; error?: string; focusRequest: number;
   onQuery(q: string): void; onDown(): void; onClose(): void }
 ```
-Đang tìm khi `place.search` có giá trị. App chọn `rows = place.search ? found : listing`, còn chọn mục, menu, kéo, chi tiết dùng chung code hiện có.
+Search is active when `place.search` is defined. App selects `rows = place.search ? found : listing`, while selection, context menu, drag, and details pane reuse the existing code.
 
-- [ ] **Step 1: Viết test**
-  - `Danh sách không tìm`: mở app, đi lại, lọc, F5 → `searchOpen` 0 lần.
-  - `Ctrl K mở tìm kiếm`: `searchOpen` với đường dẫn đang mở, con trỏ ở ô "Tìm trong x"; nút Tìm làm như vậy; ô trống → thấy ví dụ `ext:docx`, không có dòng nào.
-  - `Esc`: đóng tìm kiếm, `closeDir` gọi một lần, về Danh sách; khi Cài đặt đang mở thì chỉ đóng Cài đặt; khi đang gõ đường dẫn thì chỉ bỏ phần gõ; `isComposing` thì không làm gì (Enter cũng vậy).
-  - `mở thư mục rồi Quay lại`: bấm đúp thư mục trong kết quả → `openDir` thư mục đó; Quay lại → `searchOpen` cùng đường dẫn, cùng câu; `reused` thì cuộn về `top` và chọn lại `id`, không `reused` thì không chọn gì.
-  - `mở thư mục chứa`: bấm ô Thư mục và Ctrl Enter → sang thư mục cha, file được chọn.
-  - `mũi tên xuống từ ô tìm`: chọn kết quả đầu; Enter mở nó.
-  - `menu`: `showContextMenu` trả `invoked` khi đang tìm → `openDir` và `searchOpen` không gọi thêm; lỗi `MIXED_FOLDERS` hiện ở dòng trạng thái.
-  - `F5` khi đang tìm → `searchOpen` với `force`; `Ctrl F` → con trỏ về ô tìm; Danh sách, Bản đồ → rời tìm kiếm; Ctrl K ở Bản đồ → tìm trong thư mục Bản đồ đang xem.
-  - `trạng thái`: từng chuỗi ở Step 3; bấm Dừng gọi `searchStop`; bấm Hiện bật hiện file ẩn.
+- [ ] **Step 1: Write tests**
+  - `List does not search`: open app, navigate, filter, F5 → `searchOpen` called 0 times.
+  - `Ctrl K opens search`: `searchOpen` with the open path, focus in the "Search in x" box; the Search button does the same; empty box → shows `ext:docx` hint and no rows.
+  - `Esc`: closes search, `closeDir` called once, returns to List; when Settings is open, closes only Settings; when editing the address, cancels only address editing; does nothing while `isComposing` (same for Enter).
+  - `open folder then Back`: double-click a folder in results → `openDir` that folder; Back → `searchOpen` with the same path and query; if `reused`, scrolls back to `top` and reselects `id`, otherwise selects nothing.
+  - `open file location`: clicking the Folder cell and pressing Ctrl Enter → navigates to the parent folder with the file selected.
+  - `down arrow from search box`: selects the first result; Enter opens it.
+  - `menu`: when `showContextMenu` returns `invoked` during search → `openDir` and `searchOpen` are not called again; `MIXED_FOLDERS` error appears in the status bar.
+  - `F5` during search → `searchOpen` with `force`; `Ctrl F` → focuses the search box; List, Space map → leaves search; Ctrl K in Space map → searches the folder Space map is viewing.
+  - `status`: each string in Step 3; clicking Stop calls `searchStop`; clicking Show enables showing hidden files.
 - [ ] **Step 2:** `npx vitest --run src/App.search.test.tsx` → FAIL.
-- [ ] **Step 3:** Viết code. Ô tìm thay chỗ ô lọc; lỗi câu tìm hiện ngay dưới ô (`role="alert"`). Cột: Tên, Thư mục, Sửa lần cuối, Loại, Dung lượng; dưới 760 px ẩn ngày và loại. Ô Thư mục là nút, thư mục đang tìm ghi `.`. Chữ:
-  - Đang đọc: `Đang đọc… {read} mục, {total} kết quả` + nút `Dừng`
-  - Xong: `{total} kết quả trong {read} mục`; thêm ` và {hidden} mục ẩn` + nút `Hiện`; thêm `, {n} thư mục không đọc được`
-  - Dừng: `Đã dừng, kết quả có thể thiếu. {total} kết quả`
-  - `gap`: `Đọc lúc {HH:mm}, F5 để đọc lại`; `stale`: `Có thể đã cũ, F5 để đọc lại`
-  - Không có dòng nào: `Không có mục nào khớp “{query}”`, đang đọc thì `Đang đọc, chưa thấy mục nào khớp`
-  - Lỗi đọc thư mục: thông báo kèm nút `Thử lại` và `Lên thư mục cha`
-- [ ] **Step 4:** `npx vitest --run` và `npm run build` → PASS. Commit `feat(ui): search inside the open folder`.
+- [ ] **Step 3:** Implement the code. The search box replaces the filter box; query errors appear directly below the box (`role="alert"`). Columns: Name, Folder, Date modified, Type, Size; below 760 px hide date and type. The Folder cell is a button, displaying `.` for the search root. Strings:
+  - Reading: `Reading… {read} items, {total} results` + `Stop` button
+  - Done: `{total} results in {read} items`; append ` and {hidden} hidden items` + `Show` button; append `, {n} unreadable folders`
+  - Stopped: `Stopped, results may be incomplete. {total} results`
+  - `gap`: `Read at {HH:mm}, press F5 to refresh`; `stale`: `May be outdated, press F5 to refresh`
+  - No rows: `No items match “{query}”`, while reading `Reading, no matching items yet`
+  - Folder read error: message with `Retry` and `Up to parent folder` buttons
+- [ ] **Step 4:** `npx vitest --run` and `npm run build` → PASS. Commit `feat(ui): search inside the open folder`.
 
-### Task 9: Đo và kiểm tra thật
+### Task 9: Measure and verify for real
 **Files:** Create `scripts/gate-search.mjs`; Modify `docs/superpowers/specs/2026-12-25-folder-search-design.md`
-- [ ] **Step 1:** Viết `gate-search.mjs` theo mẫu `gate-scroll.mjs`, trên thư mục mẫu 100k: Ctrl K, gõ `bao cao`, đo tới dòng kết quả đầu (dưới 300 ms); đọc xong, gõ thêm từng chữ, đo trung vị từ phím tới khi các dòng đổi (in ra, không đặt ngưỡng); Esc, chờ 5 phút 10 giây, RAM dưới 300 MB. Cờ `--no-idle` bỏ phần chờ khi chạy thử.
-- [ ] **Step 2:** Chạy cùng lúc `cargo test --workspace` và `npx vitest --run` (trong `ui`) → PASS. Sau đó `npm run build` và build release.
-- [ ] **Step 3:** Chạy lần lượt, không kèm việc nặng khác để số đo đáng tin: `two_million_names`, `gate-scroll.mjs`, `gate-space.mjs`, `gate-search.mjs`, `check-sandbox.mjs` → đều đạt.
-- [ ] **Step 4:** Trong app thật: tìm ở Tải xuống và `D:\WorkSpace`, ghi thời gian đọc hết (dưới 3 giây, dưới 20 giây), RAM lúc cao nhất; mở file, mở thư mục chứa, Quay lại, F5, Dừng; gõ câu có dấu bằng bộ gõ tiếng Việt; tìm ở thư mục OneDrive nếu có, xác nhận file trên mây không bị tải về; xem theme sáng và tối.
-- [ ] **Step 5:** Với file mẫu trong thư mục tạm: chọn hai `x.txt` ở hai thư mục, bấm phải → không có menu, thấy lý do. Kéo hai file đó vào File Explorer cần người dùng làm bằng chuột: cả hai bản sao phải đúng nội dung. Sai thì cho `start_drag` từ chối bằng `same_folder`.
-- [ ] **Step 6:** Ghi số đo thật và phần chưa thử vào spec, gửi ảnh chụp màn hình. Commit `docs: folder search measurements`.
+- [ ] **Step 1:** Write `gate-search.mjs` following `gate-scroll.mjs`, on the 100k sample folder: Ctrl K, type `bao cao`, measure time to first result row (under 300 ms); once reading finishes, type additional characters one by one and measure median latency from keypress to row update (print only, no threshold); Esc, wait 5 minutes 10 seconds, RAM under 300 MB. Flag `--no-idle` skips the wait during dry runs.
+- [ ] **Step 2:** Run `cargo test --workspace` and `npx vitest --run` (in `ui`) in parallel → PASS. Then run `npm run build` and the release build.
+- [ ] **Step 3:** Run sequentially with no other heavy workload so measurements are reliable: `two_million_names`, `gate-scroll.mjs`, `gate-space.mjs`, `gate-search.mjs`, `check-sandbox.mjs` → all pass.
+- [ ] **Step 4:** In the real app: search in Downloads and `D:\WorkSpace`, record full read time (under 3 seconds, under 20 seconds) and peak RAM; open a file, open file location, Back, F5, Stop; type an accented query using a Vietnamese IME; search in a OneDrive folder if present and confirm online-only files are not downloaded; check light and dark themes.
+- [ ] **Step 5:** With sample files in a temp folder: select two `x.txt` files in two folders, right-click → no menu, reason shown. Dragging those two files into File Explorer requires manual mouse input by the user: both copies must have the right contents. If not, make `start_drag` reject them using `same_folder`.
+- [ ] **Step 6:** Record actual measurements and any untested items in the spec, and send screenshots. Commit `docs: folder search measurements`.

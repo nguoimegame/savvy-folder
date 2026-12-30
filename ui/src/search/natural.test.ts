@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { understand } from "./natural";
 
-/** Thứ Tư, ngày 15/04/2026, giờ địa phương. */
+/** Wednesday, 2026-04-15, local time. */
 const NOW = new Date(2026, 3, 15, 10, 30);
 
 const terms = (sentence: string, now = NOW) => understand(sentence, now)?.map((p) => p.term) ?? null;
@@ -79,7 +79,7 @@ it("hiểu các mốc thời gian hôm nay, hôm qua, tuần, tháng, năm theo 
   expect(terms("today photos")).toEqual(["dm:today", "ext:jpg;jpeg;png;gif;webp;bmp;svg;heic;tif;tiff"]);
   expect(terms("yesterday pdf")).toEqual(["dm:yesterday", "ext:pdf"]);
 
-  // Thứ Tư 15/04/2026: tuần này 13..19, tuần trước 06..12 (bắt đầu từ thứ Hai).
+  // Wednesday 2026-04-15: this week is 13..19, last week is 06..12 (Monday start).
   expect(terms("pdf tuần này")).toEqual(["ext:pdf", "dm:2026-04-13..2026-04-19"]);
   expect(terms("pdf this week")).toEqual(["ext:pdf", "dm:2026-04-13..2026-04-19"]);
   expect(terms("pdf tuan truoc")).toEqual(["ext:pdf", "dm:2026-04-06..2026-04-12"]);
@@ -97,17 +97,17 @@ it("hiểu các mốc thời gian hôm nay, hôm qua, tuần, tháng, năm theo 
 });
 
 it("tính đúng biên tuần Chủ nhật, chuyển năm và tháng Hai năm nhuận", () => {
-  // Chủ nhật 19/04/2026 vẫn thuộc tuần bắt đầu thứ Hai 13/04/2026.
+  // Sunday 2026-04-19 still belongs to the week starting Monday 2026-04-13.
   const sunday = new Date(2026, 3, 19, 22, 0);
   expect(terms("tuần này", sunday)).toEqual(["dm:2026-04-13..2026-04-19"]);
   expect(terms("tuần trước", sunday)).toEqual(["dm:2026-04-06..2026-04-12"]);
 
-  // Thứ Năm 01/01/2026: tuần này bắt đầu từ 29/12/2025, tháng trước là tháng 12/2025.
+  // Thursday 2026-01-01: this week starts on 2025-12-29, last month is 2025-12.
   const newYear = new Date(2026, 0, 1, 9, 0);
   expect(terms("tuần này", newYear)).toEqual(["dm:2025-12-29..2026-01-04"]);
   expect(terms("tháng trước", newYear)).toEqual(["dm:2025-12-01..2025-12-31"]);
 
-  // Tháng 3/2024 (năm nhuận): tháng trước có 29 ngày; ngày 31 không bị trượt tháng.
+  // March 2024 (leap year): the previous month has 29 days; day 31 must not overflow the month.
   const leapMarch = new Date(2024, 2, 31, 8, 0);
   expect(terms("tháng trước", leapMarch)).toEqual(["dm:2024-02-01..2024-02-29"]);
 });
@@ -137,7 +137,7 @@ it("hiểu tháng cụ thể và năm cụ thể bằng tiếng Việt và tiế
     { term: "hóa", label: "tên có “hóa”" },
     { term: "đơn", label: "tên có “đơn”" },
   ]);
-  // Tháng 11 chưa tới trong năm 2026 nên lấy tháng 11/2025.
+  // November has not arrived yet in 2026, so resolve to November 2025.
   expect(terms("tháng 11")).toEqual(["dm:2025-11-01..2025-11-30"]);
   expect(terms("tháng 3 năm 2025")).toEqual(["dm:2025-03-01..2025-03-31"]);
   expect(terms("tháng 2/2024")).toEqual(["dm:2024-02-01..2024-02-29"]);
@@ -167,7 +167,7 @@ it("hiểu điều kiện dung lượng và lối tắt file lớn / large", () 
 
   expect(understand("tìm file lớn", NOW)).toEqual([{ term: "size:>100mb", label: "lớn hơn 100 MB" }]);
   expect(terms("find all large files")).toEqual(["size:>100mb"]);
-  // "file lớn hơn 20mb" phải hiểu là >20mb chứ không bị "file lớn" cắt trước.
+  // "file lớn hơn 20mb" must parse as >20mb rather than being matched early by "file lớn".
   expect(terms("file lớn hơn 20mb")).toEqual(["size:>20mb"]);
 });
 
@@ -182,7 +182,7 @@ it("lược từ đệm, giữ nguyên dấu tiếng Việt ở phần tên và 
     { term: "Lạt", label: "tên có “Lạt”" },
   ]);
 
-  // "tài liệu pdf" thu gọn còn ext:pdf thay vì lặp hai điều kiện ext:.
+  // "tài liệu pdf" collapses to ext:pdf instead of repeating two ext: filters.
   expect(understand("tìm tài liệu pdf Hợp đồng 2025", NOW)).toEqual([
     { term: "ext:pdf", label: "file PDF" },
     { term: "Hợp", label: "tên có “Hợp”" },
@@ -196,7 +196,7 @@ it("lược từ đệm, giữ nguyên dấu tiếng Việt ở phần tên và 
     { term: "reports", label: "tên có “reports”" },
   ]);
 
-  // Chữ hoa, dấu câu bao ngoài, ký hiệu so sánh và từ "in" trong tiếng Việt không bị rớt.
+  // Uppercase, surrounding punctuation, comparison operators, and the Vietnamese word "in" are kept.
   expect(understand("ẢNH, lớn hơn 10 MB.")).toEqual([
     { term: "ext:jpg;jpeg;png;gif;webp;bmp;svg;heic;tif;tiff", label: "ảnh" },
     { term: "size:>10mb", label: "lớn hơn 10 MB" },

@@ -7,23 +7,26 @@ import type { Ipc, SfeError } from "../ipc";
 import { useWindowEvent } from "../lib/hooks";
 import type { Tab } from "./useTabs";
 
-/** Thả thấp hơn thanh tab chừng này thì tách thành cửa sổ mới. */
+/** Dropping this far below the tab bar tears off a new window. */
 const TEAR = 60;
 
 const PAGES = new Map<string, IconName>([[HOME, "home"], [BIN, "trash"], [NET, "apps"], [GALLERY, "image"]]);
 const KNOWN = new Map<string, IconName>([["documents", "doc"], ["pictures", "image"], ["music", "audio"], ["videos", "video"], ["desktop", "app"]]);
 
-/** Icon của tab như File Explorer: trang riêng, ổ đĩa, thư mục quen thuộc của người dùng (cả khi nằm trong OneDrive), còn lại là thư mục. */
+/**
+ * Tab icon matching File Explorer: special pages, drives, known user folders (including inside
+ * OneDrive), and generic folders for everything else.
+ */
 function iconOf(path: string): IconName {
   if (/^[a-z]:\\?$/i.test(path)) return "drive";
   const known = /^[a-z]:\\users\\[^\\]+\\(?:onedrive[^\\]*\\)?([^\\]+)\\?$/i.exec(path)?.[1].toLowerCase();
   return PAGES.get(path) ?? KNOWN.get(known ?? "") ?? "folder";
 }
 
-/** Ba nút của cửa sổ, vì cửa sổ không có thanh tiêu đề của Windows. */
+/** The three window buttons, since the window has no Windows title bar. */
 function Caption({ ipc, onError }: { ipc: Ipc; onError(e: SfeError): void }) {
   const [large, setLarge] = useState(false);
-  // Phóng to còn có thể do nhấp đúp, Win + mũi tên hay kéo lên mép, nên hỏi lại mỗi khi đổi cỡ.
+  // Maximizing can also come from double-click, Win+Arrow, or edge snap, so re-query on resize.
   const ask = () => void ipc.isMaximized().then(setLarge, () => {});
   useEffect(ask, [ipc]);
   useWindowEvent("resize", ask);
@@ -44,7 +47,7 @@ function Caption({ ipc, onError }: { ipc: Ipc; onError(e: SfeError): void }) {
 }
 
 export function TabStrip({ art, ipc, tabs, active, onPick, onClose, onNew, onMove, onTear, onError }: {
-  /** Mã theme, để vẽ hình của nó ở chỗ trống. */
+  /** Theme ID, used to draw its artwork in the empty space. */
   art?: string;
   ipc: Ipc;
   tabs: Tab[];
@@ -58,13 +61,13 @@ export function TabStrip({ art, ipc, tabs, active, onPick, onClose, onNew, onMov
 }) {
   const strip = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  // Nhiều tab thì danh sách cuộn; tab đang mở luôn phải thấy được.
+  // With many tabs the strip scrolls; the active tab must stay visible.
   useEffect(() => {
     list.current?.querySelector('[aria-selected="true"]')?.parentElement?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [active, tabs.length]);
-  // Kéo bằng sự kiện chuột: Tauri nhận kéo thả của Windows nên HTML5 drag không chạy.
+  // Drag via mouse events: Tauri intercepts Windows drag-and-drop, so HTML5 drag does not fire.
   const hold = (e: MouseEvent, tab: Tab) => {
-    if (e.button === 1) return e.preventDefault(); // Nút giữa mặc định bật cuộn tự động của WebView2.
+    if (e.button === 1) return e.preventDefault(); // Middle-click enables WebView2 auto-scroll by default.
     if (e.button !== 0) return;
     const drop = (up: globalThis.MouseEvent) => {
       window.removeEventListener("mouseup", drop);
@@ -75,7 +78,7 @@ export function TabStrip({ art, ipc, tabs, active, onPick, onClose, onNew, onMov
     window.addEventListener("mouseup", drop);
   };
   return (
-    // Cửa sổ không có thanh tiêu đề của Windows: chỗ trống của dải này là nơi kéo cửa sổ.
+    // The window has no Windows title bar: empty space on this strip is the drag region.
     <div className="tabs" ref={strip} data-tauri-drag-region="">
       <div className="tab-list" role="tablist" aria-label="Tab" ref={list} onWheel={(e) => void (e.currentTarget.scrollLeft += rtl ? -e.deltaY : e.deltaY)}>
         {tabs.map((tab) => {

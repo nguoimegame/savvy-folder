@@ -3,56 +3,56 @@ name: add-app-command
 description: Use when adding or changing a feature in this repo that crosses Rust and React - a Tauri command, an Ipc method, a context-menu item, a shortcut, a file operation, or anything that calls the Windows Shell.
 ---
 
-# Thêm lệnh vào app
+# Add a command to the app
 
-Rust giữ dữ liệu, React chỉ vẽ. Giao diện gửi `session` + `ids`; Rust tự đổi ra đường dẫn.
+Rust holds the data, React only renders. The UI sends `session` + `ids`; Rust resolves them to paths.
 
-## Các chỗ phải sửa, theo thứ tự
+## Places to edit, in order
 
-| # | File | Việc |
+| # | File | Task |
 |---|---|---|
-| 1 | `crates/core/src/<module>.rs`, `crates/core/tests/<module>.rs` | Logic thuần, không phụ thuộc Tauri, kèm test |
-| 2 | `src-tauri/src/<module>.rs` | `#[tauri::command]`, trả `Result<T, SfeError>` |
-| 3 | `src-tauri/src/main.rs` | Thêm vào `generate_handler!`; module mới thì thêm `mod`, state mới thì thêm `.manage(...)` |
-| 4 | `ui/src/ipc.ts` | Thêm vào **cả hai**: `interface Ipc` và đối tượng gọi `invoke("ten_lenh", { ... })` |
-| 5 | `ui/src/listing/fakeIpc.ts` | Bản giả của method mới; thiếu thì `tsc` và test giao diện hỏng |
-| 6 | `ui/src/app/` hoặc component theo khu vực | Việc vào hook hợp với nó (`useActions` cho mục đang chọn); lệnh vào `commands.ts`; phím vào `useShortcuts.ts`; hộp thoại thêm một dòng ở `useDialogs.ts` và vẽ ở `Dialogs.tsx`. `App.tsx` chỉ là bố cục |
-| 7 | `ui/src/App.<khu-vuc>.test.tsx` | Test qua `<App ipc={fakeIpc([...])} />` |
+| 1 | `crates/core/src/<module>.rs`, `crates/core/tests/<module>.rs` | Pure logic, no Tauri dependency, with tests |
+| 2 | `src-tauri/src/<module>.rs` | `#[tauri::command]`, returns `Result<T, SfeError>` |
+| 3 | `src-tauri/src/main.rs` | Add to `generate_handler!`; add `mod` for new modules, `.manage(...)` for new state |
+| 4 | `ui/src/ipc.ts` | Add to **both**: `interface Ipc` and the object calling `invoke("ten_lenh", { ... })` |
+| 5 | `ui/src/listing/fakeIpc.ts` | Fake implementation of the new method; without it `tsc` and UI tests break |
+| 6 | `ui/src/app/` or area component | Logic in the matching hook (`useActions` for selected items); commands in `commands.ts`; shortcuts in `useShortcuts.ts`; dialogs add one row in `useDialogs.ts` and render in `Dialogs.tsx`. `App.tsx` is layout only |
+| 7 | `ui/src/App.<khu-vuc>.test.tsx` | Test via `<App ipc={fakeIpc([...])} />` |
 
-Thêm tùy loại:
-- Mục trong menu chuột phải: `ui/src/menu/commands.ts` (`ITEM_COMMANDS` hoặc `BLANK_COMMANDS`), để ẩn được trong Cài đặt.
-- Phím tắt: `ACTIONS` trong `ui/src/nav/hotkeys.ts`.
-- Công cụ cho AI (`sfe mcp`): `crates/core/src/actions/`, test ở `crates/cli/tests/mcp.rs`, tài liệu `docs/extending/ai.md`. Chỉ đọc; đường dẫn qua `caller.check`.
+Optional additions by type:
+- Context menu item: `ui/src/menu/commands.ts` (`ITEM_COMMANDS` or `BLANK_COMMANDS`), so it can be hidden in Settings.
+- Shortcut: `ACTIONS` in `ui/src/nav/hotkeys.ts`.
+- AI tool (`sfe mcp`): `crates/core/src/actions/`, tests in `crates/cli/tests/mcp.rs`, docs in `docs/extending/ai.md`. Read-only; paths checked via `caller.check`.
 
-Tham số trong `invoke` là camelCase (`maxSide`), Rust nhận snake_case (`max_side`). Struct trả về cần `#[serde(rename_all = "camelCase")]`.
+Parameters in `invoke` are camelCase (`maxSide`), and Rust receives snake_case (`max_side`). Returned structs need `#[serde(rename_all = "camelCase")]`.
 
-## Mẫu
+## Template
 
 ```rust
 #[tauri::command]
 pub async fn convert_images(sessions: State<'_, Sessions>, session: u32, ids: Vec<u32>, format: String) -> Result<String, SfeError> {
-    let paths = sessions.shell_paths(session, &ids)?; // từ chối tên dễ nhầm và mục trong ZIP
-    blocking(move || work(&paths, &format)).await     // mọi việc chạm đĩa
+    let paths = sessions.shell_paths(session, &ids)?; // rejects ambiguous names and items inside ZIP
+    blocking(move || work(&paths, &format)).await     // anything touching disk
 }
 ```
 
-`Sessions` nằm ở `src-tauri/src/sessions.rs`; `blocking`, `on_shell`, `change_settings`, `host_exe` ở `support.rs`; `lock` ở `sfe_core::sync`. Đặt lệnh vào module theo việc (`rows`, `menus`, `preview`, `places`, `window`, `preferences`, `fileops/*`…), không mở lại một file `commands.rs` chung.
+`Sessions` is in `src-tauri/src/sessions.rs`; `blocking`, `on_shell`, `change_settings`, `host_exe` are in `support.rs`; `lock` is in `sfe_core::sync`. Put commands in task-specific modules (`rows`, `menus`, `preview`, `places`, `window`, `preferences`, `fileops/*`…), do not reopen a single shared `commands.rs` file.
 
-## Chọn đúng công cụ
+## Pick the right tool
 
-| Cần | Dùng |
+| Need | Use |
 |---|---|
-| Đường dẫn của mục đang chọn | `sessions.shell_paths`; chép hoặc kéo được cả mục trong ZIP thì `real_paths` |
-| Thư mục đang mở | `sessions.shell_dir` (từ chối tên dễ nhầm và bên trong ZIP) |
-| Đọc đĩa, chờ tiến trình | `blocking(...)`; ổ mạng đã mất có thể treo rất lâu |
-| Gọi menu, hộp thoại của Windows | `on_shell(shell, move \|shell\| ...)` |
-| Khóa `Mutex` | `lock(&m)`, không `unwrap()` |
-| Tạo, chép, chuyển, đổi tên, xóa file | `files.operator(&window).execute(vec![FileOp...], ...)` trong `src-tauri/src/fileops/`, để có Thùng rác và Ctrl Z |
-| Shell, COM, OCR, giải mã ảnh | Một chế độ của `sfe-shell-host`: phía app là `crates/shell/src/<việc>_host.rs` gọi `one_shot::run`, phía kia là `<việc>.rs` dùng `stdio`; để extension lỗi không kéo app theo |
-| Sửa cài đặt | `change_settings(\|settings\| ...)`; cần báo lỗi giữa chừng thì `update_settings` |
-| So hai đường dẫn, đọc thuộc tính, giờ sửa | `path::same_place`, `attributes::*`, `clock::modified_ms` trong `crates/core`, không viết lại |
-| Chạy chương trình ngoài | `Command` với từng tham số riêng, không ghép chuỗi cho shell |
+| Paths of selected items | `sessions.shell_paths`; use `real_paths` if copying or dragging items inside ZIP too |
+| Current folder | `sessions.shell_dir` (rejects ambiguous names and paths inside ZIP) |
+| Disk reads, waiting on processes | `blocking(...)`; disconnected network drives can hang for a long time |
+| Calling Windows menus or dialogs | `on_shell(shell, move \|shell\| ...)` |
+| Locking a `Mutex` | `lock(&m)`, not `unwrap()` |
+| Creating, copying, moving, renaming, deleting files | `files.operator(&window).execute(vec![FileOp...], ...)` in `src-tauri/src/fileops/`, to get Recycle Bin and Ctrl Z |
+| Shell, COM, OCR, image decoding | A mode of `sfe-shell-host`: on the app side `crates/shell/src/<task>_host.rs` calls `one_shot::run`, on the other side `<task>.rs` uses `stdio`; so faulty extensions do not crash the app |
+| Editing settings | `change_settings(\|settings\| ...)`; use `update_settings` if it needs to return an error midway |
+| Comparing two paths, reading attributes, modified time | `path::same_place`, `attributes::*`, `clock::modified_ms` in `crates/core`, do not rewrite |
+| Running external programs | `Command` with separate arguments, never concatenate a shell string |
 
-Chữ giao diện và lỗi viết tiếng Việt, câu ngắn. Không nới CSP, `additionalBrowserArgs` hay `capabilities/main.json` để tính năng chạy được: đó là phần cắt mạng của trình xem file.
+UI text and error messages are written in Vietnamese, in short sentences. Do not relax CSP, `additionalBrowserArgs`, or `capabilities/main.json` to make a feature work: that is what cuts network access from the file viewer.
 
-Xong thì kiểm tra theo skill `verify-app` và ghi tài liệu theo skill `track-feature`.
+When done, verify using the `verify-app` skill and document using the `track-feature` skill.

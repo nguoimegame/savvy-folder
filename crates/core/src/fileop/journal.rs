@@ -1,4 +1,4 @@
-//! Nhật ký thao tác file và cách hoàn tác.
+//! File operation journal and undo logic.
 
 use std::collections::hash_map::DefaultHasher;
 use std::collections::VecDeque;
@@ -13,17 +13,17 @@ use super::{Done, FileOp, MoveItem};
 use crate::attributes::{ATTR_DIRECTORY, ATTR_REPARSE_POINT};
 use crate::path::exact;
 
-/// Dấu để biết một mục có bị đổi từ lúc thao tác xong không.
+/// Fingerprint used to tell whether an item changed after an operation finished.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stamp {
     pub dir: bool,
     pub size: u64,
     pub modified: u64,
-    /// Thư mục: băm mọi mục con. File: 0.
+    /// Folder: hash of all child items. File: 0.
     pub digest: u64,
 }
 
-/// Dấu của một mục đang có trên đĩa. Liên kết (junction, symlink) không được đi theo.
+/// Fingerprint of an item currently on disk. Links (junctions, symlinks) are not followed.
 pub fn stamp(path: &Path) -> std::io::Result<Stamp> {
     let root = exact(path);
     let meta = std::fs::symlink_metadata(&root)?;
@@ -38,7 +38,7 @@ pub fn stamp(path: &Path) -> std::io::Result<Stamp> {
             let meta = entry.metadata()?;
             let full = entry.path();
             let name: Vec<u16> = full.strip_prefix(&root).unwrap_or(&full).as_os_str().encode_wide().collect();
-            // Thư mục con: chỉ tên. Giờ sửa của nó đổi theo các mục bên trong, mà các mục ấy đã được tính.
+            // Subfolders: name only. Their mtime changes with inner items, which are already accounted for.
             if is_walked(meta.file_attributes()) {
                 found.push((name, 0, 0));
                 pending.push(full);
@@ -53,8 +53,8 @@ pub fn stamp(path: &Path) -> std::io::Result<Stamp> {
     Ok(Stamp { dir: true, size: 0, modified: 0, digest: hasher.finish() })
 }
 
-/// Dấu cho việc đổi tên và dời. Làm ngược hai việc này không mất gì bên trong, nên với thư mục chỉ
-/// cần biết nó vẫn là thư mục ấy (giờ tạo), không cần đi hết cây.
+/// Fingerprint for rename and move. Reversing either loses nothing inside, so for folders we only
+/// check it is still the same folder (creation time) without walking the entire tree.
 pub fn stamp_moved(path: &Path) -> std::io::Result<Stamp> {
     let meta = std::fs::symlink_metadata(exact(path))?;
     if !is_walked(meta.file_attributes()) {
@@ -67,15 +67,15 @@ fn is_walked(attributes: u32) -> bool {
     attributes & ATTR_DIRECTORY != 0 && attributes & ATTR_REPARSE_POINT == 0
 }
 
-/// Số lệnh hoàn tác được.
+/// Maximum number of undoable operations.
 const KEPT: usize = 50;
 
-/// Các lệnh đã chạy, mới nhất ở cuối. Chỉ giữ trong bộ nhớ.
+/// Executed operations, newest last. Held in memory only.
 #[derive(Default)]
 pub struct Journal {
-    /// Lệnh đã ra và những gì nó làm được.
+    /// An issued operation and what it actually did.
     entries: VecDeque<(Vec<FileOp>, Vec<Done>)>,
-    /// Lệnh vừa hoàn tác, chờ làm lại.
+    /// Recently undone operation, waiting to be redone.
     redo: Vec<Vec<FileOp>>,
 }
 
@@ -84,7 +84,7 @@ impl Journal {
         self.record(Vec::new(), done);
     }
 
-    /// Ghi một lệnh người dùng vừa ra: các lệnh chờ làm lại hết giá trị.
+    /// Record a newly issued user operation: invalidates pending redo entries.
     pub fn record(&mut self, ops: Vec<FileOp>, done: Vec<Done>) {
         if done.is_empty() {
             return;
@@ -93,7 +93,7 @@ impl Journal {
         self.replayed(ops, done);
     }
 
-    /// Ghi một lệnh được làm lại, để còn hoàn tác nó.
+    /// Record a redone operation so it can be undone again.
     pub fn replayed(&mut self, ops: Vec<FileOp>, done: Vec<Done>) {
         if done.is_empty() {
             return;
@@ -123,7 +123,7 @@ impl Journal {
     }
 }
 
-/// Lệnh ngược của một mục nhật ký, và những gì không làm lại được.
+/// Inverse operation for a journal entry, plus items that cannot be undone.
 #[derive(Debug, Default)]
 pub struct Undo {
     pub ops: Vec<FileOp>,
@@ -140,7 +140,7 @@ fn same_item(path: &Path, then: Stamp) -> bool {
     stamp_moved(path).is_ok_and(|now| now == then)
 }
 
-/// Chỗ cũ: thư mục cha và tên. `None` khi tên không viết được bằng Unicode.
+/// Original location: parent folder and name. `None` if the name is not valid Unicode.
 fn home(from: &Path) -> Option<(PathBuf, String)> {
     Some((from.parent()?.into(), from.file_name()?.to_str()?.into()))
 }
@@ -150,7 +150,7 @@ pub fn plan_undo(done: &[Done]) -> Undo {
     let (mut remove, mut moves) = (Vec::new(), Vec::new());
     for (i, entry) in done.iter().enumerate() {
         let path = entry.result();
-        // Mục nằm trong một thư mục mà cả thư mục được làm lại thì đi theo thư mục ấy.
+        // Items inside a folder being reversed as a whole move along with that folder.
         let covered = done.iter().enumerate().any(|(j, other)| {
             let dir = other.result();
             i != j && !other.replaced() && path != dir && path.starts_with(dir)

@@ -1,5 +1,5 @@
-// Ghép site/template.html với từng file chữ trong site/i18n/ thành trang tĩnh ở target/site.
-// Chạy: node scripts/build-site.mjs. Thiếu câu, sai thẻ hay sai chỗ điền thì dừng, không ra trang dở.
+// Combine site/template.html with each string file in site/i18n/ into static pages in target/site.
+// Run: node scripts/build-site.mjs. Fails on missing strings, bad tags, or invalid placeholders.
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,11 +8,11 @@ const SITE = join(dirname(fileURLToPath(import.meta.url)), "..", "site");
 const OUT = join(SITE, "..", "target", "site");
 const HOME = "https://savvyfolder.com/";
 
-// Ra bản mới thì chỉ sửa ở đây.
+// Only update here when cutting a new release.
 const RELEASE = { version: "0.2.0", mb: 8, sha: "4f0e1dff4924c3a796201e8334655982c82914be416ea84c0c27d7f508eff8e6" };
 const MEASURED = new Date(Date.UTC(2026, 11, 29));
 
-// id là tên file chữ và tên thư mục trên trang; tiếng Việt nằm ở gốc.
+// id is the string filename and site subdirectory; Vietnamese lives at the root.
 const LANGS = [
   { id: "vi", tag: "vi", og: "vi_VN", name: "Tiếng Việt" },
   { id: "en", tag: "en", og: "en_US", name: "English" },
@@ -28,7 +28,7 @@ const LANGS = [
   { id: "ja", tag: "ja", og: "ja_JP", name: "日本語" },
 ];
 
-// Ô tìm thử, cùng thứ tự với "files": đuôi, thư mục, dung lượng (byte), số ngày từ lần sửa cuối.
+// Demo search box, same order as "files": extension, folder, size (bytes), days since modified.
 const FILES = [
   ["md", 0, 115, 1], ["xlsx", 0, 47e4, 3], ["pdf", 0, 12e5, 4], ["xlsx", 0, 9e4, 5], ["pptx", 0, 85e5, 6], ["txt", 0, 3e3, 8],
   ["mp4", 0, 61e6, 9], ["zip", 1, 48e6, 10], ["psd", 1, 36e6, 12], ["jpg", 1, 9e6, 13], ["jpg", 1, 7e6, 14], ["jpg", 1, 6e6, 16],
@@ -40,7 +40,7 @@ const EXCLUDED = 18;
 
 const attr = (s) => s.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 const fill = (s, values) => s.replace(/\{(\w+)\}/g, (all, k) => values[k] ?? all);
-// Giống fold trong site/main.js.
+// Same as fold in site/main.js.
 const fold = (s) => [...s.normalize("NFC").toLowerCase()].map((c) => (c === "đ" ? "d" : c.normalize("NFD")[0])).join("");
 
 const read = (id) => JSON.parse(readFileSync(join(SITE, "i18n", `${id}.json`), "utf8"));
@@ -83,7 +83,7 @@ function render({ id, tag, og, dir = "ltr", name, words, path }) {
   const values = {
     version: RELEASE.version, size: `${RELEASE.mb} ${words["unit.mb"]}`, date: new Intl.DateTimeFormat(`${tag}-u-nu-latn`, { dateStyle: "long", timeZone: "UTC" }).format(MEASURED),
   };
-  // Phần chữ mà main.js cần khi chạy.
+  // Strings needed by main.js at runtime.
   const live = {
     number: `${tag}-u-nu-latn`, kb: words["unit.kb"], mb: words["unit.mb"], count: words["find.count"], all: words["find.all"], none: words["find.none"],
     copied: words.copied, fail: words["copy.fail"], close: words.close, themes: words["themes.names"], files,
@@ -102,7 +102,8 @@ function render({ id, tag, og, dir = "ltr", name, words, path }) {
     if (typeof words[key] !== "string") throw new Error(`template.html gọi câu không có: ${key}`);
     return fill(words[key], values);
   };
-  // {{câu}}, {{câu|địa chỉ cho từng <a>}}, {{@câu}} trong thuộc tính, {{=giá trị}}, {{n:số}}, {{x:số}} cho "nhanh gấp".
+  // {{text}}, {{text|href per <a>}}, {{@text}} in attributes, {{=value}}, {{n:number}},
+  // {{x:number}} for "Nx faster".
   return template.replace(/\{\{([@=]|n:|x:)?([^|}]+)((?:\|[^|}]+)*)\}\}/g, (_, kind, key, links) => {
     if (kind === "=") {
       if (!(key in special)) throw new Error(`template.html gọi giá trị không có: ${key}`);
@@ -124,6 +125,6 @@ for (const page of pages) {
   mkdirSync(join(OUT, page.path), { recursive: true });
   writeFileSync(join(OUT, page.path, "index.html"), render(page));
 }
-// App đọc file này để báo có bản mới.
+// The app reads this file to notify about new versions.
 writeFileSync(join(OUT, "latest.json"), JSON.stringify({ version: RELEASE.version }));
 console.log(`${pages.length} ngôn ngữ, ra ${OUT}`);

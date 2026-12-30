@@ -1,4 +1,4 @@
-//! Chạy `IFileOperation` của Windows trong tiến trình phụ và ghi lại những việc nó báo đã xong.
+//! Runs Windows `IFileOperation` in a helper process and records what it reports as completed.
 
 use std::cell::RefCell;
 use std::ffi::OsString;
@@ -21,7 +21,7 @@ use crate::stdio;
 
 pub fn run() {
     let report = stdio::request().map_or_else(failed, |request| perform(&request));
-    // App đã đóng thì không còn ai nhận; lệnh vẫn đã chạy xong.
+    // If the app already closed, nobody is listening; the command still finished.
     let _ = stdio::reply(&report);
 }
 
@@ -33,7 +33,8 @@ fn win_error(e: windows::core::Error) -> SfeError {
     SfeError::new(ErrorCode::Io, format!("Windows không làm được: {}", e.message()))
 }
 
-/// Việc đã xong, chưa có dấu: thư mục có thể còn đang được điền cho tới khi cả lệnh xong.
+/// Finished op without a stamp yet: folders may still be getting populated until the whole command
+/// finishes.
 enum Raw {
     Renamed(PathBuf, PathBuf),
     Created(PathBuf),
@@ -45,9 +46,9 @@ enum Raw {
 #[derive(Default)]
 struct State {
     done: Vec<Raw>,
-    /// Đích đã có sẵn mà việc sắp chạy nhắm tới.
+    /// Pre-existing destination targeted by the upcoming operation.
     existing: Option<PathBuf>,
-    /// Vừa chặn một lần xóa vì không vào được Thùng rác.
+    /// Just blocked a deletion because it could not go to the Recycle Bin.
     refused: bool,
 }
 
@@ -79,7 +80,7 @@ fn same_name(a: &Path, b: &Path) -> bool {
     a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
 }
 
-/// Lấy một mục ra khỏi Thùng rác bằng lệnh di chuyển thì file thông tin `$I` của nó còn lại.
+/// Moving an item out of the Recycle Bin leaves its `$I` metadata file behind.
 fn forget(moved: &Path) {
     let in_bin = moved.components().any(|c| c.as_os_str().eq_ignore_ascii_case("$Recycle.Bin"));
     let info = moved.file_name().and_then(|n| n.to_str()).and_then(|n| n.strip_prefix("$R"));
@@ -98,7 +99,8 @@ struct Sink {
 }
 
 impl Sink_Impl {
-    /// Nhớ đích nếu nó đã có sẵn, để biết việc sau đó có ghi đè hay gộp không.
+    /// Remembers the destination if it already exists, so we know whether the subsequent op overwrote
+    /// or merged into it.
     fn aim(&self, source: Ref<IShellItem>, folder: Ref<IShellItem>, name: &PCWSTR) {
         let name = unsafe { name.as_wide() };
         let name = if name.is_empty() {
@@ -205,7 +207,8 @@ impl IFileOperationProgressSink_Impl for Sink_Impl {
     }
 }
 
-/// Tên mới không được trùng mục khác: để Windows hỏi ghi đè khi đổi tên là mời mất file.
+/// New name must not collide with another item: letting Windows prompt to overwrite on rename
+/// invites losing files.
 fn free(target: &Path, current: Option<&Path>) -> Result<(), SfeError> {
     if exists(target) && !current.is_some_and(|c| same_name(c, target)) {
         return Err(SfeError::new(ErrorCode::Invalid, "Đã có mục tên này."));
@@ -217,7 +220,8 @@ fn named(name: &str) -> Vec<u16> {
     name.encode_utf16().chain([0]).collect()
 }
 
-/// Thư mục nhận kết quả. Tên Windows hay đọc nhầm sẽ đưa file sang thư mục khác, nên bị từ chối.
+/// Destination folder for the result. Names Windows misparses would route files to another folder,
+/// so they are rejected.
 fn folder(dir: &Path) -> Result<IShellItem, SfeError> {
     if is_ambiguous(dir) {
         return Err(SfeError::new(ErrorCode::Unsupported, "Thư mục đích có tên Windows dễ nhầm sang thư mục khác."));
@@ -225,8 +229,8 @@ fn folder(dir: &Path) -> Result<IShellItem, SfeError> {
     item(dir)
 }
 
-/// Xếp các mục của một lệnh vào `fo`, trả về số mục đã xếp. `undoing`: đang hoàn tác, nên mục nào
-/// không làm lại được thì bỏ riêng mục đó, và thư mục cũ đã mất thì tạo lại.
+/// Queues the items of a command into `fo`, returning the count queued. `undoing`: undoing an op,
+/// so skip individual items that cannot be reverted and recreate missing original folders.
 fn queue(fo: &IFileOperation, op: &FileOp, undoing: bool) -> Result<usize, SfeError> {
     unsafe {
         match op {
@@ -240,7 +244,7 @@ fn queue(fo: &IFileOperation, op: &FileOp, undoing: bool) -> Result<usize, SfeEr
                 check_name(name)?;
                 let parent = folder(dir)?;
                 free(&dir.join(name), None)?;
-                // FILE_ATTRIBUTE_DIRECTORY hoặc FILE_ATTRIBUTE_NORMAL.
+                // FILE_ATTRIBUTE_DIRECTORY or FILE_ATTRIBUTE_NORMAL.
                 let attributes = if matches!(op, FileOp::NewFolder { .. }) { 0x10 } else { 0x80 };
                 fo.NewItem(&parent, attributes, PCWSTR(named(name).as_ptr()), PCWSTR::null(), None).map_err(win_error)?;
                 Ok(1)
@@ -293,13 +297,14 @@ fn queue(fo: &IFileOperation, op: &FileOp, undoing: bool) -> Result<usize, SfeEr
     }
 }
 
-/// Chạy một lệnh. `true` nếu người dùng dừng giữa chừng.
+/// Runs a command. Returns `true` if the user stopped midway.
 fn one(request: &OpRequest, op: &FileOp, sink: &IFileOperationProgressSink) -> Result<bool, SfeError> {
     unsafe {
         let fo: IFileOperation = CoCreateInstance(&FileOperation, None, CLSCTX_ALL).map_err(win_error)?;
-        // WANTNUKEWARNING: không vào Thùng rác được thì Windows phải hỏi trước khi xóa hẳn.
+        // WANTNUKEWARNING: if an item cannot go to the Recycle Bin, Windows must prompt before permanent
+        // deletion.
         let mut flags = FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE | FOF_WANTNUKEWARNING;
-        // App đã hỏi người dùng rồi mới gửi lệnh xóa vĩnh viễn.
+        // The app already asked the user before sending a permanent delete command.
         if matches!(op, FileOp::Destroy { .. }) {
             flags = FOF_NOCONFIRMATION;
         }
@@ -332,7 +337,7 @@ fn perform(request: &OpRequest) -> Report {
     let state = Rc::new(RefCell::new(State::default()));
     let sink: IFileOperationProgressSink = Sink { state: state.clone(), recycle_only: request.recycle_only }.into();
     let mut report = Report::default();
-    // Khi hoàn tác, mỗi lần xóa chạy riêng: chặn một mục thì Windows dừng cả đợt.
+    // When undoing, run each delete separately: blocking one item makes Windows abort the whole batch.
     let ops: Vec<FileOp> = request
         .ops
         .iter()
@@ -345,7 +350,7 @@ fn perform(request: &OpRequest) -> Report {
         .collect();
     for op in &ops {
         let result = one(request, op, &sink);
-        // Mục bị chặn chỉ đơn giản là chưa làm; app đếm nó từ chỗ thiếu trong `done`.
+        // Blocked items simply remain undone; the app counts them from what is missing in `done`.
         if std::mem::take(&mut state.borrow_mut().refused) {
             continue;
         }

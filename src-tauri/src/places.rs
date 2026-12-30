@@ -1,4 +1,4 @@
-//! Cột trái: thư mục có sẵn, mục ghim, ổ đĩa.
+//! Sidebar: known folders, pinned items, and drives.
 
 use std::path::{Path, PathBuf};
 
@@ -35,7 +35,7 @@ pub struct Places {
     pub wsl: Vec<Pinned>,
 }
 
-/// Các bản Linux cho cột trái; hai bản riêng của Docker không để người dùng xem.
+/// Linux distros for the sidebar; Docker's two internal distros are hidden from the user.
 fn wsl(distros: Vec<String>) -> Vec<Pinned> {
     distros
         .into_iter()
@@ -79,7 +79,7 @@ pub fn places(app: AppHandle) -> Places {
 }
 
 pub(crate) fn add_pin(pins: &mut Vec<PathBuf>, path: PathBuf) -> Result<(), SfeError> {
-    // Tên không phải Unicode thì không ghi được vào settings.json.
+    // Non-Unicode names cannot be written to settings.json.
     if path.to_str().is_none() || !path.is_absolute() {
         return Err(SfeError::new(ErrorCode::Unsupported, "Không lưu được đường dẫn này."));
     }
@@ -95,7 +95,7 @@ pub fn pin(sessions: State<'_, Sessions>, path: String) -> Result<(), SfeError> 
     update_settings(&data_dir(), |settings| add_pin(&mut settings.pins, path)).map(drop)
 }
 
-/// Đưa mục ghim `path` tới chỗ của `before`.
+/// Moves pinned item `path` to the position of `before`.
 pub(crate) fn move_pin_to(pins: &mut Vec<PathBuf>, path: &Path, before: &Path) {
     let find = |pins: &[PathBuf], path: &Path| pins.iter().position(|p| same_place(p, path));
     let (Some(from), Some(to)) = (find(pins, path), find(pins, before)) else { return };
@@ -113,7 +113,7 @@ pub fn unpin(path: String) -> Result<(), SfeError> {
     change_settings(|settings| settings.pins.retain(|p| !same_place(p, Path::new(&path))))
 }
 
-/// Chỉ nhận gốc ổ đĩa (`C:\`).
+/// Accepts drive roots only (`C:\`).
 pub(crate) fn drive_root(path: &str) -> Result<PathBuf, SfeError> {
     match path.as_bytes() {
         [letter, b':', b'\\'] if letter.is_ascii_alphabetic() => Ok(PathBuf::from(path)),

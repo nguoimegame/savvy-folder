@@ -11,7 +11,7 @@ sfeViewer({
     code.textContent = text;
     document.querySelector("#lines").textContent = lines.map((_, i) => i + 1).join("\n");
     document.querySelector("main").classList.toggle("long", lines.some((line) => line.length > LONG_LINE));
-    // Hiện chữ trước, tô màu sau.
+    // Show plain text first, highlight afterward.
     setTimeout(() => highlight(code, text, file.ext.toLowerCase()), 0);
   },
 });

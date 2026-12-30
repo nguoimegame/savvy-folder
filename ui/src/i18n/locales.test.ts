@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-/** Mọi file dịch: đủ câu, đủ chỗ điền, đúng dạng số nhiều, đúng bộ chữ. */
+/** Every locale file: complete keys, placeholders, plural forms, and expected script. */
 import { expect, it } from "vitest";
 import { fill, LANGS as CHOICES, type Phrase, type Table, templateOf } from ".";
 import { en, patterns } from "./en";
@@ -12,11 +12,11 @@ const words = load(import.meta.glob<Record<string, Record<string, string>>>("../
 const source: Record<string, string> = { ...en, ...Object.fromEntries(patterns.map(([pattern, text]) => [templateOf(pattern), text])) };
 const texts = (phrase: Phrase) => (typeof phrase === "string" ? [phrase] : Object.values(phrase));
 const holes = (text: string) => [...new Set(text.match(/\{\d+\}/g))].sort().join();
-/** Biến thể vùng chỉ ghi phần khác. */
+/** Regional variants only store overrides. */
 const partial = (code: string) => code in BASE || code === "en-GB";
 const codes = LANGS.map(([code]) => code).filter((code) => code !== "vi" && code !== "en");
 
-/** Dạng số nhiều dùng cho số nguyên. */
+/** Plural categories used for integers. */
 function forms(code: string) {
   const rules = new Intl.PluralRules([code, "en"]);
   return new Set([...Array(201).keys(), 1000, 1e6].map((n) => rules.select(n)));
@@ -35,13 +35,13 @@ it.each([...locales])("%s: đủ câu, đủ chỗ điền, đủ dạng số nh
   const wrong = Object.entries(table).filter(([key, phrase]) => {
     if (texts(phrase).some((text) => !text.trim())) return true;
     if (typeof phrase === "string") return holes(phrase) !== holes(key);
-    // Dạng "một", "hai" có thể viết bằng chữ nên được bỏ số đếm; dạng "other" thì phải đủ.
+    // "one" and "two" forms may spell out the number and omit the count; "other" must include it.
     return holes(phrase.other ?? "") !== holes(key) || [...wanted].some((form) => !phrase[form]) || texts(phrase).some((text) => holes(text).split(",").some((hole) => hole && !key.includes(hole)));
   });
   expect(wrong).toEqual([]);
 });
 
-/** Chữ viết chính của ngôn ngữ; tên riêng và phím tắt thì vẫn là chữ Latin. */
+/** Primary script of the language; proper nouns and shortcuts remain Latin. */
 const SCRIPTS: Record<string, string[]> = { Jpan: ["Han", "Hiragana", "Katakana"], Kore: ["Hangul"], Hans: ["Han"], Hant: ["Han"] };
 it.each([...locales].filter(([code]) => !partial(code)))("%s: viết đúng bộ chữ và không chép nguyên tiếng Anh", (code, table) => {
   const script = new Intl.Locale(code).maximize().script!;
@@ -64,14 +64,14 @@ it("chọn ngôn ngữ theo Windows", () => {
     [["zh-HK"], "zh-TW"], [["zh-SG"], "zh-CN"], [["zh-Hant-TW"], "zh-TW"], [["no"], "nb"], [["nn-NO"], "nn"], [["iw-IL"], "he"],
     [["sr-Latn-RS"], "sr-Latn"], [["sr-Cyrl-RS"], "sr-Cyrl"], [["sr-Cyrl-BA"], "sr-Cyrl-BA"], [["quz-PE"], "quz"], [["fil-PH"], "fil"],
     [["ca-ES-valencia"], "ca-valencia"], [["ca-ES"], "ca"], [["az-Latn-AZ"], "az"], [["uz-Latn-UZ"], "uz"], [["bs-Latn-BA"], "bs"], [["chr-Cher-US"], "chr"],
-    // Khác chữ viết thì sang ngôn ngữ kế tiếp; không có gì khớp thì tiếng Anh.
+    // Different script falls through to the next language; falls back to English if nothing matches.
     [["pa-Arab-PK", "ur-PK"], "ur"], [["rm-CH", "de-CH"], "de"], [["rm-CH"], "en"], [["???", "ja"], "ja"], [[], "en"],
   ];
   for (const [wanted, code] of cases) expect([wanted, matchLang(wanted)]).toEqual([wanted, code]);
-  // Chưa có bản dịch: lấy bản cùng tiếng khác vùng, rồi ngôn ngữ kế tiếp.
+  // Untranslated: use another regional variant of the same language, then the next language.
   const ready = (code: Lang) => ["es", "de", "pt-BR"].includes(code);
   expect([["es-AR"], ["pt-PT"], ["tr-TR", "de-DE"], ["tr-TR"]].map((wanted) => matchLang(wanted, ready))).toEqual(["es", "pt-BR", "de", "en"]);
-  // Mã của mọi ngôn ngữ trong danh sách phải chọn ra chính nó.
+  // Every language code in the list must resolve to itself.
   for (const [code] of LANGS) expect(matchLang([code])).toBe(code);
 });
 

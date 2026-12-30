@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { formatClock, formatCount as n } from "../listing/format";
 import type { SearchApi } from "./useSearch";
 
-/** Đọc tới đâu, được bao nhiêu kết quả, và kết quả có thể thiếu hay cũ không. */
+/** Scan progress, result count, and whether results may be incomplete or outdated. */
 export function SearchStatus({ found, blank, onShowHidden }: { found: SearchApi; blank: boolean; onShowHidden(): void }) {
   const s = found.status;
   if (!s) return <div className="search-status">{t("Đang đọc…")}</div>;

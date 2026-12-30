@@ -5,7 +5,7 @@ import { Dialog } from "./Dialog";
 
 export const IMAGES = ["jpg", "jpeg", "png", "bmp", "gif", "tif", "tiff", "webp", "heic"];
 
-/** Đổi định dạng và thu nhỏ; ảnh gốc giữ nguyên. */
+/** Convert format and resize; original images are kept unchanged. */
 export function ImagesDialog({ count, onApply, onClose }: { count: number; onApply(format: string, maxSide: number): void; onClose(): void }) {
   const [format, setFormat] = useState("jpg");
   const [side, setSide] = useState(0);

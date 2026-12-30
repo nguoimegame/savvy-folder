@@ -4,31 +4,31 @@ import { useLatest } from "../lib/hooks";
 
 interface FileOpsContext {
   ipc: Ipc;
-  /** Phiên của bảng đang hiện. */
+  /** Session of the visible table. */
   session?: number;
   ids: number[];
   path: string;
   searching: boolean;
   onMap: boolean;
-  /** Ô đang chọn trên Bản đồ. */
+  /** Selected tile in the space map. */
   space?: { session: number; id: number };
-  /** Một lệnh chạy xong (hoặc lỗi giữa chừng): đọc lại chỗ đang xem. `path` là nơi lúc ra lệnh. */
+  /** Command finished (or failed mid-way): reload the current view. `path` is where it was issued. */
   changed(summary: OpSummary | undefined, path: string, edit: boolean): void;
   onError(message: string): void;
-  /** File nén cần mật khẩu: hỏi, rồi chạy `retry`. */
+  /** Archive needs a password: prompt, then run `retry`. */
   onPassword(retry: () => void): void;
-  /** Clipboard có thể vừa đổi. */
+  /** Clipboard may have just changed. */
   clipboardChanged(): void;
 }
 
 export interface FileOps {
   remove(ids?: number[]): void;
-  /** Xóa một ô của Bản đồ, từ menu. */
+  /** Delete a space map tile from the context menu. */
   removeTile(tile: { session: number; id: number }): void;
   copy(cut: boolean, chosen?: number[]): void;
-  /** Chép hay cắt một ô của Bản đồ, từ menu. */
+  /** Copy or cut a space map tile from the context menu. */
   copyTile(tile: { session: number; id: number }, cut: boolean): void;
-  /** `into`: dán vào thư mục đang chọn thay vì thư mục đang mở. */
+  /** `into`: paste into the selected folder instead of the open folder. */
   paste(into?: number): void;
   create(folder: boolean): void;
   createFrom(ext: string, label: string): void;
@@ -43,11 +43,11 @@ export interface FileOps {
   compress(ids: number[]): void;
   extract(ids: number[]): void;
   redo(): void;
-  /** Xóa vĩnh viễn các mục; chỉ gọi sau khi người dùng đã xác nhận. */
+  /** Permanently delete items; call only after user confirmation. */
   destroy(session: number, ids: number[]): void;
   drop(paths: string[], target: DropTarget, effect?: DropEffect): void;
   status?: OpSummary;
-  /** Còn lệnh đang chạy. */
+  /** A command is still running. */
   busy: boolean;
   can: { edit: boolean; rename: boolean; paste: boolean; create: boolean };
 }
@@ -55,12 +55,12 @@ export interface FileOps {
 export function useFileOps(context: FileOpsContext): FileOps {
   const [status, setStatus] = useState<OpSummary>();
   const [running, setRunning] = useState(0);
-  // Lệnh chạy lâu; lúc xong phải dùng trạng thái mới nhất của màn hình.
+  // Long-running command; use the latest screen state when it finishes.
   const latest = useLatest(context);
   const { ipc, session, ids, searching, onMap, space } = context;
   const can = {
     edit: onMap ? !!space : session !== undefined && ids.length > 0,
-    // Đổi tên nhiều mục chỉ làm được trong một thư mục.
+    // Batch rename only works within a single folder.
     rename: onMap ? !!space : session !== undefined && (ids.length === 1 || (!searching && ids.length > 1)),
     paste: onMap || (session !== undefined),
     create: !onMap && !searching && session !== undefined,
@@ -120,7 +120,7 @@ export function useFileOps(context: FileOpsContext): FileOps {
     paste(into) {
       const { session, path, onMap, searching, space } = latest.current;
       if (onMap) {
-        // Ô thư mục đang chọn nhận; không thì thư mục đang xem.
+        // Selected folder tile receives the paste; otherwise the currently viewed folder.
         run(async () => {
           const tile = space ? await ipc.spaceRow(space.session, space.id) : undefined;
           return ipc.filePasteAt(tile?.kind === "folder" ? await ipc.spacePath(space!.session, space!.id) : path);

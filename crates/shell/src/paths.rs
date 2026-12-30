@@ -1,4 +1,4 @@
-//! Những đường dẫn chỉ Windows mới đọc được: tên `shell:` và đích của lối tắt.
+//! Paths only Windows can read: `shell:` names and shortcut targets.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -18,7 +18,7 @@ use windows::core::{Interface, PCWSTR, PWSTR, w};
 
 use crate::wide::{decode_z, encode_z};
 
-/// Thư mục mà một tên `shell:...` chỉ tới. Chỗ ảo (Thùng rác, This PC) không có đường dẫn.
+/// Folder a `shell:...` name points to. Virtual locations (Recycle Bin, This PC) have no path.
 pub fn shell_folder(name: &str) -> Result<PathBuf, SfeError> {
     apartment(|| unsafe {
         let name = encode_z(Path::new(name));
@@ -34,12 +34,12 @@ pub fn shell_folder(name: &str) -> Result<PathBuf, SfeError> {
     })
 }
 
-/// Đích ghi trong một lối tắt. Không tìm lại đích đã mất, nên không bao giờ hiện hộp thoại.
+/// Target recorded in a shortcut. Does not search for missing targets, so it never shows a dialog.
 pub fn link_target(link: &Path) -> Option<PathBuf> {
     apartment(|| read_link(link))
 }
 
-/// Đích của lần lượt các lối tắt mà `keep` nhận, tới khi đủ `limit`, không lặp lại.
+/// Targets of shortcuts accepted by `keep` in order, up to `limit`, without duplicates.
 pub fn link_targets(links: &[PathBuf], limit: usize, keep: impl Fn(&Path) -> bool + Send) -> Vec<PathBuf> {
     apartment(move || {
         let mut seen = std::collections::HashSet::new();
@@ -62,7 +62,7 @@ fn read_link(link: &Path) -> Option<PathBuf> {
     }
 }
 
-/// Tạo lối tắt `link` trỏ tới `target`.
+/// Creates shortcut `link` pointing to `target`.
 pub fn create_shortcut(target: &Path, link: &Path) -> Result<(), SfeError> {
     let (target, link) = (target.to_path_buf(), link.to_path_buf());
     apartment(move || unsafe {
@@ -73,12 +73,12 @@ pub fn create_shortcut(target: &Path, link: &Path) -> Result<(), SfeError> {
     .map_err(|e: windows::core::Error| SfeError::new(ErrorCode::Io, format!("Không tạo được lối tắt: {}", e.message())))
 }
 
-/// Tên các bản Linux đã cài trong WSL. Chỉ đọc registry, không khởi động bản nào.
+/// Names of Linux distros installed in WSL. Reads the registry only without starting any distro.
 pub fn wsl_distros() -> Vec<String> {
     subkey_values(HKEY_CURRENT_USER, w!("Software\\Microsoft\\Windows\\CurrentVersion\\Lxss"), w!("DistributionName"))
 }
 
-/// Tên các chương trình đã cài, như Windows liệt kê trong Cài đặt. Không có ứng dụng từ Store.
+/// Names of installed programs, as listed by Windows in Settings. Excludes Store apps.
 pub fn installed_programs() -> Vec<String> {
     let all = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall");
     let old = w!("Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall");
@@ -88,7 +88,7 @@ pub fn installed_programs() -> Vec<String> {
         .collect()
 }
 
-/// Giá trị chuỗi `value` của từng khóa con ngay dưới `path`; khóa con không có thì bỏ qua.
+/// String value `value` of each immediate subkey under `path`; subkeys missing it are skipped.
 fn subkey_values(root: HKEY, path: PCWSTR, value_name: PCWSTR) -> Vec<String> {
     let mut names = Vec::new();
     unsafe {
@@ -122,7 +122,7 @@ fn subkey_values(root: HKEY, path: PCWSTR, value_name: PCWSTR) -> Vec<String> {
     names
 }
 
-/// Giá trị chuỗi mặc định của khóa `HKCU\key`; không có hay không phải chuỗi thì `None`.
+/// Default string value of key `HKCU\key`; `None` if missing or not a string.
 pub fn user_default_value(key: &str) -> Option<OsString> {
     let key = encode_z(Path::new(key));
     let mut value = vec![0u16; 32_768];
@@ -141,7 +141,8 @@ pub fn user_default_value(key: &str) -> Option<OsString> {
     read.is_ok().then(|| decode_z(&value).into_os_string())
 }
 
-/// Chạy `work` trên một luồng riêng đã mở COM, để không đụng kiểu COM của luồng gọi.
+/// Runs `work` on a dedicated thread with COM initialized so it does not clash with the caller's
+/// COM mode.
 pub(crate) fn apartment<T: Send>(work: impl FnOnce() -> T + Send) -> T {
     std::thread::scope(|scope| {
         let thread = scope.spawn(|| {

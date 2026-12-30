@@ -4,7 +4,7 @@ import type { Ipc, SfeError } from "../ipc";
 import { useLoaded } from "../lib/hooks";
 import { joinPath } from "../nav/path";
 
-/** File này tải từ đâu, nếu trình duyệt có ghi lại. Địa chỉ chỉ hiện ra, không tự mở. */
+/** Where this file was downloaded from, if recorded by the browser. Shown as text, never opened. */
 export function Source({ ipc, session, id }: { ipc: Ipc; session: number; id: number }) {
   const found = useLoaded(() => ipc.fileSource(session, id), [ipc, session, id]).value;
   const [same, setSame] = useState<{ name: string; folder: string }[]>();

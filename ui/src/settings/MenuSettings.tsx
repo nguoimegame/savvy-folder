@@ -7,7 +7,7 @@ const GROUPS = [
   { title: msg("Vùng trống trong thư mục"), commands: BLANK_COMMANDS },
 ];
 
-/** Chọn lệnh nào hiện trong menu chuột phải. */
+/** Choose which commands appear in the context menu. */
 export function MenuSettings({ hidden, onChange }: { hidden: MenuCommand[]; onChange(hidden: MenuCommand[]): void }) {
   return (
     <>

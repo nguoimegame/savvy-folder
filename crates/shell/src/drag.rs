@@ -1,4 +1,4 @@
-//! Kéo file từ app sang chỗ khác bằng OLE của Windows. Chạy trên luồng giao diện của app.
+//! Drag files out of the app via Windows OLE. Runs on the app's UI thread.
 
 use std::path::PathBuf;
 
@@ -19,7 +19,7 @@ fn failed(what: impl std::fmt::Display) -> SfeError {
     SfeError::new(ErrorCode::Io, format!("Không kéo được file: {what}"))
 }
 
-/// Danh sách ID của các mục, giải phóng khi bỏ.
+/// List of item IDs, freed on drop.
 struct Ids(Vec<*const ITEMIDLIST>);
 
 impl Drop for Ids {
@@ -30,8 +30,8 @@ impl Drop for Ids {
     }
 }
 
-/// Gói dữ liệu như File Explorer tạo, nên mọi app nhận file đều đọc được. Các mục có thể nằm ở
-/// nhiều thư mục khác nhau (kết quả tìm kiếm).
+/// Data object matching File Explorer's format so any drop target can read it. Items may come
+/// from different folders (e.g. search results).
 fn data_object(paths: &[PathBuf]) -> Result<IDataObject, SfeError> {
     let mut ids = Ids(Vec::new());
     for path in paths {
@@ -44,8 +44,8 @@ fn data_object(paths: &[PathBuf]) -> Result<IDataObject, SfeError> {
         .map_err(failed)
 }
 
-/// Trả về khi người dùng thả hay bỏ; `true` nếu đã thả. Nơi nhận tự chép hay dời; app không bao
-/// giờ xóa file nguồn, nên nơi nhận nào chờ nguồn xóa thì chỉ thành sao chép.
+/// Returns once the user drops or cancels; `true` if dropped. The target performs the copy or
+/// move; the app never deletes source files, so targets expecting a source delete effectively copy.
 pub fn drag(window: isize, paths: &[PathBuf]) -> Result<bool, SfeError> {
     let data = data_object(paths)?;
     let effect = unsafe {
@@ -72,7 +72,7 @@ mod tests {
         }
     }
 
-    /// Tên các file mà nơi nhận đọc được từ gói.
+    /// File names that a drop target reads from the data object.
     fn dropped_names(data: &IDataObject) -> Vec<String> {
         unsafe {
             let medium = data.GetData(&list_format()).unwrap();

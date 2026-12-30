@@ -1,4 +1,4 @@
-//! Tên kết thúc bằng dấu chấm, dấu cách: Win32 bỏ phần đó đi và trỏ sang file khác.
+//! Names ending in dots or spaces: Win32 strips them and resolves to a different file.
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
@@ -100,7 +100,7 @@ fn ids_are_found_again_by_name() {
 fn same_folder_is_exact() {
     let same = |a: &str, b: &str| same_folder(&[PathBuf::from(a), PathBuf::from(b)]);
     assert!(same(r"C:\Ảnh\1", r"C:\Ảnh\2"));
-    // Thư mục phân biệt hoa thường (WSL, git) có thể chứa cả `a` lẫn `A`.
+    // Case-sensitive folders (WSL, git) can contain both `a` and `A`.
     assert!(!same(r"C:\a\1", r"C:\A\2"));
     assert!(!same(r"C:\a\1", r"C:\b\1"));
     assert!(!same(r"C:\1", r"C:\a\1"));

@@ -6,7 +6,7 @@ use sfe_shell::{Props, ThumbHost};
 fn writes_and_reads_tags_and_rating_of_a_picture() {
     let d = tempfile::tempdir().unwrap();
     let path = d.path().join("a.jpg");
-    // JPEG 1x1 do GDI+ tạo.
+    // 1x1 JPEG created by GDI+.
     let jpeg: &[u8] = &[
         255, 216, 255, 224, 0, 16, 74, 70, 73, 70, 0, 1, 1, 1, 0, 96, 0, 96, 0, 0, 255, 219, 0, 67,
         0, 3, 2, 2, 3, 2, 2, 3, 3, 3, 3, 4, 3, 3, 4, 5, 8, 5, 5, 4, 4, 5, 10, 7,

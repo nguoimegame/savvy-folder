@@ -1,4 +1,5 @@
-//! Đường dẫn đi giữa hai tiến trình và vào Win32 dưới dạng mã UTF-16, để tên lạ không bị hỏng.
+//! Paths travel between processes and into Win32 as UTF-16 code units so unusual names are not
+//! corrupted.
 
 use std::ffi::OsString;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
@@ -8,12 +9,12 @@ pub fn encode(path: &Path) -> Vec<u16> {
     path.as_os_str().encode_wide().collect()
 }
 
-/// Có số 0 ở cuối, cho các hàm Win32 nhận con trỏ.
+/// Null-terminated for Win32 functions taking a pointer.
 pub fn encode_z(path: &Path) -> Vec<u16> {
     path.as_os_str().encode_wide().chain([0]).collect()
 }
 
-/// Cho Shell: nó chỉ nhận dấu gạch ngược.
+/// For Shell APIs: they only accept backslashes.
 pub fn encode_shell(path: &Path) -> Vec<u16> {
     path.as_os_str().encode_wide().map(|c| if c == u16::from(b'/') { u16::from(b'\\') } else { c }).chain([0]).collect()
 }
@@ -22,7 +23,7 @@ pub fn decode(text: &[u16]) -> PathBuf {
     PathBuf::from(OsString::from_wide(text))
 }
 
-/// Chuỗi Win32 ghi vào bộ đệm có sẵn: chỉ lấy tới số 0 đầu tiên.
+/// Win32 string written into a pre-allocated buffer: take only up to the first null terminator.
 pub fn decode_z(text: &[u16]) -> PathBuf {
     let len = text.iter().position(|&c| c == 0).unwrap_or(text.len());
     decode(&text[..len])

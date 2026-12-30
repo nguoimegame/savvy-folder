@@ -2,7 +2,7 @@ import { useState } from "react";
 import { t } from "../i18n";
 import { understand } from "./natural";
 
-/** Câu thường được hiểu thành từng điều kiện; bỏ bớt rồi mới áp dụng. */
+/** Natural query parsed into individual filters; remove unwanted ones before applying. */
 export function Understood({ query, onApply }: { query: string; onApply(query: string): void }) {
   const [dropped, setDropped] = useState<string[]>([]);
   const parts = understand(query);

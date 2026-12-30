@@ -5,7 +5,7 @@ import type { Ipc, SfeError, Trashed } from "../ipc";
 import { ConfirmDialog } from "../ops/ConfirmDialog";
 import { useListPage } from "./useListPage";
 
-/** Trang Thùng rác: xem, khôi phục, dọn sạch. */
+/** Recycle Bin page: view, restore, and empty. */
 export function RecycleBin({ ipc, reload, onError }: { ipc: Ipc; reload: number; onError(message: string): void }) {
   const [items, setItems] = useState<Trashed[]>();
   const [message, setMessage] = useState("");

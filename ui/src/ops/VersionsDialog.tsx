@@ -6,7 +6,7 @@ import { flipped } from "../lib/sets";
 import { formatDate, formatSize } from "../listing/format";
 import { Dialog, Pending } from "./Dialog";
 
-/** Các phiên bản của cùng một tài liệu. Không chọn sẵn bản nào: tên giống chưa chắc là bản cũ. */
+/** Versions of the same document. None are preselected: a similar name may not mean an older copy. */
 export function VersionsDialog({ ipc, path, onApply, onClose }: { ipc: Ipc; path: string; onApply(chosen: [number, number][]): void; onClose(): void }) {
   const search = useLoaded(() => ipc.findVersions(path), [ipc, path]);
   const found = search.value;
@@ -16,7 +16,7 @@ export function VersionsDialog({ ipc, path, onApply, onClose }: { ipc: Ipc; path
   const compare = (group: number, older: number, title: string) => {
     setDiff({ title });
     ipc.diffVersions(group, older, 0).then(
-      // Câu trả lời của lần bấm trước thì bỏ.
+      // Discard responses from earlier clicks.
       (got) => setDiff((now) => (now?.title === title ? { title, ...got } : now)),
       (e: SfeError) => setDiff((now) => (now?.title === title ? { title, problem: e.message } : now)),
     );

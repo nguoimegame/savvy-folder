@@ -1,4 +1,4 @@
-//! Quét một thư mục và mọi cấp bên dưới bằng vài luồng ưu tiên thấp.
+//! Scans a folder and all levels beneath it using a few low-priority threads.
 
 use std::collections::VecDeque;
 use std::fs::DirEntry;
@@ -46,24 +46,24 @@ pub(crate) enum Phase {
 
 pub(crate) struct State {
     pub(crate) tree: Tree,
-    /// Tăng mỗi khi cây đổi.
+    /// Incremented on every tree change.
     pub(crate) version: u64,
     pub(crate) phase: Phase,
-    /// Đã phát `Stale`.
+    /// Whether `Stale` has been emitted.
     pub(crate) stale: bool,
     pub(crate) finished_ms: Option<i64>,
-    /// Lúc phát `Progress` gần nhất.
+    /// Timestamp of the last `Progress` event.
     progressed: Option<Instant>,
 }
 
 impl State {
-    /// Phiên bản, số file, số byte.
+    /// Version, file count, byte count.
     pub(crate) fn totals(&self) -> (u64, u64, u64) {
         let (bytes, files) = self.tree.totals();
         (self.version, u64::from(files), bytes)
     }
 
-    /// Trạng thái hiện tại dưới dạng một sự kiện.
+    /// Current state as an event.
     pub(crate) fn event(&self) -> SpaceEvent {
         let (version, files, bytes) = self.totals();
         let unreadable = self.tree.unreadable();
@@ -76,13 +76,13 @@ impl State {
     }
 }
 
-/// Các thư mục chờ đọc, vào trước ra trước.
+/// Folders queued to read, FIFO.
 struct Queue {
     dirs: VecDeque<u32>,
-    /// Số luồng đang đọc; còn luồng đọc thì còn có thể có thư mục mới.
+    /// Number of threads currently reading; while non-zero, new folders may still be discovered.
     busy: usize,
     closed: bool,
-    /// Chưa bắt đầu theo dõi xong; luồng quét phải chờ, để không lọt thay đổi nào.
+    /// Watcher startup not yet finished; scan threads wait so no changes are missed.
     held: bool,
 }
 
@@ -94,22 +94,22 @@ struct Threads {
 
 type Listener = Box<dyn Fn(SpaceEvent) + Send + Sync>;
 
-/// Một mục vừa đọc, chưa vào cây.
+/// A newly read item, not yet in the tree.
 pub(super) struct Found {
     pub(super) name: Vec<u16>,
     pub(super) dir: bool,
-    /// Các cờ `tree::ATTRIBUTES`.
+    /// `tree::ATTRIBUTES` flags.
     pub(super) attributes: u8,
-    /// Độ dài file, kể cả khi file chỉ có trên đám mây.
+    /// File length, even when the file is online-only.
     pub(super) size: u64,
     pub(super) modified_ms: i64,
 }
 
 impl Found {
-    /// Junction và liên kết mềm mang cờ `LINK`: không đi theo. Reparse point khác, như thư mục
-    /// OneDrive, vẫn là thư mục thường.
+    /// Junctions and symlinks carry the `LINK` flag and are not traversed. Other reparse points,
+    /// such as OneDrive folders, remain normal folders.
     fn read(entry: &DirEntry) -> Option<Self> {
-        // Trên Windows, metadata lấy từ kết quả liệt kê nên không tốn thêm lời gọi.
+        // On Windows, metadata comes from the directory listing so no extra syscall is needed.
         let meta = entry.metadata().ok()?;
         let attributes = meta.file_attributes();
         let dir = attributes & ATTR_DIRECTORY != 0;
@@ -129,14 +129,14 @@ impl Found {
         if self.dir { DIR | self.attributes } else { self.attributes }
     }
 
-    /// Thư mục cần đọc tiếp bên trong.
+    /// Subfolder to read next.
     pub(super) fn enters(&self) -> bool {
         self.dir && self.attributes & LINK == 0
     }
 }
 
-/// Các mục trong một thư mục, kèm lỗi nếu đọc không được hoặc đọc dở. `None` nếu `cancelled`
-/// bật giữa chừng.
+/// Items in a folder, plus an error if reading failed or was incomplete. `None` if `cancelled`
+/// was set mid-read.
 pub(super) fn list(dir: &Path, cancelled: &AtomicBool) -> Option<(Vec<Found>, Option<std::io::Error>)> {
     let mut found = Vec::new();
     let entries = match std::fs::read_dir(dir) {
@@ -155,41 +155,42 @@ pub(super) fn list(dir: &Path, cancelled: &AtomicBool) -> Option<(Vec<Found>, Op
     Some((found, None))
 }
 
-/// Cây dung lượng của một thư mục, tự cập nhật khi file thay đổi.
+/// Size tree of a folder, updated automatically as files change.
 ///
-/// Người nghe được gọi từ luồng nền, lần lượt từng sự kiện; trong đó không được gọi `stop`,
-/// `subscribe`, `suspend` hay `resume`.
+/// The listener is invoked on a background thread, one event at a time; it must not call `stop`,
+/// `subscribe`, `suspend`, or `resume`.
 pub struct Space {
-    /// Đường dẫn gốc, không có `\\?\`.
+    /// Root path, without `\\?\`.
     pub(super) root: PathBuf,
-    /// Số hiệu của gốc lúc bắt đầu quét, giữ nguyên qua mọi lần `resume`: cây chỉ đúng với thư mục
-    /// ấy, không đúng với thư mục khác được đặt vào cùng đường dẫn. `None` nếu ổ không cho biết.
+    /// Identity of the root when scanning started, kept across every `resume`: the tree only
+    /// matches that folder, not another folder placed at the same path. `None` if the drive does not
+    /// report it.
     pub(super) home: OnceLock<Option<[u32; 3]>>,
     state: Mutex<State>,
-    /// Chỉ mục tên cho tìm kiếm; trống cho tới lần tìm đầu tiên. Khóa này được lấy trước `state`.
+    /// Name index for search; empty until the first search. Acquired before `state`.
     pub(crate) index: Mutex<Index>,
-    /// Khóa này được lấy trước `state`, để sự kiện đến đúng thứ tự.
+    /// Acquired before `state` so events arrive in order.
     listener: Mutex<Listener>,
     queue: Mutex<Queue>,
     ready: Condvar,
     cancelled: AtomicBool,
-    /// Để `resume` giao bản sao cho luồng theo dõi.
+    /// So `resume` can hand a clone to the watcher thread.
     me: Weak<Space>,
-    /// Khóa này được lấy trước mọi khóa khác; luồng quét và luồng theo dõi không lấy nó.
+    /// Acquired before all other locks; scan and watcher threads never acquire it.
     threads: Mutex<Threads>,
-    /// Bảo luồng theo dõi thoát.
+    /// Tells the watcher thread to exit.
     pub(super) halt: AtomicBool,
-    /// Đánh thức luồng theo dõi: lần quét kết thúc, phải thoát, hoặc có mục trong `requests`.
+    /// Wakes the watcher thread when the scan finishes, it must exit, or `requests` has items.
     pub(super) signal: Event,
-    /// Các nút cần đọc lại theo yêu cầu của `refresh`.
+    /// Nodes to re-read as requested by `refresh`.
     pub(super) requests: Mutex<Vec<u32>>,
 }
 
-/// Đường dẫn như người dùng thấy: dấu "\", không có `\\?\`.
+/// Path as the user sees it: "\" separators, without `\\?\`.
 fn tidy(path: &Path) -> PathBuf {
     let path = normalize(path);
     let short = plain(&path);
-    // `\\?\Volume{…}` bỏ tiền tố đi thì không còn là đường dẫn.
+    // Stripping the prefix from `\\?\Volume{…}` leaves it no longer a valid path.
     if short.is_absolute() { short } else { path }
 }
 
@@ -199,8 +200,8 @@ fn same_part(a: Component, b: Component) -> bool {
 }
 
 impl Space {
-    /// Mở, theo dõi và quét `root` ở luồng nền. Bỏ `Arc` không dừng các luồng ấy, vì chúng giữ
-    /// bản sao riêng: phải gọi `suspend`.
+    /// Opens, watches, and scans `root` on background threads. Dropping the `Arc` does not stop
+    /// those threads because they hold their own clones: call `suspend`.
     pub fn open(root: &Path, on_event: impl Fn(SpaceEvent) + Send + Sync + 'static) -> Arc<Space> {
         let space = Arc::new_cyclic(|me| Space { me: me.clone(), ..Space::new(root, Box::new(on_event)) });
         let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
@@ -214,7 +215,7 @@ impl Space {
         space
     }
 
-    /// Cây chưa quét: hàng đợi mới có thư mục gốc.
+    /// Unscanned tree: the queue initially holds only the root folder.
     fn new(root: &Path, on_event: Listener) -> Space {
         let root = tidy(root);
         let name: Vec<u16> = root.file_name().unwrap_or(root.as_os_str()).encode_wide().collect();
@@ -246,8 +247,8 @@ impl Space {
         lock(&self.state)
     }
 
-    /// Gọi `make` khi đang giữ khóa người nghe, nên việc đổi trạng thái và phát sự kiện
-    /// của nó không bị luồng khác chen vào giữa.
+    /// Invokes `make` while holding the listener lock so its state change and event emission cannot
+    /// be interleaved by another thread.
     pub(crate) fn emit(&self, make: impl FnOnce(&mut State) -> Option<SpaceEvent>) {
         let listener = lock(&self.listener);
         let event = make(&mut self.lock());
@@ -256,7 +257,7 @@ impl Space {
         }
     }
 
-    /// Kết thúc lần quét và phát trạng thái mới; không làm gì nếu nó đã kết thúc.
+    /// Finishes the scan and emits the new state; no-op if already finished.
     fn end(&self, change: impl FnOnce(&mut State)) {
         self.emit(|state| {
             if !matches!(state.phase, Phase::Scanning) {
@@ -268,8 +269,8 @@ impl Space {
         self.signal.set();
     }
 
-    /// Thay người nghe cũ, và báo ngay cho người nghe mới trạng thái hiện tại, gồm cả `Stale`
-    /// nếu cây đã cũ.
+    /// Replaces the previous listener and immediately reports the current state to the new one,
+    /// including `Stale` if the tree is outdated.
     pub fn subscribe(&self, on_event: impl Fn(SpaceEvent) + Send + Sync + 'static) {
         let mut listener = lock(&self.listener);
         *listener = Box::new(on_event);
@@ -283,7 +284,7 @@ impl Space {
         }
     }
 
-    /// Nút ứng với đường dẫn này, nếu nằm trong phần đã quét.
+    /// Node for this path, if it lies within the scanned portion.
     pub fn find(&self, path: &Path) -> Option<u32> {
         let path = tidy(path);
         let mut parts = path.components();
@@ -293,7 +294,7 @@ impl Space {
             }
         }
         let state = self.lock();
-        // Gốc đọc không được thì không có gì để dùng lại.
+        // If the root cannot be read, there is nothing to reuse.
         if matches!(state.phase, Phase::Failed(_)) {
             return None;
         }
@@ -303,13 +304,14 @@ impl Space {
         })
     }
 
-    /// Như `find`, nhưng chỉ khi cây còn dùng được để mở `path`:
+    /// Like `find`, but only if the tree is still usable to open `path`:
     ///
-    /// - Gốc vẫn là thư mục đã quét.
-    /// - Cây đã dừng thì chỉ dùng lại cho chính gốc. Quét theo từng cấp, nên thư mục con thường
-    ///   chưa đọc hoặc mới đọc được cấp đầu, và cây đã dừng cũng không còn được theo dõi.
+    /// - The root is still the same scanned folder.
+    /// - A stopped tree is only reused for the root itself. Scanning is breadth-first, so
+    ///   subfolders are often unread or only partially read at the top level, and a stopped tree is
+    ///   no longer watched.
     ///
-    /// Hỏi ổ đĩa, nên có thể đứng chờ.
+    /// Queries disk, so it may block.
     pub fn reusable(&self, path: &Path) -> Option<u32> {
         let focus = self.find(path)?;
         if focus != ROOT && matches!(self.lock().phase, Phase::Stopped) {
@@ -327,29 +329,30 @@ impl Space {
         Some(exact(&path))
     }
 
-    /// Thư mục gốc của cây.
+    /// Root folder of the tree.
     pub fn root(&self) -> &Path {
         &self.root
     }
 
-    /// Cỡ các thư mục để đem so lần sau; chỉ khi đã quét hết, vì cỡ dở dang làm so sai.
+    /// Folder sizes for future comparison; only when fully scanned, since partial sizes skew
+    /// comparisons.
     pub fn folder_sizes(&self, least: u64) -> Option<std::collections::BTreeMap<String, u64>> {
         let state = self.lock();
         matches!(state.phase, Phase::Done).then(|| state.tree.folder_sizes(least))
     }
 
-    /// Đã quét hết, không bị dừng hay lỗi.
+    /// Fully scanned, neither stopped nor failed.
     pub fn is_complete(&self) -> bool {
         matches!(self.lock().phase, Phase::Done)
     }
 
-    /// Lúc quét xong (mili giây Unix).
+    /// Completion timestamp (Unix milliseconds).
     pub fn finished_ms(&self) -> Option<i64> {
         self.lock().finished_ms
     }
 
-    /// Dừng quét, giữ phần đã có. Không làm gì nếu lần quét đã kết thúc. Luồng theo dõi vẫn còn
-    /// để phục vụ `refresh`, cho tới khi gọi `suspend`.
+    /// Stops scanning and keeps what was scanned so far. No-op if the scan already finished. The
+    /// watcher thread stays alive to serve `refresh` until `suspend` is called.
     pub fn stop(&self) {
         self.close();
         self.end(|state| {
@@ -358,8 +361,8 @@ impl Space {
         });
     }
 
-    /// Dừng quét và ngừng theo dõi, chờ các luồng kết thúc. Khi hàm này trả về thì không còn
-    /// sự kiện nào nữa. Đang quét dở thì coi như `stop`.
+    /// Stops scanning and watching, waiting for threads to exit. No further events fire after this
+    /// returns. An in-progress scan is treated as `stop`.
     pub fn suspend(&self) {
         let mut threads = lock(&self.threads);
         self.halt.store(true, Atomic::Relaxed);
@@ -367,15 +370,15 @@ impl Space {
         self.stop();
         let watch = threads.watch.take();
         for thread in threads.scan.drain(..).chain(watch) {
-            // Luồng hỏng thì cũng đã kết thúc.
+            // A panicked thread has also exited.
             let _ = thread.join();
         }
     }
 
-    /// Theo dõi lại cây đã quét xong, sau `suspend`. Thay đổi xảy ra sau khi hàm này trả về
-    /// chắc chắn được thấy; thay đổi trong lúc ngừng thì không, trừ khi chính gốc đã mất hay bị
-    /// thay: khi đó phát `Failed`. Không làm gì nếu cây chưa quét
-    /// xong hoặc đang được theo dõi.
+    /// Resumes watching a fully scanned tree after `suspend`. Changes after this returns are
+    /// guaranteed to be seen; changes while suspended are not, unless the root itself was removed
+    /// or replaced, in which case `Failed` is emitted. No-op if the tree did not finish scanning or
+    /// is already being watched.
     pub fn resume(&self) {
         let mut threads = lock(&self.threads);
         if !self.is_complete() || threads.watch.as_ref().is_some_and(|t| !t.is_finished()) {
@@ -388,7 +391,7 @@ impl Space {
         }
     }
 
-    /// Chạy luồng theo dõi. Người gọi giữ khóa `threads`, và luồng trước đó đã kết thúc.
+    /// Starts the watcher thread. Caller holds the `threads` lock, and any prior thread has exited.
     fn start_watching(&self, threads: &mut Threads) {
         let Some(space) = self.me.upgrade() else { return };
         self.halt.store(false, Atomic::Relaxed);
@@ -396,7 +399,7 @@ impl Space {
         threads.watch = Some(std::thread::spawn(move || space.watch()));
     }
 
-    /// Đã bắt đầu theo dõi, hoặc biết là không theo dõi được: cho luồng quét chạy.
+    /// Watching has started, or is known to be unavailable: let scan threads proceed.
     pub(super) fn release(&self) {
         lock(&self.queue).held = false;
         self.ready.notify_all();
@@ -406,11 +409,11 @@ impl Space {
         self.ready.wait(queue).unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// Bỏ các thư mục còn chờ và cho mọi luồng quét thoát.
+    /// Drops queued folders and lets all scan threads exit.
     ///
-    /// `cancelled` phải được bật khi đang giữ khóa hàng đợi, sau khi đã đóng: luồng thấy nó
-    /// sẽ bỏ dở thư mục đang đọc, và nếu khi đó hàng đợi còn mở thì luồng ấy tưởng đã hết
-    /// việc, báo `Done` cho một cây dở dang.
+    /// `cancelled` must be set while holding the queue lock after closing it: a thread seeing it
+    /// aborts the folder it is reading, and if the queue were still open it would think work is
+    /// finished and report `Done` for a partial tree.
     fn close(&self) {
         let mut queue = lock(&self.queue);
         queue.closed = true;
@@ -437,7 +440,7 @@ impl Space {
         }
     }
 
-    /// Thư mục kế tiếp; `None` khi hết việc.
+    /// Next folder to scan; `None` when no work remains.
     fn next(&self) -> Option<u32> {
         let mut queue = lock(&self.queue);
         loop {
@@ -472,7 +475,8 @@ impl Space {
         self.end(|state| state.phase = Phase::Failed(error));
     }
 
-    /// Đọc một thư mục vào cây, trả về các thư mục con. Không giữ khóa cây khi đọc ổ đĩa.
+    /// Reads one folder into the tree and returns its subfolders. Does not hold the tree lock while
+    /// reading disk.
     fn read(&self, id: u32) -> Vec<u32> {
         let Some(dir) = self.path_of(id) else { return Vec::new() };
         if id == ROOT && !dir.is_absolute() {
@@ -480,7 +484,7 @@ impl Space {
             return Vec::new();
         }
         let Some((found, error)) = list(&dir, &self.cancelled) else { return Vec::new() };
-        // Gốc lỗi thì cả lần quét lỗi; thư mục con lỗi thì đánh dấu rồi quét tiếp.
+        // A root error fails the whole scan; a subfolder error marks it and continues scanning.
         if id == ROOT {
             if let Some(e) = &error {
                 self.fail(SfeError::from_io(e));
@@ -492,7 +496,7 @@ impl Space {
         let mut subdirs = Vec::new();
         let due = {
             let mut state = self.lock();
-            // Đã dừng thì cây đứng yên.
+            // Once stopped, the tree stays frozen.
             if !matches!(state.phase, Phase::Scanning) {
                 return Vec::new();
             }
@@ -515,7 +519,7 @@ impl Space {
             }
             due
         };
-        // Phát trước khi giao thư mục con, để `Progress` đầu tiên không bị `Done` vượt mặt.
+        // Emit before enqueueing subfolders so the first `Progress` cannot be overtaken by `Done`.
         if due {
             self.emit(|state| matches!(state.phase, Phase::Scanning).then(|| state.event()));
         }
@@ -529,7 +533,7 @@ mod tests {
 
     use super::*;
 
-    /// Cây không có luồng quét, để tự dựng tình huống.
+    /// Tree with no scan threads, for setting up test scenarios manually.
     fn idle() -> Space {
         Space::new(Path::new(r"C:\x"), Box::new(|_| {}))
     }
@@ -537,7 +541,7 @@ mod tests {
     #[test]
     fn cancel_is_not_seen_before_the_queue_closes() {
         let space = Arc::new(idle());
-        // Giữ hàng đợi để `stop` không đóng được nó.
+        // Hold the queue lock so `stop` cannot close it.
         let queue = lock(&space.queue);
         let stopper = std::thread::spawn({
             let space = space.clone();
@@ -564,7 +568,7 @@ mod tests {
         assert!(done.status.success(), "{done:?}");
     }
 
-    /// Cờ của mục này trong thư mục gốc, kể cả khi nó là liên kết.
+    /// Flags of this item in the root folder, even when it is a link.
     fn flags(space: &Space, name: &str) -> Option<u8> {
         let state = space.lock();
         let name: Vec<u16> = name.encode_utf16().collect();
@@ -590,10 +594,10 @@ mod tests {
         assert_eq!(flags(&space, "link"), Some(DIR | LINK));
         assert_eq!(flags(&space, "secret.txt"), Some(HIDDEN));
         assert_eq!(flags(&space, "real"), Some(DIR));
-        // Mở một chỗ đi qua liên kết thì phải đọc mới, vì cây không có gì bên trong nó.
+        // Opening a path through a link must do a fresh read because the tree holds nothing under it.
         assert!(space.find(&link).is_none() && space.find(&link.join("inner")).is_none());
 
-        // Đọc lại theo yêu cầu cũng không được đi vào liên kết.
+        // On-demand refresh must not traverse into links either.
         let link_id = {
             let state = space.lock();
             state.tree.all_children(ROOT).find(|&id| state.tree.node(id).unwrap().flags & LINK != 0).unwrap()
@@ -604,7 +608,7 @@ mod tests {
         assert_eq!(space.lock().tree.all_children(link_id).count(), 0);
         assert_eq!(flags(&space, "link"), Some(DIR | LINK));
 
-        // Đổi thuộc tính ẩn cũng là một thay đổi.
+        // Changing the hidden attribute also counts as a change.
         command("attrib", &["-h"], &[&d.path().join("secret.txt")]);
         wait_for(&rx, |e| matches!(e, SpaceEvent::Changed { .. }) && flags(&space, "secret.txt") == Some(0));
         command("attrib", &["+h"], &[&d.path().join("real")]);
@@ -640,7 +644,7 @@ mod tests {
 
     #[test]
     fn subscribe_during_a_scan_reports_progress() {
-        // Không chạy luồng quét, nên lần quét chắc chắn còn dở.
+        // No scan threads are running, so the scan is guaranteed to be incomplete.
         let space = Space::new(Path::new(r"C:\x"), Box::new(|_| {}));
         let (tx, rx) = mpsc::channel();
         space.subscribe(move |e| {
@@ -650,7 +654,7 @@ mod tests {
         assert!(matches!(event, SpaceEvent::Progress { version: 0, files: 0, bytes: 0 }), "{event:?}");
     }
 
-    /// Cây được theo dõi nhưng không có luồng quét: test tự gọi `finish`.
+    /// Watched tree without scan threads: the test calls `finish` manually.
     fn watched(root: &Path) -> (Arc<Space>, mpsc::Receiver<SpaceEvent>) {
         let (tx, rx) = mpsc::channel();
         let on_event: Listener = Box::new(move |e| {
@@ -683,7 +687,7 @@ mod tests {
         assert!(matches!(rx.recv_timeout(WAIT).unwrap(), SpaceEvent::Done { .. }));
         assert!(matches!(rx.recv_timeout(WAIT).unwrap(), SpaceEvent::Stale));
 
-        // Người nghe mới cũng được biết là đã cũ.
+        // New listener is also notified that the tree is stale.
         let (tx, rx) = mpsc::channel();
         space.subscribe(move |e| {
             let _ = tx.send(e);
@@ -691,7 +695,7 @@ mod tests {
         assert!(matches!(rx.try_recv().unwrap(), SpaceEvent::Done { .. }));
         assert!(matches!(rx.try_recv().unwrap(), SpaceEvent::Stale));
 
-        // Không còn nghe, nhưng vẫn đọc lại khi được yêu cầu.
+        // No longer watching, but still re-reads on demand.
         space.refresh(ROOT);
         let event = rx.recv_timeout(WAIT).unwrap();
         assert!(matches!(event, SpaceEvent::Changed { files: 2_300, .. }), "{event:?}");
@@ -703,7 +707,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let file = d.path().join("f");
         std::fs::write(&file, b"x").unwrap();
-        // `ReadDirectoryChangesW` từ chối một file, giống như ổ không hỗ trợ theo dõi.
+        // `ReadDirectoryChangesW` rejects a file, mimicking a drive that does not support watching.
         let (space, rx) = watched(&file);
         assert!(rx.recv_timeout(Duration::from_millis(300)).is_err());
         space.finish();
@@ -764,7 +768,7 @@ mod tests {
         assert!(matches!(event, SpaceEvent::Changed { bytes: 6, files: 1, .. }), "{event:?}");
         assert!(space.row(big).is_none());
 
-        // Người dùng đã bấm Dừng: không quét tiếp thư mục chưa đọc.
+        // User clicked Stop: do not continue scanning unread folders.
         space.refresh(unread);
         assert!(rx.recv_timeout(Duration::from_secs(1)).is_err());
         assert_eq!(space.row(unread).unwrap().size, 0);
@@ -776,7 +780,7 @@ mod tests {
     fn an_interrupted_refresh_is_kept_for_later() {
         let d = tempfile::tempdir().unwrap();
         write(d.path().join("f"), 1);
-        // Không có luồng theo dõi: test tự gọi phần việc của nó.
+        // No watcher thread: the test invokes its work directly.
         let space = Space::new(d.path(), Box::new(|_| {}));
         space.finish();
         space.refresh(ROOT);

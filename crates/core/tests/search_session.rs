@@ -1,4 +1,4 @@
-//! Phiên tìm kiếm trên thư mục thật.
+//! Search session against real folders.
 mod common;
 
 use std::fs;
@@ -101,7 +101,7 @@ fn hide(path: &Path) {
     assert!(done.status.success());
 }
 
-/// `Docs\Quý 1\Kế hoạch.docx` 10 byte, `ke.txt` 5, `khác.txt` 1.
+/// `Docs\Quý 1\Kế hoạch.docx` 10 bytes, `ke.txt` 5, `khác.txt` 1.
 fn sample() -> (TempDir, PathBuf) {
     let d = tempdir().unwrap();
     let root = d.path().join("root");
@@ -131,11 +131,11 @@ fn results_arrive_then_finish() {
     assert!(search.ids_in(2, 9).is_empty() && search.ids_in(1, 0).is_empty());
     assert_eq!(search.page(1, 1).rows.len(), 1);
 
-    // Câu trống: chưa có kết quả nhưng vẫn đọc.
+    // Empty query: no results yet, but still scans.
     search.set_view(view("")).unwrap();
     let status = opened.until(|s| s.total == 0);
     assert_eq!((status.read, status.phase), (5, Phase::Done));
-    // Thư mục cũng là kết quả và đứng trước.
+    // Folders are also included in results and come first.
     let sort = SearchView { key: SortKey::Size, desc: true, ..view("folder: | ke") };
     let version = search.set_view(sort).unwrap();
     assert_eq!(search.page(0, 9).version, version);
@@ -209,7 +209,7 @@ fn changes_show_up() {
     assert!(search.path_of(gone).is_none() && search.visible(&[gone]).is_empty());
     assert_eq!(opened.names(), ["Kế hoạch.docx", "ke 3.txt"].map(String::from).into_iter().rev().collect::<Vec<_>>());
 
-    // Đổi dung lượng không đổi danh sách, nhưng dòng phải được xin lại.
+    // Changing size does not change the list, but the row must be re-fetched.
     let version = search.page(0, 1).version;
     write(root.join(r"Docs\ke 3.txt"), 77);
     opened.until(|s| s.version > version);
@@ -233,7 +233,7 @@ fn searches_only_inside_the_scope() {
     assert_eq!(first.rows()[0].folder.as_deref(), Some("Quý 1"));
     first.search.close();
 
-    // Mở phiên khác trên cùng cây: có ngay, không đọc lại.
+    // Opening another session on the same tree succeeds immediately without rescanning.
     let finished = space.finished_ms();
     let second = search_in(space.clone(), &root, view("ke"));
     let status = second.next(WAIT).unwrap();
@@ -249,7 +249,7 @@ fn close_is_final() {
     while opened.rx.try_recv().is_ok() {}
     write(root.join("ke 4.txt"), 1);
     assert!(opened.rx.recv_timeout(Duration::from_secs(1)).is_err());
-    // Đóng tìm kiếm không đụng tới cây.
+    // Closing search does not affect the tree.
     assert!(opened.search.space().find(&root.join("ke 4.txt")).is_some());
 }
 
@@ -262,7 +262,7 @@ fn stop_reports_stopped() {
     let opened = open(d.path(), view("ke"));
     opened.search.space().stop();
     let status = opened.until(|s| s.phase != Phase::Reading);
-    // Máy quá nhanh thì đã đọc xong trước khi kịp dừng.
+    // On a fast machine, scanning may finish before stop takes effect.
     if status.phase == Phase::Stopped {
         assert_eq!(status.finished_ms, None);
         assert!(status.read <= 600);

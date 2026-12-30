@@ -6,7 +6,7 @@ import { flipped } from "../lib/sets";
 import { formatSize } from "../listing/format";
 import { Dialog, Pending } from "./Dialog";
 
-/** Duyệt file trùng theo nhóm. Bản đầu của mỗi nhóm không được chọn sẵn. */
+/** Review duplicate files by group. The first copy in each group is not preselected. */
 export function DuplicatesDialog({ ipc, path, onApply, onClose }: { ipc: Ipc; path: string; onApply(chosen: [number, number][]): void; onClose(): void }) {
   const search = useLoaded(() => ipc.findDuplicates(path), [ipc, path]);
   const found = search.value;

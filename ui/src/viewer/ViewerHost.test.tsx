@@ -19,10 +19,10 @@ function setup(row = file(), viewer: Manifest | null = manifest) {
   return { ipc, readRange, view };
 }
 
-/** Chờ iframe hiện ra, trả về nó cùng cách giả làm trình xem. */
+/** Wait for the iframe to appear, returning it along with helpers to mock the viewer. */
 async function open() {
   const frame = await screen.findByTitle<HTMLIFrameElement>("Văn bản");
-  // Bộ nghe tin được gắn trong effect, có thể chạy sau khi iframe đã vào DOM.
+  // Message listener is attached in an effect and may run after the iframe is in the DOM.
   await act(async () => {});
   const openId = Number(new URL(frame.src).searchParams.get("openId"));
   const sent = vi.spyOn(frame.contentWindow!, "postMessage");
@@ -124,7 +124,7 @@ it("hiện lỗi do trình xem báo", async () => {
   expect(screen.getByText("File hỏng")).toBeTruthy();
 });
 
-/** Như `open`, với đồng hồ giả. */
+/** Same as `open`, using fake timers. */
 async function openFrozen(readRange: (len: number) => Promise<ArrayBuffer>) {
   vi.useFakeTimers();
   const { ipc } = setup();
@@ -146,7 +146,7 @@ it("chờ app tải file thì không tính vào hạn của trình xem", async (
   await say(read);
   await pass(19_000);
   expect(hung()).toBe(false);
-  await pass(1_500); // dữ liệu đã tới, trình xem có đủ phần hạn còn lại
+  await pass(1_500); // data arrived; the viewer gets the full remaining timeout
   expect(hung()).toBe(false);
   await pass(5_000);
   expect(hung()).toBe(true);

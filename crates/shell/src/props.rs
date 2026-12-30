@@ -1,4 +1,4 @@
-//! Đọc và ghi tiêu đề, thẻ, xếp hạng, ghi chú bằng hệ thuộc tính của Windows.
+//! Reads and writes title, tags, rating, and comments via the Windows property system.
 
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_shell::Props;
@@ -11,7 +11,7 @@ use windows::Win32::UI::Shell::PropertiesSystem::{
 };
 use windows::core::{HSTRING, PCWSTR};
 
-/// Số sao 0..5 ↔ giá trị 0..99 mà Windows lưu.
+/// Star count 0..5 ↔ 0..99 value stored by Windows.
 const RATINGS: [u32; 6] = [0, 1, 25, 50, 75, 99];
 
 fn failed(e: windows::core::Error) -> SfeError {
@@ -38,7 +38,8 @@ pub fn get(path: &[u16]) -> Option<Props> {
     Some(Props { title: read(&store, &PKEY_Title), tags: read(&store, &PKEY_Keywords), stars, comment: read(&store, &PKEY_Comment) })
 }
 
-/// Chỉ ghi những gì khác với đang có, để file không nhận thuộc tính đó vẫn sửa được cái khác.
+/// Only writes values that differ from current ones, so files that reject one property can still
+/// update the others.
 pub fn set(path: &[u16], wanted: &Props) -> Result<(), SfeError> {
     let now = get(path).unwrap_or_default();
     let store = store(path, true).map_err(failed)?;

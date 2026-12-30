@@ -18,7 +18,7 @@ unsafe extern "system" {
     fn SetFileAttributesW(path: *const u16, attrs: u32) -> i32;
 }
 
-/// Lấy mốc thời gian chẵn giây để tránh sai số mili giây ở biên 30 và 90 ngày.
+/// Use whole-second timestamps to avoid millisecond drift at the 30- and 90-day boundaries.
 fn moc_hien_tai() -> (SystemTime, i64) {
     let secs = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
     (UNIX_EPOCH + Duration::from_secs(secs), (secs as i64) * 1000)
@@ -50,7 +50,7 @@ fn xoa_ban_sao_trung_noi_dung() {
     let d = tempdir().unwrap();
     let (_, now_ms) = moc_hien_tai();
 
-    // Các bản sao trùng hoàn toàn với file gốc.
+    // Exact duplicates of the original file.
     fs::write(d.path().join("bao cao.pdf"), b"noi dung giong nhau").unwrap();
     fs::write(d.path().join("bao cao (1).pdf"), b"noi dung giong nhau").unwrap();
     fs::write(d.path().join("bao cao (23).pdf"), b"noi dung giong nhau").unwrap();
@@ -60,7 +60,7 @@ fn xoa_ban_sao_trung_noi_dung() {
     fs::write(d.path().join("khong_duoi"), b"abc").unwrap();
     fs::write(d.path().join("khong_duoi (1)"), b"abc").unwrap();
 
-    // Không được đề xuất xóa: khác nội dung, khác dung lượng hoặc không có file gốc.
+    // Must not be suggested for deletion: different content, different size, or no original file.
     fs::write(d.path().join("khac.txt"), b"12345").unwrap();
     fs::write(d.path().join("khac (1).txt"), b"12346").unwrap();
     fs::write(d.path().join("khac_co.txt"), b"123").unwrap();
@@ -110,10 +110,10 @@ fn xoa_bo_cai_cu_hon_30_ngay() {
     ghi_file_cu(&d.path().join("a_setup.exe"), b"exe", now, Duration::from_secs(31 * NGAY_GIAY));
     ghi_file_cu(&d.path().join("b.MSI"), b"msi", now, Duration::from_secs(40 * NGAY_GIAY));
     ghi_file_cu(&d.path().join("c.Msix"), b"msix", now, Duration::from_secs(30 * NGAY_GIAY + 1));
-    // Đúng tròn 30 ngày hoặc mới hơn thì giữ lại.
+    // Keep if exactly 30 days old or newer.
     ghi_file_cu(&d.path().join("vua_du_setup.exe"), b"30d", now, Duration::from_secs(30 * NGAY_GIAY));
     ghi_file_cu(&d.path().join("moi.msi"), b"new", now, Duration::from_secs(5 * NGAY_GIAY));
-    // Thư mục có đuôi .exe nhưng không rỗng thì không phải bộ cài.
+    // A non-empty folder ending in .exe is not an installer.
     fs::create_dir(d.path().join("thu_muc.exe")).unwrap();
     fs::write(d.path().join("thu_muc.exe").join("x"), b"1").unwrap();
 
@@ -131,7 +131,7 @@ fn xoa_thu_muc_rong_va_giu_thu_muc_co_noi_dung() {
     fs::create_dir(d.path().join("co_file")).unwrap();
     fs::write(d.path().join("co_file").join("a.txt"), b"x").unwrap();
 
-    // Thư mục chỉ chứa file ẩn cũng không được coi là trống.
+    // A folder containing only hidden files is not considered empty.
     fs::create_dir(d.path().join("chi_co_file_an")).unwrap();
     let mut o = OpenOptions::new();
     o.write(true).create(true).attributes(ATTR_HIDDEN);
@@ -168,7 +168,7 @@ fn chuyen_file_le_cu_hon_90_ngay_theo_duoi() {
     }
     ghi_file_cu(&d.path().join("k_vua_qua.md"), b"md", now, vua_qua);
 
-    // Đúng tròn 90 ngày, mới hơn, hoặc đuôi không nằm trong danh sách thì bỏ qua.
+    // Skip if exactly 90 days old, newer, or not a listed extension.
     ghi_file_cu(&d.path().join("vua_du_90.jpg"), b"x", now, Duration::from_secs(90 * NGAY_GIAY));
     ghi_file_cu(&d.path().join("moi.pdf"), b"x", now, Duration::from_secs(10 * NGAY_GIAY));
     ghi_file_cu(&d.path().join("nhat_ky.log"), b"x", now, Duration::from_secs(120 * NGAY_GIAY));
@@ -197,7 +197,7 @@ fn khong_chuyen_khi_dich_da_ton_tai() {
     ghi_file_cu(&d.path().join("trung.jpg"), b"moi", now, cu);
     ghi_file_cu(&d.path().join("rieng.jpg"), b"rieng", now, cu);
 
-    // Thư mục đích bị một file thường chiếm chỗ thì cũng không đề xuất chuyển.
+    // Do not suggest moving if a regular file occupies the destination folder path.
     fs::write(d.path().join("Video"), b"la file").unwrap();
     ghi_file_cu(&d.path().join("phim.mp4"), b"mp4", now, cu);
 
@@ -213,11 +213,11 @@ fn uu_tien_luat_dau_tien_va_moi_muc_toi_da_mot_de_xuat() {
     let cu_100 = Duration::from_secs(100 * NGAY_GIAY);
     let cu_40 = Duration::from_secs(40 * NGAY_GIAY);
 
-    // Khớp cả luật 1 (bản sao) và luật 4 (ảnh cũ > 90 ngày): ưu tiên luật 1 (xóa).
+    // Matches both rule 1 (duplicate) and rule 4 (image > 90 days): prefer rule 1 (delete).
     ghi_file_cu(&d.path().join("anh.jpg"), b"giong", now, cu_100);
     ghi_file_cu(&d.path().join("anh (1).jpg"), b"giong", now, cu_100);
 
-    // Khớp cả luật 1 (bản sao) và luật 2 (bộ cài cũ > 30 ngày): mỗi mục chỉ có 1 đề xuất.
+    // Matches both rule 1 (duplicate) and rule 2 (installer > 30 days): at most 1 suggestion per item.
     ghi_file_cu(&d.path().join("setup.exe"), b"bo cai", now, cu_40);
     ghi_file_cu(&d.path().join("setup (1).exe"), b"bo cai", now, cu_40);
 
@@ -239,7 +239,7 @@ fn bo_qua_file_an_he_thong_lien_ket_va_muc_con_sau() {
     let (now, now_ms) = moc_hien_tai();
     let cu = Duration::from_secs(100 * NGAY_GIAY);
 
-    // File ẩn và file hệ thống cũ.
+    // Old hidden and system files.
     for (ten, attr) in [("an_setup.exe", ATTR_HIDDEN), ("he_thong_setup.exe", ATTR_SYSTEM)] {
         let mut o = OpenOptions::new();
         o.write(true).create(true).attributes(attr);
@@ -247,12 +247,12 @@ fn bo_qua_file_an_he_thong_lien_ket_va_muc_con_sau() {
         file.set_times(FileTimes::new().set_modified(now - cu)).unwrap();
     }
 
-    // Thư mục ẩn rỗng.
+    // Empty hidden folder.
     let thu_muc_an = d.path().join("thu_muc_an");
     fs::create_dir(&thu_muc_an).unwrap();
     dat_thuoc_tinh(&thu_muc_an, ATTR_HIDDEN);
 
-    // Junction trỏ ra thư mục rỗng bên ngoài: không đi theo và không đề xuất xóa.
+    // Junction pointing to an external empty folder: do not follow and do not suggest deleting.
     let lien_ket_rong = d.path().join("lien_ket_rong");
     let ok = std::process::Command::new("cmd")
         .args(["/c", "mklink", "/J"])
@@ -262,7 +262,7 @@ fn bo_qua_file_an_he_thong_lien_ket_va_muc_con_sau() {
         .unwrap();
     assert!(ok.status.success());
 
-    // Junction trùng tên thư mục đích "Ảnh": không đi theo khi kiểm tra chuyển file.
+    // Junction matching destination folder name "Ảnh": do not follow when checking file moves.
     let lien_ket_anh = d.path().join("Ảnh");
     let ok = std::process::Command::new("cmd")
         .args(["/c", "mklink", "/J"])
@@ -273,14 +273,14 @@ fn bo_qua_file_an_he_thong_lien_ket_va_muc_con_sau() {
     assert!(ok.status.success());
     ghi_file_cu(&d.path().join("hinh_cu.jpg"), b"jpg", now, cu);
 
-    // Chỉ xét mục con trực tiếp, không đi vào thư mục con.
+    // Only inspect direct children; do not recurse into subfolders.
     fs::create_dir_all(d.path().join("con").join("rong_ben_trong")).unwrap();
     ghi_file_cu(&d.path().join("con").join("bo_cai_setup.exe"), b"exe", now, cu);
     fs::write(d.path().join("con").join("a.txt"), b"x").unwrap();
     fs::write(d.path().join("con").join("a (1).txt"), b"x").unwrap();
 
     let list = suggest(d.path(), now_ms).unwrap();
-    // Xóa junction trước khi dọn thư mục tạm.
+    // Remove junctions before cleaning up the temp folder.
     fs::remove_dir(&lien_ket_rong).unwrap();
     fs::remove_dir(&lien_ket_anh).unwrap();
     assert!(list.is_empty(), "không được đề xuất mục nào, nhưng nhận được: {list:?}");

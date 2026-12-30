@@ -1,4 +1,4 @@
-//! Lệnh thao tác file, kết quả của chúng và luật đặt tên. Việc chạy lệnh nằm ở `sfe-shell`.
+//! File operation commands, their results, and naming rules. Execution lives in `sfe-shell`.
 
 mod journal;
 mod wire;
@@ -18,7 +18,7 @@ pub struct MoveItem {
     pub from: PathBuf,
     #[serde(with = "wire")]
     pub to_dir: PathBuf,
-    /// Tên mới ở đích; `None` thì giữ tên.
+    /// New name at destination; `None` keeps the existing name.
     pub name: Option<String>,
 }
 
@@ -43,7 +43,7 @@ pub enum FileOp {
         #[serde(with = "wire::list")]
         paths: Vec<PathBuf>,
     },
-    /// Xóa vĩnh viễn, không qua Thùng rác. App phải hỏi người dùng trước khi gửi lệnh này.
+    /// Permanent deletion, bypassing the Recycle Bin. The app must prompt the user before issuing this.
     Destroy {
         #[serde(with = "wire::list")]
         paths: Vec<PathBuf>,
@@ -53,13 +53,13 @@ pub enum FileOp {
         paths: Vec<PathBuf>,
         #[serde(with = "wire")]
         dest: PathBuf,
-        /// Trùng tên thì tạo bản sao tên mới thay vì hỏi.
+        /// On name collision, create a copy with a new name instead of prompting.
         keep_both: bool,
     },
     Move {
         items: Vec<MoveItem>,
     },
-    /// File mới chép từ một file mẫu.
+    /// New file copied from a template file.
     Template {
         #[serde(with = "wire")]
         from: PathBuf,
@@ -69,7 +69,7 @@ pub enum FileOp {
     },
 }
 
-/// Một việc Windows báo đã làm xong.
+/// One completed action reported by Windows.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Done {
     Renamed {
@@ -101,14 +101,15 @@ pub enum Done {
     Deleted {
         #[serde(with = "wire")]
         from: PathBuf,
-        /// Chỗ trong Thùng rác; `None`: đã xóa vĩnh viễn.
+        /// Location in the Recycle Bin; `None` if permanently deleted.
         #[serde(with = "wire::opt")]
         bin: Option<PathBuf>,
     },
 }
 
 impl FileOp {
-    /// Các mục sẽ rời chỗ cũ khi lệnh xong. Chép và tạo mới không động tới mục nào đang có.
+    /// Items that will leave their old location when the command finishes. Copy and create leave
+    /// existing items untouched.
     pub fn leaving(&self) -> Vec<&Path> {
         match self {
             FileOp::Rename { path, .. } => vec![path],
@@ -120,7 +121,7 @@ impl FileOp {
 }
 
 impl Done {
-    /// Mục đã rời chỗ này; `None` với mục mới tạo hay bản chép.
+    /// Source path the item left; `None` for newly created items or copies.
     pub fn left(&self) -> Option<&Path> {
         match self {
             Done::Renamed { from, .. } | Done::Moved { from, .. } | Done::Deleted { from, .. } => Some(from),
@@ -128,7 +129,7 @@ impl Done {
         }
     }
 
-    /// Chỗ một việc để lại kết quả (với Xóa: chỗ nó từng nằm).
+    /// Where an action left its result (for Delete: where it used to be).
     pub fn result(&self) -> &Path {
         match self {
             Done::Renamed { to, .. } | Done::Copied { to, .. } | Done::Moved { to, .. } => to,
@@ -137,7 +138,7 @@ impl Done {
         }
     }
 
-    /// Đã ghi đè lên một mục có sẵn.
+    /// Overwrote an existing item.
     pub fn replaced(&self) -> bool {
         matches!(self, Done::Copied { replaced: true, .. } | Done::Moved { replaced: true, .. })
     }
@@ -150,7 +151,7 @@ pub struct Report {
     pub error: Option<SfeError>,
 }
 
-/// Tên người dùng gõ có dùng làm tên file được không.
+/// Whether a user-typed name is valid as a filename.
 pub fn check_name(name: &str) -> Result<(), SfeError> {
     let bad = |why: &str| Err(SfeError::new(ErrorCode::Invalid, why));
     if name.trim().is_empty() {
@@ -165,7 +166,7 @@ pub fn check_name(name: &str) -> Result<(), SfeError> {
     Ok(())
 }
 
-/// Tên chưa dùng trong `dir`: `base.ext`, rồi `base (2).ext`…
+/// Unused name in `dir`: `base.ext`, then `base (2).ext`…
 pub fn free_name(dir: &Path, base: &str, ext: &str) -> String {
     let taken = |name: &str| exact(&dir.join(name)).symlink_metadata().is_ok();
     let mut name = format!("{base}{ext}");
@@ -177,7 +178,7 @@ pub fn free_name(dir: &Path, base: &str, ext: &str) -> String {
     name
 }
 
-/// Đổi tên nhiều mục một lần như File Explorer: `base (1)`, `base (2)`… mỗi file giữ đuôi của nó.
+/// Batch-rename items like File Explorer: `base (1)`, `base (2)`… each file keeps its extension.
 pub fn plan_rename_many(paths: &[PathBuf], base: &str) -> Vec<FileOp> {
     let mut n = 0;
     paths
@@ -196,8 +197,8 @@ pub fn plan_rename_many(paths: &[PathBuf], base: &str) -> Vec<FileOp> {
         .collect()
 }
 
-/// Đổi tên từng mục thành tên riêng của nó; mục giữ nguyên tên thì bỏ qua. Không nhận tên đang
-/// có người dùng, kể cả bởi một mục khác trong cùng lượt: đổi chỗ hai tên dễ làm mất file.
+/// Rename each item to its own name; unchanged items are skipped. Rejects names already in use,
+/// including by another item in the same batch: swapping two names risks data loss.
 pub fn plan_rename_list(paths: &[PathBuf], names: &[String]) -> Result<Vec<FileOp>, SfeError> {
     let refuse = |message: String| SfeError::new(ErrorCode::Invalid, message);
     if paths.len() != names.len() {
@@ -222,15 +223,16 @@ pub fn plan_rename_list(paths: &[PathBuf], names: &[String]) -> Result<Vec<FileO
     Ok(ops)
 }
 
-/// Bỏ những đường dẫn nằm trong một đường dẫn khác cùng danh sách: thư mục đã mang chúng theo.
-/// Đưa cả hai cho Windows thì nó làm hai việc rời nhau, hoặc mở hộp thoại lỗi.
+/// Drop paths nested inside another path in the same list: the folder already carries them along.
+/// Passing both to Windows runs two separate operations or triggers an error dialog.
 pub fn outermost(paths: &[PathBuf]) -> Vec<PathBuf> {
     let keys: Vec<String> = paths.iter().map(|p| key(p)).collect();
     let inside = |key: &str| keys.iter().any(|dir| key.strip_prefix(dir.as_str()).is_some_and(|rest| rest.starts_with('\\')));
     paths.iter().zip(&keys).filter(|(_, key)| !inside(key)).map(|(p, _)| p.clone()).collect()
 }
 
-/// Lệnh cho một lần Dán. Cắt rồi dán vào chính thư mục đó thì không làm gì; chép thì tạo bản sao.
+/// Command for a Paste action. Cutting and pasting into the same folder is a no-op; copying
+/// creates a duplicate.
 pub fn plan_paste(paths: Vec<PathBuf>, dest: &Path, cut: bool) -> Vec<FileOp> {
     let (same, other): (Vec<_>, Vec<_>) =
         paths.into_iter().partition(|p| p.parent().is_some_and(|dir| same_place(dir, dest)));

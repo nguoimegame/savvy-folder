@@ -1,44 +1,44 @@
-# Giao diện theo mọi ngôn ngữ của Windows (SYS-15)
+# UI in every Windows language (SYS-15)
 
-Ngày 29/12/2026. Người dùng yêu cầu: "Thêm tính năng đa ngôn ngữ. Support tất cả các ngôn ngữ của Windows". Các lựa chọn dưới đây do Claude chọn, theo lời dặn tự quyết thiết kế.
+2026-12-29. User request: "Add multilingual support. Support all Windows languages". The choices below were made by Claude, per instructions to decide the design independently.
 
-**Mục tiêu:** ai đang dùng Windows 11 bằng ngôn ngữ nào thì mở app lên thấy ngôn ngữ đó, không phải tìm chỗ đổi.
+**Goal:** whoever uses Windows 11 in any language opens the app and sees that language immediately, without having to hunt for a setting.
 
-**Phạm vi "tất cả":** 88 ngôn ngữ Microsoft liệt kê cho Windows 11 ([danh sách](https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/available-language-packs-for-windows?view=windows-11)): 43 gói ngôn ngữ và 45 gói giao diện (LIP). Đã có tiếng Việt và tiếng Anh từ SYS-13.
+**Scope of "all":** 88 languages Microsoft lists for Windows 11 ([list](https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/available-language-packs-for-windows?view=windows-11)): 43 language packs and 45 Language Interface Packs (LIPs). Vietnamese and English were already included from SYS-13.
 
-## Cách tiếp cận
+## Approach
 
-| Cách | Được | Mất |
+| Option | Pros | Cons |
 |---|---|---|
-| **Mỗi ngôn ngữ một file JSON, chỉ nạp file đang dùng (chọn)** | Giữ `t()` và khóa tiếng Việt đang có; mở app không chậm đi; người biết tiếng sửa được một file | Thêm nhiều file vào repo |
-| Dùng thư viện i18next hay FormatJS | Có sẵn số nhiều | Thêm phụ thuộc, phải viết lại 900 câu |
-| Dịch lúc chạy bằng dịch vụ mạng | Không cần file | App cam kết không gửi gì ra mạng |
+| **One JSON file per language, load only the active one (chosen)** | Keeps existing `t()` and Vietnamese keys; app startup stays fast; speakers can edit a single file | Adds many files to the repo |
+| Use i18next or FormatJS | Built-in pluralization | Adds a dependency, requires rewriting 900 strings |
+| Translate at runtime via an online service | No locale files needed | The app promises never to send anything over the network |
 
-## Cách làm
+## Implementation
 
-| Phần | Cách làm |
+| Part | Implementation |
 |---|---|
-| File dịch | `ui/src/i18n/locales/<mã>.json`, khóa là câu tiếng Việt. Thiếu câu nào thì hiện tiếng Anh |
-| Biến thể vùng | `fr-CA`, `es-MX`, `ca-valencia`, `sr-Cyrl-BA`, `en-GB` chỉ ghi câu khác với ngôn ngữ gốc |
-| Số nhiều | Giá trị có thể là `{ "one": …, "few": …, "other": … }`, chọn bằng `Intl.PluralRules` theo số đầu tiên trong câu |
-| Mặc định | "Theo Windows": khớp ngôn ngữ, chữ viết rồi vùng; không khớp thì tiếng Anh |
-| Phải sang trái | Ả Rập, Do Thái, Ba Tư, Urdu, Uyghur: `dir="rtl"`; CSS dùng thuộc tính logic; đường dẫn và bản đồ vẫn trái sang phải |
-| Ngày, giờ, số | Theo ngôn ngữ đang chọn, chữ số 0-9 |
-| Câu của phần Rust | Khóa là câu mẫu suy ra từ `patterns` |
-| Trình xem có sẵn | Chữ nằm ở `extensions/_sdk/words/<mã>.js`; `ctx.lang` là mã ngôn ngữ |
+| Translation files | `ui/src/i18n/locales/<code>.json`, keyed by the Vietnamese string. Missing strings fall back to English |
+| Regional variants | `fr-CA`, `es-MX`, `ca-valencia`, `sr-Cyrl-BA`, `en-GB` only store strings that differ from the base language |
+| Plurals | Values can be `{ "one": …, "few": …, "other": … }`, selected via `Intl.PluralRules` using the first number in the string |
+| Default | "Match Windows": matches language, script, then region; falls back to English if unmatched |
+| Right-to-left | Arabic, Hebrew, Persian, Urdu, Uyghur: `dir="rtl"`; CSS uses logical properties; paths and space map stay left-to-right |
+| Dates, times, numbers | Follow the selected language, using 0-9 digits |
+| Rust strings | Keyed by template strings derived from `patterns` |
+| Built-in viewers | Strings live in `extensions/_sdk/words/<code>.js`; `ctx.lang` holds the language code |
 
-## Tiến độ bản dịch
+## Translation progress
 
-Ngày 29/12/2026 đã đủ 88 ngôn ngữ: tiếng Việt và tiếng Anh nằm sẵn trong app, 86 ngôn ngữ còn lại là file trong `locales/`. `ui/src/i18n/langs.ts` liệt kê đủ 88; Cài đặt chỉ hiện ngôn ngữ đã có file.
+As of 2026-12-29, all 88 languages are covered: Vietnamese and English are built into the app, and the other 86 are files in `locales/`. `ui/src/i18n/langs.ts` lists all 88; Settings only shows languages that have a file.
 
-Bốn biến thể `es-MX`, `fr-CA`, `ca-valencia`, `sr-Cyrl-BA` được đổi theo quy tắc từ ngôn ngữ gốc. Tiếng Na Uy Nynorsk và tiếng Bosnia cũng được suy ra theo quy tắc, từ bản Bokmål và bản Serbia chữ Latinh.
+Four variants (`es-MX`, `fr-CA`, `ca-valencia`, `sr-Cyrl-BA`) are derived by rules from their base languages. Norwegian Nynorsk and Bosnian are also rule-derived, from Bokmål and Serbian Latin respectively.
 
-## Không làm
+## Out of scope
 
-- Hiểu câu tìm kiếm tự nhiên bằng 86 ngôn ngữ mới: đó là bộ phân tích ngữ pháp, không phải chữ giao diện. Tìm theo tên và cú pháp `ext:`, `size:` chạy với mọi ngôn ngữ.
-- Trang giới thiệu, `sfe` CLI và trình cài: không thuộc giao diện app.
-- Ngôn ngữ chỉ có ở Windows 10: app yêu cầu Windows 11.
+- Understanding natural-language search queries in the 86 new languages: that is a grammar parser, not UI copy. Name search and `ext:`, `size:` syntax work in all languages.
+- Landing page, `sfe` CLI, and installer: not part of the app UI.
+- Languages only available on Windows 10: the app requires Windows 11.
 
-## Giới hạn
+## Limitations
 
-Bản dịch do máy làm, chưa có người bản ngữ đọc lại. Test chỉ chứng minh được đủ câu, đủ chỗ điền, đúng dạng số nhiều và đúng bộ chữ.
+Translations are machine-generated and have not been reviewed by native speakers. Tests only verify complete coverage, placeholders, plural forms, and script validity.

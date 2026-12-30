@@ -1,84 +1,84 @@
-# Kiến trúc
+# Architecture
 
-Cập nhật 2026-12-28, sau đợt rà soát và dọn lại toàn bộ mã.
+Updated 2026-12-28, after a full codebase review and cleanup.
 
-## Các phần và chiều phụ thuộc
+## Parts and dependency direction
 
 ```
 ui (React) ──IPC──> src-tauri (app) ──> crates/shell ──> crates/core
                           │                                  ▲
                           └──────────────────────────────────┤
                                        crates/cli (sfe, MCP) ┘
-crates/shell chạy hai nơi: thư viện trong app, và sfe-shell-host.exe (tiến trình phụ)
+crates/shell runs in two places: as a library in the app, and as sfe-shell-host.exe (helper process)
 ```
 
-| Phần | Giữ gì | Không được |
+| Part | Holds | Must not |
 |---|---|---|
-| `crates/core` | Luật và dữ liệu: liệt kê, tìm kiếm, bản đồ, nhật ký thao tác, cài đặt | Biết đến Tauri, giao diện, COM của Shell |
-| `crates/shell` | Mọi việc với Windows Shell, COM, OCR, giải mã ảnh | Giữ trạng thái của app |
-| `src-tauri` | Đổi `session` + `id` ra đường dẫn, gọi core và shell | Chứa luật đáng lẽ thuộc core |
-| `ui` | Vẽ, phím, chuột | Tự ghép đường dẫn để ra lệnh trên mục đang chọn |
+| `crates/core` | Rules and data: listing, search, space map, operation journal, settings | Know about Tauri, the UI, or Shell COM |
+| `crates/shell` | Everything with Windows Shell, COM, OCR, image decoding | Hold app state |
+| `src-tauri` | Maps `session` + `id` to paths, calls core and shell | Contain rules that belong in core |
+| `ui` | Rendering, keyboard, mouse | Assemble paths itself to run commands on selected items |
 
-Ba luật giữ app nhanh và an toàn:
+Three rules keep the app fast and safe:
 
-1. Rust giữ dữ liệu. Giao diện chỉ xin từng trang dòng và gửi lại `id`.
-2. Extension lạ của Windows chạy trong `sfe-shell-host.exe`. Nó treo hay sập thì app vẫn sống.
-3. Mọi thay đổi file đi qua `FileOp` và nhật ký, nên có Thùng rác và Ctrl Z.
+1. Rust holds the data. The UI only requests pages of rows and sends back `id`.
+2. Third-party Windows extensions run in `sfe-shell-host.exe`. If one hangs or crashes, the app stays alive.
+3. Every file change goes through `FileOp` and the journal, so Recycle Bin and Ctrl Z work.
 
-## Pattern đang dùng
+## Patterns in use
 
-| Pattern | Ở đâu | Để làm gì |
+| Pattern | Where | Purpose |
 |---|---|---|
-| Command + Memento | `core/fileop`: `FileOp`, `Done`, `Journal` | Hoàn tác, làm lại |
-| Registry + Strategy | `core/action.rs`, `core/actions/` | Thêm công cụ AI là thêm một `Action` |
-| Proxy qua tiến trình | `ShellHost`, `ThumbHost`, `shell/one_shot.rs` | Cách ly Shell, khởi động lại khi hỏng |
-| Facade | `Sessions`, `Operator` (`src-tauri/fileops`), `useApp` (UI) | Một cửa vào cho mỗi nhóm việc |
-| Repository | `Sessions`, `Spaces` | Giữ các lần mở, tra theo số phiên |
-| Observer | `Listing::watch`, `Search`, kênh IPC | Đẩy thay đổi lên giao diện |
-| Adapter | `Source` (`sessions.rs`), `PageSource` (`usePages`) | Thư mục và kết quả tìm dùng chung một bảng |
-| Dependency injection | `run` trong `fileops/engine.rs`, `ipc` của `<App>` | Test không cần Windows Shell hay Tauri |
-| Bảng thay cho rẽ nhánh | `KINDS`, `useDialogs`, `commands.ts` | Thêm loại mới là thêm một dòng |
+| Command + Memento | `core/fileop`: `FileOp`, `Done`, `Journal` | Undo, redo |
+| Registry + Strategy | `core/action.rs`, `core/actions/` | Adding an AI tool means adding an `Action` |
+| Out-of-process proxy | `ShellHost`, `ThumbHost`, `shell/one_shot.rs` | Isolate Shell, restart on failure |
+| Facade | `Sessions`, `Operator` (`src-tauri/fileops`), `useApp` (UI) | One entry point per group of tasks |
+| Repository | `Sessions`, `Spaces` | Track open instances, look up by session ID |
+| Observer | `Listing::watch`, `Search`, IPC channel | Push updates to the UI |
+| Adapter | `Source` (`sessions.rs`), `PageSource` (`usePages`) | Folders and search results share one table |
+| Dependency injection | `run` in `fileops/engine.rs`, `<App>`'s `ipc` | Tests need neither Windows Shell nor Tauri |
+| Tables instead of branching | `KINDS`, `useDialogs`, `commands.ts` | Adding a new kind means adding one row |
 
-## Thêm tính năng thì sửa ở đâu
+## Where to edit when adding features
 
-| Muốn thêm | Sửa |
+| To add | Edit |
 |---|---|
-| Lệnh trên mục đang chọn | Module theo việc trong `src-tauri/src`, `ipc.ts`, `ui/src/app/useActions.ts`, `commands.ts` |
-| Hộp thoại | Một dòng trong `useDialogs.ts`, phần vẽ trong `Dialogs.tsx`, khung từ `ops/Dialog.tsx` |
-| Việc cần Shell | `<việc>.rs` và `<việc>_host.rs` trong `crates/shell`, dùng `stdio` và `one_shot` |
-| Thao tác file | Một nhánh `FileOp` trong core; `Operator` lo nhật ký |
-| Công cụ AI | Một `Action` trong `crates/core/src/actions` |
+| Command on selected items | Task-specific module in `src-tauri/src`, `ipc.ts`, `ui/src/app/useActions.ts`, `commands.ts` |
+| Dialog | One row in `useDialogs.ts`, rendering in `Dialogs.tsx`, frame from `ops/Dialog.tsx` |
+| Work needing Shell | `<task>.rs` and `<task>_host.rs` in `crates/shell`, using `stdio` and `one_shot` |
+| File operation | A `FileOp` variant in core; `Operator` handles the journal |
+| AI tool | An `Action` in `crates/core/src/actions` |
 
-Từng bước nằm ở skill `add-app-command`.
+Step-by-step instructions are in the `add-app-command` skill.
 
-## Kết quả đợt rà soát 2026-12-28
+## Results of the 2026-12-28 review
 
-Khung lớn đã đúng nên giữ nguyên. Vấn đề nằm ở vài file ôm quá nhiều việc và nhiều luật bị chép lại.
+The overall structure was sound and kept intact. The issues were a few files doing too much and duplicated rules.
 
-| Trước | Sau |
+| Before | After |
 |---|---|
-| `App.tsx` 1577 dòng, một component | 197 dòng bố cục; việc nằm trong `ui/src/app/` |
-| `commands.rs` 1154 dòng | 8 module theo việc, cùng `support.rs` |
-| `fileops.rs` 1314 dòng | `fileops/`: `engine` không biết Tauri, mỗi nhóm lệnh một file |
-| 5 cách gọi `sfe-shell-host` | Một: `one_shot` + `stdio` |
-| Hằng thuộc tính file, khóa so đường dẫn, giờ sửa, `lock` chép ở nhiều module | `attributes`, `path::key`, `clock`, `sync` trong core |
-| 5 hộp thoại tự dựng khung | `ops/Dialog.tsx` |
-| Đọc ghi `localStorage` viết 7 lần | `lib/store.ts` |
+| `App.tsx` 1577 lines, one component | 197 lines of layout; logic lives in `ui/src/app/` |
+| `commands.rs` 1154 lines | 8 task-specific modules, plus `support.rs` |
+| `fileops.rs` 1314 lines | `fileops/`: `engine` unaware of Tauri, one file per command group |
+| 5 ways to invoke `sfe-shell-host` | One: `one_shot` + `stdio` |
+| File attribute constants, path comparison keys, modified time, `lock` copied across modules | `attributes`, `path::key`, `clock`, `sync` in core |
+| 5 dialogs building their own frame | `ops/Dialog.tsx` |
+| `localStorage` read/write written 7 times | `lib/store.ts` |
 
-TypeScript nay báo lỗi khi có biến hay tham số thừa (`noUnusedLocals`, `noUnusedParameters`).
+TypeScript now reports errors on unused variables or parameters (`noUnusedLocals`, `noUnusedParameters`).
 
-### Lỗi được sửa nhờ gom luật
+### Bugs fixed by consolidating rules
 
-- Trang Ảnh có thể tải file chỉ có trên OneDrive về khi vẽ ảnh thu nhỏ. Luật "không đọc file trên mây" nay nằm trong `ThumbHost`, nơi gọi nào cũng được giữ.
-- Lệnh tự đặt và "Mở Terminal" có thể chạy nhầm thư mục khi tên kết thúc bằng dấu chấm hay dấu cách. Nay app từ chối.
-- Esc không đóng bốn hộp thoại (dọn thư mục, file trùng, so sánh, đổi ảnh) khi con trỏ đã ra ngoài. Nay đóng mọi hộp thoại.
-- File nén có mật khẩu mở từ kiểu xem cột nay hỏi mật khẩu thay vì chỉ báo lỗi.
+- The Pictures page could download OneDrive online-only files when rendering thumbnails. The "do not read cloud-only files" rule now lives in `ThumbHost`, enforced for every caller.
+- Custom commands and "Open in Terminal" could run on the wrong folder when the name ended with a dot or space. The app now rejects them.
+- Esc did not close four dialogs (clean up folder, duplicate files, compare folders, convert images) once focus left them. It now closes all dialogs.
+- Password-protected archives opened from column view now prompt for a password instead of only showing an error.
 
-### Cố ý để lại
+### Intentionally left as is
 
-| Chỗ | Vì sao |
+| Place | Why |
 |---|---|
-| `useExplorer.ts` (khoảng 450 dòng) | Tab, lịch sử, lựa chọn và chỗ cuộn phải đổi cùng nhau. Tách ra thì các phần lại cầm trạng thái của nhau |
-| Các vòng duyệt thư mục riêng (tìm kiếm, bản đồ, file trùng, theo nghĩa) | Khác nhau về giới hạn, về file ẩn và link. Gộp lại phải thêm nhiều cờ |
-| `search/natural.ts` | Dài vì là bảng từ và luật, có test riêng |
-| `Source` có nhiều `match` hai nhánh | Chỉ có hai loại nguồn; trait sẽ dài hơn |
+| `useExplorer.ts` (about 450 lines) | Tabs, history, selection, and scroll position must update together. Splitting them would make the parts hold each other's state |
+| Separate directory traversal loops (search, space map, duplicates, semantic) | They differ in limits, hidden files, and links. Merging them would require many flags |
+| `search/natural.ts` | Long because it is a word and rule table, with its own tests |
+| `Source` has several two-arm `match` expressions | There are only two source kinds; a trait would be longer |

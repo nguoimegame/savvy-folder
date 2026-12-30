@@ -8,15 +8,15 @@ import { useListPage } from "../nav/useListPage";
 
 export interface Deep {
   query: string;
-  /** `null`: cả máy. */
+  /** `null`: entire PC. */
   path: string | null;
-  /** Không có thì là bộ tìm kiếm của Windows. */
+  /** Omitted means Windows Search. */
   kind?: Kind;
 }
 
 type Kind = "windows" | "images" | "meaning" | "labels";
 
-/** Mỗi cách tìm một dòng: chữ hiện lúc chờ, và lệnh của Rust. */
+/** One entry per search mode: loading label and Rust command. */
 const KINDS: Record<Kind, { waiting: string; find(ipc: Ipc, deep: Deep): Promise<WindowsFound> }> = {
   windows: { waiting: msg("Đang tìm bằng Windows…"), find: (ipc, { query, path }) => ipc.findWindows(query, path) },
   images: { waiting: msg("Đang đọc chữ trong ảnh…"), find: (ipc, { query, path }) => ipc.findInImages(query, path!) },
@@ -24,7 +24,7 @@ const KINDS: Record<Kind, { waiting: string; find(ipc: Ipc, deep: Deep): Promise
   labels: { waiting: msg("Đang xem nhãn…"), find: (ipc, { query, path }) => ipc.labelled(path!, query || null) },
 };
 
-/** Kết quả của bộ tìm kiếm Windows: trong nội dung file, theo thuộc tính, hoặc trên cả máy. */
+/** Windows Search results: file contents, properties, or entire PC. */
 export function DeepSearch({ ipc, deep, onGo, onReveal, onClose, onError }: {
   ipc: Ipc;
   deep: Deep;

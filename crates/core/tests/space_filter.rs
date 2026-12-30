@@ -14,13 +14,13 @@ fn hit(filter: &str, name: &str, size: u64, age_days: i64) -> bool {
 fn brief_requirements() {
     assert!(hit("*.jpg;*.png", "A.PNG", 1, 0));
     assert!(!hit("*.jpg;*.png", "a.gif", 1, 0));
-    assert!(!hit("*.jpg", "a.jpg.txt", 1, 0)); // mẫu khớp cả tên
-    assert!(hit("anh ?.jpg", "Ảnh 1.jpg", 1, 0)); // không phân biệt dấu
+    assert!(!hit("*.jpg", "a.jpg.txt", 1, 0)); // pattern matches full name
+    assert!(hit("anh ?.jpg", "Ảnh 1.jpg", 1, 0)); // accent-insensitive
     assert!(hit("hop dong", "Hợp đồng thuê.docx", 1, 0));
     assert!(!hit("|*.jpg", "a.jpg", 1, 0) && hit("|*.jpg", "a.png", 1, 0));
     assert!(hit(">1mb", "a", 1_048_577, 0) && !hit(">1mb", "a", 1_048_576, 0));
     assert!(hit("<500kb", "a", 511_999, 0));
-    assert!(hit(">2years", "a", 1, 731) && !hit(">2years", "a", 1, 729)); // năm 365, tháng 30 ngày
+    assert!(hit(">2years", "a", 1, 731) && !hit(">2years", "a", 1, 729)); // 365-day year, 30-day month
     assert!(hit("<3months", "a", 1, 89) && !hit("<3months", "a", 1, 91));
     assert!(hit("*.jpg;>1mb;<3months", "a.jpg", 2_000_000, 10));
     assert!(!hit("*.jpg;>1mb", "a.jpg", 10, 0));

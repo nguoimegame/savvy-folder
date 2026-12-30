@@ -1,16 +1,16 @@
-# Viết theme cho SavvyFolder
+# Writing a theme for SavvyFolder
 
-Theme là một file JSON gồm 18 màu. Không có CSS, không có ảnh, không có font. Hình nét ở dải tab chỉ riêng cho theme có sẵn; theme bạn viết dùng hình đường cong, tô bằng màu `acc`.
+A theme is a JSON file with 18 colors. No CSS, no images, no fonts. Line art on the tab strip is reserved for built-in themes; custom themes use a curved line graphic tinted with the `acc` color.
 
-App có sẵn 12 theme trong thư mục `themes/` của repo; chép một file ra rồi đổi `id`, `name` và màu là cách bắt đầu nhanh nhất.
+The app ships with 12 built-in themes in the repo's `themes/` folder; copying one and changing its `id`, `name`, and colors is the fastest way to start.
 
-## Cài đặt
+## Installation
 
-Đặt file `.json` vào `%APPDATA%\SavvyFolder\themes\`. Quay lại cửa sổ app là thấy theme trong **Cài đặt → Giao diện**. Sửa file đang dùng rồi quay lại app, màu đổi ngay. File hỏng thì app giữ màu hiện tại và ghi lý do trong Cài đặt.
+Place the `.json` file in `%APPDATA%\SavvyFolder\themes\`. Switch back to the app window and the theme appears in **Settings → Appearance**. Edit the active file and switch back to the app, and colors update immediately. If a file is broken, the app keeps the current colors and reports the reason in Settings.
 
-## Định dạng
+## Format
 
-Schema: `theme.schema.json`. Ví dụ đầy đủ:
+Schema: `theme.schema.json`. Complete example:
 
 ```json
 {
@@ -40,37 +40,37 @@ Schema: `theme.schema.json`. Ví dụ đầy đủ:
 }
 ```
 
-- `id`: chữ không dấu, số, `-`, `_`. Không được là `system`, `light`, `dark`, mã của các theme có sẵn khác (`savvy-paper`, `savvy-sea`, `savvy-blossom`, `savvy-midnight`, `savvy-charcoal`, `savvy-violet`, `savvy-spring`, `savvy-summer`, `savvy-autumn`, `savvy-winter`) hay trùng theme bạn đã cài.
-- `appearance`: `light` hoặc `dark`; quyết định màu của thanh cuộn và ô nhập.
-- Màu: `#rrggbb` hoặc `#rrggbbaa`. Đủ 18 token, không thừa token nào.
+- `id`: unaccented letters, digits, `-`, `_`. Must not be `system`, `light`, `dark`, any other built-in theme ID (`savvy-paper`, `savvy-sea`, `savvy-blossom`, `savvy-midnight`, `savvy-charcoal`, `savvy-violet`, `savvy-spring`, `savvy-summer`, `savvy-autumn`, `savvy-winter`), or duplicate an already installed theme.
+- `appearance`: `light` or `dark`; determines scrollbar and input styling.
+- Colors: `#rrggbb` or `#rrggbbaa`. All 18 tokens are required, with no extra tokens.
 
-## Ý nghĩa 18 token
+## Meaning of the 18 tokens
 
-| Token | Dùng cho |
+| Token | Used for |
 |---|---|
-| `bg` | Nền cửa sổ |
-| `panel` | Thanh đường dẫn, khung bên phải, thanh trạng thái, bảng Cài đặt |
-| `surface` | Nền danh sách file và ô nhập |
-| `ink` | Chữ chính |
-| `mute` | Chữ phụ: ngày, loại file, gợi ý |
-| `line` | Đường kẻ và viền |
-| `hover` | Dòng đang trỏ chuột, ô chờ tải |
-| `sel` | Dòng đang chọn |
-| `acc` | Nút chính, viền focus |
-| `onacc` | Chữ trên nền `acc` |
-| `folder` | Biểu tượng thư mục |
-| `vid` | File video; hiện cũng là màu cảnh báo |
-| `shadow` | Bóng đổ của bảng nổi |
-| `doc`, `img`, `sheet`, `app`, `mark` | Dành cho biểu tượng loại file và tô sáng kết quả tìm, sẽ dùng ở các bản sau |
+| `bg` | Window background |
+| `panel` | Address bar, right pane, status bar, Settings panel |
+| `surface` | File list and input field background |
+| `ink` | Primary text |
+| `mute` | Secondary text: dates, file types, hints |
+| `line` | Dividers and borders |
+| `hover` | Hovered row, loading placeholder |
+| `sel` | Selected row |
+| `acc` | Primary buttons, focus ring |
+| `onacc` | Text on `acc` background |
+| `folder` | Folder icons |
+| `vid` | Video files; currently also used as the warning color |
+| `shadow` | Drop shadow for floating panels |
+| `doc`, `img`, `sheet`, `app`, `mark` | Reserved for file-type icons and search result highlighting in future versions |
 
-## Tương phản
+## Contrast
 
-Các cặp chữ/nền sau phải đạt tương phản ít nhất **4,5** (WCAG AA): `ink`/`surface`, `ink`/`panel`, `ink`/`sel`, `mute`/`surface`, `mute`/`panel`, `onacc`/`acc`. Màu trong suốt được trộn lên nền trước khi tính.
+The following text/background pairs must reach a contrast ratio of at least **4.5** (WCAG AA): `ink`/`surface`, `ink`/`panel`, `ink`/`sel`, `mute`/`surface`, `mute`/`panel`, `onacc`/`acc`. Translucent colors are composited over their background before calculation.
 
-## Kiểm tra
+## Validation
 
 ```
 sfe theme check <file.json> [--json]
 ```
 
-Mã thoát 0 khi hợp lệ, 1 khi có lỗi; mọi lỗi được liệt kê một lần. Lệnh này bắt được việc dùng `id` của theme có sẵn, nhưng không biết các theme khác bạn đã cài.
+Exit code 0 when valid, 1 on error; all errors are listed at once. This command catches using a built-in theme's `id`, but does not know about other themes you have installed.

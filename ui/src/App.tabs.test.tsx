@@ -164,7 +164,7 @@ it("rời tab khi nó chưa đọc xong thì lựa chọn cất từ trước v�
   key("t");
   await waitFor(() => expect(tabs()).toHaveLength(2));
   const openDir = ipc.openDir;
-  ipc.openDir = async () => 99; // không bao giờ báo đọc xong
+  ipc.openDir = async () => 99; // never signals read completion
   fireEvent.click(tabs()[0]);
   await waitFor(() => expect(tabs()[0].getAttribute("aria-selected")).toBe("true"));
   fireEvent.click(tabs()[1]);

@@ -1,4 +1,4 @@
-//! Quyền đọc của người gọi. Với AI, mọi đường dẫn phải nằm trong thư mục người dùng đã chọn.
+//! Caller read access. For AI, every path must stay inside user-selected folders.
 
 use std::path::{Component, Path, PathBuf, Prefix};
 
@@ -6,14 +6,14 @@ use crate::error::{ErrorCode, SfeError};
 use crate::path::{exact, plain};
 use crate::settings::AiSettings;
 
-/// Ai đang gọi. Người dùng được đọc mọi nơi Windows cho phép; AI chỉ trong các thư mục đã chọn.
+/// Who is calling. The user can read anywhere Windows allows; AI is limited to selected folders.
 pub enum Caller {
     User,
     Ai(AiSettings),
 }
 
-/// Các thành phần (chữ thường) của một đường dẫn đầy đủ kiểu thường. `None` cho đường dẫn
-/// tương đối, `..`, luồng ADS, đường dẫn thiết bị `\\.\` và dạng `\\?\`.
+/// Lowercase components of a normal full path. `None` for relative paths, `..`, ADS streams,
+/// `\\.\` device paths, and `\\?\` paths.
 fn parts(path: &Path) -> Option<Vec<String>> {
     if !path.is_absolute() {
         return None;
@@ -34,7 +34,7 @@ fn parts(path: &Path) -> Option<Vec<String>> {
         .collect()
 }
 
-/// Đường dẫn thật ở dạng dùng để đọc: chỉ giữ `\\?\` khi thiếu nó sẽ đọc nhầm file.
+/// Real path formatted for reading: keep `\\?\` only when omitting it would read the wrong file.
 fn usable(real: &Path) -> PathBuf {
     exact(&plain(real))
 }
@@ -44,7 +44,7 @@ fn outside() -> SfeError {
 }
 
 impl Caller {
-    /// Trả đường dẫn thật (đã đi hết junction và liên kết) nếu người gọi được đọc nó.
+    /// Return the real path (with all junctions and links resolved) if the caller may read it.
     pub fn check(&self, path: &Path) -> Result<PathBuf, SfeError> {
         let Caller::Ai(settings) = self else {
             return exact(path).canonicalize().map(|real| usable(&real)).map_err(|e| SfeError::from_io(&e));
@@ -58,16 +58,16 @@ impl Caller {
             .filter_map(|root| Some((plain(root), exact(root).canonicalize().ok()?)))
             .collect();
 
-        // So chữ trước khi đụng tới ổ đĩa: chỉ cần thử mở `\\máy-lạ\x` là Windows đã gửi
-        // thông tin đăng nhập sang máy đó.
+        // Compare strings before touching the disk: merely attempting to open `\\unknown-host\x` makes Windows
+        // send credentials to that host.
         let asked = parts(path).ok_or_else(outside)?;
         let under = |root: &Path| parts(root).is_some_and(|root| asked.starts_with(&root));
         if !roots.iter().any(|(shown, real)| under(shown) || under(&plain(real))) {
             return Err(outside());
         }
 
-        // Kiểm tra trên đường dẫn thật. Mục không tồn tại thì xét thư mục cha gần nhất còn có,
-        // để không lộ việc file ngoài vùng cho phép có tồn tại hay không.
+        // Check against the real path. If the item does not exist, check the nearest existing parent folder
+        // so we do not leak whether a file outside the allowed area exists.
         let allowed = |real: &Path| roots.iter().any(|(_, root)| real.starts_with(root));
         let mut failure = None;
         for (depth, candidate) in path.ancestors().enumerate() {

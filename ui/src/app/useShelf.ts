@@ -4,20 +4,20 @@ import { loadShelf, saveShelf } from "../ops/Shelf";
 import { rowPaths } from "./rowPaths";
 import type { Explorer } from "./useExplorer";
 
-/** Giá tạm: gom file từ nhiều nơi rồi thả một lần. */
+/** Shelf: collect files from multiple locations and drop them at once. */
 export function useShelf(ipc: Ipc, { rows, listing, selected, setProblem, failed }: Explorer) {
   const [paths, setPaths] = useState(loadShelf);
   const change = (next: string[]) => (setPaths(next), saveShelf(next));
   return {
     paths,
-    /** Thêm các mục đang chọn. */
+    /** Add selected items. */
     add() {
       if (rows.session === undefined || !selected.size) return;
       rowPaths(ipc, rows.session, selected).then((more) => change([...new Set([...paths, ...more])]), failed);
     },
     remove: (gone: string) => change(paths.filter((p) => p !== gone)),
     clear: () => change([]),
-    /** Thả mọi thứ vào thư mục đang mở. */
+    /** Drop everything into the current folder. */
     drop(effect: "copy" | "move") {
       setProblem("");
       ipc.fileDrop(paths, { session: listing.session }, effect).then((summary) => {

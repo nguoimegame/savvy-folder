@@ -1,5 +1,6 @@
-// Ghi gói winget của bản đang phát hành vào target/winget, theo phiên bản và mã SHA-256 trong build-site.mjs.
-// Chạy: node scripts/winget.mjs, rồi `winget validate target/winget/<bản>`. Cách gửi: docs/releasing.md.
+// Generate winget manifests for the current release in target/winget from the version and SHA-256
+// in build-site.mjs. Run: node scripts/winget.mjs, then `winget validate target/winget/<version>`.
+// Submission guide: docs/releasing.md.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,7 +24,7 @@ ManifestVersion: 1.28.0
 
 const files = {
   [`${ID}.yaml`]: file("version", "DefaultLocale: en-US"),
-  // Mã thoát của scripts/setup.nsi: 2 là app đang chạy, 3 là Windows cũ hơn Windows 11.
+  // Exit codes from scripts/setup.nsi: 2 means app is running, 3 means Windows older than 11.
   [`${ID}.installer.yaml`]: file("installer", `
 Platform:
 - Windows.Desktop

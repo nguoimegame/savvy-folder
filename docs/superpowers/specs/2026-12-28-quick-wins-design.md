@@ -1,13 +1,13 @@
-# Đợt 1 của đợt rà thứ ba: thiết kế
+# Batch 1 of the third pass: design
 
-Ngày 28/12/2026. Người dùng bảo làm hết, không hỏi lại: mọi lựa chọn dưới đây là do Claude chọn.
+2026-12-28. The user asked to do all of them without asking back: all choices below were made by Claude.
 
-| Mã | Cách làm |
+| Code | Implementation |
 |---|---|
-| NAV-23 | `useTabs` giữ 10 tab đóng gần nhất (đường dẫn và cách xem). Ctrl Shift T mở lại. Kéo tab ra cửa sổ mới không tính là đóng. |
-| WIN-12 | Nút "Terminal" và trong bảng lệnh. Chạy `wt.exe -d .` với thư mục làm việc là thư mục đang xem, không có thì `powershell.exe`. Đường dẫn không đi qua dòng lệnh, vì `wt` coi `;` là ngăn cách lệnh. Trong ZIP thì từ chối. |
-| PREV-6 | Space khi đang chọn một mục: lớp xem lớn phủ lên, dùng lại trình xem của khung Chi tiết. Space hay Esc để đóng, mũi tên vẫn đổi mục. File chỉ trên mây không tự tải. |
-| VIEW-15 | Tùy chọn "Dung lượng thư mục" trong Kiểu xem, mặc định tắt. Chỉ tính các dòng đang thấy, hai thư mục một lúc; bỏ junction, symlink, file trên mây. Vạch so sánh theo thư mục lớn nhất đã tính. Không sắp xếp theo số này. |
-| NAV-22 | Ctrl Shift P mở bảng lệnh, lọc không phân biệt dấu. Ctrl K vẫn là tìm trong thư mục con. |
-| OPS-15 | Nút "Đổi tên nhiều…" khi chọn từ hai mục: tìm/thay (có regex), mẫu `{name} {n} {date}`, số bắt đầu, đổi chữ hoa/thường, xem trước từng dòng. Tên trùng hay không hợp lệ thì khóa nút Áp dụng. Rust kiểm lại rồi chạy thành một mục hoàn tác. F2 giữ cách cũ. |
-| NAV-21 | Khung thứ hai là danh sách gọn (đường dẫn, lên cha, bảng). Ctrl Shift D hoặc nút "Hai khung". Bấm vào khung nào thì phím vào khung đó. "Chép sang khung kia" (Ctrl Shift 0 không dùng; phím F6 chép, Shift F6 chuyển). Khung thứ hai có Enter, Backspace, sao chép, cắt, dán, xóa, kéo thả; không có Bản đồ, tìm kiếm, tab. |
+| NAV-23 | `useTabs` keeps the 10 most recently closed tabs (path and view mode). Ctrl Shift T reopens. Dragging a tab out to a new window does not count as closing. |
+| WIN-12 | "Terminal" button and in the command palette. Runs `wt.exe -d .` with the current folder as the working directory, falling back to `powershell.exe`. The path does not go through the command line, because `wt` treats `;` as a command separator. Rejected inside ZIP archives. |
+| PREV-6 | Space when one item is selected: large overlay preview, reusing the Details pane viewer. Space or Esc closes it, arrow keys still switch items. Online-only files do not auto-download. |
+| VIEW-15 | "Folder sizes" option in View, off by default. Computes only visible rows, two folders at a time; skips junctions, symlinks, and online-only files. Comparison bar scales to the largest computed folder. Does not sort by this value. |
+| NAV-22 | Ctrl Shift P opens the command palette, filtering accent-insensitively. Ctrl K remains search subfolders. |
+| OPS-15 | "Batch rename…" button when two or more items are selected: find/replace (with regex), pattern `{name} {n} {date}`, start number, case conversion, per-row preview. Duplicate or invalid names disable the Apply button. Rust re-validates and runs as one undo entry. F2 keeps the old behavior. |
+| NAV-21 | Second pane is a compact list (path, parent button, table). Ctrl Shift D or "Dual pane" button. Clicking a pane directs keys to that pane. "Copy to other pane" (Ctrl Shift 0 is unused; F6 copies, Shift F6 moves). The second pane has Enter, Backspace, copy, cut, paste, delete, drag-and-drop; no Space map, search, or tabs. |

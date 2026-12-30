@@ -2,16 +2,16 @@ import { decodeText, sfeViewer } from "/_sdk/sfe-viewer.js";
 import { loadWords } from "/_sdk/words.js";
 import { parseJson, parseLines } from "./parse.js";
 
-/** Số con tối đa vẽ mỗi lần khi mở một nút hoặc bấm "+N". */
+/** Max child nodes rendered per batch when expanding a node or clicking "+N". */
 const PAGE = 200;
-/** Số dòng ước lượng tự mở sẵn lúc mới nạp file. */
+/** Approximate number of lines auto-expanded when first loading a file. */
 const INITIAL_LINES = 200;
-/** Độ dài tối đa hiển thị trực tiếp cho giá trị chuỗi. */
+/** Max length displayed inline for string values. */
 const MAX_STRING = 500;
-/** Số ký tự đầu của chuỗi dài đặt vào tooltip. */
+/** Leading characters of a long string placed in the tooltip. */
 const MAX_TITLE = 2000;
 
-/** Cắt chuỗi mà không tách đôi cặp surrogate UTF-16. */
+/** Truncates a string without splitting a UTF-16 surrogate pair. */
 function sliceSafe(text, limit) {
   if (text.length <= limit) return text;
   const last = text.charCodeAt(limit - 1);
@@ -25,7 +25,7 @@ function span(className, text) {
   return element;
 }
 
-/** Khóa rỗng hoặc có ký tự điều khiển thì bọc ngoặc kép cho dễ nhìn. */
+/** Wraps empty keys or keys with control characters in quotes for readability. */
 function formatKey(key) {
   return key === "" || /[\x00-\x1f]/.test(key) ? JSON.stringify(key) : key;
 }
@@ -35,7 +35,7 @@ function appendLabel(parent, label, isIndex) {
   parent.append(span(isIndex ? "index" : "key", isIndex ? label : formatKey(label)), document.createTextNode(": "));
 }
 
-/** Tạo phần tử cho một nút JSON; nút object/array chỉ dựng con khi mở lần đầu. */
+/** Creates the element for a JSON node; object/array nodes build children lazily on first expand. */
 function buildNode(node, label, isIndex, containers) {
   if (node.type !== "object" && node.type !== "array") {
     const row = document.createElement("div");
@@ -121,7 +121,7 @@ function buildNode(node, label, isIndex, containers) {
   return details;
 }
 
-/** Tự mở các tầng từ ngoài vào tới khoảng 200 dòng, luôn mở tầng gốc. */
+/** Auto-expands levels top-down to roughly 200 lines, always expanding the root level. */
 function autoExpand(rootElement, containers) {
   const rootEntry = containers.get(rootElement);
   if (!rootEntry) return;

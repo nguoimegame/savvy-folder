@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import type { Entry } from "./Menu";
 
-/** Lệnh ẩn được trong menu của file, thư mục. "Menu Windows đầy đủ…" không có ở đây vì luôn hiện. */
+/** Hideable commands in the file/folder menu. "Show more options…" is excluded (always shown). */
 export const ITEM_COMMANDS = [
   { id: "open", label: t("Mở") },
   { id: "newTab", label: t("Mở trong tab mới") },
@@ -21,7 +21,7 @@ export const ITEM_COMMANDS = [
   { id: "others", label: t("Ứng dụng khác") },
 ] as const;
 
-/** Lệnh ẩn được trong menu của vùng trống. */
+/** Hideable commands in the background menu. */
 export const BLANK_COMMANDS = [
   { id: "paste", label: t("Dán") },
   { id: "newFolder", label: t("Thư mục mới") },
@@ -34,11 +34,11 @@ export type MenuCommand = (typeof ITEM_COMMANDS)[number]["id"] | (typeof BLANK_C
 
 const KNOWN: ReadonlySet<unknown> = new Set([...ITEM_COMMANDS, ...BLANK_COMMANDS].map((c) => c.id));
 
-/** Danh sách lệnh bị ẩn đọc từ bộ nhớ, bỏ thứ không hiểu. */
+/** Hidden command list loaded from storage, dropping unrecognized entries. */
 export const readHidden = (saved: unknown): MenuCommand[] =>
   Array.isArray(saved) ? [...new Set(saved)].filter((id): id is MenuCommand => KNOWN.has(id)) : [];
 
-/** Bỏ các lệnh bị ẩn, cùng những vạch ngăn không còn ngăn gì. */
+/** Remove hidden commands and any separators that no longer separate anything. */
 export function visibleEntries(entries: Entry[], hidden: readonly MenuCommand[]): Entry[] {
   const kept = entries.filter((e) => e === "-" || !e.id || !hidden.includes(e.id));
   return kept.filter((e, i) => e !== "-" || (i > 0 && kept[i - 1] !== "-" && kept.slice(i + 1).some((next) => next !== "-")));

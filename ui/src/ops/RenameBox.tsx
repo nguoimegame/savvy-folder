@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import { t } from "../i18n";
 
-/** Ô đổi tên ngay trong dòng. Enter hoặc bấm ra ngoài là lưu, Esc là bỏ. */
-/** `step`: Tab sang mục kế (1) hay mục trước (-1). */
+/** Inline rename input. Press Enter or click outside to save; Esc to cancel. */
+/** `step`: Tab to the next item (1) or previous item (-1). */
 export function RenameBox({ name, folder, onDone }: { name: string; folder: boolean; onDone(name: string | null, step?: number): void }) {
   const input = useRef<HTMLInputElement>(null);
   const settled = useRef(false);
@@ -16,7 +16,7 @@ export function RenameBox({ name, folder, onDone }: { name: string; folder: bool
     input.current!.focus();
     input.current!.setSelectionRange(0, !folder && dot > 0 ? dot : name.length);
   }, []);
-  // Bấm trong ô không được thành bấm, bấm đúp hay kéo dòng.
+  // Clicking inside the input must not trigger a row click, double-click, or drag.
   const own = (e: React.SyntheticEvent) => e.stopPropagation();
   return (
     <input

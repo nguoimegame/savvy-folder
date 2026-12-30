@@ -2,15 +2,15 @@ import { useCallback, useEffect, useState } from "react";
 import type { Ipc } from "../ipc";
 
 export interface DefaultExplorer {
-  /** `undefined` khi chưa biết hoặc không đọc được: lúc đó không nhắc gì. */
+  /** `undefined` when unknown or unreadable: do not prompt in that case. */
   on?: boolean;
   busy: boolean;
   error: string;
-  /** Đổi cài đặt Windows của người dùng hiện tại, nên chỉ gọi khi họ bấm. Trả về đã đổi được chưa. */
+  /** Changes current-user Windows settings, so call only on user click. Returns whether it succeeded. */
   change(on: boolean): Promise<boolean>;
 }
 
-/** Một trạng thái chung cho lời nhắc và bảng Cài đặt, để hai nơi không nói khác nhau. */
+/** Shared state for the prompt and Settings panel so both stay in sync. */
 export function useDefaultExplorer(ipc: Ipc): DefaultExplorer {
   const [on, setOn] = useState<boolean>();
   const [busy, setBusy] = useState(false);

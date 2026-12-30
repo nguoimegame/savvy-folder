@@ -1,4 +1,4 @@
-//! File tải từ đâu: trình duyệt ghi vào luồng `Zone.Identifier` đi kèm file trên NTFS.
+//! Where a file was downloaded from: browsers write the `Zone.Identifier` NTFS alternate stream.
 
 use std::path::Path;
 
@@ -7,7 +7,7 @@ use serde::Serialize;
 use crate::attributes::is_cloud_only_at;
 use crate::path::exact;
 
-/// Luồng này chỉ vài dòng; dài hơn thế là thứ gì khác.
+/// This stream is only a few lines long; anything larger is something else.
 const LIMIT: u64 = 16 * 1024;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -16,14 +16,14 @@ pub struct Source {
     pub referrer: String,
 }
 
-/// Tên máy chủ, viết thường, bỏ `www.`; `None` nếu không phải địa chỉ web.
+/// Lowercase host name with `www.` stripped, or `None` if not a web URL.
 pub fn site(url: &str) -> Option<String> {
     let (scheme, rest) = url.split_once("://")?;
     if !["http", "https", "ftp"].iter().any(|s| scheme.eq_ignore_ascii_case(s)) {
         return None;
     }
     let authority = rest.split(['/', '?', '#', '\\']).next()?;
-    // Phần trước `@` là tên đăng nhập, dễ giả dạng tên trang.
+    // Everything before `@` is userinfo and can spoof a site name.
     let host = authority.rsplit('@').next()?;
     let host = match host.strip_prefix('[') {
         Some(ipv6) => ipv6.split(']').next()?,
@@ -46,7 +46,7 @@ pub fn parse(text: &str) -> Option<Source> {
     (found != Source::default()).then_some(found)
 }
 
-/// File chỉ có trên mây thì không mở, kẻo bị tải về.
+/// Do not open online-only files to avoid triggering a download.
 pub fn source_of(path: &Path) -> Option<Source> {
     use std::io::Read;
     if is_cloud_only_at(path) {
@@ -59,13 +59,13 @@ pub fn source_of(path: &Path) -> Option<Source> {
     parse(&String::from_utf8_lossy(&bytes))
 }
 
-/// Tên miền người dùng gõ, có hay không `https://`, đường dẫn, cổng; `None` khi không còn gì.
+/// User-entered domain, with or without `https://`, path, or port; `None` if empty.
 pub fn wanted_site(typed: &str) -> Option<String> {
     let typed = typed.trim();
     if typed.contains("://") { site(typed) } else { site(&format!("https://{typed}")) }
 }
 
-/// Tải từ `wanted` hay một tên miền con của nó, tính cả trang đã dẫn tới.
+/// Whether downloaded from `wanted` or one of its subdomains, including the referring page.
 pub fn comes_from(source: &Source, wanted: &str) -> bool {
     let Some(wanted) = wanted_site(wanted) else { return false };
     [&source.url, &source.referrer]

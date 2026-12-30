@@ -3,7 +3,7 @@ import type { Growth } from "../ipc";
 import { formatDate, formatSize } from "../listing/format";
 import { Dialog } from "../ops/Dialog";
 
-/** Những thư mục lớn lên nhiều nhất từ lần quét trước. */
+/** Folders that grew the most since the previous scan. */
 export function GrowthDialog({ growth, onGo, onClose }: { growth: Growth; onGo(path: string): void; onClose(): void }) {
   return (
     <Dialog label={t("Chỗ phình ra")} title={t("Lớn lên từ {0}", formatDate(growth.sinceMs))} close={t("Đóng")} actions={null} onClose={onClose}>

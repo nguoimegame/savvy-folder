@@ -1,10 +1,10 @@
-/** Kiểu xem, cách sắp và cách nhóm của từng thư mục, nhớ qua lần mở sau. */
+/** Per-folder view mode, sort, and grouping, persisted across sessions. */
 import type { SortKey } from "../ipc";
 import { readStored, writeStored } from "../lib/store";
 import { isLayout, type Layout } from "../listing/layouts";
 
 const KEY = "sfe.views";
-/** Số thư mục được nhớ; đầy thì bỏ thư mục đổi lâu nhất. */
+/** Max remembered folders; evicts the least recently changed when full. */
 const KEPT = 500;
 const SORTS: unknown[] = ["name", "modified", "created", "size", "type"];
 

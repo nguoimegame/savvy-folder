@@ -1,5 +1,6 @@
-//! Tìm bằng bộ tìm kiếm của Windows: nội dung file, cả máy, và thuộc tính (`author:`, `tag:`,
-//! `datetaken:`). Câu tìm theo cú pháp của File Explorer. In mỗi kết quả một dòng ngay khi có.
+//! Search via Windows Search: file contents, entire PC, and properties (`author:`, `tag:`,
+//! `datetaken:`). Uses File Explorer query syntax and prints each result on its own line as it
+//! arrives.
 
 use sfe_shell::FindRequest;
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
@@ -32,7 +33,7 @@ unsafe fn find(request: &FindRequest) -> windows::core::Result<()> {
         let mut tree = None;
         solution.GetQuery(Some(&mut tree), None)?;
         let tree = tree.ok_or_else(windows::core::Error::empty)?;
-        // Cần mốc thời gian cho các điều kiện như `datetaken:last week`.
+        // Reference timestamp is required for clauses like `datetaken:last week`.
         let now = GetLocalTime();
         let condition = solution.Resolve(&tree, SQRO_DEFAULT, Some(&now))?;
 
@@ -58,7 +59,7 @@ unsafe fn find(request: &FindRequest) -> windows::core::Result<()> {
             let mut got = 0;
             items.Next(&mut next, Some(&mut got))?;
             let Some(item) = next[0].take().filter(|_| got == 1) else { break };
-            // Mục ảo (email, thiết bị) không có đường dẫn thì bỏ.
+            // Skip virtual items (emails, devices) that have no file system path.
             let Ok(name) = item.GetDisplayName(SIGDN_FILESYSPATH) else { continue };
             let path: Vec<u16> = name.as_wide().to_vec();
             CoTaskMemFree(Some(name.as_ptr().cast()));

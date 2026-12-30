@@ -1,4 +1,4 @@
-//! Icon của một mục trong menu Windows, đổi sang ảnh PNG để giao diện vẽ.
+//! Convert a Windows menu item icon to a PNG image for the UI to render.
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -6,17 +6,18 @@ use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, GetDC, GetDIBits, GetObjectW, HBITMAP, ReleaseDC,
 };
 
-/// Icon menu cỡ 16-64 px; lớn hơn nữa thì không phải icon.
+/// Menu icons are 16-64 px; anything larger is not an icon.
 const LARGEST: i32 = 128;
 
-/// `None` nếu không có icon hoặc không đọc được: lệnh vẫn dùng được khi thiếu icon.
+/// `None` if missing or unreadable: the command still works without an icon.
 pub fn data_url(bitmap: HBITMAP) -> Option<String> {
     data_url_up_to(bitmap, LARGEST)
 }
 
-/// Như `data_url`, cho ảnh tới `largest` px mỗi chiều.
+/// Like `data_url`, for images up to `largest` px per side.
 pub fn data_url_up_to(bitmap: HBITMAP, largest: i32) -> Option<String> {
-    // Các giá trị nhỏ và -1 là hằng số của Windows (nút đóng, tự vẽ...), không phải ảnh.
+    // Small values and -1 are Windows sentinel constants (close button, owner-drawn, etc.), not
+    // bitmaps.
     if (-1..=16).contains(&(bitmap.0 as isize)) {
         return None;
     }
@@ -40,7 +41,7 @@ fn read(bitmap: HBITMAP, largest: i32) -> Option<(u32, u32, Vec<u8>)> {
         bmiHeader: BITMAPINFOHEADER {
             biSize: size_of::<BITMAPINFOHEADER>() as u32,
             biWidth: width,
-            biHeight: -height, // hàng trên cùng trước
+            biHeight: -height, // top row first
             biPlanes: 1,
             biBitCount: 32,
             biCompression: BI_RGB.0,
@@ -58,9 +59,9 @@ fn read(bitmap: HBITMAP, largest: i32) -> Option<(u32, u32, Vec<u8>)> {
     (lines == height).then_some((width as u32, height as u32, pixels))
 }
 
-/// Windows để màu theo thứ tự BGRA và đã nhân sẵn với độ trong; PNG cần RGBA chưa nhân.
+/// Windows stores premultiplied BGRA; PNG requires straight (unpremultiplied) RGBA.
 fn rgba(mut pixels: Vec<u8>) -> Vec<u8> {
-    // Ảnh kiểu cũ không có độ trong: mọi điểm ghi 0.
+    // Legacy images without alpha have 0 for every pixel.
     let opaque = pixels.chunks_exact(4).all(|p| p[3] == 0);
     for p in pixels.chunks_exact_mut(4) {
         p.swap(0, 2);
@@ -80,7 +81,7 @@ mod tests {
     #[test]
     fn colours_are_reordered_and_unmultiplied() {
         assert_eq!(rgba(vec![10, 20, 30, 255, 0, 0, 64, 128]), [30, 20, 10, 255, 127, 0, 0, 128]);
-        // Không có độ trong thì coi như đặc.
+        // Without an alpha channel, treat as fully opaque.
         assert_eq!(rgba(vec![10, 20, 30, 0]), [30, 20, 10, 255]);
     }
 

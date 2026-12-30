@@ -1,4 +1,4 @@
-//! Trang Gallery: mọi ảnh trong thư mục Ảnh.
+//! Gallery page: all images in the Pictures folder.
 
 use std::os::windows::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
@@ -13,7 +13,7 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::support::blocking;
 
-/// Nhiều hơn thì chỉ giữ những ảnh mới nhất.
+/// Above this limit, keep only the newest images.
 const LIMIT: usize = 2000;
 const KINDS: [&str; 8] = ["jpg", "jpeg", "png", "gif", "bmp", "webp", "heic", "tif"];
 
@@ -25,7 +25,7 @@ pub struct Photo {
     modified_ms: i64,
 }
 
-/// Ảnh dưới `root`, mới nhất trước. Không đi theo liên kết, bỏ mục ẩn.
+/// Images under `root`, newest first. Does not follow links and skips hidden items.
 fn photos(root: &Path, limit: usize) -> Vec<Photo> {
     let mut found = Vec::new();
     let mut folders = vec![root.to_path_buf()];
@@ -53,7 +53,7 @@ fn photos(root: &Path, limit: usize) -> Vec<Photo> {
     found
 }
 
-/// Chỉ vẽ ảnh nằm trong thư mục Ảnh, để webview không đọc được file bất kỳ.
+/// Only renders images inside the Pictures folder so the webview cannot read arbitrary files.
 fn inside(root: &Path, path: &Path) -> bool {
     path.starts_with(root) && !path.components().any(|c| c == Component::ParentDir)
 }
@@ -67,7 +67,7 @@ pub fn gallery(app: AppHandle) -> Vec<Photo> {
     pictures(&app).map_or_else(Vec::new, |root| photos(&root, LIMIT))
 }
 
-/// Trang này xin cả loạt ảnh một lúc, nên chờ ở luồng riêng.
+/// This page requests a batch of images at once, so wait on a separate thread.
 #[tauri::command]
 pub async fn photo_thumb(app: AppHandle, thumbs: State<'_, Arc<ThumbHost>>, path: PathBuf) -> Result<Option<String>, SfeError> {
     if !pictures(&app).is_some_and(|root| inside(&root, &path)) {

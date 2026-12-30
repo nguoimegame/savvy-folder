@@ -1,10 +1,10 @@
-# Viết trình xem file cho SavvyFolder
+# Writing a file viewer for SavvyFolder
 
-Một trình xem là một thư mục gồm `manifest.json` và một trang HTML. App chạy trang đó trong khung cách ly ở cạnh danh sách file khi người dùng chọn một file có đuôi mà trình xem khai báo.
+A viewer is a folder containing `manifest.json` and an HTML page. The app runs that page in a sandbox frame next to the file list when the user selects a file with an extension declared by the viewer.
 
-## Cài đặt
+## Installation
 
-Đặt thư mục vào `%APPDATA%\SavvyFolder\extensions\<id>\`, rồi **khởi động lại app**.
+Place the folder in `%APPDATA%\SavvyFolder\extensions\<id>\`, then **restart the app**.
 
 ```
 extensions\
@@ -14,58 +14,58 @@ extensions\
     main.js
 ```
 
-Trình xem của người dùng thắng trình xem có sẵn cho cùng đuôi file. Trình xem không nạp được thì **Cài đặt** liệt kê lý do.
+User viewers override built-in viewers for the same file extension. If a viewer fails to load, **Settings** lists the reason.
 
 ## manifest.json
 
 Schema: `manifest.schema.json`.
 
-| Trường | Ý nghĩa |
+| Field | Meaning |
 |---|---|
-| `api` | Luôn là `1` |
-| `id` | 2 đến 40 ký tự `a-z`, `0-9`, `-`. Phải trùng tên thư mục, và khác mã có sẵn: `text`, `image` và các mã `savvy-*` trong thư mục `extensions` của app |
-| `name` | Tên hiển thị |
-| `version` | Ví dụ `"1.0.0"` |
-| `entry` | File HTML trong thư mục |
-| `extensions` | Đuôi file, viết thường, không có dấu chấm |
-| `maxBytes` | Số byte đầu của file mà trình xem được đọc, từ 1 đến 536870912 |
+| `api` | Always `1` |
+| `id` | 2 to 40 characters: `a-z`, `0-9`, `-`. Must match the folder name and differ from built-in IDs: `text`, `image`, and the `savvy-*` IDs in the app's `extensions` folder |
+| `name` | Display name |
+| `version` | E.g., `"1.0.0"` |
+| `entry` | HTML file inside the folder |
+| `extensions` | File extensions, lowercase, without leading dots |
+| `maxBytes` | Leading bytes of the file the viewer is allowed to read, from 1 to 536870912 |
 
-## Thư viện `/_sdk/sfe-viewer.js`
+## The `/_sdk/sfe-viewer.js` library
 
 ```js
 import { sfeViewer } from "/_sdk/sfe-viewer.js";
 
 sfeViewer({
-  async open(file, ctx) {},   // bắt buộc: vẽ file
-  theme(theme) {},            // không bắt buộc: gọi sau open(), mỗi khi màu đổi
+  async open(file, ctx) {},   // required: render the file
+  theme(theme) {},            // optional: called after open(), whenever colors change
 });
 ```
 
 - `file`: `{ name, ext, size }`.
-- `ctx.text()`: nội dung dạng chữ. Đọc được UTF-8, UTF-16 có BOM, còn lại coi là windows-1258.
-- `ctx.readAll()`: `Uint8Array` của cả file, hoặc `maxBytes` đầu nếu file lớn hơn.
-- `ctx.read(offset, len)`: một đoạn, trong phạm vi `maxBytes`.
-- `ctx.theme` và tham số của `theme()`: `{ appearance: "light" | "dark", tokens: { ink: "#1a2023", ... } }`. `theme()` không bao giờ chạy trước khi `open()` xong.
-- `ctx.lang`: mã ngôn ngữ giao diện app đang dùng, ví dụ `"vi"`, `"en"`, `"pt-BR"`, `"sr-Latn"`. Danh sách còn dài thêm, nên luôn chuẩn bị chữ dự phòng: `words[ctx.lang] ?? words.en`.
+- `ctx.text()`: contents as text. Handles UTF-8 and UTF-16 with BOM; everything else is treated as windows-1258.
+- `ctx.readAll()`: `Uint8Array` of the whole file, or the first `maxBytes` if the file is larger.
+- `ctx.read(offset, len)`: a byte range within `maxBytes`.
+- `ctx.theme` and the `theme()` argument: `{ appearance: "light" | "dark", tokens: { ink: "#1a2023", ... } }`. `theme()` never runs before `open()` finishes.
+- `ctx.lang`: the app's current UI language code, such as `"vi"`, `"en"`, `"pt-BR"`, `"sr-Latn"`. More languages may be added, so always provide fallback text: `words[ctx.lang] ?? words.en`.
 
-Khi `open` chạy xong, khung được coi là đã hiện. Nếu `open` ném lỗi, app hiện thông báo của lỗi đó. Sau **5 giây** chạy mà chưa xong, app gỡ khung và báo "Trình xem không phản hồi". Thời gian chờ app đọc file (`ctx.read`) không tính.
+When `open` finishes, the frame is considered ready to display. If `open` throws, the app shows that error's message. If it has not finished after **5 seconds**, the app unloads the frame and shows "Viewer is not responding". Time spent waiting for the app to read the file (`ctx.read`) does not count.
 
-Màu của theme có sẵn dưới dạng biến CSS `--sfe-<token>`, ví dụ `var(--sfe-ink)`, `var(--sfe-line)`, `var(--sfe-mute)`. Nền khung trong suốt.
+Theme colors are available as `--sfe-<token>` CSS variables, such as `var(--sfe-ink)`, `var(--sfe-line)`, `var(--sfe-mute)`. The frame background is transparent.
 
-## Giới hạn cách ly
+## Sandbox restrictions
 
-- **Không có mạng.** Không `fetch`, không tải ảnh, font hay script từ ngoài.
-- **Không có script viết thẳng trong HTML.** Đặt code vào file `.js` và nạp bằng `<script type="module" src="main.js">`. Thẻ `<style>` thì được.
-- Không gọi được lệnh của app, không đọc được trang của app, không có `localStorage`, không mở cửa sổ mới.
-- Chỉ đọc được file đang mở. Không có cách chỉ định file khác.
-- Ảnh: dùng `blob:` hoặc `data:`.
-- Hiện nội dung file bằng `textContent`, đừng ghép vào `innerHTML`.
-- Thư viện bên ngoài (đọc PDF, Excel...) phải chép vào trong thư mục extension.
-- WebAssembly dùng được, nhưng `fetch` bị chặn nên không nạp được file `.wasm`: nhúng byte của nó vào một module `.js` (ví dụ chuỗi base64) rồi gọi `WebAssembly.instantiate(bytes)`.
+- **No network.** No `fetch`, and no loading external images, fonts, or scripts.
+- **No inline scripts in HTML.** Put code in a `.js` file and load it with `<script type="module" src="main.js">`. `<style>` tags are allowed.
+- Cannot call app commands, read the app's page, use `localStorage`, or open new windows.
+- Can only read the currently open file. There is no way to specify another file.
+- Images: use `blob:` or `data:`.
+- Display file contents with `textContent`; do not interpolate into `innerHTML`.
+- Third-party libraries (PDF, Excel readers, etc.) must be copied into the extension folder.
+- WebAssembly works, but `fetch` is blocked so `.wasm` files cannot be loaded over fetch: embed the bytes in a `.js` module (e.g., as a base64 string) and call `WebAssembly.instantiate(bytes)`.
 
-## Ví dụ đầy đủ: xem CSV thành bảng
+## Complete example: viewing CSV as a table
 
-App đã có sẵn trình xem CSV; ví dụ này ngắn hơn để dễ đọc, và khi cài thì được dùng thay bản có sẵn.
+The app already ships with a CSV viewer; this example is shorter for readability, and once installed it replaces the built-in one.
 
 `manifest.json`
 
@@ -101,7 +101,7 @@ App đã có sẵn trình xem CSV; ví dụ này ngắn hơn để dễ đọc, 
 ```js
 import { sfeViewer } from "/_sdk/sfe-viewer.js";
 
-// Đọc CSV, kể cả ô nằm trong dấu nháy kép có dấu phẩy hoặc xuống dòng.
+// Parse CSV, including double-quoted cells containing commas or newlines.
 function parse(text) {
   const rows = [[]];
   let cell = "";
@@ -130,7 +130,7 @@ function parse(text) {
 sfeViewer({
   async open(_file, ctx) {
     const table = document.querySelector("table");
-    // Chỉ vẽ 500 dòng đầu để khung hiện nhanh.
+    // Render only the first 500 rows so the frame appears quickly.
     for (const [index, cells] of parse(await ctx.text()).slice(0, 500).entries()) {
       const row = table.insertRow();
       for (const value of cells) {
@@ -142,17 +142,17 @@ sfeViewer({
 });
 ```
 
-## Kiểm tra
+## Validation
 
 ```
-sfe ext check <thư mục> [--json]
+sfe ext check <folder> [--json]
 ```
 
-Mã thoát 0 khi hợp lệ, 1 khi có lỗi. Với `--json`: `{ "ok": false, "issues": [{ "path": "id", "message": "..." }] }`.
+Exit code 0 when valid, 1 on error. With `--json`: `{ "ok": false, "issues": [{ "path": "id", "message": "..." }] }`.
 
-## Extension đề xuất lệnh
+## Command-suggesting extensions
 
-`manifest.json` khai báo được `commands`. Extension chỉ có lệnh thì bỏ `entry`, `extensions`, `maxBytes`.
+`manifest.json` can declare `commands`. A command-only extension omits `entry`, `extensions`, and `maxBytes`.
 
 ```json
 {
@@ -164,4 +164,4 @@ Mã thoát 0 khi hợp lệ, 1 khi có lỗi. Với `--json`: `{ "ok": false, "i
 }
 ```
 
-App **không tự chạy** lệnh nào của extension. Chúng hiện ở Cài đặt > Lệnh tự đặt cùng chương trình và tham số; người dùng bấm "Thêm" thì mới thành lệnh của mình. `{path}`, `{paths}`, `{dir}` như lệnh tự đặt.
+The app **never runs** any extension command automatically. They appear under Settings > Custom commands along with their program and arguments; only when the user clicks "Add" do they become custom commands. `{path}`, `{paths}`, and `{dir}` work the same as in custom commands.

@@ -1,7 +1,7 @@
-# Tìm nội dung, cả máy, thuộc tính, lịch sử (nhóm 6: FIND-1 đến 4)
+# Content search, entire PC, properties, history (group 6: FIND-1 to 4)
 
-- Trong ô tìm có nút "Tìm trong nội dung file" và "Tìm trên cả máy": dùng bộ tìm kiếm của Windows (`ISearchFolderItemFactory`, cú pháp AQS của File Explorer) trong tiến trình phụ, tối đa 500 kết quả, 45 giây.
-- Chữ thường tìm cả tên lẫn nội dung; `author:`, `tags:`, `datetaken:`… giữ nguyên.
-- Bấm đúp một kết quả thì mở thư mục chứa và chọn nó.
-- Câu tìm gần đây và đã lưu nhớ trong `localStorage` (`sfe.searches`).
-- Giới hạn: nơi Windows chưa lập chỉ mục thì tìm chậm; tìm cả máy dựa vào chỉ mục và có thể bị cắt giờ.
+- In the search box, buttons "Search file contents" and "Search entire PC" use Windows Search (`ISearchFolderItemFactory`, File Explorer AQS syntax) in a helper process, capped at 500 results and 45 seconds.
+- Plain text searches both names and contents; `author:`, `tags:`, `datetaken:`… are passed through as is.
+- Double-clicking a result opens its containing folder and selects it.
+- Recent and saved queries are stored in `localStorage` (`sfe.searches`).
+- Limitations: locations not indexed by Windows are slow to search; searching the entire PC relies on the index and may time out.

@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import type { Ipc, Row } from "../ipc";
 import { formatSize } from "./format";
 
-/** Tính quá nhiều thư mục một lúc thì ổ đĩa đọc loạn, chậm hơn. */
+/** Measuring too many folders at once thrashes the disk and slows down. */
 const AT_ONCE = 2;
 
 interface Store {
@@ -37,7 +37,7 @@ function pump(store: Store) {
   }
 }
 
-/** Ô Dung lượng của một dòng thư mục: chỉ dòng đang thấy mới được tính. */
+/** Size cell for a folder row: only visible rows are calculated. */
 export function FolderSize({ ipc, session, row }: { ipc: Ipc; session: number; row: Row }) {
   const store = storeOf(ipc);
   const key = `${session}:${row.id}:${row.modifiedMs}`;
@@ -49,7 +49,7 @@ export function FolderSize({ ipc, session, row }: { ipc: Ipc; session: number; r
     if (store.sizes.has(key) || store.running.has(key)) return;
     store.waiting.set(key, () => ipc.folderSize(session, row.id));
     pump(store);
-    // Cuộn đi trước khi tới lượt thì bỏ.
+    // Drop if scrolled away before its turn.
     return () => void store.waiting.delete(key);
   }, [store, key]);
   const size = store.sizes.get(key);

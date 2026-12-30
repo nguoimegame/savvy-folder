@@ -38,9 +38,9 @@ fn lines_pushed_past_the_part_that_was_read_are_not_called_removed() {
     assert!(cut);
     assert_eq!(lines.iter().filter(|l| l.mark == '-').count(), 0);
     assert_eq!(lines.iter().filter(|l| l.mark == '+').count(), 1);
-    // Chữ bị cắt giữa dòng: nửa dòng cuối không phải là khác biệt.
+    // Text truncated mid-line: the trailing half-line is not a real diff.
     let (lines, cut) = diff_lines(("a\nb\nchữ d", true), ("a\nb\nchữ dài", true));
     assert!(cut && lines.is_empty());
-    // File ngắn thật thì dòng bỏ đi vẫn được báo.
+    // For genuinely short files, a removed line is still reported.
     assert_eq!(diff_lines(("a\nb", false), ("a", false)).0.last().unwrap().mark, '-');
 }

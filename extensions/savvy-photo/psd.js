@@ -1,4 +1,4 @@
-// Đọc ảnh gộp (composite) ở cuối file Photoshop (PSD và PSB), không đọc từng lớp.
+// Read the composite image at the end of Photoshop files (PSD and PSB), not individual layers.
 
 const UNSUPPORTED = "Chưa đọc được kiểu ảnh Photoshop này.";
 const CORRUPT = "File Photoshop bị hỏng hoặc bị cắt.";
@@ -19,7 +19,7 @@ function readLength(view, offset, isPsb) {
   return view.getUint32(offset, false) * 0x100000000 + view.getUint32(offset + 4, false);
 }
 
-/** Giải nén một dòng PackBits RLE vào `dst` (đúng `rowBytes` byte). */
+/** Decompress one PackBits RLE scanline into `dst` (exactly `rowBytes` bytes). */
 function unpackPackBits(src, pos, end, dst, rowBytes) {
   let out = 0;
   while (pos < end) {
@@ -41,13 +41,14 @@ function unpackPackBits(src, pos, end, dst, rowBytes) {
   if (out !== rowBytes) throw corrupt();
 }
 
-/** Đọc ảnh gộp trong file PSD/PSB thành buffer RGBA. */
+/** Read the composite image from a PSD/PSB file into an RGBA buffer. */
 export function readPsd(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.length < 26) throw corrupt();
   const len = bytes.length;
   const view = new DataView(bytes.buffer, bytes.byteOffset, len);
 
-  // Phần đầu file (26 byte, big-endian): chữ ký "8BPS", version, số kênh, cao, rộng, độ sâu, hệ màu.
+  // File header (26 bytes, big-endian): signature "8BPS", version, channels, height, width, depth,
+  // color mode.
   if (view.getUint32(0, false) !== 0x38425053) throw corrupt();
   const version = view.getUint16(4, false);
   if (version !== 1 && version !== 2) throw corrupt();
@@ -59,7 +60,7 @@ export function readPsd(bytes) {
   const mode = view.getUint16(24, false);
 
   if (channels < 1 || channels > 56 || width === 0 || height === 0) throw corrupt();
-  // Trình xem đổi mã này thành câu "Ảnh quá lớn để xem.".
+  // The viewer maps this code to "Image is too large to preview.".
   if (width * height > MAX_PIXELS) throw new Error("big");
 
   let colorChannels;
@@ -83,7 +84,7 @@ export function readPsd(bytes) {
   }
   if (channels < colorChannels) throw corrupt();
 
-  // Phần 2: Color mode data (bảng màu 768 byte cho chế độ Indexed).
+  // Section 2: Color mode data (768-byte palette for Indexed mode).
   let offset = 26;
   if (offset + 4 > len) throw corrupt();
   const colorLen = view.getUint32(offset, false);
@@ -93,14 +94,15 @@ export function readPsd(bytes) {
   if (mode === INDEXED && colorLen !== 768) throw corrupt();
   offset += colorLen;
 
-  // Phần 3: Image resources (bỏ qua).
+  // Section 3: Image resources (skipped).
   if (offset + 4 > len) throw corrupt();
   const resourcesLen = view.getUint32(offset, false);
   offset += 4;
   if (resourcesLen > len - offset) throw corrupt();
   offset += resourcesLen;
 
-  // Phần 4: Layer and mask (chỉ kiểm dấu số lớp để biết có kênh alpha cho ảnh gộp hay không).
+  // Section 4: Layer and mask (only check the sign of the layer count to see if the composite has
+  // an alpha channel).
   const lenSize = isPsb ? 8 : 4;
   if (offset + lenSize > len) throw corrupt();
   const layerMaskLen = readLength(view, offset, isPsb);
@@ -115,7 +117,7 @@ export function readPsd(bytes) {
   }
   offset += layerMaskLen;
 
-  // Phần 5: Image data (ảnh gộp).
+  // Section 5: Image data (composite image).
   if (offset + 2 > len) throw corrupt();
   const compression = view.getUint16(offset, false);
   offset += 2;
@@ -223,7 +225,7 @@ export function readPsd(bytes) {
         }
       }
     } else if (mode === CMYK) {
-      // Giá trị trong file đã đảo (255 là không có mực): R = C * K / 255.
+      // Values in the file are inverted (255 means no ink): R = C * K / 255.
       if (useAlpha) {
         for (let x = 0; x < width; x++, d += 4, o0 += step, o1 += step, o2 += step, o3 += step, o4 += step) {
           const k = s3[o3];
@@ -250,7 +252,7 @@ export function readPsd(bytes) {
         data[d + 3] = 255;
       }
     } else {
-      // Bitmap 1 bit: bit 1 là đen, bit 0 là trắng.
+      // 1-bit bitmap: bit 1 is black, bit 0 is white.
       for (let x = 0; x < width; x++, d += 4) {
         const v = (s0[o0 + (x >> 3)] & (0x80 >> (x & 7))) ? 0 : 255;
         data[d] = v;

@@ -39,7 +39,7 @@ it("trong lưới thì mũi tên trái phải sang ô bên, lên xuống nhảy 
   fireEvent.click(rowOf("f00"));
   press("ArrowRight");
   await waitFor(() => expect(rowOf("f01").getAttribute("aria-selected")).toBe("true"));
-  // Bảng rộng 1000 px, ô 112 px: 8 cột.
+  // Table is 1000 px wide, cells 112 px: 8 columns.
   press("ArrowDown");
   await waitFor(() => expect(rowOf("f09").getAttribute("aria-selected")).toBe("true"));
 });

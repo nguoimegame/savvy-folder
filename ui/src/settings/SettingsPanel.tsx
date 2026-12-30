@@ -16,7 +16,7 @@ import type { DefaultExplorer } from "./useDefaultExplorer";
 interface Props {
   ipc: Ipc;
   open: boolean;
-  /** Thư mục đang xem, để thêm nhanh vào danh sách AI được đọc. */
+  /** Currently viewed folder, for quickly adding to the allowed AI folders list. */
   currentFolder: string;
   onClose(): void;
   onTheme?(theme: Theme): void;
@@ -32,12 +32,12 @@ interface Page {
   id: string;
   title: string;
   icon: IconName;
-  /** Có lỗi cần xem ở trang này. */
+  /** This page has errors that need attention. */
   alert?: boolean;
   body: ReactNode;
 }
 
-/** Luôn nằm trong trang (chỉ ẩn đi), vì bộ chọn giao diện bên trong áp theme ngay khi mở app. */
+/** Always mounted (only hidden), because the theme picker inside applies the theme on startup. */
 export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, explorer, prefs, onPrefs, userCommands = [], onUserCommands, onRules }: Props) {
   const [ai, setAi] = useState<AiView>();
   const [typed, setTyped] = useState("");
@@ -56,7 +56,7 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, expl
     setCopied("");
   }, [ipc, open]);
 
-  // Con trỏ vào hộp thoại lúc mở, về chỗ cũ lúc đóng.
+  // Focus enters the dialog on open and returns to the previous element on close.
   useEffect(() => {
     if (!open) return;
     const before = document.activeElement as HTMLElement | null;
@@ -220,7 +220,7 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, expl
               <button type="submit" className="secondary" disabled={!typed.trim()}>
                 {t("Thêm")}
               </button>
-              {/* Home, Thùng rác... là trang ảo, không phải thư mục. */}
+              {/* Home, Recycle Bin, etc. are virtual pages, not folders. */}
               <button type="button" className="secondary" disabled={currentFolder.startsWith("sfe:")} onClick={() => change(ipc.addAiRoot(currentFolder))}>
                 {t("Thêm thư mục đang mở")}
               </button>
@@ -268,7 +268,7 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, expl
     setShown(pages[next].id);
     e.currentTarget.querySelectorAll<HTMLElement>("[role=tab]")[next].focus();
   };
-  /** Tab ở mép thì vòng lại, để con trỏ không rơi ra phía sau. */
+  /** Wrap Tab at the edges so focus doesn't escape behind the dialog. */
   const keepInside = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key !== "Tab" || e.ctrlKey) return;
     const stops = [...e.currentTarget.querySelectorAll<HTMLElement>("button, input, select, textarea, summary")].filter(

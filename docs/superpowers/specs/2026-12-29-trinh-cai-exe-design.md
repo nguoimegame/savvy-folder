@@ -1,30 +1,30 @@
-# File cài .exe cho Windows (SYS-16)
+# Windows .exe installer (SYS-16)
 
-Ngày 29/12/2026. Người dùng cần một file bấm đúp là cài, thay cho zip kèm `install.ps1` (SYS-6), và đã chọn `.exe` bằng NSIS.
+2026-12-29. The user needs a single double-clickable installer file to replace the zip with `install.ps1` (SYS-6), and chose `.exe` with NSIS.
 
-## Cách tiếp cận
+## Approach
 
-| Cách | Được | Mất |
+| Approach | Pros | Cons |
 |---|---|---|
-| **NSIS với script riêng (chọn)** | Tải 2,4 MB; đóng đúng thư mục `scripts/package.ps1` tạo ra; một file có nhiều ngôn ngữ | Tự giữ một script NSIS |
-| `tauri bundle` | Có sẵn script | Tải thêm Tauri CLI; phải khai báo lại hai file `.exe` phụ và `extensions/`; vẫn phải viết phần dọn registry |
-| `.msi` bằng WiX | Hợp với công ty triển khai hàng loạt | Tải 41 MB; cài theo người dùng và nhiều ngôn ngữ đều rắc rối hơn |
+| **NSIS with a custom script (chosen)** | 2.4 MB download; packages the exact folder produced by `scripts/package.ps1`; one file with multiple languages | Maintain one NSIS script ourselves |
+| `tauri bundle` | Built-in script | Extra Tauri CLI download; have to re-declare the two helper `.exe` files and `extensions/`; still have to write registry cleanup |
+| `.msi` with WiX | Suited for enterprise mass deployment | 41 MB download; per-user install and multiple languages are both more complex |
 
-## Cách làm
+## Implementation
 
-| Phần | Cách làm |
+| Part | Implementation |
 |---|---|
-| Tạo file | `scripts/setup.ps1` tải NSIS, đối chiếu SHA-256, vẽ hình bên trái từ biểu tượng app, biên dịch `scripts/setup.nsi` |
-| Cài | Vào `%LOCALAPPDATA%\Programs\SavvyFolder`, không cần quyền quản trị; lối tắt trong Start; mục gỡ trong Cài đặt của Windows |
-| Cài đè | Cùng chỗ với bản cài bằng zip. Thay cả `extensions/` để không sót file cũ; bỏ `install.ps1`, `uninstall.ps1` |
-| App đang chạy | Hỏi đóng app trước khi chép. Cài im lặng (`/S`) thì dừng với mã 2, chưa đổi gì |
-| Thiếu WebView2 (SYS-20) | Chép file xong thì kiểm registry và file thật của WebView2. Thiếu thì hỏi có mở link tải của Microsoft không. Không chặn việc cài; cài im lặng thì không hỏi, mã thoát vẫn 0 |
-| Gỡ | Chỉ xóa file trình cài đã chép. Trả lại File Explorer nếu khóa registry đang trỏ đúng vào bản này. Giữ thiết lập của người dùng |
-| Ngôn ngữ | Theo Windows, với các ngôn ngữ NSIS có sẵn; còn lại là tiếng Anh. Các câu riêng của app chỉ có tiếng Việt và tiếng Anh |
+| Build | `scripts/setup.ps1` downloads NSIS, verifies SHA-256, renders the sidebar graphic from the app icon, and compiles `scripts/setup.nsi` |
+| Install | Into `%LOCALAPPDATA%\Programs\SavvyFolder`, no administrator privileges required; Start menu shortcut; uninstall entry in Windows Settings |
+| Upgrade / overwrite | Same location as the zip install. Replaces all of `extensions/` so no stale files remain; removes `install.ps1`, `uninstall.ps1` |
+| App running | Prompts to close the app before copying. Silent install (`/S`) exits with code 2 without changing anything |
+| Missing WebView2 (SYS-20) | After copying files, checks the registry and actual WebView2 files. If missing, asks whether to open Microsoft's download link. Does not block installation; silent install skips the prompt and still exits 0 |
+| Uninstall | Deletes only files copied by the installer. Restores File Explorer if the registry key points specifically to this installation. Keeps user settings |
+| Language | Follows Windows for languages built into NSIS; English otherwise. App-specific strings are only in Vietnamese and English |
 
-## Không làm
+## Non-goals
 
-- Ký số: cần mua chứng chỉ. Chưa ký thì SmartScreen có thể cảnh báo.
-- Tự tải và chạy bộ cài WebView2: trình cài chưa ký số mà tải rồi chạy file khác thì dễ bị phần mềm diệt virus chặn. Kèm sẵn bộ cài thì file nặng thêm 2 MB cho mọi người, trong khi Windows 11 thường đã có WebView2.
-- Tự cập nhật: app cam kết không tự nối mạng.
-- Chọn thư mục cài trong cửa sổ: gỡ có xóa thư mục `extensions`, không nên cài lẫn vào thư mục khác. Dòng lệnh vẫn có `/D=`.
+- Code signing: requires buying a certificate. Unsigned installers may trigger a SmartScreen warning.
+- Automatically downloading and running the WebView2 installer: an unsigned installer that downloads and executes another file is easily blocked by antivirus software. Bundling it adds 2 MB for everyone, while Windows 11 usually already has WebView2.
+- Auto-updates: the app commits to never connecting to the network on its own.
+- Choosing an install folder in the UI: uninstall removes the `extensions` folder, so installing mixed into another folder is unsafe. The command line still supports `/D=`.

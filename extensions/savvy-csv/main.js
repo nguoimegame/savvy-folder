@@ -1,11 +1,11 @@
 import { decodeText, sfeViewer } from "/_sdk/sfe-viewer.js";
 import { numbersIn, readTable, sortedOrder } from "./table.js";
 
-/** Vẽ khoảng này ô mỗi lần, cuộn tới cuối thì vẽ tiếp. */
+/** Render roughly this many cells at a time, then render more on scrolling to the end. */
 const CELLS = 4000;
-/** Nhiều cột hơn thì chỉ vẽ chừng này; ô cuối dòng tiêu đề ghi số cột còn lại. */
+/** If there are more columns, render only this many; the last header cell shows the remaining count. */
 const COLUMNS = 500;
-/** Số dòng đầu dùng để đoán cột nào là số, cho việc canh phải. */
+/** Leading rows sampled to guess which columns are numeric for right-alignment. */
 const PROBE = 1000;
 
 function cell(tag, text, className) {
@@ -40,7 +40,7 @@ function show({ head, rows, columns: all, separator }) {
     shown += next.length;
   }
 
-  /** Bấm lần một xếp tăng, lần hai xếp giảm, lần ba về thứ tự trong file. */
+  /** First click sorts ascending, second descending, third restores file order. */
   function sort(column) {
     if (sorted.column !== column) sorted = { column, descending: false };
     else if (!sorted.descending) sorted = { column, descending: true };
@@ -53,7 +53,7 @@ function show({ head, rows, columns: all, separator }) {
     body.replaceChildren();
     shown = 0;
     draw();
-    // Vùng cuối có thể vẫn trong tầm nhìn: theo dõi lại để nó báo thêm lần nữa.
+    // The end sentinel may still be in view: re-observe it so it triggers again.
     watch.unobserve(more);
     watch.observe(more);
   }
@@ -79,7 +79,7 @@ function show({ head, rows, columns: all, separator }) {
       watch.unobserve(more);
       watch.observe(more);
     },
-    // Trong iframe khác nguồn, `rootMargin` chỉ có tác dụng khi chỉ rõ `root`.
+    // In a cross-origin iframe, `rootMargin` only works when `root` is specified explicitly.
     { root: document, rootMargin: "600px" },
   );
   watch.observe(more);

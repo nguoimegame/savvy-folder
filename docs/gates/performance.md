@@ -1,45 +1,45 @@
-# Đo hiệu năng ngoài các cổng (VIEW-20)
+# Performance measurements outside the gates (VIEW-20)
 
-Đo 28/12/2026, bản release, i7-13700 (24 luồng), Windows 11. Ảnh mẫu JPEG 4000 x 3000.
+Measured 2026-12-28, release build, i7-13700 (24 threads), Windows 11. Sample image: 4000 x 3000 JPEG.
 
-| Đo | Trước | Sau |
+| Measurement | Before | After |
 |---|---|---|
-| Luồng chính bị giữ khi mở `\\máy-không-có\...` | 2.660 ms | 6 ms |
-| Như trên, địa chỉ IP không trả lời | 21.033 ms (đo riêng lõi) | 12 ms |
-| Lệnh `rows` trong lúc vẽ 60 ảnh | 812 ms | 3 ms |
-| Vẽ 60 ảnh thu nhỏ, cỡ 256 | 1.430 ms | 637 ms |
-| 28 ô Icon lớn hiện đủ ảnh, thư mục mới | 805 ms | 448 ms |
-| Mở thư mục trong ZIP 20.000 mục | 98 ms | 22 ms |
-| Sắp 100.000 mục theo Tác giả | 777 ms | 56 ms |
+| Main thread blocked when opening `\\máy-không-có\...` | 2,660 ms | 6 ms |
+| Same as above, unresponsive IP address | 21,033 ms (core measured separately) | 12 ms |
+| `rows` command while decoding 60 images | 812 ms | 3 ms |
+| Decoding 60 thumbnails, size 256 | 1,430 ms | 637 ms |
+| 28 Large icons tiles fully rendered, fresh folder | 805 ms | 448 ms |
+| Opening a folder inside a 20,000-item ZIP | 98 ms | 22 ms |
+| Sorting 100,000 items by Authors | 777 ms | 56 ms |
 
-RAM ngay sau khi vẽ ảnh với 4 tiến trình vẽ: 208 MB. `gate-scroll` không đổi: dòng đầu 20 ms, p95 16,8 ms, RAM rảnh 239 MB.
+RAM right after decoding images with 4 decoder processes: 208 MB. `gate-scroll` unchanged: first row 20 ms, p95 16.8 ms, idle RAM 239 MB.
 
-Hai dòng cuối bảng đo lại bằng `cargo test -p sfe-core --release --test perf -- --ignored`.
+The last two rows of the table are re-measured with `cargo test -p sfe-core --release --test perf -- --ignored`.
 
-## Chạy lại các cổng sau VIEW-20 (29/12/2026)
+## Re-running the gates after VIEW-20 (2026-12-29)
 
-Cùng máy, bản release của `main` (`5aa073f`), chạy lần lượt.
+Same machine, release build of `main` (`5aa073f`), run sequentially.
 
-| Cổng | Đo | Ngưỡng | Kết quả |
+| Gate | Measurement | Budget | Result |
 |---|---|---|---|
-| `gate-menu` | Ngay sau khi mở app | 50 ms | 31 ms |
-| `gate-menu` | Các lần sau, trung vị / xấu nhất | 50 ms | 32 / 33 ms |
-| `gate-search` | Kết quả đầu, thư mục 100.000 file | 300 ms | 127 ms |
-| `gate-search` | RAM rảnh 5 phút sau khi rời tìm kiếm | 300 MB | 176 MB |
-| `gate-space` | Ô đầu, thư mục 100.000 file | 500 ms | 95 ms |
-| `gate-space` | RAM rảnh 5 phút sau khi rời Bản đồ | 300 MB | 161 MB |
+| `gate-menu` | Right after launching app | 50 ms | 31 ms |
+| `gate-menu` | Subsequent runs, median / worst | 50 ms | 32 / 33 ms |
+| `gate-search` | First result, 100,000-file folder | 300 ms | 127 ms |
+| `gate-search` | Idle RAM 5 minutes after leaving search | 300 MB | 176 MB |
+| `gate-space` | First tile, 100,000-file folder | 500 ms | 95 ms |
+| `gate-space` | Idle RAM 5 minutes after leaving Space map | 300 MB | 161 MB |
 
-## So với File Explorer (29/12/2026)
+## Compared with File Explorer (2026-12-29)
 
-`node scripts/bench-explorer.mjs`, 7 lần. Cách đo và cách đọc số: [README](../../README.md#compared-with-file-explorer).
+`node scripts/bench-explorer.mjs`, 7 runs. Methodology and how to read the numbers: [README](../../README.md#compared-with-file-explorer).
 
-| Việc | App này | File Explorer | Kết quả |
+| Task | This app | File Explorer | Result |
 |---|---|---|---|
-| Mở cửa sổ mới, thư mục 5.000 file | **609 ms** (556–623) | 673 ms (638–694) | App nhanh hơn chút ít |
-| Mở thư mục 5.000 file | 227 ms (208–258) | **187 ms** (158–271) | File Explorer nhanh hơn chút ít |
-| Mở thư mục 100.000 file | **242 ms** (224–284) | 923 ms (774–1.016) | App nhanh gấp 3,8 lần |
-| Đảo thứ tự tên, 100.000 file | **119 ms** (99–124) | 466 ms (409–485) | App nhanh gấp 3,9 lần |
-| Tìm 1 file trong 100.000 file, chưa lập chỉ mục | **98 ms** (91–128) | 2.704 ms (2.096–2.727) | App nhanh gấp 27 lần |
-| Mở ZIP 20.000 mục, lần đầu | **266 ms** (184–291) | 1.703 ms (1.350–1.851) | App nhanh gấp 6,4 lần |
-| Mở lại ZIP đó | 264 ms (198–292) | **184 ms** (168–205) | File Explorer nhanh hơn |
-| RAM khi đang mở 100.000 file (đo 1 lần) | 194 MB, 10 tiến trình | **162 MB**, 1 tiến trình | File Explorer nhẹ hơn |
+| Open a new window, 5,000-file folder | **609 ms** (556–623) | 673 ms (638–694) | Slightly faster |
+| Open a 5,000-file folder | 227 ms (208–258) | **187 ms** (158–271) | File Explorer slightly faster |
+| Open a 100,000-file folder | **242 ms** (224–284) | 923 ms (774–1,016) | 3.8x faster |
+| Reverse name sort, 100,000 files | **119 ms** (99–124) | 466 ms (409–485) | 3.9x faster |
+| Find 1 file in 100,000 files, unindexed | **98 ms** (91–128) | 2,704 ms (2,096–2,727) | 27x faster |
+| Open a 20,000-item ZIP, first time | **266 ms** (184–291) | 1,703 ms (1,350–1,851) | 6.4x faster |
+| Reopen that ZIP | 264 ms (198–292) | **184 ms** (168–205) | File Explorer faster |
+| RAM while 100,000 files are open (1 run) | 194 MB, 10 processes | **162 MB**, 1 process | File Explorer lighter |

@@ -1,21 +1,21 @@
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
 
-// Test viết theo giao diện tiếng Việt; jsdom thì báo `en-US`.
+// Tests are written against the Vietnamese UI; jsdom reports `en-US`.
 Object.defineProperty(navigator, "languages", { configurable: true, get: () => ["vi-VN"] });
 
-// jsdom không dàn trang: cho mọi phần tử một kích thước để danh sách ảo có chỗ vẽ.
+// jsdom does no layout: give every element a size so virtualized lists have space to render.
 Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get: () => 740 });
 Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 1000 });
 afterEach(cleanup);
 
-// jsdom không có ResizeObserver; kích thước ở trên không đổi nên không cần báo gì.
+// jsdom has no ResizeObserver; the size above never changes, so nothing needs to be reported.
 window.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
   disconnect() {}
 };
 
-// jsdom không có matchMedia; test muốn giả Windows ở chế độ tối thì gán đè.
+// jsdom has no matchMedia; tests simulating Windows dark mode override this.
 window.matchMedia ??= (query: string) =>
   ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList;

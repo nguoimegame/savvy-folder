@@ -1,4 +1,4 @@
-//! Cây dung lượng và bộ quét của Bản đồ.
+//! Size tree and scanner for the space map.
 mod common;
 
 use std::fs;
@@ -20,7 +20,7 @@ fn open(dir: &Path) -> (Arc<Space>, Receiver<SpaceEvent>) {
     (space, rx)
 }
 
-/// Sự kiện kết thúc của lần quét, bỏ qua `Progress`.
+/// Terminal event of the scan, skipping `Progress`.
 fn last(rx: &Receiver<SpaceEvent>) -> SpaceEvent {
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
@@ -143,7 +143,7 @@ fn counts_odd_and_long_names() {
         assert_eq!(fs::read(space.path_of(id).unwrap()).unwrap().len(), 10, "{file:?}");
     }
 
-    // Gốc có tên dễ nhầm, đến dưới dạng `\\?\` như Danh sách trả về.
+    // Root has an ambiguous name, arriving with `\\?\` as returned by the listing.
     let inside = scan_done(&tail);
     assert_eq!(inside.row(0).unwrap().name, "tail.");
     assert_eq!(totals(&inside, &tail), (10, 1));
@@ -170,7 +170,7 @@ fn missing_root_fails() {
     let SpaceEvent::Failed { error } = event else { panic!("{event:?}") };
     assert_eq!(error.code, ErrorCode::NotFound);
     assert!(!space.is_complete());
-    // Không có gì để dùng lại.
+    // Nothing to reuse.
     assert_eq!(space.find(&missing), None);
 }
 
@@ -221,7 +221,7 @@ fn subscribe_reports_a_finished_scan_to_the_new_listener() {
     let SpaceEvent::Done { version: again, files, bytes, unreadable } = event else { panic!("{event:?}") };
     assert_eq!((again, files, bytes, unreadable), (version, 3, 1507, 0));
     assert!(new.try_recv().is_err());
-    // Người nghe cũ đã bị thay, kênh của nó đóng.
+    // Previous listener was replaced and its channel closed.
     assert!(matches!(rx.try_recv(), Err(mpsc::TryRecvError::Disconnected)));
 }
 

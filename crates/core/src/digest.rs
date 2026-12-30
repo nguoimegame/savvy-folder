@@ -1,15 +1,15 @@
-//! Tóm tắt bằng cách trích câu, và tìm file cùng chủ đề.
+//! Extractive summarization and related-file search.
 
 use std::collections::{HashMap, HashSet};
 
 use crate::text::fold;
 
-/// Câu ngắn hơn ngưỡng này bị bỏ qua khi tóm tắt.
+/// Sentences shorter than this threshold are skipped when summarizing.
 const MIN_SENTENCE_CHARS: usize = 20;
-/// Câu quá dài sẽ bị cắt gọn ở ranh giới ký tự tại ngưỡng này.
+/// Overly long sentences are truncated at a character boundary at this limit.
 const MAX_SENTENCE_CHARS: usize = 300;
 
-/// Danh sách từ hư tiếng Việt và tiếng Anh ở dạng đã bỏ dấu, viết thường.
+/// Vietnamese and English stop words, accent-stripped and lowercase.
 fn is_stopword(word: &str) -> bool {
     matches!(
         word,
@@ -40,14 +40,15 @@ fn is_stopword(word: &str) -> bool {
     )
 }
 
-/// Duyệt các từ có nghĩa từ chuỗi đã bỏ dấu: dài từ 2 ký tự trở lên và không phải từ hư.
+/// Iterate meaningful words from an accent-stripped string: at least 2 characters and not a stop
+/// word.
 fn content_words(folded: &str) -> impl Iterator<Item = &str> {
     folded
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| w.chars().nth(1).is_some() && !is_stopword(w))
 }
 
-/// Tách văn bản thành câu theo `.`, `!`, `?` đứng trước khoảng trắng và theo xuống dòng.
+/// Split text into sentences on `.`, `!`, `?` followed by whitespace and on newlines.
 fn split_sentences(text: &str) -> Vec<&str> {
     let mut sentences = Vec::new();
     let mut start = 0;
@@ -79,7 +80,7 @@ fn split_sentences(text: &str) -> Vec<&str> {
     sentences
 }
 
-/// Cắt chuỗi tối đa `max_chars` ký tự tại đúng ranh giới ký tự UTF-8.
+/// Truncate a string to at most `max_chars` characters on a valid UTF-8 boundary.
 fn truncate_chars(s: &str, max_chars: usize) -> &str {
     match s.char_indices().nth(max_chars) {
         Some((idx, _)) => &s[..idx],
@@ -87,7 +88,7 @@ fn truncate_chars(s: &str, max_chars: usize) -> &str {
     }
 }
 
-/// Tóm tắt văn bản bằng cách trích tối đa `max_sentences` câu tiêu biểu nhất theo thứ tự gốc.
+/// Summarize text by extracting up to `max_sentences` top sentences in original order.
 pub fn summarize(text: &str, max_sentences: usize) -> Vec<String> {
     if max_sentences == 0 || text.is_empty() {
         return Vec::new();
@@ -133,7 +134,7 @@ pub fn summarize(text: &str, max_sentences: usize) -> Vec<String> {
     scored.into_iter().map(|(_, clipped, _)| clipped.to_string()).collect()
 }
 
-/// Tần suất tương đối của các từ có nghĩa (đã bỏ dấu) trong văn bản.
+/// Relative frequencies of meaningful (accent-stripped) words in the text.
 pub fn keywords(text: &str) -> HashMap<String, f32> {
     let folded = fold(text);
     let mut counts: HashMap<String, usize> = HashMap::new();
@@ -153,7 +154,7 @@ pub fn keywords(text: &str) -> HashMap<String, f32> {
     counts.into_iter().map(|(word, count)| (word, count as f32 / denom)).collect()
 }
 
-/// Độ tương đồng cosin giữa hai bảng từ khóa; trả về `0.0` khi một trong hai rỗng.
+/// Cosine similarity between two keyword maps; returns `0.0` if either is empty.
 pub fn similarity(a: &HashMap<String, f32>, b: &HashMap<String, f32>) -> f32 {
     if a.is_empty() || b.is_empty() {
         return 0.0;

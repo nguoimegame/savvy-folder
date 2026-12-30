@@ -1,6 +1,9 @@
 import { t } from "../i18n";
 
-/** Các kiểu xem của Danh sách. `cell` là bề rộng ô khi xếp nhiều cột; không có thì mỗi dòng một mục. */
+/**
+ * List view modes. `cell` is the cell width for multi-column layouts; omitted means one item per
+ * row.
+ */
 export const LAYOUTS = {
   details: { label: t("Chi tiết"), height: 37, cell: 0, icon: 16, digit: "6" },
   compact: { label: t("Gọn"), height: 27, cell: 0, icon: 16, digit: "9" },
@@ -15,7 +18,7 @@ export const LAYOUTS = {
 export type Layout = keyof typeof LAYOUTS;
 
 export const isLayout = (value: unknown): value is Layout => typeof value === "string" && value in LAYOUTS;
-/** Hai kiểu có hàng tiêu đề cột. */
+/** The two modes with a column header row. */
 export const hasColumns = (layout: Layout) => layout === "details" || layout === "compact";
-/** Kiểu xem đủ lớn để vẽ nội dung file thay cho icon. */
+/** View modes large enough to render file thumbnails instead of icons. */
 export const drawsContent = (layout: Layout) => LAYOUTS[layout].icon >= 32;

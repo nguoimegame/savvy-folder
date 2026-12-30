@@ -5,17 +5,17 @@ import { joinPath } from "../nav/path";
 import { iconOf } from "./kinds";
 import { useListing } from "./useListing";
 
-/** Nhiều hơn thế này thì mở hẳn thư mục đó mà xem. */
+/** Beyond this limit, open the folder directly instead. */
 const SHOWN = 500;
 
-/** Một cột của kiểu xem cột lồng nhau: chỉ để đi lại, mọi thao tác file ở cột giữa. */
+/** A column in column view: navigation only; all file operations happen in the center column. */
 export function Column({ ipc, path, pane, view, current, label, onGo, onOpen }: {
   ipc: Ipc;
   path: string;
-  /** Phiên liệt kê riêng, không đóng phiên của cột khác. */
+  /** Dedicated listing session; does not close other columns' sessions. */
   pane: number;
   view: View;
-  /** Tên mục dẫn tới cột bên phải. */
+  /** Name of the item leading to the column on the right. */
   current?: string;
   label: string;
   onGo(path: string): void;

@@ -1,4 +1,5 @@
-//! Danh sách kết quả của các lượt tìm ngoài phiên tìm kiếm: Windows Search, nhãn màu, ảnh, theo nghĩa.
+//! Results list for searches outside a search session: Windows Search, color labels, images, and
+//! semantic search.
 
 use std::path::Path;
 use std::time::Duration;
@@ -17,7 +18,7 @@ use crate::support::{blocking, host_exe};
 #[serde(rename_all = "camelCase")]
 pub struct FoundFile {
     pub(crate) name: String,
-    /// Thư mục chứa.
+    /// Parent folder.
     pub(crate) folder: String,
     pub(crate) size: u64,
     pub(crate) modified_ms: i64,
@@ -25,7 +26,7 @@ pub struct FoundFile {
 }
 
 impl FoundFile {
-    /// `None` khi mục không còn trên đĩa.
+    /// `None` if the item is no longer on disk.
     pub(crate) fn read(path: &Path) -> Option<Self> {
         let meta = std::fs::metadata(exact(path)).ok()?;
         Some(Self {
@@ -41,11 +42,11 @@ impl FoundFile {
 #[derive(Serialize)]
 pub struct Found {
     pub(crate) files: Vec<FoundFile>,
-    /// `false`: hết giờ, còn có thể thiếu.
+    /// `false`: timed out; results may be incomplete.
     pub(crate) complete: bool,
 }
 
-/// Tìm bằng bộ tìm kiếm của Windows: trong nội dung file, theo thuộc tính, hoặc trên cả máy.
+/// Searches via Windows Search: inside file contents, by properties, or across the entire PC.
 #[tauri::command]
 pub async fn find_windows(sessions: State<'_, Sessions>, query: String, path: Option<String>) -> Result<Found, SfeError> {
     let scope = path.map(|p| wide::encode(&sessions.resolve(&p)));

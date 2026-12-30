@@ -1,4 +1,4 @@
-//! Trạng thái Git của một thư mục.
+//! Git status of a folder.
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
@@ -27,8 +27,8 @@ pub struct GitStatus {
     pub entries: BTreeMap<String, State>,
 }
 
-/// Phân tích đầu ra của `git status --porcelain=v1 -z --branch` cho thư mục có đường dẫn tương đối
-/// `prefix` (đầu ra của `git rev-parse --show-prefix`, dùng dấu `/` và rỗng hoặc kết thúc bằng `/`).
+/// Parses the output of `git status --porcelain=v1 -z --branch` for a folder with relative path
+/// `prefix` (output of `git rev-parse --show-prefix`, using `/` and either empty or ending in `/`).
 pub fn parse(porcelain_z: &[u8], prefix: &str) -> GitStatus {
     let mut branch = String::new();
     let mut entries: BTreeMap<String, State> = BTreeMap::new();
@@ -47,7 +47,7 @@ pub fn parse(porcelain_z: &[u8], prefix: &str) -> GitStatus {
         }
 
         let (x, y) = (record[0], record[1]);
-        // Đổi tên hoặc chép trong định dạng `-z` luôn kèm thêm một đường dẫn gốc kết thúc bằng NUL.
+        // Renames and copies in `-z` format are always followed by a NUL-terminated original path.
         if matches!(x, b'R' | b'C') || matches!(y, b'R' | b'C') {
             let _ = records.next();
         }
@@ -60,7 +60,7 @@ pub fn parse(porcelain_z: &[u8], prefix: &str) -> GitStatus {
         let Some(rel) = strip_dir_prefix(&path, prefix) else {
             continue;
         };
-        // Thư mục chưa được theo dõi kết thúc bằng `/`, cần bỏ đi để nhận đúng là mục con trực tiếp.
+        // Untracked folders end with `/`; strip it to recognize them as direct children.
         let rel = rel.trim_end_matches('/');
         if rel.is_empty() {
             continue;
@@ -84,8 +84,8 @@ pub fn parse(porcelain_z: &[u8], prefix: &str) -> GitStatus {
     GitStatus { branch, entries }
 }
 
-/// Đọc trạng thái Git của `dir`. Trả về `None` khi máy không có `git.exe` trong `PATH`
-/// hoặc `dir` không nằm trong kho Git hợp lệ.
+/// Reads the Git status of `dir`. Returns `None` if `git.exe` is not in `PATH` or `dir` is not
+/// inside a valid Git repository.
 pub fn status(dir: &Path) -> Option<GitStatus> {
     let dir = plain(dir);
     let path_var = std::env::var_os("PATH")?;
@@ -104,7 +104,8 @@ pub fn status(dir: &Path) -> Option<GitStatus> {
     Some(parse(&porcelain_z, prefix))
 }
 
-/// Chạy một lệnh con của Git tại `dir`, ẩn cửa sổ console và tắt khóa tùy chọn, fsmonitor, hooks.
+/// Runs a Git subcommand in `dir`, hiding the console window and disabling optional locks,
+/// fsmonitor, and hooks.
 fn run_git(git: &Path, dir: &Path, args: &[&str]) -> Option<Vec<u8>> {
     let output = background(git)
         .current_dir(dir)
@@ -116,7 +117,7 @@ fn run_git(git: &Path, dir: &Path, args: &[&str]) -> Option<Vec<u8>> {
     output.status.success().then_some(output.stdout)
 }
 
-/// Tìm `git.exe` từ các mục đường dẫn tuyệt đối trong `PATH`, không bao giờ chạy file nằm trong `dir`.
+/// Finds `git.exe` from absolute entries in `PATH`, never executing a file located inside `dir`.
 fn find_git_in_path(path_var: &OsStr, dir: &Path) -> Option<PathBuf> {
     let dir_key = path_key(dir);
     for entry in std::env::split_paths(path_var) {
@@ -134,7 +135,7 @@ fn find_git_in_path(path_var: &OsStr, dir: &Path) -> Option<PathBuf> {
     None
 }
 
-/// Tách tên nhánh từ dòng tiêu đề `## ...`.
+/// Extracts the branch name from the `## ...` header line.
 fn parse_branch(header: &str) -> String {
     let trimmed = header
         .strip_prefix("No commits yet on ")
@@ -147,7 +148,7 @@ fn parse_branch(header: &str) -> String {
     head.split_whitespace().next().unwrap_or("").to_owned()
 }
 
-/// Đổi cặp mã trạng thái `XY` của Git sang `State`.
+/// Converts a Git `XY` status code pair to `State`.
 fn classify(x: u8, y: u8) -> Option<State> {
     match (x, y) {
         (b'U', _) | (_, b'U') | (b'A', b'A') | (b'D', b'D') => Some(State::Conflicted),
@@ -164,7 +165,7 @@ fn classify(x: u8, y: u8) -> Option<State> {
     }
 }
 
-/// Bỏ tiền tố thư mục `prefix` ở đầu `path`; trả về `None` nếu thay đổi nằm ngoài `prefix`.
+/// Strips the folder prefix `prefix` from the start of `path`; returns `None` if outside `prefix`.
 fn strip_dir_prefix<'a>(path: &'a str, prefix: &str) -> Option<&'a str> {
     let prefix = prefix.trim_end_matches(['\r', '\n']).trim_end_matches('/');
     if prefix.is_empty() {
@@ -173,7 +174,7 @@ fn strip_dir_prefix<'a>(path: &'a str, prefix: &str) -> Option<&'a str> {
     if let Some(rest) = path.strip_prefix(prefix) {
         return rest.strip_prefix('/');
     }
-    // Windows không phân biệt hoa thường tên thư mục.
+    // Windows folder names are case-insensitive.
     let mut rest = path;
     for want in prefix.split('/') {
         let (head, tail) = rest.split_once('/')?;
@@ -185,7 +186,8 @@ fn strip_dir_prefix<'a>(path: &'a str, prefix: &str) -> Option<&'a str> {
     Some(rest)
 }
 
-/// Gộp nhiều trạng thái cùng một mục con: `Conflicted` thắng `Modified`, `Modified` thắng các trạng thái còn lại.
+/// Merges multiple states for the same child item: `Conflicted` wins over `Modified`, and
+/// `Modified` wins over all other states.
 fn combine(current: State, incoming: State) -> State {
     if priority(incoming) > priority(current) {
         incoming
@@ -216,7 +218,7 @@ mod tests {
         std::fs::create_dir_all(&thu_muc_git).unwrap();
         std::fs::create_dir_all(&thu_muc_rong).unwrap();
 
-        // Đặt `git.exe` giả ngay trong thư mục đang xem và thư mục `git.exe` rỗng.
+        // Place a fake `git.exe` directly in the viewed folder and an empty `git.exe` directory.
         std::fs::write(thu_muc_xem.join("git.exe"), b"gia").unwrap();
         std::fs::create_dir(thu_muc_rong.join("git.exe")).unwrap();
         let git_that = thu_muc_git.join("git.exe");

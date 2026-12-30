@@ -1,8 +1,8 @@
-//! Lệnh của Bản đồ dung lượng. `Spaces` giữ tối đa một cây.
+//! Space map commands. `Spaces` holds at most one tree.
 //!
-//! Mỗi lệnh mở, đóng được cấp số thứ tự ngay khi tới, nên lệnh chậm chân không lật ngược được
-//! lệnh bấm sau. `subscribe`, `resume`, `suspend` có thể đứng chờ (ổ mạng đã mất) nên chạy ở luồng
-//! riêng, qua `Kept::settle`.
+//! Every open and close command gets a sequence number on arrival, so slow commands cannot
+//! override later clicks. `subscribe`, `resume`, and `suspend` may block (e.g., disconnected
+//! network drive), so they run on a dedicated thread via `Kept::settle`.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};
@@ -24,7 +24,7 @@ use tauri::{Manager, State, Wry};
 use crate::sessions::{Sessions, not_found, refuse_ambiguous};
 use crate::support::{blocking, on_shell};
 
-/// Cây đã quét xong được giữ chừng này sau khi về Danh sách.
+/// Keep a completed tree for this long after switching back to List view.
 pub const KEEP: Duration = Duration::from_secs(5 * 60);
 
 type Listener = Box<dyn Fn(SpaceEvent) + Send + Sync>;
@@ -33,27 +33,27 @@ type Listener = Box<dyn Fn(SpaceEvent) + Send + Sync>;
 #[serde(rename_all = "camelCase")]
 pub struct Opened {
     pub(crate) session: u32,
-    /// Nút ứng với thư mục được mở.
+    /// Node corresponding to the opened folder.
     pub(crate) focus: u32,
-    /// Lúc quét xong (mili giây Unix); `None` khi chưa xong.
+    /// Scan completion timestamp (Unix milliseconds); `None` if still scanning.
     scanned_ms: Option<i64>,
-    /// Đã từng ngừng theo dõi sau lần quét, nên có thể sót thay đổi.
+    /// Watching paused at least once since scanning, so changes may have been missed.
     pub(crate) gap: bool,
 }
 
-/// Một cây cùng việc nó phải làm.
+/// A tree paired with its desired state.
 struct Kept {
     space: Arc<Space>,
-    /// Đang ở Bản đồ: theo dõi. Không thì `suspend`.
+    /// In Space map view: keep watching. Otherwise `suspend`.
     watching: AtomicBool,
-    /// Người nghe mới, chưa giao cho cây.
+    /// New listener not yet handed off to the tree.
     listener: Mutex<Option<Listener>>,
     gate: Mutex<()>,
 }
 
 impl Kept {
-    /// Đưa cây về đúng trạng thái đang muốn. Các lần gọi chạy lần lượt và đều đọc ý muốn mới nhất,
-    /// nên luồng nào chạy trước cũng được.
+    /// Reconciles the tree to its desired state. Calls are serialized and read the latest target
+    /// state, so execution order across threads doesn't matter.
     fn settle(&self) {
         let _gate = lock(&self.gate);
         let listener = lock(&self.listener).take();
@@ -63,7 +63,7 @@ impl Kept {
         if self.watching.load(SeqCst) {
             self.space.resume();
         } else {
-            // Phải gọi trước khi bỏ cây: bỏ `Arc` không dừng các luồng của nó.
+            // Must be called before dropping the tree: dropping `Arc` does not stop its threads.
             self.space.suspend();
         }
     }
@@ -72,19 +72,19 @@ impl Kept {
 struct Held {
     tree: Arc<Kept>,
     session: u32,
-    /// Số của lệnh đóng; `None` khi đang ở Bản đồ.
+    /// Sequence number of the close command; `None` while in Space map view.
     closed: Option<u32>,
     gap: bool,
 }
 
 pub struct Spaces {
     keep: Duration,
-    /// Số của lệnh mở, đóng mới nhất.
+    /// Sequence number of the most recent open or close command.
     latest: AtomicU32,
-    /// Số của lệnh mở có người nghe còn được nhận sự kiện; 0 là không ai.
+    /// Sequence number of the open command whose listener still receives events; 0 means none.
     live: Arc<AtomicU32>,
-    /// Không gọi hàm nào của `Space` có thể chờ khi đang giữ khóa này: `space_close` lấy nó ở
-    /// luồng chính.
+    /// Never call a blocking `Space` method while holding this lock: `space_close` acquires it on
+    /// the main thread.
     current: Mutex<Option<Held>>,
 }
 
@@ -97,14 +97,14 @@ impl Spaces {
         Arc::new(Self { keep, latest: AtomicU32::new(0), live: Arc::default(), current: Mutex::default() })
     }
 
-    /// Cấp số cho một lệnh. Phải gọi ngay khi lệnh tới, theo đúng thứ tự người dùng bấm.
+    /// Allocates a sequence number for a command. Must be called immediately in user-click order.
     pub fn arrive(&self) -> u32 {
         self.latest.fetch_add(1, SeqCst) + 1
     }
 
-    /// Mở bản đồ cho `path`: dùng lại cây đang giữ nếu được, không thì quét mới. `order` lấy từ
-    /// `arrive`; đã có lệnh mới hơn thì không làm gì và trả lỗi. Có thể đứng chờ khóa cây
-    /// và ổ đĩa.
+    /// Opens the space map for `path`: reuses the kept tree if possible, otherwise scans anew.
+    /// `order` comes from `arrive`; if a newer command arrived, does nothing and returns an error.
+    /// May block on the tree lock and disk I/O.
     pub fn open(
         &self,
         order: u32,
@@ -119,9 +119,10 @@ impl Spaces {
             }
         };
         let held = if force { None } else { lock(&self.current).as_ref().map(|h| (h.tree.clone(), h.closed)) };
-        // `is_complete`, `reusable` chờ khóa cây (có thể đang chia ô) và ổ đĩa nên không giữ `current`.
+        // `is_complete` and `reusable` wait on the tree lock (may be computing tiles) and disk I/O, so
+        // don't hold `current`.
         let reusable = held.and_then(|(tree, closed)| {
-            // Cây quét dở đã đóng thì sắp bị bỏ.
+            // A closed incomplete tree is about to be discarded.
             if closed.is_some() && !tree.space.is_complete() {
                 return None;
             }
@@ -163,14 +164,14 @@ impl Spaces {
         held.map(|h| h.tree.space.clone()).ok_or_else(closed_error)
     }
 
-    /// Về Danh sách: ngừng quét và theo dõi. Cây quét dở bị bỏ ngay, cây đã xong được giữ `keep`.
-    /// Không đứng chờ.
+    /// Back to List view: stops scanning and watching. Drops incomplete trees immediately; keeps
+    /// completed trees for `keep`. Non-blocking.
     pub fn close(self: &Arc<Self>) {
         self.close_at(self.arrive());
     }
 
-    /// Như `close`, nhưng chỉ khi chưa có lệnh nào tới sau lệnh mở mang số `opened`: có rồi thì cây
-    /// là của lệnh đó. Gọi ở luồng cấp số.
+    /// Like `close`, but only if no command arrived after open `opened`: otherwise the tree belongs
+    /// to that newer command. Call on the sequencing thread.
     pub fn close_own(self: &Arc<Self>, opened: u32) {
         if self.latest.compare_exchange(opened, opened + 1, SeqCst, SeqCst).is_ok() {
             self.close_at(opened + 1);
@@ -189,20 +190,20 @@ impl Spaces {
         std::thread::spawn(move || {
             tree.settle();
             let complete = tree.space.is_complete();
-            // Không giữ cây trong lúc chờ, để nó được trả ngay nếu bị cây khác thay.
+            // Don't hold the tree while sleeping, so it can be freed immediately if replaced.
             drop(tree);
             if complete {
                 std::thread::sleep(spaces.keep);
             }
             let mut current = lock(&spaces.current);
-            // Mở lại rồi thì thôi.
+            // Already reopened; nothing to do.
             if current.as_ref().is_some_and(|h| h.closed == Some(order)) {
                 *current = None;
             }
         });
     }
 
-    /// Cây và đường dẫn thật của một ô, để đưa cho Windows.
+    /// Tree and real path of a tile, ready to pass to Windows.
     pub(crate) fn target(&self, session: u32, id: u32) -> Result<(Arc<Space>, PathBuf), SfeError> {
         let space = self.get(session)?;
         let path = space.path_of(id).ok_or_else(not_found)?;
@@ -211,9 +212,9 @@ impl Spaces {
     }
 }
 
-/// `space_open(path, force, onEvent)`. Không đi qua `generate_handler!`: lệnh bất đồng bộ của
-/// Tauri đọc tham số và chạy ở luồng khác, không còn theo thứ tự người dùng bấm. Hàm này được gọi
-/// ở luồng chính, nên số thứ tự được cấp đúng thứ tự.
+/// `space_open(path, force, onEvent)`. Bypasses `generate_handler!`: Tauri async commands parse
+/// args and run on worker threads, losing click order. Called on the main thread so sequence
+/// numbers match click order.
 pub fn space_open(invoke: Invoke<Wry>) -> bool {
     let Invoke { message, resolver, acl } = invoke;
     let spaces = message.webview_ref().state::<Arc<Spaces>>().inner().clone();
@@ -260,7 +261,8 @@ pub fn space_path(
     Ok(sessions.remember(path))
 }
 
-/// Thư mục nào lớn lên từ lần quét trước, và nhớ lần này. `None`: chưa quét xong hay chưa có gì để so.
+/// Folders that grew since the previous scan, and saves this scan. `None`: scan unfinished or
+/// nothing to compare against.
 #[tauri::command]
 pub async fn space_growth(spaces: State<'_, Arc<Spaces>>, sessions: State<'_, Sessions>, session: u32) -> Result<Option<Growth>, SfeError> {
     let space = spaces.get(session)?;
@@ -271,7 +273,7 @@ pub async fn space_growth(spaces: State<'_, Arc<Spaces>>, sessions: State<'_, Se
         Ok(growth::record(&data_dir(), space.root(), now))
     })
     .await?;
-    // Cây có thể rộng hơn thư mục đang xem, nên trả đường dẫn đầy đủ.
+    // The tree may cover more than the current folder, so return full paths.
     Ok(found.map(|mut growth| {
         for item in &mut growth.items {
             let full = if item.path.is_empty() { root.clone() } else { root.join(&item.path) };
@@ -281,11 +283,11 @@ pub async fn space_growth(spaces: State<'_, Arc<Spaces>>, sessions: State<'_, Se
     }))
 }
 
-/// Menu chuột phải của Windows. Người dùng đã chọn một lệnh thì đọc lại ô này.
+/// Windows context menu. Refreshes the tile if the user invokes a command.
 ///
-/// Không bao giờ gọi cho ô `rest` hay `free`: `id` của chúng là thư mục chứa (hoặc gốc ổ), nên lệnh
-/// Xóa trong menu sẽ xóa cả thư mục ấy. Ở đây chỉ có `id` nên không phân biệt được; giao diện phải
-/// chặn (`isItem`).
+/// Never call for `rest` or `free` tiles: their `id` is the parent folder (or drive root), so
+/// Delete in the menu would delete that entire folder. Only `id` is available here, so the UI
+/// must guard this (`isItem`).
 #[tauri::command]
 pub async fn space_menu(
     spaces: State<'_, Arc<Spaces>>,
@@ -305,7 +307,8 @@ pub async fn space_menu(
     .await
 }
 
-/// Các lệnh của app khác cho menu mà app tự vẽ. Như `space_menu`, không gọi cho ô `rest` hay `free`.
+/// Third-party app commands for the custom menu. Like `space_menu`, never call for `rest` or
+/// `free` tiles.
 #[tauri::command]
 pub async fn space_menu_load(
     spaces: State<'_, Arc<Spaces>>,
@@ -317,7 +320,7 @@ pub async fn space_menu_load(
     on_shell(shell, move |shell| shell.load(&[spaces.target(session, id)?.1])).await
 }
 
-/// Chạy một lệnh của menu đã nạp rồi đọc lại ô này.
+/// Runs a command from the loaded menu, then refreshes the tile.
 #[tauri::command]
 pub async fn space_menu_run(
     spaces: State<'_, Arc<Spaces>>,
@@ -350,8 +353,8 @@ pub async fn space_properties(
     on_shell(shell, move |shell| shell.properties(&[spaces.target(session, id)?.1])).await
 }
 
-/// Mở bằng app mặc định. Như `space_menu`, không bao giờ gọi cho ô `rest` hay `free`: `id` của
-/// chúng là thư mục chứa.
+/// Opens with the default app. Like `space_menu`, never call for `rest` or `free` tiles: their
+/// `id` is the parent folder.
 #[tauri::command]
 pub async fn space_open_item(
     spaces: State<'_, Arc<Spaces>>,
@@ -369,7 +372,7 @@ pub fn space_stop(spaces: State<'_, Arc<Spaces>>, session: u32) -> Result<(), Sf
     Ok(())
 }
 
-/// Đồng bộ, để đến đúng thứ tự; không đứng chờ gì.
+/// Synchronous to preserve arrival order; never blocks.
 #[tauri::command]
 pub fn space_close(spaces: State<'_, Arc<Spaces>>) {
     spaces.close();
@@ -389,7 +392,7 @@ mod tests {
     const WAIT: Duration = Duration::from_secs(10);
     const LONG: Duration = Duration::from_secs(60);
     const SHORT: Duration = Duration::from_millis(100);
-    /// Lâu hơn một đợt gom thay đổi (500 ms), để biết chắc là không có sự kiện.
+    /// Longer than one change-coalescing window (500 ms), to be sure no event arrives.
     const QUIET: Duration = Duration::from_millis(900);
 
     fn sample() -> TempDir {
@@ -422,7 +425,7 @@ mod tests {
         while !matches!(rx.recv_timeout(WAIT).expect("chưa quét xong"), SpaceEvent::Done { .. }) {}
     }
 
-    /// Bỏ các sự kiện đã tới, rồi đòi không còn gì tới nữa.
+    /// Drains already-arrived events, then asserts no more arrive.
     fn assert_silent(rx: &Receiver<SpaceEvent>) {
         rx.try_iter().count();
         match rx.recv_timeout(QUIET) {
@@ -431,7 +434,7 @@ mod tests {
         }
     }
 
-    /// Ghi file mới cho tới khi người nghe được báo `Changed`.
+    /// Writes new files until the listener receives `Changed`.
     fn assert_watched(dir: &Path, rx: &Receiver<SpaceEvent>) {
         let end = Instant::now() + WAIT;
         for i in 0.. {
@@ -446,12 +449,12 @@ mod tests {
         }
     }
 
-    /// Cây đã ngừng theo dõi: chỉ còn `Spaces` và test giữ nó, không luồng nào.
+    /// Tree has stopped watching: only `Spaces` and the test hold it, no background threads.
     fn suspended(space: &Arc<Space>) -> bool {
         Arc::strong_count(space) == 2
     }
 
-    /// Mọi luồng của cây đã kết thúc và không còn ai giữ nó.
+    /// All tree threads have exited and no references remain.
     fn freed(space: &Weak<Space>) -> bool {
         space.strong_count() == 0
     }
@@ -473,7 +476,7 @@ mod tests {
         let space = spaces.get(second.session).unwrap();
         assert_eq!(space.row(second.focus).unwrap().name, "sub");
         assert!(second.scanned_ms.is_some());
-        // Người nghe mới được báo trạng thái hiện tại, người cũ thôi nhận.
+        // New listener receives current state; old listener stops receiving events.
         wait_done(&rx);
         assert_watched(&d.path().join("sub"), &rx);
         assert_silent(&old);
@@ -528,7 +531,7 @@ mod tests {
         assert!(second.scanned_ms.is_some());
         assert_watched(d.path(), &rx);
         assert_silent(&old);
-        // Đã từng đóng thì vẫn báo, kể cả khi vào thư mục con sau đó.
+        // Stays flagged as previously closed even after drilling into a subfolder.
         assert!(open(&spaces, &d.path().join("sub"), false).0.gap);
     }
 
@@ -561,8 +564,8 @@ mod tests {
         assert!(spaces.get(first.session).is_ok());
     }
 
-    /// Mở một cây mà luồng quét bị giữ lại ngay ở sự kiện đầu, cho tới khi thả `Sender`.
-    /// `Receiver` nhận các sự kiện sau sự kiện đó.
+    /// Opens a tree whose scan thread blocks on the first event until `Sender` is dropped.
+    /// `Receiver` gets all subsequent events.
     fn open_stuck(spaces: &Arc<Spaces>, path: &Path) -> (Opened, mpsc::Sender<()>, Receiver<SpaceEvent>) {
         let (release, held) = mpsc::channel::<()>();
         let (tx, rx) = mpsc::channel();
@@ -580,7 +583,8 @@ mod tests {
         (opened, release, rx)
     }
 
-    /// Gốc bị thay bằng một thư mục khác mang cùng tên, như khi đổi USB trên cùng một chữ cái ổ.
+    /// Root was replaced by another folder with the same name, e.g., swapping a USB on the same
+    /// drive letter.
     #[test]
     fn a_root_replaced_while_closed_is_scanned_anew() {
         let d = tempfile::tempdir().unwrap();
@@ -599,7 +603,7 @@ mod tests {
         std::fs::rename(&root, d.path().join("r cũ")).unwrap();
         std::fs::rename(d.path().join("khác"), &root).unwrap();
 
-        // Mở thư mục con cũng phải thấy gốc đã bị thay.
+        // Opening a subfolder must also detect that the root was replaced.
         let (second, rx) = open(&spaces, &root.join("sub"), false);
         assert_ne!(second.session, first.session);
         assert_eq!((second.scanned_ms, second.gap), (None, false));
@@ -609,12 +613,12 @@ mod tests {
         assert!(space.find(&root.join(r"sub\cũ.bin")).is_none());
     }
 
-    /// Dừng khi mới đọc xong gốc: các thư mục con có tên trong cây nhưng chưa được đọc.
+    /// Stops right after reading root: subfolders are named in the tree but not yet scanned.
     fn stop_after_the_root(spaces: &Arc<Spaces>, root: &Path) -> (Opened, Receiver<SpaceEvent>) {
         let (opened, release, rx) = open_stuck(spaces, root);
         let space = spaces.get(opened.session).unwrap();
         let stopping = std::thread::spawn(move || space.stop());
-        // `stop` đóng hàng đợi rồi mới chờ người nghe.
+        // `stop` closes the queue before waiting for the listener.
         std::thread::sleep(Duration::from_millis(200));
         drop(release);
         stopping.join().unwrap();
@@ -629,7 +633,7 @@ mod tests {
         let (first, _rx) = stop_after_the_root(&spaces, d.path());
         let tree = weak(&spaces, first.session);
 
-        // Chính thư mục đã bấm Dừng thì giữ phần đã có.
+        // The folder where Stop was clicked keeps its partial results.
         let (same, rx) = open(&spaces, d.path(), false);
         assert_eq!(same.session, first.session);
         assert!(matches!(rx.recv_timeout(WAIT), Ok(SpaceEvent::Stopped { .. })));
@@ -652,7 +656,7 @@ mod tests {
         drop(release);
         until("bỏ cây quét dở", || freed(&tree));
         assert!(spaces.get(first.session).is_err());
-        // Kể cả `Stopped` của lúc ngừng cũng không tới giao diện nữa.
+        // Even the `Stopped` event from stopping no longer reaches the UI.
         assert_nothing_more(&rx);
     }
 
@@ -706,13 +710,13 @@ mod tests {
         }
     }
 
-    /// Cây quét dở đã được trả mà người nghe không nhận thêm gì.
+    /// Incomplete tree was released without sending anything further to the listener.
     fn assert_nothing_more(rx: &Receiver<SpaceEvent>) {
         let event = rx.try_recv();
         assert!(matches!(event, Err(mpsc::TryRecvError::Disconnected)), "{event:?}");
     }
 
-    /// Cây đã được trả thì người nghe của nó cũng không còn.
+    /// Once the tree is released, its listener is dropped too.
     fn assert_silent_now(rx: &Receiver<SpaceEvent>) {
         rx.try_iter().count();
         assert!(matches!(rx.try_recv(), Err(mpsc::TryRecvError::Disconnected)));
@@ -727,7 +731,7 @@ mod tests {
         assert!(spaces.open(late, d.path(), false, |_| {}).is_err());
         assert!(lock(&spaces.current).is_none(), "không được quét sau khi đã về Danh sách");
 
-        // Cũng không được theo dõi lại cây đang giữ.
+        // Must not resume watching the kept tree either.
         let (first, rx) = open(&spaces, d.path(), false);
         wait_done(&rx);
         let space = spaces.get(first.session).unwrap();

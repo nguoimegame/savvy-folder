@@ -1,4 +1,4 @@
-// Kiểm bộ đọc ảnh gộp PSD/PSB bằng file mẫu dựng trực tiếp trong bộ nhớ.
+// Test the PSD/PSB composite image reader using sample files built in memory.
 import { expect, it } from "vitest";
 import { readPsd } from "../../../extensions/savvy-photo/psd.js";
 
@@ -18,7 +18,7 @@ const i16 = (v) => u16(v & 0xffff);
 const u32 = (v) => new Uint8Array([(v >>> 24) & 0xff, (v >>> 16) & 0xff, (v >>> 8) & 0xff, v & 0xff]);
 const u64 = (v) => concat(u32(Math.floor(v / 0x100000000)), u32(v >>> 0));
 
-/** Dựng file PSD hoặc PSB mẫu trong bộ nhớ. */
+/** Build a sample PSD or PSB file in memory. */
 function buildPsd({
   version = 1,
   width,
@@ -91,13 +91,13 @@ it("PSD: giải nén RGB RLE gồm cả đoạn lặp, đoạn chép và byte b�
     mode: 3,
     compression: 1,
     rleRows: [
-      // Kênh R: [10, 10, 10, 20, 30] và [40, 50, 60, 60, 60]
+      // R channel: [10, 10, 10, 20, 30] and [40, 50, 60, 60, 60]
       new Uint8Array([0xfe, 10, 1, 20, 30]),
       new Uint8Array([1, 40, 50, 0x80, 0xfe, 60]),
-      // Kênh G: [100, 100, 100, 100, 100] và [1, 2, 3, 4, 5]
+      // G channel: [100, 100, 100, 100, 100] and [1, 2, 3, 4, 5]
       new Uint8Array([0xfc, 100]),
       new Uint8Array([4, 1, 2, 3, 4, 5]),
-      // Kênh B: [200, 201, 202, 202, 202] và [7, 7, 8, 9, 9]
+      // B channel: [200, 201, 202, 202, 202] and [7, 7, 8, 9, 9]
       new Uint8Array([1, 200, 201, 0xfe, 202]),
       new Uint8Array([0xff, 7, 0, 8, 0xff, 9]),
     ],
@@ -151,7 +151,7 @@ it("PSD: đọc ảnh xám 16 bit (lấy byte cao), Duotone và Bitmap 1 bit", (
   });
   expect([...readPsd(duotone).data]).toEqual([25, 25, 25, 255, 200, 200, 200, 255]);
 
-  // 9 điểm rộng = 2 byte mỗi dòng; bit 1 là đen, bit 0 là trắng.
+  // 9 pixels wide = 2 bytes per row; bit 1 is black, bit 0 is white.
   const bitmap = buildPsd({
     width: 9,
     height: 1,
@@ -201,11 +201,11 @@ it("PSD: chỉ lấy kênh alpha khi số lớp âm, còn lại đặt alpha 255
   expect([...readPsd(buildPsd({ width: 1, height: 1, mode: 3, layerCount: 2, channelData: rgba })).data]).toEqual([10, 20, 30, 255]);
   expect([...readPsd(buildPsd({ width: 1, height: 1, mode: 3, layerCount: null, channelData: rgba })).data]).toEqual([10, 20, 30, 255]);
 
-  // RGB 5 kênh với số lớp âm: kênh 4 là alpha, kênh 5 bỏ qua.
+  // 5-channel RGB with negative layer count: channel 4 is alpha, channel 5 is ignored.
   const extra = [...rgba, new Uint8Array([99])];
   expect([...readPsd(buildPsd({ width: 1, height: 1, mode: 3, layerCount: -1, channelData: extra })).data]).toEqual([10, 20, 30, 128]);
 
-  // Xám 2 kênh: kênh 2 chỉ là alpha khi số lớp âm.
+  // 2-channel grayscale: channel 2 is alpha only when layer count is negative.
   const grayA = [new Uint8Array([90]), new Uint8Array([45])];
   expect([...readPsd(buildPsd({ width: 1, height: 1, mode: 1, layerCount: -1, channelData: grayA })).data]).toEqual([90, 90, 90, 45]);
   expect([...readPsd(buildPsd({ width: 1, height: 1, mode: 1, layerCount: 1, channelData: grayA })).data]).toEqual([90, 90, 90, 255]);

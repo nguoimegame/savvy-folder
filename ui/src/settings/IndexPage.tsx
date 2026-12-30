@@ -4,7 +4,7 @@ import type { IndexView, Ipc, SfeError } from "../ipc";
 import { formatCount } from "../listing/format";
 import { Group, Switch } from "./parts";
 
-/** Thư mục được đọc trước ở nền, để tìm chữ trong ảnh và tìm theo nghĩa có kết quả ngay. */
+/** Folders pre-read in the background so OCR and semantic search return results immediately. */
 export function IndexPage({ ipc, currentFolder, open }: { ipc: Ipc; currentFolder: string; open: boolean }) {
   const [index, setIndex] = useState<IndexView>();
   const [problem, setProblem] = useState("");
@@ -33,7 +33,7 @@ export function IndexPage({ ipc, currentFolder, open }: { ipc: Ipc; currentFolde
             </li>
           ))}
         </ul>
-        {/* Home, Thùng rác... là trang ảo, không phải thư mục. */}
+        {/* Home, Recycle Bin, etc. are virtual pages, not folders. */}
         <button type="button" className="secondary" disabled={currentFolder.startsWith("sfe:") || index.roots.some((r) => r.toLowerCase() === currentFolder.toLowerCase())} onClick={() => change(index.enabled, [...index.roots, currentFolder])}>
           {t("Thêm thư mục đang mở")}
         </button>

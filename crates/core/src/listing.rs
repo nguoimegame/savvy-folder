@@ -35,7 +35,7 @@ pub enum SortKey {
     Size,
     Type,
     Created,
-    /// Hai cột này đọc từ nội dung từng file, chỉ khi được yêu cầu (`add_properties`).
+    /// These two columns are read from each file's contents, only when requested (`add_properties`).
     Dimensions,
     Author,
 }
@@ -46,14 +46,14 @@ impl SortKey {
     }
 }
 
-/// Thuộc tính đọc từ nội dung file; chuỗi rỗng là không có.
+/// Properties read from file contents; empty string means absent.
 #[derive(Debug, Clone, Default)]
 pub struct Properties {
     pub dimensions: String,
     pub author: String,
 }
 
-/// Giá trị để so của một thuộc tính: kích thước ảnh theo số điểm ảnh, còn lại theo chữ.
+/// Comparison value for a property: pixel count for image dimensions, text for the rest.
 fn property_key(value: &str, key: SortKey) -> (u64, String) {
     if key != SortKey::Dimensions {
         return (0, fold(value));
@@ -69,9 +69,9 @@ pub struct View {
     pub desc: bool,
     pub filter: String,
     pub show_hidden: bool,
-    /// File hệ thống được bảo vệ (ẩn + hệ thống) chỉ hiện khi bật cả hai.
+    /// Protected system files (hidden + system) are shown only when both options are enabled.
     pub show_system: bool,
-    /// Gom các mục thành nhóm theo cột này.
+    /// Groups items by this column.
     pub group: Option<SortKey>,
 }
 
@@ -86,20 +86,20 @@ pub struct Row {
     pub modified_ms: i64,
     pub created_ms: i64,
     pub cloud_only: bool,
-    /// Trạng thái đồng bộ, chỉ có với mục trong OneDrive.
+    /// Sync status, present only for items in OneDrive.
     pub sync: Option<SyncState>,
-    /// Thư mục chứa, tính từ thư mục đang tìm. `None` khi đang duyệt một thư mục.
+    /// Containing folder relative to the search folder. `None` when browsing a single folder.
     pub folder: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SyncState {
-    /// Chỉ có trên mây.
+    /// Online-only.
     Cloud,
-    /// Đã tải về, Windows có thể bỏ đi khi cần chỗ.
+    /// Downloaded; Windows may free it up when space is needed.
     Local,
-    /// Luôn giữ trên máy.
+    /// Always kept on this device.
     Pinned,
 }
 
@@ -119,7 +119,7 @@ pub struct Page {
     pub version: u64,
     pub total: u32,
     pub rows: Vec<Row>,
-    /// Các nhóm theo thứ tự hiện; rỗng khi không nhóm.
+    /// Groups in display order; empty when not grouped.
     pub groups: Vec<Group>,
 }
 
@@ -128,16 +128,16 @@ pub struct Page {
 pub enum ListEvent {
     Progress { version: u64, total: u32 },
     Done { version: u64, total: u32 },
-    /// Thư mục đổi trên đĩa sau khi đã đọc xong.
+    /// The folder changed on disk after reading finished.
     Changed { version: u64, total: u32 },
     Failed { error: SfeError },
 }
 
-/// Gom các thay đổi đến liền nhau vào một lần đọc lại.
+/// Coalesces consecutive changes into a single refresh.
 const SETTLE: Duration = Duration::from_millis(300);
-/// Nhịp xem phiên đã đóng chưa trong lúc chờ thay đổi.
+/// Interval to check if the session has closed while waiting for changes.
 const POLL: Duration = Duration::from_millis(250);
-/// Số mục đã đọc khi phát kết quả tạm.
+/// Number of items read so far when emitting a partial result.
 const PROGRESS_AT: [usize; 3] = [256, 2_048, 16_384];
 pub(crate) const PAGE_MAX: u32 = 500;
 
@@ -154,7 +154,7 @@ struct Entry {
     system: bool,
     cloud_only: bool,
     sync: SyncState,
-    /// Đã biến mất khỏi thư mục. Mục vẫn giữ chỗ để `id` của các mục khác không đổi.
+    /// Disappeared from the folder. The item keeps its slot so other items' `id`s do not change.
     gone: bool,
 }
 
@@ -181,7 +181,7 @@ impl Entry {
     }
 
     fn read(found: &std::fs::DirEntry) -> Option<Self> {
-        // Trên Windows, metadata lấy từ kết quả liệt kê nên không tốn thêm lời gọi.
+        // On Windows, metadata comes from directory enumeration, so no extra call is needed.
         let meta = found.metadata().ok()?;
         let attributes = meta.file_attributes();
         let kind = if attributes & ATTR_DIRECTORY != 0 { Kind::Folder } else { Kind::File };
@@ -217,7 +217,7 @@ struct State {
     shown: Vec<bool>,
     groups: Vec<Group>,
     version: u64,
-    /// Thuộc tính đã đọc, theo tên, kèm giờ sửa lúc đọc.
+    /// Loaded properties, keyed by name, along with the modified time when read.
     properties: HashMap<String, (i64, Properties)>,
 }
 
@@ -238,7 +238,7 @@ impl State {
                 keep
             })
             .collect();
-        // Khóa nhóm tính một lần cho mỗi mục; rỗng khi không nhóm.
+        // Group key is computed once per item; empty when not grouped.
         let grouper = view.group.filter(|by| !by.is_property()).map(|by| Grouper::new(by, now_ms()));
         let keys: Vec<(u64, &str)> = match &grouper {
             Some(grouper) => entries
@@ -247,7 +247,7 @@ impl State {
                 .collect(),
             None => Vec::new(),
         };
-        // Như khóa nhóm: tính trong lúc so thì mỗi mục bị tính lại hàng chục lần.
+        // Like group keys: computing during comparison would recompute each item dozens of times.
         let property_keys: Vec<(u64, String)> = if view.key.is_property() {
             entries.iter().map(|e| self.property_key(e)).collect()
         } else {
@@ -313,13 +313,13 @@ impl State {
     }
 }
 
-/// Nội dung một thư mục đang mở. Giao diện chỉ xin từng đoạn qua `page`.
+/// Contents of an open folder. The UI requests slices via `page`.
 pub struct Listing {
     dir: PathBuf,
-    /// Thư mục nằm trong OneDrive.
+    /// Folder is inside OneDrive.
     synced: bool,
-    /// Đang xem bên trong một file ZIP: các mục không có trên đĩa. Phải hỏi ổ đĩa mới biết, nên
-    /// luồng nền tìm, không phải `open`.
+    /// Viewing inside a ZIP file: items do not exist on disk. Requires hitting the drive to tell, so
+    /// the background thread resolves this rather than `open`.
     archive: OnceLock<Option<(PathBuf, String)>>,
     state: Mutex<State>,
     cancelled: AtomicBool,
@@ -330,12 +330,12 @@ impl Listing {
         Self::start(dir, view, false, on_event)
     }
 
-    /// Như `open`, rồi tự đọc lại khi thư mục đổi, tới khi gọi `cancel`.
+    /// Like `open`, then automatically refreshes when the folder changes until `cancel` is called.
     pub fn watch(dir: &Path, view: View, on_event: impl Fn(ListEvent) + Send + 'static) -> Arc<Listing> {
         Self::start(dir, view, true, on_event)
     }
 
-    /// Không đụng tới ổ đĩa hay mạng: người gọi là luồng vẽ cửa sổ.
+    /// Does not touch disk or network: the caller is the window rendering thread.
     fn start(dir: &Path, view: View, live: bool, on_event: impl Fn(ListEvent) + Send + 'static) -> Arc<Listing> {
         let listing = Arc::new(Listing {
             synced: in_onedrive(&normalize(dir)),
@@ -346,7 +346,7 @@ impl Listing {
         });
         let worker = listing.clone();
         std::thread::spawn(move || {
-            // Nghe từ trước khi đọc, để thay đổi trong lúc đọc không bị lọt.
+            // Start watching before reading so changes made during the read are not missed.
             let changes = live.then(|| Changes::of(&worker.dir)).flatten();
             worker.read(&on_event);
             if let Some(changes) = changes {
@@ -399,7 +399,7 @@ impl Listing {
         }
     }
 
-    /// Đọc lại mỗi khi thư mục đổi, tới khi phiên đóng.
+    /// Re-reads whenever the folder changes, until the session closes.
     fn follow(&self, mut changes: Changes, on_event: &dyn Fn(ListEvent)) {
         let mut pause = SETTLE;
         while !self.cancelled.load(Atomic::Relaxed) {
@@ -413,12 +413,12 @@ impl Listing {
             if let Some((version, total)) = self.refresh() {
                 on_event(ListEvent::Changed { version, total });
             }
-            // Thư mục lớn đổi liên tục thì đọc lại thưa đi.
+            // Throttle refreshes if a large folder changes continuously.
             pause = SETTLE.max(started.elapsed() * 5);
         }
     }
 
-    /// So lại với đĩa. Mục còn thì giữ nguyên `id`. `None` khi không có gì khác.
+    /// Re-checks against disk. Existing items keep their `id`. `None` if nothing changed.
     fn refresh(&self) -> Option<(u64, u32)> {
         let found: Vec<Entry> = std::fs::read_dir(&self.dir)
             .ok()?
@@ -482,7 +482,7 @@ impl Listing {
         Page { version: state.version, total: state.order.len() as u32, rows, groups: state.groups.clone() }
     }
 
-    /// Các file chưa đọc thuộc tính, hoặc đã sửa từ lúc đọc: tên, giờ sửa và đường dẫn.
+    /// Files whose properties have not been read yet, or modified since reading: name, mtime, and path.
     pub fn missing_properties(&self) -> Vec<(String, i64, PathBuf)> {
         let state = self.lock();
         state
@@ -505,12 +505,12 @@ impl Listing {
         state.version
     }
 
-    /// File ZIP và đường dẫn bên trong, khi đang xem trong ZIP.
+    /// ZIP file and internal path when viewing inside a ZIP.
     pub fn archive(&self) -> Option<&(PathBuf, String)> {
         self.archive.get_or_init(|| crate::archive::split(&self.dir)).as_ref()
     }
 
-    /// Thư mục đang đọc.
+    /// Folder currently being read.
     pub fn dir(&self) -> &Path {
         &self.dir
     }
@@ -519,7 +519,7 @@ impl Listing {
         self.lock().entries.get(id as usize).map(|e| exact(&self.dir.join(&e.name)))
     }
 
-    /// `id` của các mục mang đúng những tên này, để chọn lại sau khi đọc lại thư mục.
+    /// `id`s of items with these exact names, to restore selection after refreshing the folder.
     pub fn ids_of(&self, names: &[String]) -> Vec<u32> {
         let wanted: HashSet<&str> = names.iter().map(String::as_str).collect();
         let state = self.lock();
@@ -549,7 +549,7 @@ impl Listing {
             .collect()
     }
 
-    /// Vị trí của mục đầu tiên có tên bắt đầu bằng `prefix`, tìm vòng từ `from`.
+    /// Index of the first item whose name starts with `prefix`, wrapping around from `from`.
     pub fn find_prefix(&self, prefix: &str, from: u32) -> Option<u32> {
         let prefix = fold(prefix);
         let state = self.lock();
@@ -560,7 +560,7 @@ impl Listing {
             .map(|at| at as u32)
     }
 
-    /// Tổng dung lượng; `None` khi có thư mục vì chưa biết nó nặng bao nhiêu.
+    /// Total size; `None` if any folder is included since its size is unknown.
     pub fn size_of(&self, ids: &[u32]) -> Option<u64> {
         let state = self.lock();
         ids.iter()
@@ -568,13 +568,13 @@ impl Listing {
             .sum()
     }
 
-    /// Các `ids` theo thứ tự đang hiện trên bảng.
+    /// `ids` in the order currently displayed in the table.
     pub fn in_order(&self, ids: &[u32]) -> Vec<u32> {
         let wanted: HashSet<u32> = ids.iter().copied().collect();
         self.lock().order.iter().copied().filter(|id| wanted.contains(id)).collect()
     }
 
-    /// Phiên đã đóng: việc làm thêm cho nó nên dừng.
+    /// Session is closed: extra work for it should stop.
     pub fn is_cancelled(&self) -> bool {
         self.cancelled.load(Atomic::Relaxed)
     }
@@ -591,8 +591,8 @@ fn in_onedrive(dir: &Path) -> bool {
     })
 }
 
-/// Đổi "/" thành "\" vì shell của Windows chỉ nhận dấu sau. "C:" nghĩa là thư mục
-/// hiện hành của ổ C, người dùng thì muốn gốc ổ.
+/// Converts "/" to "\" because the Windows shell only accepts backslashes. "C:" means the current
+/// directory of drive C, whereas the user wants the drive root.
 pub(crate) fn normalize(dir: &Path) -> PathBuf {
     let wide: Vec<u16> = dir
         .as_os_str()

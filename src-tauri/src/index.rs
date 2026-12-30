@@ -1,4 +1,5 @@
-//! Chỉ mục nền: đọc trước ảnh, PDF và tài liệu của các thư mục đã chọn, khi máy đang rảnh.
+//! Background index: pre-reads images, PDFs, and documents in selected folders while the PC is
+//! idle.
 
 use std::path::{Component, Path, PathBuf, Prefix};
 use std::sync::Mutex;
@@ -13,15 +14,15 @@ use sfe_core::sync::lock;
 use crate::smart::{self, Cache, OCR_CACHE, PICTURES, TEXTS, WALKED};
 use crate::support::host_exe;
 
-/// Mỗi đợt một ít, để người dùng quay lại máy là dừng ngay được.
+/// Small batches so indexing stops immediately when the user returns.
 const BATCH: usize = 25;
 const PATIENCE: Duration = Duration::from_secs(30);
-/// Không đụng chuột, phím chừng này mới đọc.
+/// Wait for this much mouse/keyboard idle time before reading.
 const IDLE_MS: u32 = 60_000;
-/// Đã đọc hết thì lâu lâu mới xem lại.
+/// Once everything is read, recheck only infrequently.
 const REST: Duration = Duration::from_secs(300);
 
-/// Số file đã đọc trên số file thuộc loại đọc được, theo lần xem gần nhất.
+/// Count of read files out of readable files, as of the last scan.
 #[derive(Debug, Clone, Copy, Default, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Progress {
@@ -59,14 +60,14 @@ const DRIVE_REMOTE: u32 = 4;
 
 fn idle_ms() -> u32 {
     let mut last = LastInput { size: 8, tick: 0 };
-    // Không hỏi được thì coi như đang bận.
+    // If idle time cannot be queried, treat the PC as busy.
     match unsafe { GetLastInputInfo(&mut last) } {
         0 => 0,
         _ => unsafe { GetTickCount() }.wrapping_sub(last.tick),
     }
 }
 
-/// Ổ mạng đọc chậm và có thể mất bất cứ lúc nào, nên không lập chỉ mục.
+/// Network drives are slow and can disconnect anytime, so skip indexing them.
 fn on_network(path: &Path) -> bool {
     let Some(Component::Prefix(prefix)) = path.components().next() else { return true };
     match prefix.kind() {
@@ -78,8 +79,8 @@ fn on_network(path: &Path) -> bool {
     }
 }
 
-/// Đọc một đợt. Trả về còn file chưa đọc và đợt này có đọc thêm được gì hay không.
-/// OCR hỏng không chặn phần model, và ngược lại.
+/// Reads one batch. Returns whether unread files remain and whether this batch made progress.
+/// An OCR failure does not block the model pass, and vice versa.
 fn pass(roots: &[PathBuf]) -> bool {
     let Ok(exe) = host_exe() else { return false };
     let model = smart::model();
@@ -93,7 +94,7 @@ fn pass(roots: &[PathBuf]) -> bool {
         let (docs, _) = smart::collect(root, &PICTURES, WALKED, true);
         let unread = |cache: &Cache<String>| docs.iter().filter(|d| cache.get(d).is_none()).count();
         let before = unread(&pictures);
-        // Mỗi đợt chỉ đọc ở một thư mục, các thư mục còn lại chỉ đếm.
+        // Each batch reads from only one folder; remaining folders are just counted.
         if reading && before > 0 {
             if let Ok(left) = smart::read_images(&exe, &docs, &mut pictures, BATCH, PATIENCE) {
                 more |= left > 0 && left < before;
@@ -115,13 +116,13 @@ fn pass(roots: &[PathBuf]) -> bool {
         now.documents += docs.len() - unread(vectors);
         now.documents_total += docs.len();
     }
-    // Thư mục sau còn việc mà đợt này đã dùng hết lượt thì cũng làm tiếp ngay.
+    // If a later folder still has work and this batch used its quota, continue right away.
     more |= (!reading || !thinking) && (now.images < now.images_total || now.documents < now.documents_total) && now != *lock(&PROGRESS);
     *lock(&PROGRESS) = now;
     more
 }
 
-/// Chỉ một cửa sổ (một tiến trình) lập chỉ mục. Giữ được khóa thì giữ tới khi tiến trình thoát.
+/// Only one window (process) runs indexing. Once acquired, hold the lock until process exit.
 fn only_indexer() -> bool {
     let name: Vec<u16> = "Local\\SavvyFolder.index".encode_utf16().chain([0]).collect();
     let handle = unsafe { CreateMutexW(std::ptr::null(), 0, name.as_ptr()) };
@@ -145,12 +146,12 @@ pub(crate) fn start() {
             if !index.enabled || index.roots.is_empty() || idle_ms() < IDLE_MS {
                 continue;
             }
-            // Cửa sổ đang giữ việc này đóng rồi thì cửa sổ khác nhận thay.
+            // When the window holding the lock closes, another window takes over.
             mine = mine || only_indexer();
             if !mine {
                 continue;
             }
-            // Đã đọc hết, model tắt, máy thiếu gói OCR... thì nghỉ lâu rồi xem lại.
+            // If everything is read, model is disabled, or OCR pack is missing, sleep longer before rechecking.
             wait = if pass(&index.roots) { Duration::from_secs(2) } else { REST };
         }
     });
@@ -168,12 +169,12 @@ fn view(index: IndexSettings) -> IndexView {
     IndexView { enabled: index.enabled, roots: index.roots, progress: *lock(&PROGRESS) }
 }
 
-/// Bỏ mục trùng. Thư mục mới thêm phải có trên máy này; thư mục đã chọn mà nay mất (rút USB)
-/// vẫn được giữ.
+/// Deduplicates entries. Newly added folders must exist locally; previously chosen folders that
+/// are currently missing (e.g., unplugged USB) are kept.
 fn checked(roots: Vec<PathBuf>, old: &[PathBuf]) -> Result<Vec<PathBuf>, SfeError> {
     let mut kept: Vec<PathBuf> = Vec::new();
     for root in roots {
-        // `C:/a` thành `C:\a`: OCR của Windows không nhận dấu gạch xuôi.
+        // `C:/a` to `C:\a`: Windows OCR rejects forward slashes.
         let root: PathBuf = root.components().collect();
         if kept.iter().any(|k| same_place(k, &root)) {
             continue;

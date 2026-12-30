@@ -1,24 +1,24 @@
-/** Một mảnh cú pháp tìm đã hiểu từ câu tự nhiên, kèm cách hiểu bằng tiếng Việt. */
+/** A search syntax fragment parsed from a natural query, with its Vietnamese explanation. */
 interface Part {
   term: string;
   label: string;
 }
 
 interface Token {
-  /** Chữ gốc người dùng gõ sau khi bỏ dấu câu bao ngoài. */
+  /** Original text typed by the user after stripping surrounding punctuation. */
   raw: string;
-  /** Chữ thường chuẩn NFC, giữ nguyên dấu tiếng Việt. */
+  /** NFC-normalized lowercase, preserving Vietnamese diacritics. */
   lower: string;
-  /** Không dấu, chữ thường, giống `text::fold` ở lõi Rust. */
+  /** Accent-stripped lowercase, matching `text::fold` in the Rust core. */
   folded: string;
-  /** Chỉ gồm ký tự ASCII (tiếng Anh hoặc tiếng Việt gõ không dấu). */
+  /** ASCII-only characters (English or Vietnamese typed without accents). */
   ascii: boolean;
 }
 
 interface Match {
   at: number;
   part: Part;
-  /** Tập đuôi khi `part.term` là `ext:`, dùng để bỏ loại rộng hơn khi có loại hẹp hơn. */
+  /** Extension set when `part.term` is `ext:`, used to drop broader types when narrower ones exist. */
   exts?: Set<string>;
 }
 
@@ -41,7 +41,7 @@ const fold = (s: string): string =>
 
 const isAscii = (s: string): boolean => /^[\x00-\x7f]+$/.test(s);
 
-/** Tách câu theo khoảng trắng và bỏ dấu câu bao ngoài, giữ `< > =` cho bước đọc dung lượng. */
+/** Split by whitespace and strip surrounding punctuation, keeping `< > =` for size parsing. */
 function tokenize(sentence: string): Token[] {
   const out: Token[] = [];
   for (const piece of sentence.trim().split(/\s+/)) {
@@ -54,8 +54,8 @@ function tokenize(sentence: string): Token[] {
 }
 
 /**
- * Khớp một từ với mẫu chuẩn: đúng cả dấu, hoặc khi người dùng gõ không dấu (chỉ ASCII)
- * thì khớp theo bản bỏ dấu. Nhờ vậy “thẻ” không nhầm thành “the”, “Mỹ” không nhầm thành “my”.
+ * Match a word against a canonical pattern: exact with accents, or accent-folded when typed
+ * without accents (ASCII-only). This keeps “thẻ” from matching “the” and “Mỹ” from matching “my”.
  */
 function wordIs(token: Token, target: string): boolean {
   return token.lower === target || (token.ascii && token.folded === fold(target));
@@ -117,7 +117,7 @@ function sizeLabel(op: SizeOp, amount: Amount): string {
   return `tối đa ${shown}`;
 }
 
-/** Các cụm so sánh dung lượng, xếp cụm dài trước để khớp trọn cụm. */
+/** Size comparison phrases, ordered longest-first to match full phrases. */
 const SIZE_PREFIXES: readonly [readonly string[], SizeOp][] = [
   [["bigger", "than"], ">"],
   [["larger", "than"], ">"],
@@ -160,7 +160,7 @@ function extractSizes(tokens: Token[], used: boolean[], matches: Match[]): void 
   for (let i = 0; i < tokens.length; i++) {
     if (used[i]) continue;
 
-    // Khoảng dung lượng: "từ 10mb đến 50mb", "between 10mb and 50mb".
+    // Size range: "từ 10mb đến 50mb", "between 10mb and 50mb".
     let matched = false;
     for (const [start, mid] of SIZE_RANGES) {
       if (!matchPhrase(tokens, used, i, start)) continue;
@@ -197,7 +197,7 @@ function extractSizes(tokens: Token[], used: boolean[], matches: Match[]): void 
       }
     }
 
-    // Dạng cụm chữ: "lớn hơn 10 MB", "under 500kb"...
+    // Word-phrase form: "lớn hơn 10 MB", "under 500kb"...
     for (const [words, op] of SIZE_PREFIXES) {
       if (!matchPhrase(tokens, used, i, words)) continue;
       const a = readAmount(tokens, used, i + words.length);
@@ -211,7 +211,7 @@ function extractSizes(tokens: Token[], used: boolean[], matches: Match[]): void 
     }
     if (matched) continue;
 
-    // Dạng ký hiệu so sánh: ">10mb", "< 500 KB", ">=1.5gb".
+    // Comparison operator form: ">10mb", "< 500 KB", ">=1.5gb".
     const sym = tokens[i].lower.match(/^(>=?|<=?)(\d+(?:[.,]\d+)?)(bytes?|kb|mb|gb|tb|b)$/);
     if (sym) {
       const op = sym[1] as SizeOp;
@@ -250,10 +250,10 @@ const isoDay = (d: Date): string =>
 
 const dateRange = (from: Date, to: Date): string => `dm:${isoDay(from)}..${isoDay(to)}`;
 
-/** Cả một tháng dương lịch (`month` từ 1 đến 12), theo giờ địa phương. */
+/** Full calendar month (`month` from 1 to 12), in local time. */
 const monthRange = (year: number, month: number): string => dateRange(new Date(year, month - 1, 1), new Date(year, month, 0));
 
-/** Một tuần bắt đầu từ thứ Hai (`offset = 0` là tuần này, `-1` là tuần trước), theo giờ địa phương. */
+/** A Monday-based week (`offset = 0` is this week, `-1` is last week), in local time. */
 function weekRange(now: Date, offset: number): string {
   const sinceMonday = (now.getDay() + 6) % 7;
   const d = now.getDate() - sinceMonday + offset * 7;
@@ -351,10 +351,10 @@ const EN_TIME_PREPS: readonly (readonly string[])[] = [["in"], ["from"], ["durin
 
 function extractTimes(tokens: Token[], used: boolean[], now: Date, matches: Match[]): void {
   const pickMonthYear = (month: number, explicitYear: number | null): number =>
-    // Tháng chưa tới trong năm nay thì hiểu là tháng đó của năm trước (ngày sửa luôn ở quá khứ).
+    // A month not yet reached this year refers to last year (modified dates are always in the past).
     explicitYear ?? (month > now.getMonth() + 1 ? now.getFullYear() - 1 : now.getFullYear());
 
-  // 1. "cũ hơn N ngày/tuần/tháng/năm" và tiếng Anh tương đương.
+  // 1. "cũ hơn N ngày/tuần/tháng/năm" and English equivalents.
   for (let i = 0; i < tokens.length; i++) {
     if (used[i]) continue;
 
@@ -404,7 +404,7 @@ function extractTimes(tokens: Token[], used: boolean[], now: Date, matches: Matc
     }
   }
 
-  // 2. "N ngày/tuần/tháng/năm qua / gần đây" và tiếng Anh tương đương.
+  // 2. "N ngày/tuần/tháng/năm qua / gần đây" and English equivalents.
   for (let i = 0; i < tokens.length; i++) {
     if (used[i]) continue;
 
@@ -424,7 +424,7 @@ function extractTimes(tokens: Token[], used: boolean[], now: Date, matches: Matc
           break;
         }
       }
-      // Không có hậu tố "qua / gần đây" thì chỉ nhận khi có tiền tố "trong / trong vòng".
+      // Without a "qua / gần đây" suffix, only match when prefixed by "trong / trong vòng".
       if (!suffixLen && (prefix.length === 0 || prefix[0] === "từ")) continue;
       const total = prefix.length + 2 + suffixLen;
       claim(used, i, total);
@@ -435,7 +435,8 @@ function extractTimes(tokens: Token[], used: boolean[], now: Date, matches: Matc
     }
     if (hit) continue;
 
-    // Tiếng Anh: "[in|within|during|over] [the] (last|past) N units" hoặc "(within|less than|under) [the] N units [ago]".
+    // English: "[in|within|during|over] [the] (last|past) N units" or
+    // "(within|less than|under) [the] N units [ago]".
     let pos = i;
     let hasWithin = false;
     if (matchPhrase(tokens, used, pos, ["less", "than"])) {
@@ -469,7 +470,7 @@ function extractTimes(tokens: Token[], used: boolean[], now: Date, matches: Matc
     }
   }
 
-  // 3. Tháng cụ thể ("tháng 3", "tháng 3 năm 2025", "tháng 3/2025", "March", "in May 2025").
+  // 3. Specific month ("tháng 3", "tháng 3 năm 2025", "tháng 3/2025", "March", "in May 2025").
   for (let i = 0; i < tokens.length; i++) {
     if (used[i]) continue;
 
@@ -479,7 +480,7 @@ function extractTimes(tokens: Token[], used: boolean[], now: Date, matches: Matc
       const valAt = i + prep.length + 1;
       if (valAt >= tokens.length || used[valAt]) continue;
 
-      // "tháng 3/2025" hoặc "tháng 03-2025"
+      // "tháng 3/2025" or "tháng 03-2025"
       const slash = tokens[valAt].raw.match(/^(0?[1-9]|1[0-2])[/-](\d{4})$/);
       if (slash) {
         const month = Number(slash[1]);
@@ -515,7 +516,8 @@ function extractTimes(tokens: Token[], used: boolean[], now: Date, matches: Matc
     }
     if (hit) continue;
 
-    // Tiếng Anh: "[in|from|during|of] March [2025]" ("may" chỉ nhận khi có giới từ hoặc kèm năm để tránh nhầm "máy/may").
+    // English: "[in|from|during|of] March [2025]" ("may" requires a preposition or year to avoid
+    // colliding with "máy/may").
     for (const prep of EN_TIME_PREPS) {
       if (!matchPhrase(tokens, used, i, prep)) continue;
       const mAt = i + prep.length;
@@ -538,7 +540,7 @@ function extractTimes(tokens: Token[], used: boolean[], now: Date, matches: Matc
     }
   }
 
-  // 4. Các khoảng lịch tương đối theo `now` (tuần bắt đầu thứ Hai, giờ địa phương).
+  // 4. Relative calendar ranges from `now` (Monday week start, local time).
   const prevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const calendar: readonly [readonly string[], () => Part][] = [
     [["ngày", "hôm", "nay"], () => ({ term: "dm:today", label: "sửa hôm nay" })],
@@ -589,7 +591,7 @@ function extractTimes(tokens: Token[], used: boolean[], now: Date, matches: Matc
     }
   }
 
-  // 5. Năm cụ thể: "năm 2025", "in 2025", "from 2025", "year 2025".
+  // 5. Specific year: "năm 2025", "in 2025", "from 2025", "year 2025".
   const yearPrefixes: readonly (readonly string[])[] = [
     ["trong", "năm"],
     ["từ", "năm"],
@@ -641,7 +643,7 @@ function extractLargeShortcut(tokens: Token[], used: boolean[], matches: Match[]
     if (used[i]) continue;
     for (const words of LARGE_PHRASES) {
       if (!matchPhrase(tokens, used, i, words)) continue;
-      // Tránh cắt nhầm vào cụm so sánh dở như "file lớn hơn...".
+      // Avoid matching part of an incomplete comparison phrase like "file lớn hơn...".
       const next = tokens[i + words.length];
       if (next && wordIs(next, "hơn")) continue;
       claim(used, i, words.length);
@@ -716,7 +718,7 @@ const KINDS: readonly KindDef[] = [
   },
 ];
 
-// Xếp mọi cụm loại file theo độ dài giảm dần để cụm nhiều từ luôn thắng cụm 1 từ.
+// Sort all file-type phrases by descending length so multi-word phrases beat single words.
 const KIND_PATTERNS = KINDS.flatMap((kind) =>
   kind.phrases.map((words) => ({
     words,
@@ -846,8 +848,9 @@ function isStrictSuperset(big: Set<string>, small: Set<string>): boolean {
 }
 
 /**
- * Đổi một câu tiếng Việt hoặc tiếng Anh tự nhiên thành từng mảnh cú pháp tìm của app.
- * Trả `null` khi câu đã dùng cú pháp tìm (`:`, `|`, `!`, `*`) hoặc không nhận ra điều kiện nào ngoài tên file.
+ * Convert a natural Vietnamese or English query into app search syntax fragments.
+ * Returns `null` when the query already uses search syntax (`:`, `|`, `!`, `*`) or contains no
+ * recognized filters beyond a filename.
  */
 export function understand(sentence: string, now: Date = new Date()): Part[] | null {
   if (!sentence.trim() || /[:|!*]/.test(sentence)) return null;
@@ -857,7 +860,7 @@ export function understand(sentence: string, now: Date = new Date()): Part[] | n
   const used = new Array<boolean>(tokens.length).fill(false);
   const matches: Match[] = [];
 
-  // Đọc so sánh dung lượng trước để "file lớn hơn 10mb" không bị "file lớn" cắt nhầm.
+  // Parse size comparisons first so "file lớn hơn 10mb" isn't split by "file lớn".
   extractSizes(tokens, used, matches);
   extractTimes(tokens, used, now, matches);
   extractLargeShortcut(tokens, used, matches);
@@ -867,7 +870,8 @@ export function understand(sentence: string, now: Date = new Date()): Part[] | n
 
   dropFillers(tokens, used);
 
-  // Giữ thứ tự theo câu, bỏ điều kiện trùng và bỏ nhóm đuôi rộng hơn (vd "tài liệu pdf" chỉ giữ ext:pdf).
+  // Keep query order, drop duplicate filters, and drop broader extension groups (e.g. "tài liệu pdf"
+  // keeps only ext:pdf).
   matches.sort((a, b) => a.at - b.at);
   const seen = new Set<string>();
   const kept = matches.filter((m) => {

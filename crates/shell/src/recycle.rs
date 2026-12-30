@@ -1,4 +1,4 @@
-//! Đo và dọn Thùng rác, và mở Disk Cleanup của Windows.
+//! Measures and empties the Recycle Bin, and opens Windows Disk Cleanup.
 
 use std::path::Path;
 
@@ -14,8 +14,8 @@ use windows::core::{HRESULT, PCWSTR, w};
 use crate::paths::apartment;
 use crate::wide::encode_z;
 
-/// Dung lượng và số mục trong Thùng rác của ổ `root` (`C:\`); `None` là mọi ổ.
-/// Không hỏi được, ví dụ ổ mạng, thì `None`.
+/// Size and item count in the Recycle Bin for drive `root` (`C:\`); `None` means all drives.
+/// Returns `None` if unavailable, such as for network drives.
 pub fn recycle_bin_size(root: Option<&Path>) -> Option<(u64, u64)> {
     let root = root.map(encode_z);
     apartment(move || {
@@ -26,9 +26,10 @@ pub fn recycle_bin_size(root: Option<&Path>) -> Option<(u64, u64)> {
     })
 }
 
-/// Xóa vĩnh viễn mọi thứ trong Thùng rác của ổ `root`; `None` là mọi ổ. App phải hỏi người dùng trước.
+/// Permanently deletes everything in the Recycle Bin for drive `root`; `None` means all drives.
+/// The app must ask the user first.
 pub fn empty_recycle_bin(root: Option<&Path>) -> Result<(), SfeError> {
-    // Thùng rác trống thì lệnh dọn trả lỗi, nên hỏi trước.
+    // Emptying an empty Recycle Bin returns an error, so check first.
     if recycle_bin_size(root).is_some_and(|(_, items)| items == 0) {
         return Ok(());
     }
@@ -40,7 +41,8 @@ pub fn empty_recycle_bin(root: Option<&Path>) -> Result<(), SfeError> {
     })
 }
 
-/// Mở Disk Cleanup bằng quyền quản trị, để thấy cả file hệ thống. Người dùng từ chối quyền thì thôi.
+/// Launches Disk Cleanup as administrator so system files are visible. Does nothing if the user
+/// declines elevation.
 pub fn open_disk_cleanup(root: &Path) -> Result<(), SfeError> {
     let windows = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
     let exe = encode_z(&Path::new(&windows).join(r"System32\cleanmgr.exe"));

@@ -220,7 +220,7 @@ fn groups_keep_their_items_together_and_report_sizes() {
     let labels: Vec<String> = groups(&l).into_iter().map(|g| g.0).collect();
     assert_eq!(labels, ["0 – 9", "A", "B", "C", "T"]);
 
-    // Đảo chiều theo đúng cột đang nhóm thì nhóm cũng đảo.
+    // Reversing sort on the grouped column reverses the groups as well.
     l.set_view(View { group: Some(SortKey::Name), desc: true, ..View::default() });
     assert_eq!(groups(&l)[0].0, "T");
 
@@ -239,7 +239,7 @@ fn finds_by_prefix_from_a_position_and_sums_file_sizes() {
     }
     let l = open_wait(d.path(), View::default());
     assert_eq!(names(&l), ["anh", "bang.txt", "Báo cáo.txt", "z.txt"]);
-    // Không phân biệt hoa thường và dấu; tìm vòng từ vị trí cho trước.
+    // Case- and accent-insensitive; wraps around from the given position.
     assert_eq!(l.find_prefix("BA", 0), Some(1));
     assert_eq!(l.find_prefix("ba", 2), Some(2));
     assert_eq!(l.find_prefix("ba", 3), Some(1));
@@ -263,7 +263,7 @@ fn sorts_by_properties_that_are_read_on_demand() {
     assert!(listing.missing_properties().is_empty());
     let view = View { key: SortKey::Dimensions, ..View::default() };
     listing.set_view(view.clone());
-    // Theo số điểm ảnh, không theo chữ; không có giá trị đứng trước.
+    // Sort by pixel count, not lexicographically; missing values come first.
     assert_eq!(names(&listing), ["c.jpg", "b.jpg", "a.jpg", "d.jpg"]);
     listing.set_view(View { desc: true, ..view });
     assert_eq!(names(&listing), ["d.jpg", "a.jpg", "b.jpg", "c.jpg"]);
@@ -271,7 +271,7 @@ fn sorts_by_properties_that_are_read_on_demand() {
     assert_eq!(names(&listing), ["d.jpg", "b.jpg", "c.jpg", "a.jpg"]);
 }
 
-/// `open` chạy trên luồng vẽ cửa sổ: máy chủ tắt thì chỉ danh sách phải chờ, không phải cả app.
+/// `open` runs on the UI thread: if a server is down, only the listing should wait, not the app.
 #[test]
 fn opening_a_dead_share_does_not_hold_the_caller() {
     for path in [r"\\sfe-may-khong-co\chia-se", r"\\sfe-may-khong-co\chia-se\g.zip\trong"] {

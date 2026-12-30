@@ -1,4 +1,4 @@
-//! Xem, khôi phục và dọn Thùng rác.
+//! View, restore, and empty the Recycle Bin.
 
 use std::path::{Path, PathBuf};
 
@@ -18,7 +18,7 @@ pub fn bin_list() -> Vec<Trashed> {
     recycle::list()
 }
 
-/// Đưa các mục về chỗ cũ; chỗ cũ đã có tên đó thì đặt tên khác.
+/// Restore items to their original location; rename if a name collision exists.
 fn restore_ops(items: &[Trashed], ids: &[String]) -> Result<Vec<MoveItem>, SfeError> {
     let mut taken = Vec::new();
     items
@@ -33,7 +33,8 @@ fn restore_ops(items: &[Trashed], ids: &[String]) -> Result<Vec<MoveItem>, SfeEr
                 None => (name.as_os_str(), String::new()),
             };
             let base = base.to_string_lossy();
-            // Hai mục cùng tên về cùng chỗ trong một lần cũng không được đè nhau.
+            // Two items with the same name restored to the same folder in one batch must not overwrite each
+            // other.
             let mut free = free_name(&to_dir, &base, &ext);
             let mut n = 1;
             while taken.contains(&to_dir.join(&free).to_string_lossy().to_lowercase()) {
@@ -65,7 +66,7 @@ pub async fn bin_restore(window: WebviewWindow, files: State<'_, Files>, ids: Ve
     .await
 }
 
-/// Dọn sạch Thùng rác. Giao diện đã hỏi người dùng.
+/// Empty the Recycle Bin. The UI has already confirmed with the user.
 #[tauri::command]
 pub async fn bin_empty() -> Result<(), SfeError> {
     blocking(|| sfe_shell::empty_recycle_bin(None)).await

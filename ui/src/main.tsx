@@ -3,7 +3,7 @@ import { App } from "./App";
 import { tauriIpc } from "./ipc";
 import { load, type Saved } from "./tabs/saved";
 
-/** Tab của lần trước, bỏ những thư mục không còn. */
+/** Tabs from the previous session, dropping folders that no longer exist. */
 async function previous(): Promise<Saved | undefined> {
   const saved = load();
   if (!saved) return;
@@ -14,7 +14,7 @@ async function previous(): Promise<Saved | undefined> {
 }
 
 void tauriIpc.initialPath().then(async ({ path, explicit }) => {
-  // Cửa sổ mở bằng `--open` không đọc cũng không ghi danh sách tab.
+  // Windows opened with `--open` neither read nor write the tab list.
   const saved = explicit ? undefined : await previous();
   createRoot(document.getElementById("root")!).render(<App ipc={tauriIpc} initialPath={path} saved={saved} keepTabs={!explicit} />);
 });

@@ -1,4 +1,4 @@
-//! Luật tự sắp xếp: lưu luật, đề xuất file khớp luật, chuyển những file người dùng chọn.
+//! Auto-sorting rules: store rules, suggest matching files, and move files the user selects.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -18,7 +18,7 @@ use crate::sessions::Sessions;
 use crate::smart::{self, Cache, OCR_CACHE, PICTURES};
 use crate::support::{blocking, change_settings, host_exe};
 
-/// Ảnh, PDF chưa đọc thì đọc tối đa chừng này mỗi lần xem, để nút không hiện quá trễ.
+/// Read at most this many unread images/PDFs per check so the button doesn't appear too late.
 const OCR_AT_ONCE: usize = 40;
 
 fn matching(dir: &Path, all: &[SortRule]) -> Result<Vec<CleanupItem>, SfeError> {
@@ -30,11 +30,11 @@ fn matching(dir: &Path, all: &[SortRule]) -> Result<Vec<CleanupItem>, SfeError> 
     let mut scans = std::collections::HashMap::<PathBuf, String>::new();
     if mine.iter().any(|r| !r.text_has.trim().is_empty()) {
         let (docs, _) = smart::collect(dir, &PICTURES, smart::WALKED, false);
-        // Máy thiếu gói OCR thì vẫn áp được luật cho tài liệu chữ.
+        // Even without an OCR pack installed, rules still apply to text documents.
         let _ = smart::read_images(&host_exe()?, &docs, &mut pictures, OCR_AT_ONCE, Duration::from_secs(20));
         scans = docs.iter().filter_map(|d| Some((d.path.clone(), pictures.get(d)?.clone()))).collect();
     }
-    // Ảnh, PDF chỉ so bằng chữ OCR: đọc thô một PDF sẽ ra cú pháp của nó và khớp luật sai.
+    // Match images and PDFs only via OCR text: raw PDF bytes contain PDF syntax and false-match rules.
     let text = |path: &Path| scans.get(path).cloned().unwrap_or_else(|| if smart::is_picture(path) { String::new() } else { smart::read_text(path) });
     let planned = rules::plan(dir, &mine, now_ms(), text).map_err(|e| SfeError::from_io(&e))?;
     Ok(planned
@@ -60,12 +60,12 @@ pub fn set_sort_rules(rules: Vec<SortRule>) -> Result<(), SfeError> {
 
 #[tauri::command]
 pub async fn rules_preview(sessions: State<'_, Sessions>, session: u32) -> Result<Vec<CleanupItem>, SfeError> {
-    // Trong file nén hay trang ảo thì không có gì để chuyển.
+    // Nothing to move inside an archive or virtual page.
     let Ok(dir) = sessions.shell_dir(session) else { return Ok(Vec::new()) };
     blocking(move || matching(&dir, &saved())).await
 }
 
-/// Đề xuất được tính lại, nên chỉ chuyển được file vẫn còn khớp luật.
+/// Suggestions are recomputed, so only files that still match a rule can be moved.
 #[tauri::command]
 pub async fn rules_apply(window: WebviewWindow, files: State<'_, Files>, sessions: State<'_, Sessions>, session: u32, names: Vec<String>) -> Result<OpSummary, SfeError> {
     let dir = sessions.shell_dir(session)?;
@@ -73,7 +73,7 @@ pub async fn rules_apply(window: WebviewWindow, files: State<'_, Files>, session
     blocking(move || carry_out(&operator, &dir, matching(&dir, &saved())?, &names, "Đã chuyển")).await
 }
 
-/// Việc hay làm ở thư mục đang mở mà chưa có luật nào lo.
+/// Recurring actions in the open folder not yet covered by any rule.
 #[tauri::command]
 pub async fn rule_habits(sessions: State<'_, Sessions>, session: u32) -> Result<Vec<Habit>, SfeError> {
     let Ok(dir) = sessions.shell_dir(session) else { return Ok(Vec::new()) };
@@ -90,7 +90,7 @@ fn rule_for(dir: &Path, exts: Vec<String>, dest: String, name: String, name_has:
     SortRule { name, folder: dir.to_path_buf(), ext: exts.join(";"), name_has, dest, ..Default::default() }
 }
 
-/// Tạo luật từ một thói quen, xếp sau các luật đã có.
+/// Creates a rule from a habit, appended after existing rules.
 #[tauri::command]
 pub async fn accept_habit(sessions: State<'_, Sessions>, session: u32, exts: Vec<String>, dest: String, name: String, name_has: String) -> Result<(), SfeError> {
     let dir = sessions.shell_dir(session)?;
@@ -98,7 +98,7 @@ pub async fn accept_habit(sessions: State<'_, Sessions>, session: u32, exts: Vec
         let rule = rule_for(&dir, exts, dest, name.trim().into(), name_has.trim().into());
         rules::check(&rule)?;
         update_settings(&data_dir(), |all| {
-            // Cửa sổ khác có thể vừa tạo đúng luật này.
+            // Another window may have just created this exact rule.
             if !all.rules.contains(&rule) {
                 all.rules.push(rule);
             }

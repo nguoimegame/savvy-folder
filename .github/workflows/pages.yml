@@ -1,6 +1,7 @@
 name: pages
 
-# Ghép site/ với 12 file chữ trong site/i18n/ rồi đưa lên GitHub Pages. Pages của repo đặt Source là GitHub Actions.
+# Combine site/ with the 12 text files in site/i18n/ and publish to GitHub Pages. Repo Pages Source
+# is set to GitHub Actions.
 on:
   push:
     branches: [main]

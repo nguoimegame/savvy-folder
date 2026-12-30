@@ -1,4 +1,7 @@
-/** 88 ngôn ngữ Microsoft liệt kê cho Windows 11 (gói ngôn ngữ và LIP), tên viết bằng chính ngôn ngữ đó. */
+/**
+ * The 88 languages Microsoft lists for Windows 11 (language packs and LIPs), each named in its
+ * own language.
+ */
 export const LANGS = [
   ["af", "Afrikaans"], ["sq", "Shqip"], ["am", "አማርኛ"], ["ar", "العربية"], ["hy", "Հայերեն"], ["as", "অসমীয়া"],
   ["az", "Azərbaycanca"], ["bn", "বাংলা"], ["eu", "Euskara"], ["be", "Беларуская"], ["bs", "Bosanski"], ["bg", "Български"],
@@ -19,12 +22,12 @@ export const LANGS = [
 
 export type Lang = (typeof LANGS)[number][0];
 
-/** Biến thể vùng chỉ ghi các câu khác với ngôn ngữ gốc. */
+/** Regional variants only list strings that differ from the base language. */
 export const BASE: Partial<Record<Lang, Lang>> = { "ca-valencia": "ca", "es-MX": "es", "fr-CA": "fr", "sr-Cyrl-BA": "sr-Cyrl" };
 
 /**
- * WebView2 không có (hoặc chỉ có một phần) cách viết ngày và số của các ngôn ngữ này, nên mượn của ngôn ngữ viết giống.
- * Nếu không, ngày hiện theo kiểu Mỹ, tháng trước ngày.
+ * WebView2 lacks (or only partially has) date and number formatting for these languages, so borrow
+ * from a language with a similar script. Otherwise dates render in US format (month before day).
  */
 export const FORMAT_LIKE: Partial<Record<Lang, string>> = {
   az: "de", bs: "de", is: "de", mk: "de",
@@ -36,26 +39,32 @@ export const FORMAT_LIKE: Partial<Record<Lang, string>> = {
 
 export const RTL: ReadonlySet<Lang> = new Set<Lang>(["ar", "he", "fa", "ur", "ug"]);
 
-/** Vùng không có bản riêng thì dùng bản này: Tây Ban Nha ngữ ở châu Mỹ gần Mexico hơn, tiếng Anh ngoài Mỹ gần Anh hơn. */
+/**
+ * Fallback for regions without their own locale: Latin American Spanish is closer to Mexico, and
+ * non-US English is closer to the UK.
+ */
 const ELSEWHERE: Partial<Record<string, Lang>> = { en: "en-GB", es: "es-MX", pt: "pt-PT" };
 
-/** Đủ ngôn ngữ, chữ viết và vùng; mã cũ được đổi sang mã mới (`iw` thành `he`). */
+/** Full language, script, and region; legacy tags are normalized (`iw` to `he`). */
 function full(tag: string) {
   const at = new Intl.Locale(tag.replace(/^no\b/, "nb")).maximize();
   return { language: at.language, script: at.script, place: `${at.region}${/-valencia\b/.test(at.toString()) ? "-valencia" : ""}` };
 }
 const KNOWN = LANGS.map(([code]) => ({ code, ...full(code) }));
 
-/** Bản dịch hợp nhất với các ngôn ngữ người dùng chọn trong Windows, theo thứ tự ưu tiên. `ready`: ngôn ngữ đã có bản dịch. */
+/**
+ * Best matching translation for the user's Windows language list, in priority order. `ready`:
+ * languages with translations.
+ */
 export function matchLang(wanted: readonly string[], ready: (code: Lang) => boolean = () => true): Lang {
   for (const tag of wanted) {
     let at;
     try {
       at = full(tag);
     } catch {
-      continue; // mã lạ: thử ngôn ngữ kế tiếp
+      continue; // unknown tag: try the next language
     }
-    // Cùng tiếng khác chữ viết thì người dùng có thể không đọc được: không tính là khớp.
+    // Same language in a different script may be unreadable to the user: do not treat as a match.
     const near = KNOWN.filter((k) => k.language === at.language && k.script === at.script && ready(k.code));
     const elsewhere = ELSEWHERE[at.language];
     if (near.length) return (near.find((k) => k.place === at.place) ?? near.find((k) => k.code === elsewhere) ?? near[0]).code;

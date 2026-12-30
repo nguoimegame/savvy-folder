@@ -1,4 +1,4 @@
-//! Cờ thuộc tính file của Windows, và luật đọc chúng. Mọi chỗ duyệt cây file dùng chung các luật này.
+//! Windows file attribute flags and the rules for interpreting them. Shared across all tree walks.
 
 use std::fs::Metadata;
 use std::os::windows::fs::MetadataExt;
@@ -11,12 +11,12 @@ pub(crate) const ATTR_REPARSE_POINT: u32 = 0x400;
 pub(crate) const ATTR_PINNED: u32 = 0x0008_0000;
 pub(crate) const ATTR_RECALL_ON_DATA_ACCESS: u32 = 0x0040_0000;
 
-/// File chỉ có trên mây: đọc nội dung là Windows tự tải về.
+/// Online-only cloud file: reading its contents causes Windows to download it automatically.
 pub fn is_cloud_only(attributes: u32) -> bool {
     attributes & ATTR_RECALL_ON_DATA_ACCESS != 0
 }
 
-/// Như `is_cloud_only`, cho một đường dẫn. Mục không đọc được thì coi như không ở trên mây.
+/// Like `is_cloud_only`, for a path. Unreadable items are treated as not online-only.
 pub fn is_cloud_only_at(path: &Path) -> bool {
     crate::path::exact(path).symlink_metadata().is_ok_and(|meta| is_cloud_only(meta.file_attributes()))
 }
@@ -29,12 +29,13 @@ pub fn is_hidden_or_system(attributes: u32) -> bool {
     attributes & (ATTR_HIDDEN | ATTR_SYSTEM) != 0
 }
 
-/// Mục mà các lượt quét gợi ý, so sánh và gom ảnh bỏ qua: ẩn, của hệ thống, hoặc chỉ có trên mây.
+/// Items skipped by suggestion, comparison, and photo roundup scans: hidden, system, or
+/// online-only.
 pub fn is_off_limits(attributes: u32) -> bool {
     is_hidden_or_system(attributes) || is_cloud_only(attributes)
 }
 
-/// Junction hay symlink: đi theo là ra ngoài cây đang làm.
+/// Junction or symlink: following it would leave the active tree.
 pub fn is_link(meta: &Metadata) -> bool {
     meta.file_type().is_symlink() || meta.is_dir() && meta.file_attributes() & ATTR_REPARSE_POINT != 0
 }

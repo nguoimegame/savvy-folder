@@ -1,4 +1,4 @@
-//! Trang Cài đặt: giao diện, tiện ích hỏng, quyền của AI.
+//! Settings page: appearance, broken extensions, and AI permissions.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -25,7 +25,7 @@ impl Problem {
     }
 }
 
-/// Lệnh do extension đề xuất; chỉ để hiện, chưa phải lệnh chạy được.
+/// Command suggested by an extension; display-only, not yet runnable.
 #[tauri::command]
 pub fn extension_commands(store: State<'_, Arc<ExtensionStore>>) -> Vec<sfe_core::settings::UserCommand> {
     store.commands()
@@ -59,7 +59,7 @@ pub fn set_theme(id: String) -> Result<(), SfeError> {
     change_settings(|settings| settings.theme = id)
 }
 
-/// Thêm một thư mục cho AI đọc. Chỉ nhận đường dẫn đầy đủ của thư mục đang tồn tại.
+/// Adds a folder for AI read access. Accepts only full paths to existing folders.
 fn add_root(roots: &mut Vec<PathBuf>, path: &str) -> Result<(), SfeError> {
     let typed = PathBuf::from(path.trim().replace('/', "\\"));
     if !typed.is_absolute() || !typed.is_dir() {
@@ -77,7 +77,7 @@ pub struct AiView {
     enabled: bool,
     roots: Vec<String>,
     mcp_command: String,
-    /// Bản `settings.json` hỏng đã được giữ lại.
+    /// Backed-up copy of a corrupted `settings.json`.
     broken: Option<String>,
 }
 
@@ -91,7 +91,7 @@ fn ai_view(ai: AiSettings) -> AiView {
     }
 }
 
-/// Đọc, sửa rồi ghi phần AI của cài đặt.
+/// Reads, modifies, and writes the AI section of settings.
 fn change_ai(change: impl FnOnce(&mut AiSettings) -> Result<(), SfeError>) -> Result<AiView, SfeError> {
     update_settings(&data_dir(), |settings| change(&mut settings.ai)).map(|settings| ai_view(settings.ai))
 }

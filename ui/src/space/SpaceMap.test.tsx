@@ -25,7 +25,7 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-/** Ngữ cảnh canvas giả: nhớ từng lần tô, viền và chữ, kèm màu lúc đó. */
+/** Mock canvas context: records every fill, stroke, and text draw along with its color. */
 let drawn: { op: string; style: string; args: unknown[] }[];
 const context = () => {
   const ctx: Record<string, unknown> = { measureText: (s: string) => ({ width: s.length * 6 }) };
@@ -94,9 +94,9 @@ const doubleClick = async (x: number) => {
   });
 };
 const rightClick = (x: number) => act(async () => void fireEvent.contextMenu(canvas(), { clientX: x, clientY: 50, button: 2 }));
-/** Phím Menu hay Shift+F10: Edge bắn `contextmenu` với `button` là -1. */
+/** Menu key or Shift+F10: Edge fires `contextmenu` with `button` set to -1. */
 const menuKey = () => act(async () => void fireEvent.contextMenu(canvas(), { button: -1 }));
-/** Chọn menu của Windows trong menu đang mở. */
+/** Pick the Windows menu item from the currently open menu. */
 const full = () => act(async () => void fireEvent.click(screen.getByRole("menuitem", { name: "Menu Windows đầy đủ…" })));
 const press = (key: string, init = {}) => act(async () => void fireEvent.keyDown(canvas(), { key, ...init }));
 
@@ -195,7 +195,7 @@ it("bàn phím: mũi tên chọn ô, Enter mở, Esc bỏ chọn", async () => {
   await press("ArrowRight");
   await press("Enter");
   expect(ipc.spaceOpenItem).toHaveBeenCalledExactlyOnceWith(1, 2);
-  // Giữ phím Enter không được mở file hàng loạt.
+  // Holding Enter must not open files repeatedly.
   await press("Enter", { repeat: true });
   expect(ipc.spaceOpenItem).toHaveBeenCalledTimes(1);
   await press("Escape");
@@ -325,7 +325,7 @@ it("lọc sai: báo lỗi một lần, giữ bản đồ đang hiện và vẫn 
   await flush(50);
   expect(ipc.spaceTiles.mock.lastCall![1].filter).toBe("");
   expect(onProblem).toHaveBeenCalledTimes(1);
-  // Gõ lại thì lỗi cũ hết nghĩa, kể cả khi trở về bộ lọc đang vẽ.
+  // Typing again clears the previous error, even when returning to the active filter.
   await change({ filter: "" });
   expect(onProblem).toHaveBeenLastCalledWith("");
 });
@@ -495,7 +495,7 @@ it("mở file hay menu không xóa mất lỗi của bộ lọc còn sai trong �
   await full();
   expect(ipc.spaceMenu).toHaveBeenCalledTimes(1);
   expect(onProblem).toHaveBeenLastCalledWith("Không hiểu “>abc”.");
-  // Sửa bộ lọc rồi thì lỗi cũ không quay lại.
+  // Once the filter is edited, the old error does not come back.
   await change({ filter: "" });
   await doubleClick(150);
   expect(onProblem).toHaveBeenLastCalledWith("");

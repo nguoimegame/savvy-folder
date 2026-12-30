@@ -1,4 +1,4 @@
-// Cổng của menu chuột phải: từ lúc bấm tới lúc menu vẽ xong, ngay sau khi mở app và những lần sau.
+// Context menu gate: time from right-click to menu painted, on first open and subsequent opens.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { launch, sleep, targetDir } from "./app.mjs";

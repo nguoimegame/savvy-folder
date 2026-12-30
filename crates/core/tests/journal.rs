@@ -161,7 +161,7 @@ fn undone_commands_can_be_run_again_until_a_new_command() {
     let (ran, _) = journal.take().unwrap();
     journal.redo_push(ran);
     assert_eq!(journal.redo_pop(), Some(ops.clone()));
-    // Làm lại không làm mất các lệnh còn chờ làm lại; lệnh mới thì làm mất.
+    // Redo preserves remaining redo entries; a new command clears them.
     journal.redo_push(ops.clone());
     journal.replayed(ops.clone(), done.clone());
     assert_eq!(journal.redo_pop(), Some(ops.clone()));

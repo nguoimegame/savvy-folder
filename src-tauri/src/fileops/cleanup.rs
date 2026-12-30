@@ -1,4 +1,4 @@
-//! Lệnh làm theo một danh sách app đã đề xuất: dọn thư mục, xóa file trùng, chép cho hai thư mục giống nhau.
+//! Commands that execute an app-proposed list: folder cleanup, duplicate removal, and folder sync.
 
 use std::path::{Path, PathBuf};
 
@@ -21,7 +21,8 @@ use crate::support::blocking;
 #[serde(rename_all = "camelCase")]
 pub struct CleanupItem {
     pub(super) name: String,
-    /// Thư mục sẽ chuyển vào, đầy đủ hoặc tính từ thư mục đang dọn; `None` là đưa vào Thùng rác.
+    /// Target folder to move into, absolute or relative to the folder being cleaned; `None` moves to
+    /// the Recycle Bin.
     pub(super) folder: Option<String>,
     pub(super) reason: String,
     pub(super) size: u64,
@@ -43,8 +44,9 @@ fn suggestions(dir: &Path) -> Result<Vec<CleanupItem>, SfeError> {
         .collect())
 }
 
-/// Làm đúng những đề xuất người dùng đã chọn. Đề xuất được tính lại, nên không thể bị xúi làm việc
-/// ngoài danh sách; xóa đi qua Thùng rác, và cả đợt hoàn tác bằng một lần Ctrl Z.
+/// Execute only the user-selected suggestions. Suggestions are recomputed so nothing outside the
+/// list can be triggered; deletions go to the Recycle Bin, and the whole batch undoes with one
+/// Ctrl+Z.
 pub(super) fn carry_out(operator: &Operator, dir: &Path, found: Vec<CleanupItem>, names: &[String], done: &str) -> Result<OpSummary, SfeError> {
     let (mut moves, mut deletes) = (Vec::new(), Vec::new());
     for item in found.into_iter().filter(|i| names.contains(&i.name)) {
@@ -93,7 +95,7 @@ pub async fn cleanup_apply(window: WebviewWindow, files: State<'_, Files>, sessi
     blocking(move || carry_out(&operator, &dir, suggestions(&dir)?, &names, "Đã dọn")).await
 }
 
-/// Đưa các bản trùng đã chọn vào Thùng rác.
+/// Move selected duplicate files to the Recycle Bin.
 #[tauri::command]
 pub async fn delete_duplicates(window: WebviewWindow, files: State<'_, Files>, duplicates: State<'_, Duplicates>, chosen: Vec<(usize, usize)>) -> Result<OpSummary, SfeError> {
     let paths = chosen_copies(&lock(&duplicates.0), &chosen);
@@ -105,7 +107,8 @@ pub async fn delete_duplicates(window: WebviewWindow, files: State<'_, Files>, d
     blocking(move || operator.execute(vec![FileOp::Delete { paths }], Verb::Delete, None)).await
 }
 
-/// Chép các mục khác nhau từ `from` sang `to`, giữ đường dẫn tương đối. Trùng tên thì Windows hỏi.
+/// Copy differing items from `from` to `to`, preserving relative paths. Windows prompts on name
+/// collisions.
 fn sync_ops(from: &Path, to: &Path, rels: &[String]) -> Result<Vec<FileOp>, SfeError> {
     let mut by_dir = std::collections::BTreeMap::<PathBuf, Vec<PathBuf>>::new();
     for rel in rels {

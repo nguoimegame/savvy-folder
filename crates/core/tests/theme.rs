@@ -19,7 +19,7 @@ const BUILTIN: [&str; 12] = [
     "savvy-winter",
 ];
 
-/// Theme sáng có sẵn, sửa một chỗ.
+/// Built-in light theme with one field modified.
 fn edited(change: impl FnOnce(&mut serde_json::Value)) -> String {
     let mut v: serde_json::Value = serde_json::from_str(LIGHT).unwrap();
     v["id"] = "mine".into();

@@ -3,7 +3,7 @@ import type { Group, Ipc, Page, Row, SfeError } from "../ipc";
 import { useLatest } from "../lib/hooks";
 
 const BLOCK = 200;
-/** Số trang giữ lại, đủ cuộn qua lại mà RAM không tăng theo cỡ thư mục. */
+/** Cached page count, enough for smooth scrolling without RAM growing with folder size. */
 export const MAX_BLOCKS = 20;
 export const RETRY_MS = 300;
 const ATTEMPTS = 3;
@@ -16,27 +16,27 @@ export interface ListingApi {
   session?: number;
   groups?: Group[];
   row(i: number): Row | undefined;
-  /** Dòng có `id` này, nếu nó nằm trong các trang đang giữ. */
+  /** Row with this `id`, if present in cached pages. */
   find(id: number): Row | undefined;
-  /** Vị trí của `id` trong các trang đang giữ. Chỉ có khi `id` vẫn đúng lúc thứ tự đổi. */
+  /** Index of `id` in cached pages. Valid only when `id` persists across order changes. */
   locate?(id: number): number | undefined;
   ensure(start: number, end: number): void;
-  /** `id` ở các vị trí `start..=end`, kể cả những dòng chưa tải. */
+  /** `id`s at positions `start..=end`, including unloaded rows. */
   idsIn(start: number, end: number): Promise<number[]>;
   reload(): void;
 }
 
-/** Tin từ phiên đang mở. */
+/** Events from the active session. */
 type News<X> = { error: SfeError } | { version: number; total: number; done: boolean; extra?: X };
 
-/** Nơi lấy các dòng: một thư mục, hoặc kết quả tìm kiếm. */
+/** Row source: a folder or search results. */
 export interface PageSource<V, X, O> {
-  /** `again`: người dùng bấm đọc lại. */
+  /** `again`: user triggered a refresh. */
   open(key: string, again: boolean, view: V, onNews: (news: News<X>) => void): Promise<{ session: number; opened: O; viewError?: SfeError | null }>;
   setView(session: number, view: V): Promise<number>;
-  /** Đọc xong rồi phải gửi lại cách hiện này (sắp theo thứ phải đọc từ từng file). */
+  /** Re-send this view after reading finishes (sorting by per-file metadata). */
   resend?(view: V): boolean;
-  /** Vẫn hiện các dòng đang có trong lúc chờ trang của thứ tự mới. */
+  /** Keep showing existing rows while waiting for pages of the new order. */
   keepRows?: boolean;
 }
 
@@ -49,13 +49,13 @@ interface Store<X, O> {
   groups?: Group[];
   extra?: X;
   opened?: O;
-  /** Lỗi của lần đổi cách hiện gần nhất. */
+  /** Error from the most recent view update. */
   viewError?: SfeError;
   sentView: string;
-  /** Đang chờ `setView`: mỗi lúc chỉ một lời gọi, nên chúng đến đúng thứ tự người dùng bấm. */
+  /** Pending `setView`: only one call in flight at a time so updates arrive in user order. */
   sending: boolean;
   blocks: Map<number, Row[]>;
-  /** Trang của thứ tự trước, để hiện tạm. */
+  /** Pages from the previous order, kept for temporary display. */
   old: Map<number, Row[]>;
   pending: Set<string>;
   failures: Map<string, number>;
@@ -73,7 +73,7 @@ const fresh = <X, O>(sentView = ""): Store<X, O> => ({
   failures: new Map(),
 });
 
-/** Thứ tự đã đổi thì mọi trang đang giữ đều sai chỗ. */
+/** Once the order changes, all cached pages are at the wrong offsets. */
 function adopt<X, O>(s: Store<X, O>, version: number, keep = false) {
   if (version <= s.version) return;
   s.version = version;
@@ -83,8 +83,10 @@ function adopt<X, O>(s: Store<X, O>, version: number, keep = false) {
   s.failures.clear();
 }
 
-/** Giữ phiên cho `key` và các trang quanh chỗ đang nhìn. `key` là `undefined` thì không mở gì.
- * `source` phải không đổi giữa các lần vẽ. */
+/**
+ * Keeps a session for `key` and caches pages around the viewport. Opens nothing when `key` is
+ * `undefined`. `source` must stay stable across renders.
+ */
 export function usePages<V, X, O>(ipc: Ipc, key: string | undefined, view: V, source: PageSource<V, X, O>) {
   const [nonce, bump] = useReducer((n: number) => n + 1, 0);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
@@ -150,14 +152,14 @@ export function usePages<V, X, O>(ipc: Ipc, key: string | undefined, view: V, so
         (page: Page) => {
           s.pending.delete(wanted);
           if (store.current !== s) return;
-          // Trang của thứ tự cũ thì bỏ; lần vẽ sau sẽ xin lại.
+          // Drop pages from the old order; the next render will request them again.
           if (page.version >= s.version) {
             adopt(s, page.version, source.keepRows);
             s.total = page.total;
             s.groups = page.groups;
             s.blocks.set(block, page.rows);
             s.old.delete(block);
-            // Map giữ thứ tự chèn, nên khóa đầu là trang lâu nhất chưa nhìn tới.
+            // Map preserves insertion order, so the first key is the least recently viewed page.
             if (s.blocks.size > MAX_BLOCKS) s.blocks.delete(s.blocks.keys().next().value!);
           }
           redraw();
@@ -165,7 +167,7 @@ export function usePages<V, X, O>(ipc: Ipc, key: string | undefined, view: V, so
         () => {
           const failed = (s.failures.get(wanted) ?? 0) + 1;
           s.failures.set(wanted, failed);
-          if (failed >= ATTEMPTS) return; // khóa ở lại trong `pending`, không xin nữa
+          if (failed >= ATTEMPTS) return; // key stays in `pending` so it is not requested again
           setTimeout(() => {
             s.pending.delete(wanted);
             if (store.current === s) redraw();
@@ -176,7 +178,7 @@ export function usePages<V, X, O>(ipc: Ipc, key: string | undefined, view: V, so
     [ipc, source],
   );
 
-  /** Gửi cách hiện mới nhất, nếu chưa gửi. Đang chờ câu trả lời thì gửi sau khi có. */
+  /** Send the latest view if not yet sent; if a request is in flight, send after it returns. */
   const sendView = useCallback(
     (s: Store<X, O>) => {
       const latest = JSON.stringify(viewRef.current);
@@ -189,7 +191,7 @@ export function usePages<V, X, O>(ipc: Ipc, key: string | undefined, view: V, so
           (version) => {
             s.viewError = undefined;
             adopt(s, version, source.keepRows);
-            if (store.current === s) fetchBlock(s, 0); // bộ lọc có thể đổi tổng số dòng
+            if (store.current === s) fetchBlock(s, 0); // filter can change the total row count
           },
           (error: SfeError) => {
             s.viewError = error;
@@ -256,7 +258,7 @@ export function usePages<V, X, O>(ipc: Ipc, key: string | undefined, view: V, so
     idsIn,
     reload,
   };
-  /** Chỉ tìm trong các trang của thứ tự đang hiện. */
+  /** Search only within pages of the current order. */
   const locate = (id: number) => {
     for (const [block, rows] of store.current.blocks) {
       const at = rows.findIndex((r) => r.id === id);

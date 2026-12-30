@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { ACTIONS, combo, type Keys } from "../nav/hotkeys";
 import { Group, Line } from "./parts";
 
-/** Bấm vào ô rồi nhấn tổ hợp mới. Phím mũi tên, sao chép, dán, xóa giữ theo Windows. */
+/** Click a box and press a new key combination. Arrow, copy, paste, and delete keys follow Windows. */
 export function ShortcutsPage({ keys, onChange }: { keys: Keys; onChange(keys: Keys): void }) {
   return (
     <Group title={t("Phím tắt")} note={t("Bấm vào ô rồi nhấn tổ hợp có Ctrl, Alt, hoặc phím F.")}>

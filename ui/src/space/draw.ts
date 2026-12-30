@@ -5,24 +5,24 @@ import { isItem, keyOf, tokenOf, visible } from "./tiles";
 
 interface Scene {
   tiles: Tile[];
-  /** Khóa của ô đang chọn. */
+  /** Key of the selected tile. */
   picked?: string;
-  /** Khóa của các ô đang nháy. */
+  /** Keys of the flashing tiles. */
   lit: ReadonlySet<string>;
   width: number;
   height: number;
-  /** Số điểm ảnh thật trên mỗi px. */
+  /** Physical pixels per CSS px. */
   scale: number;
 }
 
 const TINT = 0.3;
-/** Ô hẹp hơn chừng này không ghi chữ. */
+/** Tiles narrower than this do not draw a label. */
 const TEXT_FROM = 40;
 const LINE = 18;
 const MARGIN = 5;
 const HATCH = 8;
 
-/** `text` cắt vừa `room` px, thêm "…" nếu phải cắt. */
+/** Truncate `text` to fit within `room` px, appending "…" if truncated. */
 function fit(ctx: CanvasRenderingContext2D, text: string, room: number): string {
   if (ctx.measureText(text).width <= room) return text;
   let [low, high] = [0, text.length];
@@ -31,12 +31,12 @@ function fit(ctx: CanvasRenderingContext2D, text: string, room: number): string 
     if (ctx.measureText(`${text.slice(0, mid)}…`).width <= room) low = mid;
     else high = mid - 1;
   }
-  // Không cắt đôi một ký tự ngoài BMP, ví dụ emoji.
+  // Do not split a non-BMP character (e.g. emoji) in half.
   const cut = text.slice(0, low).replace(/[\uD800-\uDBFF]$/, "");
   return cut && `${cut}…`;
 }
 
-/** Gạch chéo cả ô, đủ nhạt để đọc được tên đè lên trên. */
+/** Hatch across the tile, light enough to keep the label readable on top. */
 function hatch(ctx: CanvasRenderingContext2D, { x, y, w, h }: Tile) {
   ctx.save();
   ctx.beginPath();
@@ -62,7 +62,7 @@ function label(ctx: CanvasRenderingContext2D, tile: Tile) {
   if (name !== raw) return;
   const size = formatSize(tile.size);
   const wide = ctx.measureText(size).width;
-  // Dưới nhãn của thư mục là các ô con, nên dung lượng nằm cùng dòng với tên.
+  // Child tiles sit below a folder's header, so its size goes on the same line as the name.
   if (tile.kind === "folder") {
     const at = ctx.measureText(name).width + 8;
     if (at + wide <= room) ctx.fillText(size, x + MARGIN + at, y + LINE / 2);
@@ -73,7 +73,7 @@ export function draw(canvas: HTMLCanvasElement, { tiles, picked, lit, width, hei
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const [w, h] = [Math.round(width * scale), Math.round(height * scale)];
-  // Gán lại kích thước là cấp lại bộ nhớ, nên chỉ làm khi đổi.
+  // Reassigning canvas dimensions reallocates backing memory, so do it only when changed.
   if (canvas.width !== w) canvas.width = w;
   if (canvas.height !== h) canvas.height = h;
   const style = getComputedStyle(canvas);
@@ -89,7 +89,7 @@ export function draw(canvas: HTMLCanvasElement, { tiles, picked, lit, width, hei
   ctx.textBaseline = "middle";
   ctx.lineWidth = 1;
 
-  // Ô cha đứng trước ô con, nên ô con đè lên.
+  // Parent tiles precede child tiles, so children draw on top.
   const shown = tiles.filter(visible);
   for (const tile of shown) {
     ctx.fillStyle = colour("surface");

@@ -1,6 +1,7 @@
-//! Rác Windows và các app để lại trên ổ đĩa, xóa được mà không cần quyền quản trị.
+//! Junk left on disk by Windows and apps, removable without administrator privileges.
 //!
-//! Đo và xóa dùng chung `sweep`, nên số báo ra là số sẽ xóa. Xóa ở đây là xóa hẳn.
+//! Measuring and deleting share `sweep`, so reported sizes match what gets deleted. Deletion here
+//! is permanent.
 
 use std::path::{Path, PathBuf};
 
@@ -10,7 +11,7 @@ use crate::attributes::is_link;
 use crate::clock::{modified_ms, unix_ms};
 use crate::path::exact;
 
-/// File tạm mới hơn chừng này có thể còn được dùng. Disk Cleanup của Windows cũng để 7 ngày.
+/// Temp files newer than this may still be in use. Windows Disk Cleanup also uses 7 days.
 pub const TEMP_KEEP_MS: i64 = 7 * 24 * 3600 * 1000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -28,26 +29,26 @@ pub enum Junk {
 pub struct Tally {
     pub bytes: u64,
     pub files: u64,
-    /// File không xóa được, thường vì đang có app dùng.
+    /// Files that could not be deleted, usually because an app has them open.
     pub left: u64,
 }
 
 impl Junk {
     pub const ALL: [Junk; 5] = [Junk::Temp, Junk::Thumbnails, Junk::Shaders, Junk::Internet, Junk::Reports];
 
-    /// Các thư mục chứa loại rác này, dưới `%LOCALAPPDATA%`.
+    /// Folders holding this junk category, under `%LOCALAPPDATA%`.
     fn places(self) -> &'static [&'static str] {
         match self {
             Junk::Temp => &["Temp"],
             Junk::Thumbnails => &[r"Microsoft\Windows\Explorer"],
             Junk::Shaders => &["D3DSCache"],
-            // Các thư mục cạnh `IE` giữ file đính kèm đang mở của Outlook và Word.
+            // Sibling folders next to `IE` hold open Outlook and Word attachments.
             Junk::Internet => &[r"Microsoft\Windows\INetCache\IE"],
             Junk::Reports => &[r"Microsoft\Windows\WER", "CrashDumps"],
         }
     }
 
-    /// Chỉ lấy file nằm ngay trong thư mục và có tên dạng này.
+    /// Only match files directly inside the folder whose name matches this pattern.
     fn only(self) -> Option<fn(&str) -> bool> {
         match self {
             Junk::Thumbnails => Some(|name| name.starts_with("thumbcache_") && name.ends_with(".db")),
@@ -60,12 +61,12 @@ impl Junk {
     }
 }
 
-/// Đếm loại rác `junk` dưới `local` (`%LOCALAPPDATA%`), không đổi gì.
+/// Measure junk category `junk` under `local` (`%LOCALAPPDATA%`) without modifying anything.
 pub fn measure(local: &Path, junk: Junk, now_ms: i64) -> Tally {
     all_places(local, junk, now_ms, false)
 }
 
-/// Xóa hẳn loại rác `junk`. Trả về phần đã xóa được.
+/// Permanently delete junk category `junk`. Returns what was removed.
 pub fn clean(local: &Path, junk: Junk, now_ms: i64) -> Tally {
     all_places(local, junk, now_ms, true)
 }
@@ -79,18 +80,18 @@ fn all_places(local: &Path, junk: Junk, now_ms: i64, delete: bool) -> Tally {
 }
 
 fn sweep(root: &Path, junk: Junk, now_ms: i64, delete: bool, tally: &mut Tally) {
-    // Thư mục đã được chuyển đi bằng junction thì đồ bên trong nằm ở chỗ khác.
+    // If a folder was redirected via a junction, its contents live elsewhere.
     if !root.symlink_metadata().is_ok_and(|meta| meta.is_dir() && !is_link(&meta)) {
         return;
     }
     let old = |meta: &std::fs::Metadata| {
         use std::os::windows::fs::MetadataExt;
-        // File giải nén ra giữ ngày sửa cũ, nên phải xét cả ngày tạo.
+        // Extracted files preserve old modification dates, so check creation time as well.
         let newest = modified_ms(meta).max(unix_ms(meta.creation_time()));
         junk.keep_ms() == 0 || now_ms - newest > junk.keep_ms()
     };
     let mut pending = vec![exact(root)];
-    // Thư mục cha luôn đứng trước thư mục con, nên xóa ngược từ cuối.
+    // Parent folders always precede child folders, so delete in reverse order.
     let mut folders: Vec<PathBuf> = Vec::new();
     while let Some(dir) = pending.pop() {
         let Ok(entries) = std::fs::read_dir(&dir) else { continue };
@@ -102,7 +103,7 @@ fn sweep(root: &Path, junk: Junk, now_ms: i64, delete: bool, tally: &mut Tally) 
             let path = exact(&entry.path());
             if meta.is_dir() {
                 if junk.only().is_none() {
-                    // Xét tuổi trước khi xóa đồ bên trong, vì xóa sẽ đổi ngày sửa của thư mục.
+                    // Check age before deleting contents, since deletion updates the folder's modification time.
                     if old(&meta) {
                         folders.push(path.clone());
                     }
@@ -124,7 +125,7 @@ fn sweep(root: &Path, junk: Junk, now_ms: i64, delete: bool, tally: &mut Tally) 
     }
     if delete {
         for folder in folders.iter().rev() {
-            // Còn đồ bên trong thì Windows từ chối, đúng ý.
+            // If anything remains inside, Windows refuses removal as intended.
             let _ = std::fs::remove_dir(folder);
         }
     }

@@ -11,7 +11,7 @@ use tokio::process::Command;
 
 type Client = RunningService<RoleClient, ()>;
 
-/// Chạy `sfe mcp` thật, với thư mục dữ liệu riêng cho test.
+/// Run the real `sfe mcp` binary with an isolated data directory for testing.
 async fn start(data: &Path) -> Client {
     let mut command = Command::new(env!("CARGO_BIN_EXE_sfe"));
     command.arg("mcp").env("SFE_DATA_DIR", data);

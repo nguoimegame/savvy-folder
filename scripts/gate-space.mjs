@@ -1,10 +1,10 @@
-// Cổng 2: ô đầu tiên của Bản đồ với thư mục 100.000 file, và RAM sau khi rời Bản đồ.
-// Chạy sau `cargo build --release --workspace`.
+// Gate 2: first Space map tile on a 100,000-file folder, and RAM after leaving Space map.
+// Run after `cargo build --release --workspace`.
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { launch, privateMemoryMb, sleep, targetDir } from "./app.mjs";
 
-// File trong fixtures/100k dài 0 byte nên không có ô nào để vẽ: bài này cần file có dung lượng.
+// Files in fixtures/100k are 0 bytes so no tiles render: this benchmark needs non-empty files.
 const dir = join(targetDir, "fixtures", "100k-sized");
 if (!existsSync(`${dir}.done`)) {
   mkdirSync(dir, { recursive: true });
@@ -20,7 +20,7 @@ try {
   await page.waitForFunction(() => document.querySelector("footer").textContent.trim() === "100.000 mục", null, { timeout: 30_000 });
   await sleep(1000);
 
-  // Bấm và đo ngay trong trang, để không tính thời gian đi lại của Playwright.
+  // Click and measure inside the page to exclude Playwright round-trip overhead.
   await page.evaluate(() => {
     performance.clearMarks("sfe:first-tile");
     performance.mark("sfe:map");
@@ -36,7 +36,7 @@ try {
 
   await page.click('.modes button[aria-label="Danh sách"]');
   await page.waitForSelector(".row:not(.placeholder)", { timeout: 30_000 });
-  // Kết quả quét được giữ 5 phút rồi trả RAM.
+  // Scan results are cached for 5 minutes before releasing RAM.
   await sleep(310_000);
   const memory = privateMemoryMb(child.pid);
   result.idleMb = memory.mb;

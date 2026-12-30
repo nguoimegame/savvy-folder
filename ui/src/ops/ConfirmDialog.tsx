@@ -1,11 +1,11 @@
 import { type KeyboardEvent, type MouseEvent, useEffect, useRef } from "react";
 import { t } from "../i18n";
 
-/** Giữ phím và con trỏ ở trong hộp thoại. */
+/** Trap keyboard input and focus inside the dialog. */
 const modal = (onClose: () => void) => ({
   className: "confirm",
   onKeyDown(e: KeyboardEvent<HTMLElement>) {
-    // Không cho danh sách hay Bản đồ phía sau nghe thấy.
+    // Prevent the list or Space map behind it from receiving events.
     e.stopPropagation();
     if (e.key === "Escape") return onClose();
     if (e.key !== "Tab") return;
@@ -14,13 +14,13 @@ const modal = (onClose: () => void) => ({
     e.preventDefault();
     stops[(next + stops.length) % stops.length].focus();
   },
-  // Bấm ra chỗ không nhận con trỏ thì con trỏ rơi ra ngoài hộp thoại.
+  // Clicking a non-focusable area would move focus outside the dialog.
   onMouseDown(e: MouseEvent) {
     if (!(e.target as HTMLElement).closest("input, button")) e.preventDefault();
   },
 });
 
-/** Hỏi trước một việc không lấy lại được. Con trỏ nằm ở Hủy, nên Enter không làm gì mất. */
+/** Confirm an irreversible action. Focus starts on Cancel so pressing Enter cannot lose data. */
 export function ConfirmDialog({ title, text, action, onConfirm, onClose }: { title: string; text: string; action: string; onConfirm(): void; onClose(): void }) {
   const cancel = useRef<HTMLButtonElement>(null);
   useEffect(() => cancel.current?.focus(), []);
@@ -42,7 +42,7 @@ export function ConfirmDialog({ title, text, action, onConfirm, onClose }: { tit
   );
 }
 
-/** Hỏi một cái tên. */
+/** Prompt for a name. */
 export function PromptDialog({ title, value, label = t("Tên mới"), action = t("Đổi tên"), secret, onDone, onClose }: {
   title: string;
   value: string;

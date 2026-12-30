@@ -1,4 +1,4 @@
-//! Bản đồ tự cập nhật khi file thay đổi.
+//! Space map updates automatically when files change.
 mod common;
 
 use std::fs;
@@ -15,7 +15,7 @@ use tempfile::{TempDir, tempdir};
 const WAIT: Duration = Duration::from_secs(5);
 const QUIET: Duration = Duration::from_secs(1);
 
-/// Cây đang mở trong một test; ngừng theo dõi khi test xong.
+/// Tree open during a test; stops watching when the test finishes.
 struct Opened {
     space: Arc<Space>,
     rx: Receiver<SpaceEvent>,
@@ -36,7 +36,7 @@ fn open(dir: &Path) -> Opened {
 }
 
 impl Opened {
-    /// Sự kiện đầu tiên không phải `Progress`.
+    /// First event that is not `Progress`.
     fn next(&self, wait: Duration) -> Result<SpaceEvent, RecvTimeoutError> {
         let deadline = Instant::now() + wait;
         loop {
@@ -47,7 +47,7 @@ impl Opened {
         }
     }
 
-    /// Chờ `Changed` cho tới khi tổng đúng bằng mong đợi; trả về mọi `ids` đã nhận.
+    /// Wait for `Changed` until total matches expected; returns all received `ids`.
     fn changed_to(&self, bytes: u64, files: u64) -> Vec<u32> {
         let deadline = Instant::now() + WAIT;
         let mut all = Vec::new();
@@ -104,7 +104,8 @@ fn write(path: PathBuf, len: usize) {
     fs::write(path, vec![0u8; len]).unwrap();
 }
 
-/// Gốc `root` có `a/b/1.bin` 1000 byte và `3.bin` 7 byte; bên cạnh nó là chỗ để chuyển vào, ra.
+/// `root` has `a/b/1.bin` (1000 bytes) and `3.bin` (7 bytes), plus a sibling folder for moving
+/// items in and out.
 fn sample() -> (TempDir, PathBuf) {
     let d = tempdir().unwrap();
     let root = d.path().join("root");
@@ -123,7 +124,7 @@ fn adding_resizing_and_deleting_a_file() {
     assert!(map.changed_to(1107, 3).contains(&b));
     assert_eq!(map.totals(&root.join("a")), (1100, 2));
 
-    // Đổi cỡ: nút giữ nguyên `id`.
+    // Resize: node keeps the same `id`.
     write(root.join(r"a\b\1.bin"), 400);
     assert!(map.changed_to(507, 3).contains(&b));
     assert_eq!(map.id(&root.join(r"a\b\1.bin")), old);
@@ -146,7 +147,7 @@ fn a_folder_moved_in_is_counted_whole() {
     assert_eq!(map.totals(&root.join(r"a\vào")), (33, 2));
     assert_eq!(map.totals(&root.join(r"a\vào\x\y")), (30, 1));
 
-    // Thay đổi bên trong phần vừa thêm cũng được theo dõi.
+    // Changes inside newly added subtrees are also watched.
     write(root.join(r"a\vào\x\y\6.bin"), 10);
     assert!(map.changed_to(1050, 5).contains(&map.id(&root.join(r"a\vào\x\y"))));
 
@@ -165,13 +166,13 @@ fn renaming_keeps_the_totals() {
     assert!(map.space.find(&root.join(r"a\b")).is_none());
     assert_eq!(map.totals(&root.join(r"a\c")), (1000, 1));
 
-    // Chỉ đổi hoa thường thì tên hiện ra cũng phải đổi.
+    // Case-only rename must still update the displayed name.
     fs::rename(root.join("3.bin"), root.join("3.BIN")).unwrap();
     map.changed_to(1007, 2);
     assert_eq!(map.space.row(map.id(&root.join("3.bin"))).unwrap().name, "3.BIN");
 }
 
-/// `id` cũ không bao giờ trỏ sang mục khác, kể cả khi chỉ đổi hoa thường.
+/// An old `id` never points to a different item, even on a case-only rename.
 #[test]
 fn renamed_items_get_a_new_id() {
     let (_d, root) = sample();
@@ -237,10 +238,10 @@ fn suspend_silences_and_resume_listens_again() {
 
     map.space.resume();
     write(root.join(r"a\5.bin"), 20);
-    // Đọc lại cả thư mục nên thấy luôn file thêm lúc ngừng theo dõi.
+    // Re-reads the whole folder, picking up files added while watching was paused.
     map.changed_to(1037, 4);
 
-    // Gọi thừa không sinh luồng thứ hai.
+    // Redundant calls do not spawn a second thread.
     map.space.resume();
     map.space.suspend();
     map.space.suspend();
@@ -289,10 +290,10 @@ fn suspend_during_a_scan_returns_quickly() {
     assert!(start.elapsed() < Duration::from_secs(1), "{:?}", start.elapsed());
     let event = map.next(Duration::ZERO).unwrap();
     assert!(matches!(event, SpaceEvent::Stopped { .. }), "{event:?}");
-    // Mọi luồng đã xong: chỉ test này còn giữ cây.
+    // All threads have exited: only this test still holds the tree.
     assert_eq!(Arc::strong_count(&map.space), 1);
 
-    // Cây dở dang không theo dõi lại được.
+    // An incomplete tree cannot resume watching.
     map.space.resume();
     write(d.path().join("f"), 1);
     assert!(map.next(QUIET).is_err());
@@ -302,7 +303,7 @@ fn suspend_during_a_scan_returns_quickly() {
 fn changes_during_the_scan_are_counted_after_done() {
     let d = wide_tree();
     let map = open(d.path());
-    // Sự kiện đầu tiên: gốc đã đọc, nên file mới ở gốc chỉ có thể được thấy nhờ theo dõi.
+    // First event: root was already read, so a new root file can only be noticed via watching.
     let first = map.rx.recv_timeout(WAIT).unwrap();
     assert!(matches!(first, SpaceEvent::Progress { .. }), "{first:?}");
     write(d.path().join("mới.bin"), 50);
@@ -319,7 +320,7 @@ fn unreadable_folders_are_recounted() {
     let map = scanned(&root);
     assert_eq!(map.unreadable(), 1);
     drop(denied);
-    // `unreadable` đã thay người nghe, nên chờ bằng cách hỏi lại.
+    // `unreadable` replaced the listener, so wait by polling.
     let deadline = Instant::now() + WAIT;
     while map.unreadable() != 0 {
         assert!(Instant::now() < deadline, "vẫn còn thư mục không đọc được");
@@ -336,7 +337,7 @@ fn removing_an_unreadable_folder_lowers_the_count() {
     let denied = common::Denied::new(root.join(r"a\kín"));
     let map = scanned(&root);
     assert_eq!(map.unreadable(), 1);
-    // Chuyển đi khi vẫn còn bị cấm đọc, để số đếm chỉ giảm nhờ việc gỡ khỏi cây.
+    // Move away while still unreadable so the count can only drop from tree removal.
     fs::rename(root.join("a"), d.path().join("ra")).unwrap();
     let deadline = Instant::now() + WAIT;
     let mut left = map.unreadable();
@@ -344,7 +345,7 @@ fn removing_an_unreadable_folder_lowers_the_count() {
         std::thread::sleep(Duration::from_millis(50));
         left = map.unreadable();
     }
-    // Trả về chỗ cũ trước khi kiểm tra, để `denied` luôn gỡ được quyền.
+    // Move back before asserting so `denied` can always restore permissions.
     fs::rename(d.path().join("ra"), root.join("a")).unwrap();
     drop(denied);
     assert_eq!(left, 0);
@@ -354,7 +355,7 @@ fn removing_an_unreadable_folder_lowers_the_count() {
 fn refresh_reads_the_folder_again() {
     let (_d, root) = sample();
     let map = scanned(&root);
-    // Xếp yêu cầu khi đang ngừng theo dõi: chỉ `refresh` mới có thể tìm ra thay đổi.
+    // Queue the request while watching is stopped: only `refresh` can discover the change.
     map.space.suspend();
     write(root.join(r"a\b\2.bin"), 100);
     write(root.join(r"a\4.bin"), 10);
@@ -368,7 +369,8 @@ fn refresh_reads_the_folder_again() {
     assert!(map.next(QUIET).is_err(), "không có gì đổi thì không phát sự kiện");
 }
 
-/// Tên ngắn kiểu `PROGRA~1` của một thư mục; `None` nếu ổ này không tạo tên ngắn.
+/// 8.3 short name (like `PROGRA~1`) of a folder, or `None` if short names are disabled on this
+/// drive.
 fn short_name(dir: &Path) -> Option<String> {
     let quoted = format!("for %I in (\"{}\") do @echo %~snxI", dir.display());
     let out = std::process::Command::new("cmd").arg("/c").raw_arg(quoted).output().unwrap();
@@ -411,7 +413,7 @@ fn a_folder_swapped_for_another_is_read_again() {
     write(d.path().join(r"ngoài\other.bin"), 7);
     let map = scanned(&root);
     let old = map.id(&root.join(r"app\old.bin"));
-    // Cách trình cập nhật thay một thư mục.
+    // How an updater replaces a folder.
     fs::rename(root.join("app"), root.join("app.bak")).unwrap();
     fs::rename(root.join("app.new"), root.join("app")).unwrap();
     map.changed_to(1005, 2);
@@ -420,7 +422,7 @@ fn a_folder_swapped_for_another_is_read_again() {
     assert!(map.space.row(old).is_none());
     assert!(map.space.find(&root.join(r"app\new.bin")).is_some());
 
-    // Thay bằng một thư mục từ ngoài vào.
+    // Replace with a folder moved in from outside.
     fs::rename(root.join("app.bak"), d.path().join("ra")).unwrap();
     fs::rename(d.path().join("ngoài"), root.join("app.bak")).unwrap();
     map.changed_to(12, 2);
@@ -431,7 +433,7 @@ fn a_folder_swapped_for_another_is_read_again() {
 fn a_root_moved_away_fails_the_map() {
     let (d, root) = sample();
     let map = scanned(&root);
-    // Chờ hết các thông báo muộn của `sample`, vì chúng cũng làm lộ ra việc gốc đã mất.
+    // Drain late notifications from `sample`, as they also reveal that the root is gone.
     assert!(map.next(QUIET).is_err());
     fs::rename(&root, d.path().join("chỗ khác")).unwrap();
     let event = map.next(WAIT).unwrap();
@@ -443,7 +445,7 @@ fn a_root_moved_away_fails_the_map() {
 fn a_root_replaced_by_another_folder_fails_the_map() {
     let (d, root) = sample();
     let map = scanned(&root);
-    // Chờ hết các thông báo muộn của `sample`, vì chúng cũng làm lộ ra việc gốc đã mất.
+    // Drain late notifications from `sample`, as they also reveal that the root is gone.
     assert!(map.next(QUIET).is_err());
     fs::rename(&root, d.path().join("chỗ khác")).unwrap();
     fs::create_dir(&root).unwrap();

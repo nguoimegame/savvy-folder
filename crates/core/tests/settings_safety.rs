@@ -41,7 +41,7 @@ fn a_broken_file_that_cannot_be_moved_is_kept() {
     let d = tempfile::tempdir().unwrap();
     let file = d.path().join("settings.json");
     std::fs::write(&file, "{ hỏng").unwrap();
-    // Cho đọc nhưng không cho đổi tên, như một trình soạn thảo đang giữ file.
+    // Allow reads but block renames, like an editor holding the file open.
     let held = std::fs::OpenOptions::new().read(true).share_mode(1).open(&file).unwrap();
     assert!(!set_light(d.path()));
     drop(held);

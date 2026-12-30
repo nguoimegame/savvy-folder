@@ -33,6 +33,6 @@ fn a_suggested_name_never_lands_on_another_file() {
     let mut taken = HashSet::new();
     assert_eq!(unique(&d.path().join("scan1.pdf"), "Hóa đơn", &mut taken), "Hóa đơn (2).pdf");
     assert_eq!(unique(&d.path().join("scan2.pdf"), "Hóa đơn", &mut taken), "Hóa đơn (3).pdf");
-    // Tên hiện tại của chính nó thì không tính là trùng.
+    // Its own current name does not count as a collision.
     assert_eq!(unique(&d.path().join("Hóa đơn.pdf"), "Hóa đơn", &mut HashSet::new()), "Hóa đơn.pdf");
 }

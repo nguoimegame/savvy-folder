@@ -1,5 +1,4 @@
-//! Duyệt nơi ngoài hệ thống file (mạng, FTP) và đặt app làm trình duyệt file
-//! mặc định.
+//! Browse non-filesystem locations (network, FTP) and set the app as the default file explorer.
 
 use std::collections::HashSet;
 use std::os::windows::process::CommandExt;
@@ -20,8 +19,9 @@ use crate::support::{app_exe, blocking, host_exe};
 
 const CREATE_NEW_CONSOLE: u32 = 0x10;
 
-/// Các cách mở cửa sổ lệnh, cách đầu được ưu tiên. Thư mục đi bằng thư mục làm việc chứ không
-/// qua dòng lệnh: `wt` coi `;` là ngăn cách lệnh, nên tên thư mục có thể thành lệnh.
+/// Ways to open a terminal window, in priority order. The folder is passed as the working
+/// directory rather than on the command line: `wt` treats `;` as a command separator, so a folder
+/// name could be executed as a command.
 fn terminals(dir: &Path) -> [Command; 2] {
     let mut wt = Command::new("wt.exe");
     wt.args(["-d", "."]);
@@ -46,7 +46,7 @@ pub fn open_terminal(sessions: State<'_, Sessions>, session: u32) -> Result<(), 
     Err(SfeError::from_io(&failed.expect("có ít nhất một cách mở")))
 }
 
-/// Chỉ mở và chép được những mục đã liệt kê, để webview không chạy được đường dẫn tùy ý.
+/// Only listed items can be opened or copied, so the webview cannot run arbitrary paths.
 #[derive(Default)]
 pub struct Browsed(Mutex<HashSet<String>>);
 
@@ -60,7 +60,7 @@ impl Browsed {
     }
 }
 
-/// `place`: `network`, hoặc tên Shell đọc được (`\\máy`, `ftp://…`, `::{…}`).
+/// `place`: `network`, or a Shell-readable name (`\\server`, `ftp://…`, `::{…}`).
 #[tauri::command]
 pub async fn shell_list(browsed: State<'_, Browsed>, place: String) -> Result<Vec<ShellEntry>, SfeError> {
     let shown = place.clone();
@@ -84,13 +84,13 @@ pub async fn shell_list(browsed: State<'_, Browsed>, place: String) -> Result<Ve
     let found = blocking(move || browse(&exe, &request, Duration::from_secs(30))).await?;
     let mut seen = lock(&browsed.0);
     seen.extend(found.iter().map(|e| e.parsing.clone()));
-    // Đã đọc được thì cũng dán vào được.
+    // If it can be read, it can also be pasted into.
     seen.insert(shown);
     drop(seen);
     Ok(found)
 }
 
-/// Điện thoại, máy ảnh đang cắm, cho cột trái.
+/// Connected phones and cameras, for the sidebar.
 #[tauri::command]
 pub async fn devices(browsed: State<'_, Browsed>) -> Result<Vec<ShellEntry>, SfeError> {
     let exe = host_exe()?;
@@ -105,8 +105,8 @@ pub fn shell_open(browsed: State<'_, Browsed>, parsing: String) -> Result<(), Sf
     browse_detached(&host_exe()?, &BrowseRequest::Open(parsing))
 }
 
-/// Chép các file đang ở clipboard vào một nơi đã mở trong trang Mạng. File gốc luôn được giữ,
-/// kể cả khi trước đó là Cắt.
+/// Copy files from the clipboard into a location opened from the Network page. Original files are
+/// always kept, even if they were Cut.
 #[tauri::command]
 pub async fn shell_paste(browsed: State<'_, Browsed>, place: String) -> Result<String, SfeError> {
     browsed.allow(std::slice::from_ref(&place))?;
@@ -126,7 +126,7 @@ pub async fn shell_paste(browsed: State<'_, Browsed>, place: String) -> Result<S
     Ok("Windows đang chép".into())
 }
 
-/// Chép vào thư mục Tải xuống; Windows hiện tiến trình của nó.
+/// Copy to the Downloads folder; Windows shows its own progress.
 #[tauri::command]
 pub async fn shell_copy_to_downloads(browsed: State<'_, Browsed>, items: Vec<String>) -> Result<String, SfeError> {
     browsed.allow(&items)?;
@@ -152,12 +152,12 @@ pub fn map_drive(connect: bool) -> Result<(), SfeError> {
     browse_detached(&host_exe()?, &request)
 }
 
-/// Khóa mà Win E dùng để mở cửa sổ File Explorer mới.
+/// Key that Win E uses to open a new File Explorer window.
 const WIN_E: &str = r"CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}";
 const CLASSES: &str = r"HKCU\Software\Classes";
 
-/// Giá trị mặc định của `key` có đúng là `value` không. Không dùng `reg query /ve /f`: có `/ve`
-/// thì nó bỏ qua `/f` và luôn báo là khớp.
+/// Whether the default value of `key` equals `value`. Do not use `reg query /ve /f`: with `/ve`,
+/// it ignores `/f` and always reports a match.
 fn holds(key: &str, value: &str) -> bool {
     let key = key.strip_prefix(r"HKCU\").unwrap_or(key);
     sfe_shell::paths::user_default_value(key).is_some_and(|found| found.to_string_lossy().eq_ignore_ascii_case(value))
@@ -168,8 +168,8 @@ fn reg(args: &[&str]) -> Result<bool, SfeError> {
     Ok(out.status.success())
 }
 
-/// App ở đúng đường dẫn `exe` đang giữ cả thư mục, ổ đĩa và Win E hay không. App khác giành lại
-/// một trong ba, hay app đã chuyển chỗ, thì không còn là mặc định.
+/// Whether the app at `exe` owns folders, drives, and Win E. If another app reclaims any of the
+/// three, or the app has moved, it is no longer the default.
 fn is_default(base: &str, exe: &Path) -> bool {
     let exe = exe.display();
     let open = format!("\"{exe}\" --open \"%1\"");
@@ -184,7 +184,8 @@ fn is_default(base: &str, exe: &Path) -> bool {
     .all(|(key, value)| holds(key, value))
 }
 
-/// Ghi hay gỡ việc mở thư mục, ổ đĩa và Win E bằng app này, chỉ cho người dùng hiện tại.
+/// Register or unregister this app for opening folders, drives, and Win E, for the current user
+/// only.
 fn write_default(base: &str, exe: &Path, on: bool) -> Result<(), SfeError> {
     let exe = exe.display();
     let keys = [
@@ -201,7 +202,7 @@ fn write_default(base: &str, exe: &Path, on: bool) -> Result<(), SfeError> {
             if verb == "sfe" {
                 done &= reg(&["add", &shell, "/ve", "/d", verb, "/f"])?;
             } else {
-                // Giá trị rỗng này để Windows không dùng bộ xử lý COM của Explorer.
+                // Empty value prevents Windows from using Explorer's COM handler.
                 done &= reg(&["add", &key, "/v", "DelegateExecute", "/d", "", "/f"])?;
             }
             if !done {
@@ -209,7 +210,7 @@ fn write_default(base: &str, exe: &Path, on: bool) -> Result<(), SfeError> {
             }
         } else {
             reg(&["delete", &format!(r"{shell}\{verb}"), "/f"])?;
-            // Chỉ gỡ giá trị mặc định khi chính app đã đặt nó.
+            // Only remove the default value if this app set it.
             if verb == "sfe" && holds(&shell, "sfe") {
                 reg(&["delete", &shell, "/ve", "/f"])?;
             }
@@ -245,7 +246,7 @@ mod tests {
 
     #[test]
     fn default_explorer_keys_are_added_and_removed() {
-        // Khóa nháp, không đụng tới cài đặt thật.
+        // Scratch key, does not touch real settings.
         let root = format!(r"HKCU\Software\sfe-test-{}", std::process::id());
         let command = format!(r"{root}\Directory\shell\sfe\command");
         write_default(&root, Path::new(r"C:\a b\app.exe"), true).unwrap();
@@ -263,14 +264,14 @@ mod tests {
         assert!(!is_default(&root, app));
         write_default(&root, app, true).unwrap();
         assert!(is_default(&root, app));
-        // App đã chuyển chỗ.
+        // App has moved.
         assert!(!is_default(&root, Path::new(r"D:\app.exe")));
-        // App khác giành lại ổ đĩa.
+        // Another app reclaimed drives.
         reg(&["add", &format!(r"{root}\Drive\shell"), "/ve", "/d", "other", "/f"]).unwrap();
         assert!(!is_default(&root, app));
         write_default(&root, app, false).unwrap();
         assert!(!is_default(&root, app));
-        // Gỡ app này không được xóa lựa chọn của app khác.
+        // Unregistering this app must not erase another app's choice.
         assert!(holds(&format!(r"{root}\Drive\shell"), "other"));
         assert!(!holds(&format!(r"{root}\Directory\shell"), "sfe"));
         reg(&["delete", &root, "/f"]).unwrap();

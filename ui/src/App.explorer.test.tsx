@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import { App } from "./App";
 import { fakeIpc } from "./listing/fakeIpc";
 
-/** Bấm phải rồi mở menu của Windows. */
+/** Right-click and open the Windows context menu. */
 const windowsMenu = (on: Element) => {
   fireEvent.contextMenu(on);
   fireEvent.click(screen.getByRole("menuitem", { name: "Menu Windows đầy đủ…" }));
@@ -31,7 +31,7 @@ it("bấm đúp file thì mở nó, lỗi thì báo", async () => {
 it("sau một lệnh trong menu, vẫn ở chỗ cũ và giữ mục đang chọn", async () => {
   const ipc = fakeIpc(["f0", "f1", "f2"]);
   ipc.showContextMenu = async () => "invoked" as never;
-  // Lần đọc lại, thư mục đã đổi: id cũ của f2 không còn đúng, và trình duyệt cuộn về đầu.
+  // On refresh, the folder changed: f2's old id is no longer valid, and the browser scrolls to top.
   const openDir = ipc.openDir;
   ipc.openDir = async (path, view, onEvent) => {
     if (ipc.opened === 1) document.querySelector(".scroller")!.scrollTop = 0;

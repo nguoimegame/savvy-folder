@@ -6,7 +6,7 @@ fn ask(version: &str) -> Result<Option<String>, &'static str> {
 
 #[test]
 fn only_a_higher_version_is_reported() {
-    // So theo số, không theo chữ: 0.10.0 mới hơn 0.9.1.
+    // Compare numerically, not lexicographically: 0.10.0 is newer than 0.9.1.
     assert_eq!(ask("0.10.0"), Ok(Some("0.10.0".into())));
     assert_eq!(ask("0.9.2"), Ok(Some("0.9.2".into())));
     assert_eq!(ask("0.9.1"), Ok(None));

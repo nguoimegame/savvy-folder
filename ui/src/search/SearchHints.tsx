@@ -10,7 +10,7 @@ const HINTS = [
   ["author:an datetaken:2025", msg("Tác giả, ngày chụp, tags:… (bấm “Tìm trong nội dung file”)")],
 ];
 
-/** Vài ví dụ cú pháp, hiện khi ô tìm còn trống. */
+/** Syntax examples shown while the search box is empty. */
 export function SearchHints({ searches, onPick }: { searches: Searches; onPick(query: string): void }) {
   const group = (title: string, queries: string[]) =>
     queries.length > 0 && (

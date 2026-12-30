@@ -1,4 +1,4 @@
-//! So sánh hai thư mục.
+//! Compare two folders.
 
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
@@ -12,7 +12,7 @@ use serde::Serialize;
 use crate::attributes::{is_link, is_off_limits};
 use crate::path::exact;
 
-/// Dung sai thời gian sửa đổi 2 giây theo đơn vị 100 ns của FILETIME (phù hợp FAT32).
+/// 2-second modification time tolerance in FILETIME 100 ns units (matches FAT32).
 const TIME_TOLERANCE_100NS: u64 = 20_000_000;
 const MAX_ENTRIES: usize = 100_000;
 
@@ -47,14 +47,14 @@ struct Entry {
     name: OsString,
     is_dir: bool,
     size: u64,
-    /// Thời gian sửa đổi theo FILETIME (100 ns từ năm 1601).
+    /// Modification time as FILETIME (100 ns since 1601).
     modified: u64,
 }
 
-/// So sánh hai thư mục `left` và `right`, đệ quy vào các thư mục con có mặt ở cả hai bên.
-/// Bỏ qua liên kết (symlink, junction), mục ẩn, mục hệ thống, file chỉ có trên mây và thư mục con
-/// không đọc được. Lỗi khi thư mục gốc không đọc được; `complete` là `false` khi bị dừng qua `stop`
-/// hoặc duyệt quá 100.000 mục.
+/// Compare folders `left` and `right`, recursing into subfolders present on both sides.
+/// Skips links (symlinks, junctions), hidden items, system items, online-only files, and
+/// unreadable subfolders. Fails if a root folder is unreadable; `complete` is `false` if stopped
+/// via `stop` or after visiting more than 100,000 items.
 pub fn compare(left: &Path, right: &Path, stop: &AtomicBool) -> io::Result<Compared> {
     compare_with_limit(left, right, stop, MAX_ENTRIES)
 }
@@ -74,7 +74,7 @@ fn compare_with_limit(
             if walker.stopped() {
                 break;
             }
-            // Thư mục con không đọc được thì bỏ qua.
+            // Skip unreadable subfolders.
             let (Ok(left_entries), Ok(right_entries)) = (
                 std::fs::read_dir(exact(&left_dir)),
                 std::fs::read_dir(exact(&right_dir)),
@@ -121,8 +121,8 @@ impl<'a> Walker<'a> {
         }
     }
 
-    /// Đọc các mục hợp lệ của một bên vào bảng tra theo tên viết thường.
-    /// Trả về `None` khi bị dừng hoặc vượt quá giới hạn số mục đã duyệt.
+    /// Read valid items from one side into a map keyed by lowercase name.
+    /// Returns `None` if stopped or the visited-item limit is exceeded.
     fn read_side(&mut self, entries: std::fs::ReadDir) -> Option<HashMap<String, Entry>> {
         let mut map = HashMap::new();
         for found in entries {
@@ -235,7 +235,7 @@ impl<'a> Walker<'a> {
     }
 }
 
-/// Nối đường dẫn tương đối bằng dấu `\`.
+/// Join relative paths with `\`.
 fn join_rel(prefix: &str, name: &OsStr) -> String {
     let name = name.to_string_lossy();
     if prefix.is_empty() {
@@ -245,7 +245,8 @@ fn join_rel(prefix: &str, name: &OsStr) -> String {
     }
 }
 
-/// So sánh hai file cùng tên: giống nhau khi cùng dung lượng và giờ sửa chênh không quá 2 giây.
+/// Compare two files with the same name: equal if same size and modification times differ by at
+/// most 2 seconds.
 fn compare_files(left: &Entry, right: &Entry) -> Option<Status> {
     if left.modified.abs_diff(right.modified) <= TIME_TOLERANCE_100NS {
         (left.size != right.size).then_some(Status::Different)

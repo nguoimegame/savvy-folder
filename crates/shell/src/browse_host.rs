@@ -1,4 +1,4 @@
-//! Phía app của `sfe-shell-host --browse`.
+//! App-side client for `sfe-shell-host --browse`.
 
 use std::path::Path;
 use std::process::Stdio;
@@ -14,9 +14,9 @@ pub const BROWSE: &str = "--browse";
 #[derive(Serialize, Deserialize)]
 pub enum BrowseRequest {
     Network,
-    /// Điện thoại, máy ảnh đang cắm.
+    /// Connected phones and cameras.
     Devices,
-    /// Tên mà Shell đọc được: đường dẫn, `\\máy`, `ftp://…`, `::{…}`.
+    /// Shell-parseable name: path, `\\server`, `ftp://…`, or `::{…}`.
     Folder(String),
     Open(String),
     Copy { items: Vec<String>, dest: String, silent: bool },
@@ -31,7 +31,7 @@ pub struct ShellEntry {
     pub folder: bool,
 }
 
-/// Chạy một yêu cầu rồi lấy các mục nó in ra. Quá `patience` thì dừng và giữ phần đã có.
+/// Run a request and collect the items it prints. Stops after `patience`, keeping partial output.
 pub fn browse(exe: &Path, request: &BrowseRequest, patience: Duration) -> Result<Vec<ShellEntry>, SfeError> {
     let mut found = Vec::new();
     let ended = one_shot::run(exe, BROWSE, request, Stdio::piped(), Some(patience), |entry| found.push(entry))?;
@@ -42,7 +42,7 @@ pub fn browse(exe: &Path, request: &BrowseRequest, patience: Duration) -> Result
     Ok(found)
 }
 
-/// Việc có hộp thoại của Windows: khởi chạy rồi để nó tự sống.
+/// Action that opens a Windows dialog: launch and let it run on its own.
 pub fn browse_detached(exe: &Path, request: &BrowseRequest) -> Result<(), SfeError> {
     let io = |e: std::io::Error| SfeError::from_io(&e);
     let mut child = one_shot::spawn(exe, BROWSE, Stdio::null()).map_err(io)?;

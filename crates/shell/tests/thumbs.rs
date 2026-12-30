@@ -24,7 +24,7 @@ fn draws_icons_and_picture_thumbnails() {
         assert!(png.starts_with("data:image/png;base64,"), "{png}");
     }
     assert_eq!(host.image(&d.path().join("vang"), 64, false), None);
-    // Lỗi một mục không làm hỏng tiến trình vẽ.
+    // One failing item does not break the renderer process.
     assert!(host.image(&text, 32, true).is_some());
 }
 

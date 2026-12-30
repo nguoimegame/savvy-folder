@@ -4,12 +4,12 @@ import { LANGS } from "./langs";
 
 const VIETNAMESE = /[àáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ]/i;
 
-/** Mọi chữ người dùng thấy hoặc trình đọc màn hình đọc được. */
+/** All text visible to users or read by screen readers. */
 function visible() {
   const found = [document.body.textContent ?? ""];
   for (const element of document.querySelectorAll("*"))
     for (const name of ["aria-label", "title", "placeholder", "alt"]) found.push(element.getAttribute(name) ?? "");
-  // Tên ngôn ngữ luôn viết bằng chính ngôn ngữ đó.
+  // Language names are always written in their own language.
   return LANGS.reduce((text, [, name]) => text.replaceAll(name, ""), found.join("\n")).split("\n").filter((line) => VIETNAMESE.test(line));
 }
 

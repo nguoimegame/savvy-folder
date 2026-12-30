@@ -8,12 +8,12 @@ interface Props {
   path: string;
   name: string;
   showHidden: boolean;
-  /** Thuộc tính chung của một mục ở cột trái: mở, nút giữa, menu. */
+  /** Shared props for a sidebar item: open, middle-click, context menu. */
   item(path: string): ButtonHTMLAttributes<HTMLButtonElement>;
   children: ReactNode;
 }
 
-/** Một mục cùng mũi tên mở ra các thư mục con. Đóng lại rồi mở thì đọc lại. */
+/** An item with an arrow to expand its subfolders. Collapsing and reopening reloads them. */
 export function Tree({ ipc, path, name, showHidden, item, children }: Props) {
   const [open, setOpen] = useState(false);
   const [found, setFound] = useState<Named[]>();

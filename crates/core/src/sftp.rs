@@ -1,5 +1,5 @@
-//! SFTP bằng `sftp.exe` của Windows. Đăng nhập bằng khóa SSH và `~/.ssh/config` của người dùng;
-//! app không hỏi và không giữ mật khẩu. Địa chỉ: `sftp://[tên@]máy[:cổng][/thư mục]`.
+//! SFTP via Windows `sftp.exe`. Authenticates using SSH keys and the user's `~/.ssh/config`;
+//! the app never prompts for or stores passwords. Address: `sftp://[user@]host[:port][/folder]`.
 
 use std::collections::HashSet;
 use std::io::Write;
@@ -14,7 +14,7 @@ use crate::process::background;
 struct Target {
     host: String,
     port: Option<u16>,
-    /// Trống là thư mục đăng nhập.
+    /// Empty means the login directory.
     dir: String,
 }
 
@@ -41,7 +41,7 @@ fn parse(url: &str) -> Result<Target, SfeError> {
         Some((host, port)) => (host, Some(port.parse().map_err(|_| bad())?)),
         None => (authority, None),
     };
-    // Tên bắt đầu bằng `-` sẽ thành tùy chọn của sftp.
+    // A name starting with `-` would be parsed as an sftp option.
     let part = |s: &str| !s.is_empty() && !s.starts_with('-') && s.chars().all(|c| c.is_alphanumeric() || "._-".contains(c));
     let ok = match authority.split_once('@') {
         Some((user, host)) => part(user) && part(host),
@@ -53,7 +53,7 @@ fn parse(url: &str) -> Result<Target, SfeError> {
     Ok(Target { host: authority.to_string(), port, dir: dir.trim_end_matches('/').to_string() })
 }
 
-/// Một đường dẫn trong file lệnh của sftp. `glob`: đường dẫn phía máy chủ được hiểu ký tự đại diện.
+/// A path in an sftp batch file. `glob`: remote path where wildcards are expanded.
 fn quoted(path: &str, glob: bool) -> Result<String, SfeError> {
     if path.chars().any(char::is_control) {
         return Err(invalid("Tên có ký tự không gửi được qua SFTP."));
@@ -70,12 +70,12 @@ fn quoted(path: &str, glob: bool) -> Result<String, SfeError> {
     Ok(out)
 }
 
-/// Đường dẫn trên máy, viết bằng `/` để `\` không bị hiểu là dấu thoát.
+/// Local path using `/` so `\` is not treated as an escape character.
 fn local(path: &Path) -> Result<String, SfeError> {
     quoted(&path.to_string_lossy().replace('\\', "/"), false)
 }
 
-/// Tùy chọn để test nối thẳng vào một `sftp-server` trên máy.
+/// Option for tests to connect directly to a local `sftp-server`.
 #[derive(Default)]
 pub struct Client {
     pub server: Option<String>,
@@ -89,7 +89,7 @@ impl Client {
             return Err(SfeError::new(ErrorCode::Unsupported, "Máy chưa cài OpenSSH Client của Windows."));
         }
         let mut command = background(exe);
-        // Chế độ lệnh hàng loạt không bao giờ hỏi mật khẩu.
+        // Batch mode never prompts for a password.
         command.args(["-q", "-b", "-", "-o", "ConnectTimeout=20"]);
         if let Some(port) = target.port {
             command.arg("-P").arg(port.to_string());
@@ -100,7 +100,7 @@ impl Client {
         };
         let io = |e: std::io::Error| SfeError::from_io(&e);
         let mut child = command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(io)?;
-        // Đóng stdin khi ghi xong; sftp thoát trước khi đọc hết thì mã thoát nói lý do.
+        // Close stdin after writing; if sftp exits before reading it all, the exit code explains why.
         let _ = child.stdin.take().expect("đã mở stdin").write_all(script.as_bytes());
         let done = child.wait_with_output().map_err(io)?;
         if !done.status.success() {
@@ -117,7 +117,7 @@ impl Client {
         Ok(String::from_utf8_lossy(&done.stdout).into_owned())
     }
 
-    /// Các mục trong một thư mục trên máy chủ.
+    /// Items in a remote directory.
     pub fn list(&self, url: &str) -> Result<Vec<Entry>, SfeError> {
         let target = parse(url)?;
         let mut script = String::new();
@@ -129,7 +129,7 @@ impl Client {
         Ok(self.run(&target, &script)?.lines().filter_map(|line| entry(line, base)).collect())
     }
 
-    /// Chép các mục trên máy chủ về thư mục `into`, không ghi đè.
+    /// Copies remote items into the `into` folder without overwriting.
     pub fn download(&self, urls: &[String], into: &Path) -> Result<u32, SfeError> {
         let mut taken = HashSet::new();
         let mut count = 0;
@@ -154,7 +154,7 @@ impl Client {
         Ok(count)
     }
 
-    /// Chép các mục của máy lên thư mục `url`; mục trùng tên được đặt tên khác.
+    /// Copies local items to the `url` folder; name collisions are renamed.
     pub fn upload(&self, url: &str, items: &[PathBuf]) -> Result<u32, SfeError> {
         let target = parse(url)?;
         let mut taken: HashSet<String> = self.list(url)?.into_iter().map(|e| e.name).collect();
@@ -184,7 +184,7 @@ impl Client {
     }
 }
 
-/// Một dòng của `ls -ln`: quyền, số liên kết, chủ, nhóm, cỡ, tháng, ngày, giờ, rồi tên.
+/// One `ls -ln` line: permissions, link count, owner, group, size, month, day, time, then name.
 fn entry(line: &str, base: &str) -> Option<Entry> {
     if !line.starts_with(['-', 'd', 'l']) {
         return None;
@@ -195,7 +195,7 @@ fn entry(line: &str, base: &str) -> Option<Entry> {
         rest = &rest[rest.find(char::is_whitespace)?..];
     }
     let name = rest.strip_prefix(' ').unwrap_or(rest);
-    // Liên kết hiện dạng `tên -> đích`.
+    // Symlinks appear as `name -> target`.
     let name = if line.starts_with('l') { name.split(" -> ").next()? } else { name };
     if name.is_empty() || name == "." || name == ".." || name.contains('/') {
         return None;

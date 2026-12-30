@@ -18,65 +18,65 @@ import type { ListingApi } from "./useListing";
 
 interface FileTableProps {
   listing: ListingApi;
-  /** Khung cuộn, để App giữ được vị trí qua một lần đọc lại. */
+  /** Scroll container so App can preserve scroll position across reloads. */
   scroller?: RefObject<HTMLDivElement | null>;
   selected: Set<number>;
   onSelect(next: Set<number>): void;
   onOpen(row: Row): void;
-  /** Enter khi đang chọn nhiều mục. */
+  /** Enter when multiple items are selected. */
   onOpenMany?(): void;
-  /** Bấm nút giữa vào một dòng. */
+  /** Middle-click on a row. */
   onMiddle?(row: Row): void;
   onContextMenu(ids: number[], at: { x: number; y: number }): void;
   onDragOut(ids: number[]): void;
   sort: { key: SortKey; desc: boolean };
   onSort(key: SortKey): void;
-  /** Vị trí cần đưa con trỏ tới trong thứ tự `version`, ví dụ thư mục vừa rời khi đi lên cha. */
+  /** Index to focus in `version` order, e.g. the subfolder just left when going up. */
   reveal?: { at: number; version: number };
-  /** Kết quả tìm kiếm: thêm cột Thư mục. */
+  /** Search results: adds the Folder column. */
   showFolder?: boolean;
   hideExt?: boolean;
   layout?: Layout;
-  /** Có thì vẽ icon thật và ảnh thu nhỏ. */
+  /** When set, render real icons and thumbnails. */
   ipc?: Ipc;
   columnSet?: Column[];
   onColumns?(next: Column[]): void;
   group?: SortKey;
-  /** Hiện ô đánh dấu trên từng mục. */
+  /** Show checkboxes on each item. */
   checkboxes?: boolean;
-  /** Mở thư mục chứa một dòng. */
+  /** Open the parent folder of a row. */
   folderSizes?: boolean;
-  /** Nhãn màu của một dòng. */
+  /** Color label of a row. */
   labelOf?(row: Row): string | undefined;
-  /** Trạng thái Git của một dòng. */
+  /** Git status of a row. */
   gitOf?(row: Row): string | undefined;
-  /** Khung khác đang được dùng: không nghe phím. */
+  /** Another pane is active: ignore keyboard input. */
   inactive?: boolean;
-  /** Space khi đang chọn một mục. */
+  /** Space when one item is selected. */
   onPeek?(): void;
   onReveal?(row: Row): void;
-  /** `id` của dòng đang đổi tên. */
+  /** `id` of the row currently being renamed. */
   editing?: number;
-  /** Xong đổi tên; `null` là bỏ. */
+  /** Finish rename; `null` cancels. */
   onEdit?(row: Row, name: string | null, next?: Row): void;
-  /** Các mục đã Cắt, vẽ mờ. */
+  /** Cut items, rendered dimmed. */
   cut?: ReadonlySet<number>;
-  /** Bấm phải vào vùng trống. */
+  /** Right-click on empty background. */
   onBlankMenu?(at: { x: number; y: number }): void;
 }
 
 const HEADER_HEIGHT = 34;
 
-/** Chữ của tiêu đề nhóm; nhóm theo loại chỉ có đuôi file. */
+/** Group header text; grouping by type only has the file extension. */
 const groupTitle = ({ label, count }: Group, by?: SortKey) =>
   `${by === "name" ? label : by !== "type" ? t(label) : label ? typeName({ kind: "file", ext: label } as Row) : t("Thư mục và file không đuôi")} (${count})`;
 const SYNC = { cloud: ["cloud", msg("Chỉ trên mây")], local: ["check", msg("Đã có trên máy")], pinned: ["pin", msg("Luôn giữ trên máy")] } as const;
 
-/** Phím đang dành cho ô nhập, hộp thoại, khung chi tiết hoặc nút thì danh sách không nhận. */
+/** Ignore keys targeted at inputs, dialogs, the details pane, or buttons. */
 export function taken(e: KeyboardEvent) {
   const target = e.target as HTMLElement;
   if (e.defaultPrevented || e.altKey || e.metaKey || target.closest?.(`input, textarea, select, iframe, aside[aria-label='${t("Chi tiết")}']`)) return true;
-  // Hộp thoại đang mở thì con trỏ có thể vẫn nằm ngoài nó.
+  // While a dialog is open, focus may still lie outside it.
   if (document.querySelector("[role=dialog]:not([hidden])")) return true;
   return (e.key === "Enter" || e.key === " ") && !!target.closest?.("button, summary, a");
 }
@@ -105,7 +105,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     estimateSize: (i) => (grid.at(i).header ? HEADER_HEIGHT : height),
     overscan: cell ? 3 : 12,
   });
-  // Đổi kiểu xem thì mọi vị trí đã đo đều sai.
+  // Switching view modes invalidates all measured positions.
   useEffect(() => virtual.measure(), [height, across, grid.count, listing.version, listing.groups]);
   const shownLines = virtual.getVirtualItems().filter((line) => line.index < grid.count);
   const items = shownLines.flatMap((line) => {
@@ -120,18 +120,18 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
   useEffect(() => {
     if (!items.length) return;
     listing.ensure(items[0].index, items[items.length - 1].index);
-    // Mốc cho bài đo "hiện dòng đầu" (scripts/gate-scroll.mjs).
+    // Marker for the "first row visible" benchmark (scripts/gate-scroll.mjs).
     if (listing.session !== marked.current && listing.row(items[0].index)) {
       marked.current = listing.session;
       requestAnimationFrame(() => performance.mark("sfe:first-row"));
     }
   });
 
-  // Con trỏ bàn phím là một vị trí; thứ tự đổi thì vị trí cũ hết nghĩa.
+  // Keyboard cursor is an index; when order changes, the old index is meaningless.
   const [cursor, setCursor] = useState<number>();
   const anchor = useRef<number>(undefined);
   const asked = useRef(0);
-  // Kết quả tìm kiếm đổi liên tục trong lúc đọc, nên con trỏ đi theo mục nó đang chỉ.
+  // Search results change continuously while loading, so keep the cursor on the item it points to.
   const pointed = useRef<number>(undefined);
   const point = (at: number) => {
     pointed.current = listing.row(at)?.id;
@@ -152,7 +152,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     anchor.current = at;
     setCursor(at);
   });
-  // Bảng bị gỡ (lọc không còn gì) thì câu trả lời đang chờ cũng hết hạn.
+  // When the table unmounts (empty filter), any pending response is stale too.
   useEffect(() => () => void asked.current++, []);
 
   useEffect(() => {
@@ -162,35 +162,35 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
   }, [reveal]);
 
   useEffect(() => {
-    // Con trỏ tự đi theo mục thì không kéo màn hình khỏi chỗ người dùng đang xem.
+    // When the cursor follows an item on its own, do not scroll away from where the user is looking.
     if (cursor !== undefined && !followed.current) virtual.scrollToIndex(grid.lineOf(cursor));
     followed.current = false;
   }, [cursor]);
 
-  // Ô đổi tên phải nằm trong màn hình.
+  // The rename input must stay visible on screen.
   useEffect(() => {
     if (editing !== undefined && cursor !== undefined) virtual.scrollToIndex(grid.lineOf(cursor));
   }, [editing]);
 
-  /** Chọn các vị trí giữa `from` và `to`. Câu trả lời về muộn hơn thao tác mới thì bỏ. */
+  /** Select indices between `from` and `to`. Responses older than the latest action are dropped. */
   const selectRange = (from: number, to: number) => {
     const turn = ++asked.current;
     const one = from === to ? listing.row(from) : undefined;
     if (one) return onSelect(new Set([one.id]));
     void listing.idsIn(Math.min(from, to), Math.max(from, to)).then(
       (ids) => asked.current === turn && onSelect(new Set(ids)),
-      () => {}, // phiên vừa đóng thì không còn gì để chọn
+      () => {}, // session just closed; nothing left to select
     );
   };
 
-  // Danh sách có thể dịch dòng giữa hai lần bấm, nên bấm đúp chỉ mở mục đã nhận cả hai.
+  // Rows can shift between clicks, so double-click only opens the item that received both.
   const clicked = useRef<{ session?: number; id: number }>(undefined);
   const doubleClick = (row: Row) => {
     if (clicked.current?.session === listing.session && clicked.current?.id === row.id) onOpen(row);
   };
   const toggle = (id: number) => onSelect(flipped(selected, id));
 
-  // Gõ chữ để nhảy tới tên; ngừng gõ 1 giây thì bắt đầu lại.
+  // Type-ahead to jump to a name; pauses over 1 second reset the prefix.
   const typed = useRef({ text: "", at: 0 });
   const jump = (key: string) => {
     const session = listing.session;
@@ -199,7 +199,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     const text = now - typed.current.at < 1000 ? typed.current.text + key : key;
     if (text === " ") return false;
     typed.current = { text, at: now };
-    // Gõ mãi một chữ là đi lần lượt các tên bắt đầu bằng chữ đó.
+    // Repeating the same character cycles through names starting with it.
     const cycle = [...text].every((c) => c === text[0]);
     const from = cursor === undefined ? 0 : cursor + (cycle ? 1 : 0);
     const turn = ++asked.current;
@@ -215,7 +215,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     return true;
   };
 
-  /** Khung đang kéo, theo tọa độ trong vùng cuộn. */
+  /** Active drag marquee in scroll-area coordinates. */
   const [band, setBand] = useState<{ left: number; top: number; width: number; height: number }>();
   const banded = useRef(false);
   const bandSelect = (x0: number, y0: number, x1: number, y1: number, keep: Set<number>) => {
@@ -240,7 +240,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
       () => {},
     );
   };
-  /** Bấm ở chỗ này rồi kéo là kéo khung chọn, không phải kéo file. */
+  /** Pressing and dragging here starts marquee selection instead of dragging files. */
   const bandable = (target: HTMLElement) => {
     const item = target.closest("[role=row]");
     if (!item) return true;
@@ -251,7 +251,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     const target = e.target as HTMLElement;
     if (e.button !== 0 || !bandable(target)) return;
     const box = scroller.current!;
-    // Bấm vào thanh cuộn không phải bấm vào chỗ trống.
+    // Clicking the scrollbar is not clicking empty background.
     const inside = e.clientX - box.getBoundingClientRect().left - box.clientLeft;
     if (inside < 0 || inside >= box.clientWidth) return;
     const point = (at: { clientX: number; clientY: number }) => {
@@ -269,7 +269,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
       if (!banded.current && Math.hypot(to.x - from.x, to.y - from.y) <= 5) return;
       banded.current = true;
       setBand({ left: Math.min(from.x, to.x), top: Math.min(from.y, to.y), width: Math.abs(to.x - from.x), height: Math.abs(to.y - from.y) });
-      // Cột đầu nằm ở mép phải khi giao diện viết từ phải sang trái.
+      // The first column sits on the right edge in RTL layouts.
       const across = (x: number) => (rtl ? box.clientWidth - x : x);
       latestBand.current(across(from.x), from.y, across(to.x), to.y, keep);
     };
@@ -277,7 +277,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
       window.removeEventListener("mousemove", drag);
       window.removeEventListener("mouseup", stop);
       setBand(undefined);
-      // Bấm vào chỗ trống mà không kéo thì bỏ chọn.
+      // Clicking empty background without dragging clears selection.
       if (!banded.current && blank && !keep.size) {
         asked.current++;
         onSelect(new Set());
@@ -318,7 +318,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
       e.preventDefault();
       const next = Math.min(last, Math.max(0, to[e.key]()));
       point(next);
-      // Giữ Ctrl thì chỉ đưa con trỏ, lựa chọn giữ nguyên.
+      // Holding Ctrl moves only the cursor and leaves selection unchanged.
       if (e.ctrlKey && !e.shiftKey) return;
       if (!e.shiftKey || anchor.current === undefined) anchor.current = next;
       selectRange(anchor.current, next);
@@ -328,7 +328,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
       anchor.current = cursor;
       if (id !== undefined) toggle(id);
     } else if (e.key === " " && !e.ctrlKey && onPeek && selected.size === 1 && Date.now() - typed.current.at >= 1000) {
-      // Đang gõ dở một tên thì dấu cách là của tên đó.
+      // While typing a name prefix, Space is part of that name.
       e.preventDefault();
       if (!e.repeat) onPeek();
     } else if (!e.ctrlKey && e.key.length === 1 && jump(e.key)) {
@@ -350,7 +350,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
   };
   useWindowEvent("keydown", keys);
 
-  // Bấm phải vào dòng ngoài nhóm đang chọn thì chỉ còn dòng đó, như File Explorer.
+  // Right-clicking a row outside the selection selects only that row, like File Explorer.
   const menu = (row: Row, index: number, e: MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -363,11 +363,11 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     onContextMenu([row.id], at);
   };
 
-  // Kéo bắt đầu khi giữ chuột trái hay phải và di quá 5 px; ít hơn thế vẫn là một cú bấm.
+  // Dragging starts after moving over 5 px with left or right button held; less is still a click.
   const pressed = useRef<{ id: number; x: number; y: number; held: number }>(undefined);
   const press = (row: Row, e: MouseEvent) => {
-    if (e.button === 1) e.preventDefault(); // không bật cuộn tự động
-    // `buttons`: bit 1 là trái, bit 2 là phải.
+    if (e.button === 1) e.preventDefault(); // prevent autoscroll
+    // `buttons`: bit 1 is left, bit 2 is right.
     if (e.button !== 1 && !bandable(e.target as HTMLElement)) pressed.current = { id: row.id, x: e.clientX, y: e.clientY, held: e.button === 0 ? 1 : 2 };
   };
   const move = (e: MouseEvent) => {
@@ -382,7 +382,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     onDragOut([from.id]);
   };
 
-  // Kết quả tìm kiếm chỉ có đúng ba cột mặc định.
+  // Search results always show the three default columns.
   const chosen = showFolder ? DEFAULT_COLUMNS : columnSet;
   const editable = !showFolder && !!onColumns;
   const [columnMenu, setColumnMenu] = useState<Point>();
@@ -395,7 +395,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
       run: () => onColumns?.(on ? chosen.filter((c) => c.id !== id) : [...chosen, { id, width: COLUMNS[id].width }]),
     };
   });
-  /** Cột Tên co giãn, nên kéo cạnh trái của một cột sang trái là nới nó ra. */
+  /** The Name column flexes, so dragging a column's left edge leftward widens it. */
   const resize = (id: ColumnId, e: MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -436,14 +436,14 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
       style={columns ? ({ "--cols": template } as CSSProperties) : undefined}
       tabIndex={0}
       aria-activedescendant={cursor === undefined ? undefined : `row-${cursor}`}
-      // Phím Menu và Shift+F10 bắn sự kiện vào bảng đang có con trỏ, không vào dòng.
+      // Menu key and Shift+F10 fire on the focused table, not on the row.
       onContextMenu={(e) => {
         e.preventDefault();
         const target = e.target as HTMLElement;
-        // Dòng tự xử lý và chặn sự kiện, nên tới được đây từ khung cuộn là bấm vào chỗ trống.
+        // Rows handle and stop propagation, so events reaching the scroller come from empty background.
         if (onBlankMenu && target.closest(".scroller")) return onBlankMenu({ x: e.clientX, y: e.clientY });
         if (!selected.size || target.closest(".head")) return;
-        // Mở bằng phím thì menu nằm ngay dưới dòng có con trỏ; dòng đó bị cuộn khuất thì ở góc bảng.
+        // Keyboard open places the menu under the focused row, or at the table corner if scrolled away.
         const row = document.getElementById(`row-${cursor}`)?.getBoundingClientRect();
         const box = scroller.current!.getBoundingClientRect();
         const seen = row && row.bottom > box.top && row.top < box.bottom;
@@ -476,7 +476,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
           {showFolder && <div role="columnheader">{t("Thư mục")}</div>}
           {chosen.map(({ id }) => {
             const { label } = COLUMNS[id];
-            // Chỉ mục tìm kiếm không xếp được theo loại.
+            // The search index cannot sort by type.
             const key = showFolder && id === "type" ? undefined : COLUMNS[id].sort;
             return (
               <div
@@ -580,7 +580,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
                         <button
                           type="button"
                           className="folder"
-                          // Từ bàn phím thì dùng Ctrl Enter.
+                          // From the keyboard, use Ctrl Enter.
                           tabIndex={-1}
                           title={row.folder ? t("Mở thư mục chứa (Ctrl Enter): {0}", row.folder) : t("Mở thư mục chứa (Ctrl Enter)")}
                           onClick={(e) => {

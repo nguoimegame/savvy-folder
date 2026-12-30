@@ -1,4 +1,4 @@
-//! Hỏi Restart Manager của Windows xem chương trình nào đang giữ file.
+//! Query Windows Restart Manager to find which programs hold a file open.
 
 use std::path::PathBuf;
 
@@ -10,7 +10,7 @@ use windows::core::{PCWSTR, PWSTR};
 
 use crate::wide;
 
-/// Tên các chương trình đang mở một trong những file này. Thư mục không hỏi được nên bỏ qua.
+/// Names of programs holding any of these files open. Folders cannot be queried and are skipped.
 pub fn holders(paths: &[PathBuf]) -> Vec<String> {
     let files: Vec<Vec<u16>> =
         paths.iter().filter(|p| p.is_file()).take(64).map(|p| wide::encode_z(p)).collect();

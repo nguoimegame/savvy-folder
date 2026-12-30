@@ -17,7 +17,7 @@ fn names(listing: &Listing) -> Vec<String> {
     listing.page(0, 100).rows.into_iter().map(|r| r.name).collect()
 }
 
-/// Chờ tới khi danh sách có đúng các tên này.
+/// Wait until the listing contains exactly these names.
 fn wait_for(listing: &Listing, rx: &Receiver<ListEvent>, wanted: &[&str]) {
     while names(listing) != wanted {
         let event = rx.recv_timeout(Duration::from_secs(5)).unwrap_or_else(|_| panic!("vẫn là {:?}", names(listing)));

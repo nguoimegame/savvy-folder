@@ -1,5 +1,6 @@
-﻿# Chỉ cho Windows Sandbox. Sandbox lấy file WebView2 từ máy thật nhưng registry từ ảnh gốc, nên hai bên có thể
-# lệch phiên bản và app báo không thấy WebView2. Ghi lại registry của Sandbox theo bản đang có trên đĩa.
+﻿# Windows Sandbox only. Sandbox maps WebView2 files from the host but takes the registry from the
+# base image, so versions can mismatch and the app reports WebView2 missing. Rewrite the Sandbox
+# registry to match the version on disk.
 $ErrorActionPreference = 'Stop'
 if ($env:USERNAME -ne 'WDAGUtilityAccount') { throw 'Script này chỉ chạy trong Windows Sandbox.' }
 $app = "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application"

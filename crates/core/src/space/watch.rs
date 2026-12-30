@@ -1,5 +1,5 @@
-//! Theo dõi thay đổi của cây đã quét: nghe Windows báo, gom lại, rồi đọc lại đúng những thư mục
-//! bị đổi và so với cây.
+//! Watches a scanned tree for changes: receives Windows notifications, batches them, then
+//! re-reads only the changed folders and diffs them against the tree.
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::ffi::{OsString, c_void};
@@ -42,12 +42,14 @@ unsafe extern "system" {
 }
 
 const FILE_LIST_DIRECTORY: u32 = 0x1;
-/// Đọc, ghi, xóa: app khác vẫn đổi tên, chuyển hay xóa được thư mục gốc và mọi thứ bên trong.
-/// Riêng các thư mục chứa gốc thì Windows không cho đổi tên chừng nào gốc còn được mở.
+/// Read, write, delete: other apps can still rename, move, or delete the root folder and
+/// anything inside it. Ancestor folders of the root cannot be renamed by Windows while the root
+/// handle stays open.
 const SHARE_ALL: u32 = 0x7;
 const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
 const FILE_FLAG_OVERLAPPED: u32 = 0x4000_0000;
-/// Tên file, tên thư mục, thuộc tính (file đám mây tải về hay trả lại), cỡ, ngày sửa, quyền.
+/// File names, folder names, attributes (cloud files hydrated or dehydrated), sizes,
+/// modification times, and permissions.
 const NOTIFY: u32 = 0x1 | 0x2 | 0x4 | 0x8 | 0x10 | 0x100;
 const STATUS_PENDING: usize = 0x103;
 const FILE_ACTION_ADDED: u32 = 1;
@@ -56,26 +58,28 @@ const ERROR_NOTIFY_ENUM_DIR: i32 = 1022;
 const INFINITE: u32 = u32::MAX;
 const WAIT_TIMEOUT: u32 = 258;
 
-/// Ổ mạng không nhận bộ đệm lớn hơn 64 KB.
+/// Network drives reject buffers larger than 64 KB.
 const BUFFER: usize = 64 * 1024;
 const GATHER: Duration = Duration::from_millis(500);
-/// Quá chừng này thư mục trong một đợt thì đọc lại từng cái không còn đáng.
+/// Above this many folders in one batch, re-reading each individually is no longer worthwhile.
 const MAX_FOLDERS: usize = 2_000;
-/// Quá chừng này tên mới trong một đợt cũng vậy.
+/// Same for too many new names in one batch.
 const MAX_FRESH: usize = 100_000;
-/// Windows không báo khi chính thư mục gốc bị chuyển đi (kể cả vào Thùng rác), nên phải hỏi.
+/// Windows does not notify when the root folder itself is moved (even to the Recycle Bin), so we
+/// must poll it.
 const CHECK_ROOT: Duration = Duration::from_secs(2);
-/// Nút đã gỡ vẫn chiếm bộ nhớ. Quá chừng này thì ngừng cập nhật; F5 dựng cây mới và trả lại.
+/// Removed nodes still occupy memory. Above this threshold, stop updating; F5 rebuilds the tree
+/// and reclaims it.
 const MAX_REMOVED: usize = 1_000_000;
 
-/// Sự kiện của Windows.
+/// Windows event object.
 pub(super) struct Event(OwnedHandle);
 
 impl Event {
-    /// `manual`: giữ trạng thái bật tới khi được tắt; không thì tự tắt khi có luồng chờ được.
+    /// `manual`: stays signaled until reset; otherwise auto-resets when a waiting thread wakes.
     pub(super) fn new(manual: bool) -> Self {
         let handle = unsafe { CreateEventW(null(), i32::from(manual), 0, null()) };
-        // Chỉ hỏng khi máy cạn tài nguyên, lúc đó tạo luồng cũng hỏng.
+        // Only fails when the system is out of resources, in which case spawning threads fails too.
         assert!(!handle.is_null(), "không tạo được sự kiện: {}", io::Error::last_os_error());
         Self(unsafe { OwnedHandle::from_raw_handle(handle) })
     }
@@ -95,11 +99,11 @@ enum Woken {
     Failed,
 }
 
-/// Chờ `signal`, kết quả của `watch`, hoặc hết `limit`.
+/// Waits for `signal`, a `watch` completion, or `limit` to expire.
 fn wait(signal: &Event, watch: Option<&Watch>, limit: Option<Duration>) -> Woken {
     let handles = [signal.0.as_raw_handle(), watch.map_or(null_mut(), |w| w.done.0.as_raw_handle())];
     let count = 1 + u32::from(watch.is_some());
-    // Làm tròn lên, để không thức dậy ngay trước hạn rồi phải chờ thêm lần nữa.
+    // Round up so we do not wake just before the deadline and have to wait again.
     let ms = limit.map_or(INFINITE, |d| d.as_millis() as u32 + 1);
     match unsafe { WaitForMultipleObjects(count, handles.as_ptr(), 0, ms) } {
         0 => Woken::Signal,
@@ -109,7 +113,7 @@ fn wait(signal: &Event, watch: Option<&Watch>, limit: Option<Duration>) -> Woken
     }
 }
 
-/// `OVERLAPPED` của Windows.
+/// Windows `OVERLAPPED` structure.
 #[repr(C)]
 struct Overlapped {
     internal: usize,
@@ -118,34 +122,35 @@ struct Overlapped {
     event: *mut c_void,
 }
 
-/// Phần Windows ghi vào khi một lần đọc còn dang dở.
+/// State written to by Windows while a read is in flight.
 #[repr(C)]
 struct Shared {
     overlapped: Overlapped,
-    /// `u32` để đủ căn lề theo yêu cầu của `ReadDirectoryChangesW`.
+    /// `u32` for the alignment required by `ReadDirectoryChangesW`.
     buffer: [u32; BUFFER / 4],
 }
 
-/// Một thư mục đang được theo dõi, cả các cấp bên dưới.
+/// A folder being watched, including all levels beneath it.
 ///
-/// Phải tạo và dùng trong cùng một luồng: Windows hủy lần đọc khi luồng gọi nó kết thúc.
+/// Must be created and used on the same thread: Windows cancels the read when the calling thread
+/// exits.
 struct Watch {
     dir: File,
-    /// Bật khi lần đọc xong. Windows tự tắt khi bắt đầu lần đọc mới.
+    /// Signaled when the read completes. Windows resets it when starting the next read.
     done: Event,
-    /// Con trỏ trần, vì Windows ghi vào đây lúc nào không biết khi `pending`.
+    /// Raw pointer, since Windows writes here asynchronously while `pending`.
     shared: NonNull<Shared>,
     pending: bool,
 }
 
 impl Watch {
-    /// Mở và bắt đầu nghe ngay.
+    /// Opens and begins watching immediately.
     ///
-    /// `dir` được giữ mở suốt lúc theo dõi, nên khi bản đồ của một ổ USB đang hiện thì Windows có
-    /// thể báo ổ đang bận lúc người dùng bấm "Safely remove hardware". Chấp nhận như vậy: không
-    /// giữ thì không nghe được. Về Danh sách là `suspend` đóng nó ngay.
+    /// `dir` stays open while watching, so while a USB drive's space map is open, Windows may report
+    /// the drive busy when the user clicks "Safely remove hardware". Acceptable trade-off: watching
+    /// requires holding the handle. Switching back to List calls `suspend` and closes it immediately.
     fn open(dir: &Path) -> io::Result<Self> {
-        // Gọi `CreateFileW`, có xử lý sẵn đường dẫn dài.
+        // Calls `CreateFileW`, which handles long paths.
         let dir = OpenOptions::new()
             .access_mode(FILE_LIST_DIRECTORY)
             .share_mode(SHARE_ALL)
@@ -161,8 +166,8 @@ impl Watch {
     fn start(&mut self) -> io::Result<()> {
         debug_assert!(!self.pending);
         let shared = self.shared.as_ptr();
-        // SAFETY: không có lần đọc nào dang dở nên chưa ai khác dùng `shared`. Nó chỉ được giải
-        // phóng trong `drop`, sau khi lần đọc này kết thúc.
+        // SAFETY: no read is in flight so nothing else accesses `shared`. It is only freed in `drop`,
+        // after this read completes.
         let ok = unsafe {
             (*shared).overlapped =
                 Overlapped { internal: 0, internal_high: 0, offset: 0, event: self.done.0.as_raw_handle() };
@@ -184,8 +189,8 @@ impl Watch {
         Ok(())
     }
 
-    /// Lấy kết quả khi `done` đã bật, đưa từng loại thay đổi và tên cho `each`, rồi nghe tiếp. `false` nếu có quá
-    /// nhiều thay đổi nên Windows đã bỏ bớt.
+    /// Collects results once `done` is signaled, passes each action and name to `each`, then resumes
+    /// watching. Returns `false` if too many changes occurred and Windows dropped notifications.
     fn read(&mut self, each: impl FnMut(u32, &[u16])) -> io::Result<bool> {
         let mut bytes = 0;
         let ok = unsafe {
@@ -202,7 +207,7 @@ impl Watch {
             None if bytes == 0 => return Ok(false),
             None => {}
         }
-        // SAFETY: lần đọc đã xong, Windows không ghi vào bộ đệm nữa cho tới `start`.
+        // SAFETY: the read has completed; Windows will not write to the buffer until `start`.
         let data = unsafe {
             let buffer = (&raw const (*self.shared.as_ptr()).buffer).cast::<u8>();
             std::slice::from_raw_parts(buffer, (bytes as usize).min(BUFFER))
@@ -212,7 +217,7 @@ impl Watch {
         Ok(true)
     }
 
-    /// Windows còn giữ `shared`.
+    /// Windows still holds `shared`.
     fn in_flight(&self) -> bool {
         self.pending
             && unsafe { (&raw const (*self.shared.as_ptr()).overlapped.internal).read_volatile() } == STATUS_PENDING
@@ -225,25 +230,26 @@ impl Drop for Watch {
             let (dir, mut bytes) = (self.dir.as_raw_handle(), 0);
             unsafe {
                 let overlapped = &raw mut (*self.shared.as_ptr()).overlapped;
-                // Lỗi nghĩa là lần đọc vừa tự xong; đằng nào cũng phải chờ kết quả.
+                // An error means the read just finished on its own; we still need to wait for the result.
                 CancelIoEx(dir, overlapped);
                 GetOverlappedResult(dir, overlapped, &mut bytes, 1);
             }
         }
-        // Chờ không được thì thà mất 64 KB còn hơn để Windows ghi vào vùng nhớ đã trả.
+        // If waiting fails, better to leak 64 KB than let Windows write to freed memory.
         if !self.in_flight() {
-            // SAFETY: `shared` đến từ `Box::leak`, và không còn ai dùng.
+            // SAFETY: `shared` came from `Box::leak` and is no longer referenced.
             drop(unsafe { Box::from_raw(self.shared.as_ptr()) });
         }
     }
 }
 
-/// Loại thay đổi và tên trong một dãy `FILE_NOTIFY_INFORMATION`. Tên là đường dẫn tính từ thư mục đang theo dõi.
+/// Action and name from a `FILE_NOTIFY_INFORMATION` sequence. Name is a path relative to the
+/// watched folder.
 fn names(data: &[u8], mut each: impl FnMut(u32, &[u16])) {
     let number = |at: usize| Some(u32::from_ne_bytes(data.get(at..at + 4)?.try_into().ok()?));
     let mut name = Vec::new();
     let mut at = 0;
-    // Mỗi mục: khoảng cách tới mục sau, loại thay đổi, số byte của tên, rồi tên.
+    // Each entry: offset to next entry, action, name byte length, then name.
     while let (Some(next), Some(action), Some(len)) = (number(at), number(at + 4), number(at + 8)) {
         let (next, len) = (next as usize, len as usize);
         let Some(bytes) = data.get(at + 12..at + 12 + len) else { return };
@@ -257,22 +263,22 @@ fn names(data: &[u8], mut each: impl FnMut(u32, &[u16])) {
     }
 }
 
-/// Tên các mục vừa được thêm vào một thư mục. Thư mục con mang tên này có thể đã bị thay bằng
-/// thư mục khác, mà Windows không báo gì về nội dung của nó, nên phải đọc lại từ đầu.
+/// Names of items just added to a folder. A subfolder with this name may have been replaced by
+/// another folder without Windows reporting its contents, so it must be read from scratch.
 type Fresh = HashSet<Vec<u16>>;
 
-/// Các thư mục có mục bị đổi, gom trong một đợt.
+/// Folders with changed items, batched together.
 #[derive(Default)]
 pub(super) struct Batch {
-    /// Theo đường dẫn tính từ gốc; rỗng là chính gốc.
+    /// Keyed by path relative to root; empty means the root itself.
     folders: HashMap<Vec<u16>, Fresh>,
     fresh: usize,
-    /// Lúc phải xử lý.
+    /// Deadline to process.
     due: Option<Instant>,
 }
 
 impl Batch {
-    /// Ghi nhận mục này đã đổi, tức là phải đọc lại thư mục chứa nó.
+    /// Records that this item changed, meaning its parent folder must be re-read.
     fn add(&mut self, action: u32, name: &[u16]) {
         self.due.get_or_insert_with(|| Instant::now() + GATHER);
         if self.too_many() {
@@ -294,15 +300,16 @@ impl Batch {
     }
 }
 
-/// Một mục mới, chưa vào cây.
+/// A new item, not yet in the tree.
 struct Added {
     found: Found,
-    /// Vị trí của thư mục chứa nó trong cùng danh sách; `None` là thư mục đang đọc lại.
+    /// Index of its parent folder in the same list; `None` means the folder being re-read.
     parent: Option<usize>,
     unreadable: bool,
 }
 
-/// Các mục mới của `dir` cùng mọi thứ bên dưới, mục chứa đứng trước. `None` nếu `halt` bật.
+/// New items of `dir` and everything beneath it, parents before children. `None` if `halt` is
+/// set.
 fn gather(dir: &Path, new: Vec<Found>, halt: &AtomicBool) -> Option<Vec<Added>> {
     let mut all: Vec<Added> = Vec::with_capacity(new.len());
     let mut dirs = VecDeque::new();
@@ -325,19 +332,19 @@ fn gather(dir: &Path, new: Vec<Found>, halt: &AtomicBool) -> Option<Vec<Added>> 
     Some(all)
 }
 
-/// Khác biệt giữa một thư mục trong cây và trên ổ đĩa.
+/// Differences between a folder in the tree and on disk.
 #[derive(Default)]
 struct Diff {
     removed: HashSet<u32>,
     new: Vec<Found>,
-    /// (nút, cờ, cỡ, ngày sửa)
+    /// (node, flags, size, modified time)
     updated: Vec<(u32, u8, u64, i64)>,
-    /// Có file đổi hoặc cờ đổi, không chỉ ngày sửa của thư mục con.
+    /// Whether a file or flag changed, not just a subfolder's modification time.
     files: bool,
 }
 
-/// So theo tên trùng hệt, nên đổi hoa thường cũng là gỡ rồi thêm. `whole`: `found` đủ mọi mục;
-/// nếu không, mục vắng mặt có thể vẫn còn. Thư mục con có tên trong `fresh` được coi là mới.
+/// Compares by exact name, so a case change is remove-then-add. `whole`: `found` has all items;
+/// otherwise missing items may still exist. Subfolders named in `fresh` are treated as new.
 fn compare(tree: &Tree, id: u32, found: Vec<Found>, whole: bool, fresh: &Fresh) -> Diff {
     let mut diff = Diff::default();
     let mut old: HashMap<&[u16], u32> = tree.all_children(id).map(|c| (tree.name(c), c)).collect();
@@ -366,23 +373,24 @@ fn compare(tree: &Tree, id: u32, found: Vec<Found>, whole: bool, fresh: &Fresh) 
     diff
 }
 
-/// Kết quả đọc lại một thư mục.
+/// Result of re-reading a folder.
 enum Reread {
     Same,
     Changed,
-    /// Thư mục không còn ở chỗ cũ.
+    /// Folder is no longer at its previous location.
     Gone(SfeError),
     Halted,
 }
 
 fn is_gone(error: &SfeError) -> bool {
-    // `Invalid`: chỗ ấy giờ là một file.
+    // `Invalid`: that path is now a file.
     matches!(error.code, ErrorCode::NotFound | ErrorCode::DriveGone | ErrorCode::Invalid)
 }
 
-/// Số hiệu của file hoặc thư mục đang mở: ổ, rồi vị trí trên ổ. Đổi tên không làm nó đổi.
+/// Identity of an open file or folder: volume, then file index on that volume. Unchanged by
+/// renames.
 fn identity(file: &File) -> Option<[u32; 3]> {
-    // `BY_HANDLE_FILE_INFORMATION`: 13 số 32 bit.
+    // `BY_HANDLE_FILE_INFORMATION`: 13 32-bit integers.
     let mut info = [0; 13];
     let ok = unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) };
     (ok != 0).then(|| [info[7], info[11], info[12]])
@@ -392,7 +400,7 @@ fn root_handle(root: &Path) -> io::Result<File> {
     OpenOptions::new().access_mode(0).share_mode(SHARE_ALL).custom_flags(FILE_FLAG_BACKUP_SEMANTICS).open(root)
 }
 
-/// Lỗi nếu ở `root` không còn gì, hoặc là một thư mục khác với `home`.
+/// Errors if nothing remains at `root`, or it is a different folder from `home`.
 fn missing(root: &Path, home: Option<[u32; 3]>) -> Option<SfeError> {
     match root_handle(root) {
         Ok(now) => {
@@ -404,9 +412,10 @@ fn missing(root: &Path, home: Option<[u32; 3]>) -> Option<SfeError> {
 }
 
 impl Space {
-    /// Đọc lại thư mục chứa `id`, và cả `id` nếu nó là thư mục còn tồn tại. Chạy ở luồng theo
-    /// dõi, sau khi quét xong; có khác thì phát `Changed`. Gọi khi đang `suspend` thì chờ tới
-    /// `resume`. Cây đã dừng dở dang chỉ bỏ mục không còn và sửa mục đã biết, không quét thêm.
+    /// Re-reads the folder containing `id`, and `id` itself if it is an existing folder. Runs on the
+    /// watcher thread after scanning finishes; emits `Changed` if anything differs. Calling while
+    /// suspended waits until `resume`. A stopped partial tree only drops missing items and updates
+    /// known ones without scanning further.
     pub fn refresh(&self, id: u32) {
         if !matches!(self.lock().phase, Phase::Failed(_)) {
             lock(&self.requests).push(id);
@@ -414,26 +423,26 @@ impl Space {
         }
     }
 
-    /// Lỗi nếu gốc không còn ở chỗ cũ, hoặc chỗ ấy giờ là một thư mục hay một ổ khác với lúc bắt
-    /// đầu quét. Hỏi ổ đĩa, nên có thể đứng chờ.
+    /// Errors if the root is no longer at its path, or the path is now a different folder or drive
+    /// than when scanning started. Queries disk, so it may block.
     pub(super) fn missing_root(&self) -> Option<SfeError> {
         missing(&exact(&self.root), self.home.get().copied().flatten())
     }
 
-    /// Luồng theo dõi: nghe từ trước khi quét, cập nhật cây sau khi quét xong.
+    /// Watcher thread: starts listening before the scan and updates the tree after scanning ends.
     pub(super) fn watch(&self) {
         lower_thread_priority();
         let root = exact(&self.root);
-        // Đường dẫn tương đối sẽ bị lần quét từ chối.
+        // Relative paths will be rejected by the scan.
         let mut watch = if root.is_absolute() { Watch::open(&root).ok() } else { None };
-        // Theo dõi lại thì hỏi ngay: gốc có thể đã bị thay trong lúc ngừng.
+        // On resume, check immediately: the root may have been replaced while suspended.
         let mut check = Instant::now() + if self.home.get().is_some() { Duration::ZERO } else { CHECK_ROOT };
         self.home.get_or_init(|| match &watch {
             Some(watch) => identity(&watch.dir),
             None => root_handle(&root).ok().and_then(|dir| identity(&dir)),
         });
         self.release();
-        // Không nghe được, hoặc đã sót thay đổi.
+        // Could not watch, or changes were missed.
         let mut lost = watch.is_none();
         let mut batch = Batch::default();
         while !self.halt.load(Atomic::Relaxed) {
@@ -444,8 +453,8 @@ impl Space {
                 Phase::Failed(_) => return,
             };
             if lost || stopped {
-                // Đóng ngay: thư mục gốc bị xóa có khi chỉ biến mất khi không còn ai mở nó.
-                // Từ đây cây chỉ đổi theo `refresh`, cho tới khi người dùng quét lại.
+                // Close immediately: a deleted root folder sometimes only disappears once no handle holds it.
+                // From here on, the tree only updates via `refresh` until the user rescans.
                 watch = None;
                 batch = Batch::default();
             }
@@ -484,8 +493,8 @@ impl Space {
         }
     }
 
-    /// Đọc lại các thư mục trong `batch` và những gì `refresh` yêu cầu. `false` nếu luồng theo
-    /// dõi phải thoát; khi đó các yêu cầu được giữ lại cho lần `resume` sau.
+    /// Re-reads the folders in `batch` and those requested by `refresh`. Returns `false` if the
+    /// watcher thread must exit, keeping pending requests for the next `resume`.
     pub(super) fn catch_up(&self, batch: Batch) -> bool {
         let requests = std::mem::take(&mut *lock(&self.requests));
         let mut todo = self.requested(&requests);
@@ -499,7 +508,7 @@ impl Space {
         finished
     }
 
-    /// Các thư mục phải đọc lại để làm mới những nút này.
+    /// Folders that must be re-read to refresh these nodes.
     fn requested(&self, requests: &[u32]) -> BTreeMap<u32, Fresh> {
         let state = self.lock();
         let mut folders = BTreeMap::new();
@@ -516,17 +525,18 @@ impl Space {
         folders
     }
 
-    /// Thư mục trong cây ứng với đường dẫn tính từ gốc này, hoặc cấp gần nhất đã có: đọc lại nó
-    /// sẽ thấy phần còn thiếu.
+    /// Folder in the tree matching this root-relative path, or the nearest existing ancestor:
+    /// re-reading it will pick up what is missing.
     fn resolve(&self, folder: &[u16]) -> u32 {
         let (at, whole) = self.descend(folder);
-        // App cũ mở file bằng tên ngắn thì Windows báo lại đúng tên ngắn ấy.
+        // When legacy apps open a file by its short name, Windows reports that short name.
         if whole || !folder.contains(&u16::from(b'~')) {
             return at;
         }
         let Some(full) = long(&self.root.join(OsString::from_wide(folder))) else { return at };
         let long: Vec<u16> = full.as_os_str().encode_wide().collect();
-        // Gốc cũng có thể được mở bằng tên ngắn, nên chỉ lấy phần dưới gốc: số cấp không đổi.
+        // The root may also be opened by short name, so take only the portion under root: depth is
+        // unchanged.
         let is_sep = |c: &u16| *c == u16::from(b'\\');
         let depth = folder.split(is_sep).filter(|name| !name.is_empty()).count();
         let names: Vec<&[u16]> = long.split(is_sep).filter(|name| !name.is_empty()).collect();
@@ -534,7 +544,7 @@ impl Space {
         self.descend(&below.join(&u16::from(b'\\'))).0
     }
 
-    /// Đi theo `folder` từ gốc, chừng nào còn gặp thư mục; `true` nếu đi được hết.
+    /// Walks `folder` from root while folders exist; returns `true` if the full path was walked.
     fn descend(&self, folder: &[u16]) -> (u32, bool) {
         let state = self.lock();
         let is_dir = |&id: &u32| state.tree.node(id).is_some_and(|n| n.flags & DIR != 0);
@@ -548,13 +558,13 @@ impl Space {
         (at, true)
     }
 
-    /// Đọc lại các thư mục này rồi phát một `Changed`, kể cả khi phải bỏ dở, vì phần đã sửa sẽ
-    /// không hiện ra như khác biệt ở lần sau. `false` nếu luồng theo dõi phải thoát.
+    /// Re-reads these folders and emits one `Changed`, even if aborted mid-way, because already
+    /// applied edits will not show up as diffs next time. Returns `false` if the watcher must exit.
     fn update(&self, mut todo: BTreeMap<u32, Fresh>) -> bool {
         let mut finished = true;
         let mut seen = HashSet::new();
         let mut ids = Vec::new();
-        // Cha có `id` nhỏ hơn con, nên được đọc trước: con đã bị xóa thì khỏi đọc.
+        // Parents have lower `id`s than children, so they are read first; deleted children are skipped.
         while let Some((id, fresh)) = todo.pop_first() {
             seen.insert(id);
             match self.reread(id, &fresh) {
@@ -575,7 +585,7 @@ impl Space {
                     break;
                 }
             }
-            // Quyền có thể vừa được mở, mà việc đó chỉ báo về thư mục chứa nó.
+            // Permissions may have just been granted, which is only reported on the containing folder.
             let state = self.lock();
             let closed = |c: &u32| state.tree.node(*c).is_some_and(|n| n.flags & UNREADABLE != 0);
             for child in state.tree.children(id).filter(closed).filter(|c| !seen.contains(c)) {
@@ -591,8 +601,9 @@ impl Space {
         finished
     }
 
-    /// Đọc lại một thư mục và sửa cây theo. Không giữ khóa cây khi đọc ổ đĩa; giữa hai lần
-    /// khóa cây không đổi, vì sau khi quét xong chỉ luồng theo dõi sửa nó.
+    /// Re-reads one folder and updates the tree accordingly. Does not hold the tree lock while
+    /// reading disk; the tree cannot change between the two locks because only the watcher thread
+    /// mutates it after scanning finishes.
     fn reread(&self, id: u32, fresh: &Fresh) -> Reread {
         let Some(dir) = self.path_of(id) else { return Reread::Same };
         let Some((found, error)) = list(&dir, &self.halt) else { return Reread::Halted };
@@ -600,12 +611,12 @@ impl Space {
         if let Some(error) = error.map(|e| SfeError::from_io(&e)).filter(is_gone) {
             return Reread::Gone(error);
         }
-        // Ngày sửa của thư mục con được đọc cùng thư mục cha; gốc thì không có cha.
+        // Subfolder modification times are read with the parent folder; the root has no parent.
         let modified = (id == ROOT).then(|| std::fs::metadata(&dir).ok()).flatten();
         let diff = {
             let state = self.lock();
             let mut diff = compare(&state.tree, id, found, !unreadable, fresh);
-            // Người dùng đã bấm Dừng: mục mới có thể kéo theo cả một lần quét dài.
+            // User clicked Stop: new items could trigger a long scan.
             if matches!(state.phase, Phase::Stopped) {
                 diff.new.clear();
             }
@@ -641,7 +652,7 @@ impl Space {
         if changed { Reread::Changed } else { Reread::Same }
     }
 
-    /// Thư mục gốc không còn: bỏ cả cây và báo lỗi, để mọi `id` cũ thành "không tìm thấy".
+    /// Root folder is gone: clear the entire tree and fail so every old `id` becomes "not found".
     fn lose_root(&self, error: SfeError) {
         self.emit(|state| {
             state.tree.clear();
@@ -660,7 +671,7 @@ mod tests {
         name.encode_utf16().collect()
     }
 
-    /// Một mục `FILE_NOTIFY_INFORMATION`.
+    /// One `FILE_NOTIFY_INFORMATION` entry.
     fn record(next: u32, name: &str) -> Vec<u8> {
         let name: Vec<u8> = wide(name).into_iter().flat_map(u16::to_ne_bytes).collect();
         let mut out: Vec<u8> = [next, 1, name.len() as u32].into_iter().flat_map(u32::to_ne_bytes).collect();
@@ -680,7 +691,7 @@ mod tests {
         data.resize(24, 0xff);
         data.extend(record(0, "c"));
         assert_eq!(parse(&data), [r"a\é.b", "c"]);
-        // Dữ liệu cụt hoặc sai độ dài không được đọc lố.
+        // Truncated or malformed length must not read out of bounds.
         assert_eq!(parse(&data[..30]), [r"a\é.b"]);
         assert_eq!(parse(&data[..14]), Vec::<String>::new());
         assert_eq!(parse(&[]), Vec::<String>::new());
@@ -731,13 +742,14 @@ mod tests {
         assert_eq!((diff.updated, diff.files), (vec![(file, 0, 2, 5)], true));
         assert!(diff.removed.is_empty() && diff.new.is_empty());
 
-        // Thư mục đổi thành file cùng tên là gỡ rồi thêm.
+        // A folder replaced by a file of the same name is a remove followed by an add.
         let diff = compare(&tree, ROOT, vec![found("a", false, 1), found("d", false, 3)], true, &Fresh::new());
         assert_eq!(diff.removed, HashSet::from([dir]));
         assert_eq!((diff.new.len(), diff.updated.len(), diff.files), (1, 0, false));
     }
 
-    /// Mở rồi đóng nhiều lần, kể cả khi đang có thông báo tới, không treo và không hỏng bộ nhớ.
+    /// Opens and closes repeatedly, even with incoming notifications, without hanging or corrupting
+    /// memory.
     #[test]
     fn closing_a_busy_watch_is_safe() {
         let d = tempfile::tempdir().unwrap();

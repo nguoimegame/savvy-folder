@@ -6,7 +6,7 @@ import { flipped } from "../lib/sets";
 import { formatDate, formatSize } from "../listing/format";
 import { Dialog, Pending } from "./Dialog";
 
-/** `ready`: chọn sẵn, vì tải lại được hoặc còn bản y hệt. */
+/** `ready`: preselected because it can be re-downloaded or has an identical copy. */
 const KINDS: { kind: RoundupItem["kind"]; title: string; ready: boolean }[] = [
   { kind: "installer", title: msg("Bộ cài"), ready: true },
   { kind: "duplicate", title: msg("File trùng"), ready: true },
@@ -23,7 +23,7 @@ function why(item: RoundupItem): string {
 
 const sum = (items: RoundupItem[]) => items.reduce((all, i) => all + i.size, 0);
 
-/** Một chỗ xem mọi file có lẽ bỏ được của thư mục. Không có gì bị xóa cho tới khi bấm nút. */
+/** One place to review files in the folder that may be removable. Nothing is deleted until clicked. */
 export function RoundupDialog({ ipc, session, onApply, onClose }: { ipc: Ipc; session: number; onApply(names: string[]): void; onClose(): void }) {
   const found = useLoaded(() => ipc.roundupLook(session), [ipc, session]);
   const items = found.value;

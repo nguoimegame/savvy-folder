@@ -5,14 +5,14 @@ use sfe_core::sftp::Client;
 
 #[test]
 fn lists_uploads_and_downloads_against_a_real_sftp_server() {
-    // `sftp-server` đi kèm Git cho Windows; máy không có thì bỏ qua.
+    // `sftp-server` ships with Git for Windows; skip if not installed.
     let server = r"C:\PROGRA~1\Git\usr\lib\ssh\sftp-server.exe";
     if !Path::new(server).is_file() {
         return;
     }
     let client = Client { server: Some(server.replace('\\', "/")) };
     let here = tempfile::tempdir().unwrap();
-    // Máy chủ này của MSYS: viết ổ đĩa dạng `/c/...`.
+    // This server is from MSYS: drive paths use `/c/...`.
     let remote = tempfile::tempdir().unwrap();
     let path = remote.path().to_string_lossy().replace('\\', "/");
     let url = format!("sftp://may/{}{}", path[..1].to_lowercase(), &path[2..]);

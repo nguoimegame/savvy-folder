@@ -8,7 +8,7 @@ import { Dialog, Pending } from "./Dialog";
 
 type Kind = Junk | "bin";
 
-/** Tên, giải thích, và có chọn sẵn không. Thứ có thể còn cần thì để người dùng tự chọn. */
+/** Name, description, and whether preselected. Items that might still be needed are left unchecked. */
 const KINDS: Record<Kind, [name: string, about: string, ready: boolean]> = {
   temp: [msg("File tạm"), msg("Các app để lại, đã quá 7 ngày"), true],
   thumbnails: [msg("Ảnh thu nhỏ"), msg("Windows tự tạo lại khi cần"), true],
@@ -18,7 +18,7 @@ const KINDS: Record<Kind, [name: string, about: string, ready: boolean]> = {
   bin: [msg("Thùng rác"), msg("Mọi mục đã xóa của ổ này"), false],
 };
 
-/** Rác của một ổ đĩa theo từng loại. Không có gì bị xóa cho tới khi bấm nút. */
+/** Drive junk grouped by category. Nothing is deleted until the button is clicked. */
 export function FreeSpaceDialog({ ipc, path, onApply, onSystem, onClose }: { ipc: Ipc; path: string; onApply(kinds: Junk[], bin: boolean): void; onSystem(): void; onClose(): void }) {
   const scan = useLoaded(() => ipc.freeSpaceScan(path), [ipc, path]);
   const found = scan.value;

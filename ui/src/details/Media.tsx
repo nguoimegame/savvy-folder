@@ -7,10 +7,10 @@ import { CloudGate } from "./CloudGate";
 const VIDEO = ["mp4", "m4v", "mov", "webm", "mkv"];
 const AUDIO = ["mp3", "m4a", "aac", "wav", "flac", "ogg", "opus"];
 const OFFICE = ["docx", "xlsx", "pptx"];
-/** Bấm phải cũng chọn file: nạp PDF đúng lúc menu đang vẽ làm menu hiện chậm gấp đôi. */
+/** Right-click also selects the file: loading a PDF while the menu opens doubles menu latency. */
 const PDF_WAIT_MS = 100;
 
-/** File mà khung chi tiết tự xem được, không qua extension. */
+/** Files the details pane can preview directly without an extension. */
 export const builtIn = (ext: string) => [...VIDEO, ...AUDIO, ...OFFICE, "pdf"].includes(ext.toLowerCase());
 
 export function Media({ ipc, session, row }: { ipc: Ipc; session: number; row: Row }) {

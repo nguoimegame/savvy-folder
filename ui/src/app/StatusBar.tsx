@@ -11,7 +11,7 @@ export function StatusBar({ app: { ipc, git, dual, selection, explorer, actions 
   const status = problem || (dual.shown && dual.status) || ops.status?.message;
   return (
     <footer>
-      {/* Số kết quả đã có ở dòng trạng thái của tìm kiếm, Bản đồ cũng có dòng trạng thái riêng. */}
+      {/* Result count is already in the search status bar; Space map also has its own status bar. */}
       {searching
         ? t("Tìm kiếm")
         : !onMap &&

@@ -1,6 +1,6 @@
-# Danh sách đúng và đủ (đợt 2A: VIEW-1, 7, 11, 12)
+# Accurate and complete file list (batch 2A: VIEW-1, 7, 11, 12)
 
-- Thư mục đang xem được nghe bằng `FindFirstChangeNotificationW`; đổi thì đọc lại sau 300 ms. Mục còn giữ nguyên `id`, nên lựa chọn, ô đổi tên và chỗ cuộn không mất. Kết quả tìm kiếm không tự làm mới. Chỉ phiên của app nghe; lệnh của AI đọc một lần.
-- Sắp theo Loại: theo đuôi file rồi tên, thư mục vẫn đứng đầu.
-- "Ẩn đuôi file" chỉ đổi chữ hiện ra; đổi tên vẫn thấy đuôi. "Hiện file hệ thống": file ẩn + hệ thống chỉ hiện khi bật cả hai công tắc. Chỉ áp cho Danh sách, chưa áp cho tìm kiếm và Bản đồ.
-- Trạng thái OneDrive (chỉ trên mây, đã có trên máy, luôn giữ) đọc từ thuộc tính file, chỉ với thư mục trong `%OneDrive%`.
+- The active folder is watched with `FindFirstChangeNotificationW`; on change, it reloads after 300 ms. Existing items keep their `id`, so selection, inline rename, and scroll position are preserved. Search results do not auto-refresh. Only the app's own session watches folders; AI commands perform a one-shot read.
+- Sort by Type: by file extension then name, with folders still first.
+- "Hide file extensions" only changes displayed text; renaming still shows the extension. "Show protected system files": files that are both hidden and system only appear when both toggles are enabled. Applies only to List view for now, not yet to search or Space map.
+- OneDrive status (online-only, available on this device, always keep on this device) is read from file attributes, only for folders inside `%OneDrive%`.

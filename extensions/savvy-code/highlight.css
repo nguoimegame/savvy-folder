@@ -1,4 +1,4 @@
-/* Màu cú pháp lấy từ theme: các token này đều trên 4,5 so với nền khung xem ở mọi theme có sẵn. */
+/* Theme syntax colors: all tokens exceed 4.5 contrast on the viewer background across built-in themes. */
 .hljs-comment, .hljs-quote, .hljs-meta { color: var(--sfe-mute); }
 .hljs-comment { font-style: italic; }
 .hljs-keyword, .hljs-selector-tag, .hljs-section, .hljs-name, .hljs-built_in { color: var(--sfe-img); }

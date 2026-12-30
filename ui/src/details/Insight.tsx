@@ -5,7 +5,7 @@ import { joinPath } from "../nav/path";
 
 const READABLE = "txt md csv log json html xml rtf docx xlsx pptx".split(" ");
 
-/** Tóm tắt và file liên quan của một file có chữ. Bấm mới làm, vì phải đọc nhiều file. */
+/** Summary and related files for a text-bearing file. Runs on click since it reads many files. */
 export function Insight({ ipc, session, id, ext }: { ipc: Ipc; session: number; id: number; ext: string }) {
   const [summary, setSummary] = useState<Summary>();
   const [related, setRelated] = useState<FoundFile[]>();

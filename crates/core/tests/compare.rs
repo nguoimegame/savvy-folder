@@ -19,7 +19,7 @@ unsafe extern "system" {
     fn SetFileAttributesW(path: *const u16, attrs: u32) -> i32;
 }
 
-/// Mốc thời gian chẵn giây trong quá khứ để kiểm tra biên 2 giây ổn định.
+/// Whole-second timestamp in the past for deterministic 2-second boundary checks.
 fn moc_thoi_gian() -> SystemTime {
     let secs = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
     UNIX_EPOCH + Duration::from_secs(secs.saturating_sub(3600))
@@ -43,7 +43,7 @@ fn dat_thuoc_tinh(path: &Path, attrs: u32) {
     assert_ne!(unsafe { SetFileAttributesW(wide.as_ptr(), attrs) }, 0);
 }
 
-/// Đảm bảo gỡ quyền chặn trước khi `TempDir` dọn thư mục tạm.
+/// Ensure the deny ACL is removed before `TempDir` cleans up the temp folder.
 struct MoKhoa<'a>(&'a Path);
 
 impl Drop for MoKhoa<'_> {
@@ -58,12 +58,12 @@ fn hai_thu_muc_giong_nhau_khong_co_khac_biet() {
     let phai = tempdir().unwrap();
     let stop = AtomicBool::new(false);
 
-    // Hai thư mục rỗng.
+    // Two empty folders.
     let rong = compare(trai.path(), phai.path(), &stop).unwrap();
     assert!(rong.complete);
     assert!(rong.diffs.is_empty());
 
-    // Cùng dung lượng và giờ sửa chênh trong vòng 2 giây.
+    // Same size and modified time within 2 seconds.
     let moc = moc_thoi_gian();
     ghi_file(&trai.path().join("giong.txt"), b"hello", moc);
     ghi_file(&phai.path().join("giong.txt"), b"hello", moc + Duration::from_secs(1));
@@ -85,7 +85,7 @@ fn chi_co_ben_trai_va_chi_co_ben_phai_khong_di_vao_thu_muc_mot_ben() {
     ghi_file(&trai.path().join("a_trai.txt"), b"12345", moc);
     ghi_file(&phai.path().join("b_phai.txt"), b"123", moc);
 
-    // Thư mục chỉ có một bên chứa file con sâu bên trong: chỉ báo một dòng và không đi vào.
+    // One-sided folder with nested files: report a single entry and do not recurse into it.
     ghi_file(&trai.path().join("c_thu_muc_trai").join("sau").join("an_tu.txt"), b"x", moc);
     ghi_file(&phai.path().join("d_thu_muc_phai").join("con.txt"), b"y", moc);
 
@@ -133,15 +133,15 @@ fn phan_loai_moi_hon_va_khac_nhau_theo_gio_sua_va_dung_luong() {
     let moc = moc_thoi_gian();
     let stop = AtomicBool::new(false);
 
-    // Cùng giờ (trong 2 giây) nhưng khác dung lượng -> Different.
+    // Same time (within 2 seconds) but different size -> Different.
     ghi_file(&trai.path().join("a_khac_co.txt"), b"123", moc);
     ghi_file(&phai.path().join("a_khac_co.txt"), b"123456", moc + Duration::from_secs(2));
 
-    // Bên trái mới hơn quá 2 giây (dù cùng dung lượng) -> NewerLeft.
+    // Left is newer by more than 2 seconds (even with the same size) -> NewerLeft.
     ghi_file(&trai.path().join("b_trai_moi.txt"), b"aaaa", moc + Duration::from_secs(5));
     ghi_file(&phai.path().join("b_trai_moi.txt"), b"bbbb", moc);
 
-    // Bên phải mới hơn quá 2 giây (và khác dung lượng) -> NewerRight.
+    // Right is newer by more than 2 seconds (and different size) -> NewerRight.
     ghi_file(&trai.path().join("c_phai_moi.txt"), b"cu", moc);
     ghi_file(&phai.path().join("c_phai_moi.txt"), b"moi_hon", moc + Duration::from_secs(10));
 
@@ -182,11 +182,11 @@ fn khop_ten_khong_phan_biet_hoa_thuong_va_de_quy_dung_dau_gach_cheo_nguoc() {
     let moc = moc_thoi_gian();
     let stop = AtomicBool::new(false);
 
-    // Khác hoa thường nhưng cùng dung lượng và giờ sửa -> giống nhau.
+    // Different casing with the same size and modified time -> identical.
     ghi_file(&trai.path().join("TaiLieu").join("Con").join("Giong.TXT"), b"ok", moc);
     ghi_file(&phai.path().join("tailieu").join("con").join("giong.txt"), b"ok", moc);
 
-    // Khác hoa thường và bên phải mới hơn.
+    // Different casing and right is newer.
     ghi_file(&trai.path().join("TaiLieu").join("Con").join("BaoCao.DOC"), b"cu", moc);
     ghi_file(
         &phai.path().join("tailieu").join("con").join("baocao.doc"),
@@ -194,7 +194,7 @@ fn khop_ten_khong_phan_biet_hoa_thuong_va_de_quy_dung_dau_gach_cheo_nguoc() {
         moc + Duration::from_secs(60),
     );
 
-    // File riêng trong thư mục con chung.
+    // Unique files inside a shared subfolder.
     ghi_file(&trai.path().join("TaiLieu").join("Con").join("RiengTrai.txt"), b"1", moc);
     ghi_file(&phai.path().join("tailieu").join("con").join("rieng_phai.txt"), b"12", moc);
 
@@ -236,11 +236,11 @@ fn mot_ben_la_file_mot_ben_la_thu_muc_bao_khac_nhau() {
     let moc = moc_thoi_gian();
     let stop = AtomicBool::new(false);
 
-    // Trái là thư mục (có file bên trong), phải là file.
+    // Left is a folder (with files inside), right is a file.
     ghi_file(&trai.path().join("a_xung_dot").join("ben_trong.txt"), b"noi dung", moc);
     ghi_file(&phai.path().join("A_XUNG_DOT"), b"12345", moc);
 
-    // Trái là file, phải là thư mục (có file bên trong).
+    // Left is a file, right is a folder (with files inside).
     ghi_file(&trai.path().join("b_nguoc_lai"), b"123456789", moc);
     ghi_file(&phai.path().join("B_Nguoc_Lai").join("con.txt"), b"x", moc);
 
@@ -277,19 +277,19 @@ fn bo_qua_muc_an_he_thong_va_lien_ket() {
 
     ghi_file(&ngoai.path().join("ngoai.txt"), b"du lieu", moc);
 
-    // File ẩn và file hệ thống ở một bên phải bị bỏ qua.
+    // Hidden and system files on one side must be ignored.
     for (ten, attr) in [("an.txt", ATTR_HIDDEN), ("he_thong.sys", ATTR_SYSTEM)] {
         let mut o = OpenOptions::new();
         o.write(true).create(true).attributes(attr);
         o.open(trai.path().join(ten)).unwrap();
     }
 
-    // Thư mục ẩn ở bên phải phải bị bỏ qua.
+    // Hidden folder on the right must be ignored.
     let thu_muc_an = phai.path().join("thu_muc_an");
     fs::create_dir(&thu_muc_an).unwrap();
     dat_thuoc_tinh(&thu_muc_an, ATTR_HIDDEN);
 
-    // Junction trỏ ra ngoài và junction trỏ vòng về gốc đều bị bỏ qua.
+    // Both external junctions and junctions looping back to the root are ignored.
     let lien_ket_ngoai = trai.path().join("lien_ket_ngoai");
     let ok = Command::new("cmd")
         .args(["/c", "mklink", "/J"])
@@ -354,18 +354,18 @@ fn loi_khi_goc_khong_doc_duoc_va_bo_qua_thu_muc_con_khong_doc_duoc() {
     let moc = moc_thoi_gian();
     let stop = AtomicBool::new(false);
 
-    // Thư mục gốc không tồn tại -> lỗi.
+    // Nonexistent root folder -> error.
     let err_trai = compare(&trai.path().join("khong_co"), phai.path(), &stop).unwrap_err();
     assert_eq!(err_trai.kind(), ErrorKind::NotFound);
     let err_phai = compare(trai.path(), &phai.path().join("khong_co"), &stop).unwrap_err();
     assert_eq!(err_phai.kind(), ErrorKind::NotFound);
 
-    // Đường dẫn gốc là file thường -> lỗi.
+    // Root path is a regular file -> error.
     let file_goc = trai.path().join("la_file.txt");
     ghi_file(&file_goc, b"x", moc);
     assert!(compare(&file_goc, phai.path(), &stop).is_err());
 
-    // Thư mục con không đọc được thì bỏ qua, phần còn lại vẫn so sánh bình thường.
+    // Unreadable subfolder is skipped while the rest is compared normally.
     let trai_goc = tempdir().unwrap();
     let phai_goc = tempdir().unwrap();
     ghi_file(&trai_goc.path().join("hop_le.txt"), b"ok", moc);

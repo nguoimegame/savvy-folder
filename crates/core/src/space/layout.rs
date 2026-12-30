@@ -1,4 +1,5 @@
-//! Chia ô kiểu squarified (Bruls, Huizing, van Wijk): mỗi thư mục, file một ô, diện tích theo dung lượng.
+//! Squarified treemap layout (Bruls, Huizing, van Wijk): one tile per folder or file, area
+//! proportional to size.
 
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
@@ -14,24 +15,24 @@ use crate::error::{ErrorCode, SfeError};
 use crate::listing::Kind;
 use crate::places;
 
-/// Chiều cao nhãn của ô thư mục.
+/// Label height of a folder tile.
 const LABEL: f32 = 18.0;
-/// Ô thư mục nhỏ hơn cỡ này (rộng, cao) không có nhãn.
+/// Folder tiles smaller than this (width, height) omit the label.
 const LABEL_FROM: (f32, f32) = (60.0, 40.0);
-/// Lề quanh các ô con.
+/// Padding around child tiles.
 const PAD: f32 = 2.0;
-/// Mục có ô nhỏ hơn chừng này px² thì gộp lại.
+/// Items whose tile would be smaller than this many px² are grouped together.
 const MIN_AREA: f64 = 36.0;
-/// Phần diện tích của thư mục cha dành cho mỗi thư mục đọc không được mà không tính được gì.
-/// Chỉ để hiện: dung lượng của ô vẫn là 0.
+/// Fraction of the parent folder's area given to each unreadable folder with no counted size.
+/// For display only: the tile's size remains 0.
 const HIDDEN_SHARE: f64 = 1.0 / 200.0;
-/// Cạnh nhỏ nhất của ô ấy khi khung cha còn chỗ, đủ để thấy gạch chéo.
+/// Minimum side length of such a tile when the parent box has room, enough to show hatching.
 const HIDDEN_SIDE: f32 = 12.0;
 const MAX_TILES: usize = 4_000;
 const MAX_DEPTH: u8 = 8;
 
-/// Yêu cầu chia ô cho thư mục `focus` trong khung `width` x `height` px. `depth` là số cấp,
-/// được kẹp trong 1..=8.
+/// Layout request for the `focus` folder inside a `width` x `height` px box. `depth` is the
+/// number of levels, clamped to 1..=8.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TileRequest {
@@ -51,8 +52,9 @@ pub enum TileKind {
     Free,
 }
 
-/// Một ô, tọa độ tính từ góc khung. `depth` là 1 với con trực tiếp của `focus`.
-/// Ô `Rest`: `id` là thư mục chứa, `files` là số mục bị gộp. Ô `Free`: `id` là gốc.
+/// One tile, coordinates relative to the frame corner. `depth` is 1 for direct children of
+/// `focus`. For `Rest` tiles: `id` is the containing folder and `files` is the grouped item
+/// count. For `Free` tiles: `id` is the root.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Tile {
@@ -91,7 +93,7 @@ impl Rect {
         f64::from(self.w) * f64::from(self.h)
     }
 
-    /// Phần trong của ô thư mục, nơi đặt các ô con.
+    /// Interior of a folder tile where child tiles are placed.
     fn inner(self) -> Rect {
         let top = if self.w >= LABEL_FROM.0 && self.h >= LABEL_FROM.1 { LABEL } else { PAD };
         Rect {
@@ -103,24 +105,25 @@ impl Rect {
     }
 }
 
-/// Tỉ lệ cạnh xấu nhất của một dải dài `side` có tổng diện tích `sum`, với ô to nhất và nhỏ nhất.
+/// Worst aspect ratio in a strip of length `side` and total area `sum`, given the largest and
+/// smallest tiles.
 fn worst(largest: f64, smallest: f64, sum: f64, side: f64) -> f64 {
     let (side, sum) = (side * side, sum * sum);
     (side * largest / sum).max(sum / (side * smallest))
 }
 
-/// Chia `area` thành các ô gần vuông có diện tích tỉ lệ với `sizes`, theo đúng thứ tự.
-/// `sizes` giảm dần và lớn hơn 0.
+/// Partitions `area` into near-square tiles with areas proportional to `sizes`, in order.
+/// `sizes` must be descending and greater than 0.
 fn squarify(sizes: &[u64], area: Rect) -> Vec<Rect> {
     let total: f64 = sizes.iter().map(|&s| s as f64).sum();
     let scale = area.area() / total;
-    // Tính bằng f64 để sai số không dồn qua hàng nghìn ô.
+    // Compute in f64 so rounding error does not accumulate across thousands of tiles.
     let (mut x, mut y) = (f64::from(area.x), f64::from(area.y));
     let (mut w, mut h) = (f64::from(area.w), f64::from(area.h));
     let mut rects = Vec::with_capacity(sizes.len());
     let mut start = 0;
     while start < sizes.len() {
-        // Dải mới nằm dọc cạnh ngắn; nhận thêm ô chừng nào ô xấu nhất chưa xấu đi.
+        // New strip runs along the short side; keep adding tiles while the worst aspect ratio improves.
         let side = w.min(h);
         let largest = sizes[start] as f64 * scale;
         let mut sum = largest;
@@ -135,7 +138,7 @@ fn squarify(sizes: &[u64], area: Rect) -> Vec<Rect> {
             (sum, ratio, end) = (sum + next, grown, end + 1);
         }
         let column = w >= h;
-        // Dải cuối và ô cuối mỗi dải lấy phần còn lại, để không hở và không lấn ra ngoài.
+        // The last strip and last tile in each strip take the remaining space to avoid gaps or overflow.
         let thick = if end == sizes.len() { if column { w } else { h } } else { sum / side };
         let mut at = if column { y } else { x };
         let stop = at + side;
@@ -157,7 +160,7 @@ fn squarify(sizes: &[u64], area: Rect) -> Vec<Rect> {
     rects
 }
 
-/// Chữ cái ổ đĩa, khi `root` là gốc của một ổ.
+/// Drive letter when `root` is a drive root.
 fn drive_letter(root: &Path) -> Option<u8> {
     let mut parts = root.components();
     let Some(Component::Prefix(prefix)) = parts.next() else { return None };
@@ -169,8 +172,9 @@ fn free_space(root: &Path) -> Option<u64> {
     places::drive(drive_letter(root)?).free
 }
 
-/// Dung lượng và số file sau lọc của `focus` và mọi nút bên dưới, xếp theo `id - focus`.
-/// Đi theo liên kết con để bỏ qua nút đã gỡ, rồi cộng ngược từ cuối lên cha; cây không đổi.
+/// Filtered size and file count of `focus` and every node beneath it, indexed by `id - focus`.
+/// Follows child links to skip removed nodes, then sums bottom-up to parents; leaves the tree
+/// unchanged.
 fn filtered(tree: &Tree, focus: u32, filter: &Filter) -> Vec<(u64, u32)> {
     let mut order = vec![focus];
     let mut at = 0;
@@ -178,7 +182,7 @@ fn filtered(tree: &Tree, focus: u32, filter: &Filter) -> Vec<(u64, u32)> {
         order.extend(tree.children(order[at]));
         at += 1;
     }
-    // Con luôn lớn hơn cha, nên không nút nào bên dưới `focus` đứng trước nó.
+    // Children always have higher IDs than parents, so no node under `focus` precedes it.
     let mut sums = vec![(0u64, 0u32); tree.len() - focus as usize];
     let mut name = String::new();
     for &id in order.iter().rev() {
@@ -204,7 +208,7 @@ fn filtered(tree: &Tree, focus: u32, filter: &Filter) -> Vec<(u64, u32)> {
     sums
 }
 
-/// Thư mục này, hoặc thư mục nào bên dưới nó, đọc không được.
+/// This folder, or some folder beneath it, could not be read.
 fn holds_unreadable(tree: &Tree, id: u32) -> bool {
     let flags = |id| tree.node(id).map_or(0, |n| n.flags);
     let mut stack = vec![id];
@@ -217,7 +221,7 @@ fn holds_unreadable(tree: &Tree, id: u32) -> bool {
     false
 }
 
-/// Cắt từ cạnh dài của `area` một dải rộng `thick`; trả về (phần còn lại, dải).
+/// Cuts a strip of width `thick` from the long side of `area`; returns (remainder, strip).
 fn split_off(area: Rect, thick: f32) -> (Rect, Rect) {
     let Rect { x, y, w, h } = area;
     if w >= h {
@@ -227,10 +231,10 @@ fn split_off(area: Rect, thick: f32) -> (Rect, Rect) {
     }
 }
 
-/// Một phần của thư mục được chia ô.
+/// One entry of a folder being laid out.
 enum Part {
     Node(u32),
-    /// Các mục nhỏ gộp lại, kèm số mục.
+    /// Grouped small items, along with the item count.
     Rest(u64),
     Free,
 }
@@ -238,16 +242,16 @@ enum Part {
 struct Layout<'a> {
     tree: &'a Tree,
     focus: u32,
-    /// Tổng sau lọc; `None` khi không lọc.
+    /// Filtered totals; `None` when unfiltered.
     sums: Option<Vec<(u64, u32)>>,
     max_depth: u8,
     tiles: Vec<Tile>,
-    /// Ô thư mục chờ chia tiếp, ô to ra trước: (diện tích dạng bit, vị trí trong `tiles`).
+    /// Folder tile queued for subdivision, largest first: (area as bits, index in `tiles`).
     open: BinaryHeap<(u64, Reverse<usize>)>,
 }
 
 impl Layout<'_> {
-    /// Dung lượng và số file đem chia ô.
+    /// Size and file count used for layout.
     fn totals(&self, id: u32) -> (u64, u32) {
         match &self.sums {
             Some(sums) => sums[(id - self.focus) as usize],
@@ -255,13 +259,14 @@ impl Layout<'_> {
         }
     }
 
-    /// Thêm ô cho các con của `folder` vào `area`. `free` là chỗ trống, chỉ khác 0 ở gốc ổ.
+    /// Adds tiles for the children of `folder` inside `area`. `free` is free space, non-zero only at
+    /// the drive root.
     fn fill(&mut self, folder: u32, area: Rect, depth: u8, free: u64) {
         if area.area() < MIN_AREA {
             return;
         }
-        // Mục 0 byte không có diện tích nên không có ô, trừ thư mục đọc không được (hoặc chứa
-        // thư mục như thế) khi không lọc: người dùng cần biết có phần chưa tính được.
+        // 0-byte items have no area and get no tile, except unreadable folders (or folders containing
+        // them) when unfiltered: users need to see that part of the tree could not be measured.
         let (mut items, mut hidden) = (Vec::new(), Vec::new());
         for id in self.tree.children(folder) {
             let size = self.totals(id).0;
@@ -276,7 +281,7 @@ impl Layout<'_> {
             }
         }
         let total = items.iter().map(|&(size, _)| size).sum::<u64>() + free;
-        // Chúng được chia chỗ trước, để không bị gộp hay bị giới hạn số ô cắt mất.
+        // Reserve space for them first so they are not grouped or dropped by the tile limit.
         let extra = usize::from(free > 0);
         let (area, overflow) = self.fill_hidden(folder, hidden, area, depth, (items.len() + extra).min(extra + 2));
         if total == 0 {
@@ -294,7 +299,7 @@ impl Layout<'_> {
         });
 
         let larger_first = |a: &(u64, u32), b: &(u64, u32)| b.0.cmp(&a.0).then(a.1.cmp(&b.1));
-        // Không đủ chỗ thì giữ các mục to nhất, chừa một ô cho phần gộp.
+        // If space is insufficient, keep the largest items and reserve one tile for the grouped rest.
         let room = MAX_TILES - self.tiles.len();
         if items.len() + extra + usize::from(rest_count > 0) > room {
             if room < extra + 2 {
@@ -308,7 +313,7 @@ impl Layout<'_> {
             }
         }
         items.sort_unstable_by(larger_first);
-        // Thư mục ẩn không đủ chỗ thì tính vào số mục gộp, nếu có ô gộp.
+        // Unshown folders that do not fit count toward the grouped item count if a rest tile exists.
         if rest_size > 0 {
             rest_count += overflow;
         }
@@ -326,9 +331,9 @@ impl Layout<'_> {
         }
     }
 
-    /// Đặt ô cho các thư mục không tính được gì vào một dải ở cạnh `area`, hoặc cả `area` khi
-    /// không còn mục nào khác (`others` = 0). `others` là số ô phải chừa cho phần còn lại.
-    /// Trả về phần khung còn lại và số thư mục không đủ chỗ.
+    /// Places tiles for unmeasured folders into a strip along `area`, or all of `area` when no other
+    /// items remain (`others` = 0). `others` is the number of tiles to reserve for the rest.
+    /// Returns the remaining box and the number of folders that did not fit.
     fn fill_hidden(&mut self, folder: u32, mut ids: Vec<u32>, area: Rect, depth: u8, others: usize) -> (Rect, u64) {
         if ids.is_empty() {
             return (area, 0);
@@ -383,7 +388,7 @@ impl Layout<'_> {
                 tile.files = u64::from(self.totals(id).1);
                 tile.unreadable = self.tree.node(id).is_some_and(|n| n.flags & UNREADABLE != 0);
                 if tile.kind == TileKind::Folder && depth < self.max_depth {
-                    // Số dương nên thứ tự bit cũng là thứ tự số.
+                    // Values are positive, so bit order matches numeric order.
                     self.open.push((rect.area().to_bits(), Reverse(self.tiles.len())));
                 }
             }
@@ -400,7 +405,7 @@ impl Layout<'_> {
     }
 }
 
-/// Dòng của thư mục đang xem và các ô bên trong nó, ô cha đứng trước ô con.
+/// Row for the viewed folder and the tiles inside it, with parent tiles before child tiles.
 fn map(
     tree: &Tree,
     request: &TileRequest,
@@ -438,11 +443,10 @@ fn map(
 }
 
 impl Space {
-    /// Các ô của thư mục `focus` trong khung `width` x `height`. Không đọc ổ đĩa trong lúc
-    /// giữ khóa cây.
+    /// Tiles for `focus` inside `width` x `height`. Does not touch disk while holding the tree lock.
     pub fn tiles(&self, request: &TileRequest) -> Result<TileMap, SfeError> {
         let filter = Filter::parse(&request.filter, now_ms())?;
-        // Chỗ trống chỉ có nghĩa khi đang xem cả ổ và không lọc.
+        // Free space only makes sense when viewing the entire drive without a filter.
         let free = if request.focus == ROOT && filter.is_empty() { free_space(&self.root) } else { None };
         let state = self.lock();
         let (focus, tiles) = map(&state.tree, request, &filter, free)?;
@@ -474,7 +478,7 @@ mod tests {
         for (i, (r, size)) in rects.iter().zip(sizes).enumerate() {
             assert!((r.w * r.h - size as f32).abs() < 0.01, "{i}: {r:?}");
             assert!(r.x >= -0.001 && r.y >= -0.001 && r.x + r.w <= 6.001 && r.y + r.h <= 4.001, "{r:?}");
-            // Ô gần vuông, không phải các dải dài.
+            // Tiles should be near-square, not long strips.
             assert!(r.w.max(r.h) / r.w.min(r.h) < 3.0, "{r:?}");
             for o in &rects[i + 1..] {
                 let across = (r.x + r.w).min(o.x + o.w) - r.x.max(o.x);
@@ -499,7 +503,7 @@ mod tests {
     #[test]
     fn only_a_drive_root_has_free_space() {
         assert_eq!(drive_letter(Path::new(r"D:\")), Some(b'D'));
-        // Thư viện chuẩn trả chữ hoa.
+        // The standard library returns uppercase.
         assert_eq!(drive_letter(Path::new(r"d:\")), Some(b'D'));
         assert_eq!(drive_letter(Path::new(r"D:\x")), None);
         assert_eq!(drive_letter(Path::new(r"\\may\chia-se")), None);
@@ -521,7 +525,7 @@ mod tests {
     #[test]
     fn biggest_folders_are_opened_first() {
         let mut tree = Tree::new(&wide("x"));
-        // Thư mục nhỏ được thêm trước, để thứ tự mở không phải thứ tự thêm.
+        // Smaller folder is added first so expansion order differs from insertion order.
         let small = tree.add(ROOT, &wide("small"), DIR, 0, 0);
         let big = tree.add(ROOT, &wide("big"), DIR, 0, 0);
         for _ in 0..3000 {
@@ -532,7 +536,7 @@ mod tests {
         assert_eq!(tiles.len(), MAX_TILES);
         let count = |name: &str| tiles.iter().filter(|t| t.name == name).count();
         assert_eq!(count("b"), 3000);
-        // Còn 998 chỗ: 997 file và một ô gộp.
+        // 998 slots left: 997 files and one grouped tile.
         assert_eq!(count("s"), 997);
         let rest: Vec<&Tile> = tiles.iter().filter(|t| t.kind == TileKind::Rest).collect();
         assert_eq!(rest.len(), 1);
@@ -549,7 +553,7 @@ mod tests {
         assert!(tiles[0].unreadable && !tiles[1].unreadable, "{tiles:?}");
     }
 
-    /// Thêm một thư mục đọc không được, không có gì bên trong.
+    /// Adds an empty unreadable folder.
     fn denied(tree: &mut Tree, parent: u32, name: &str) -> u32 {
         let id = tree.add(parent, &wide(name), DIR, 0, 0);
         tree.set_unreadable(id, true);
@@ -564,7 +568,7 @@ mod tests {
             tree.add(ROOT, &wide("s"), 0, 1, 0);
         }
         denied(&mut tree, ROOT, "kin");
-        // Khung nhỏ: 1/200 của nó chỉ đủ một ô 6x6, nên ô phải được nới cho dễ thấy.
+        // Small box: 1/200 of it is only a 6x6 tile, so the tile must be expanded to stay visible.
         for (width, height) in [(800.0, 600.0), (100.0, 80.0)] {
             let (focus, tiles) = map(&tree, &request(width, height), &Filter::default(), None).unwrap();
             assert_eq!((focus.size, focus.files), ((1 << 20) + 5000, 5001));
@@ -596,7 +600,7 @@ mod tests {
         }
         let (_, tiles) = map(&tree, &request(100.0, 80.0), &Filter::default(), None).unwrap();
         let hidden = tiles.iter().filter(|t| t.unreadable).count();
-        // Dải dành cho chúng nhiều nhất là nửa khung.
+        // Their strip takes at most half the box.
         assert!((1..=27).contains(&hidden), "{hidden}");
         let file = tiles.iter().find(|t| t.name == "f").unwrap();
         assert!(file.w * file.h >= 3999.0, "{file:?}");
@@ -620,7 +624,7 @@ mod tests {
                 tree.add(dir, &wide(&format!("Ảnh {i}.jpg")), 0, 1 + i * i * 911, 0);
             }
         }
-        // Như OneDrive chỉ có trên đám mây: toàn 0 byte, phải duyệt hết để tìm thư mục không đọc được.
+        // Like cloud-only OneDrive: all 0 bytes, must traverse everything to find unreadable folders.
         let cloud = tree.add(ROOT, &wide("đám mây"), DIR, 0, 0);
         for d in 0..500 {
             let dir = tree.add(cloud, &wide(&format!("{d}")), DIR, 0, 0);

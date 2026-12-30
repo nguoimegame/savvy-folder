@@ -5,7 +5,7 @@ import type { Ipc, Theme, ThemeList } from "../ipc";
 import { useWindowEvent } from "../lib/hooks";
 import { applyTheme } from "./applyTheme";
 
-/** Tên theme có sẵn, để dịch. Theme người dùng tự viết giữ nguyên tên. */
+/** Built-in theme names for translation. User-authored themes keep their original names. */
 const BUILTIN: Record<string, string> = {
   light: msg("Sáng"),
   dark: msg("Tối"),
@@ -21,7 +21,7 @@ const BUILTIN: Record<string, string> = {
   "savvy-winter": msg("Đông"),
 };
 
-/** Cửa sổ thu nhỏ vẽ bằng màu của theme. */
+/** Mini window preview drawn with the theme's colors. */
 function Preview({ theme }: { theme?: Theme }) {
   const { bg, panel, surface, line, mute, acc, folder } = theme?.tokens ?? {};
   return (
@@ -44,7 +44,7 @@ export function ThemePicker({ ipc, onTheme }: { ipc: Ipc; onTheme?(theme: Theme)
   const [list, setList] = useState<ThemeList>({ selected: "system", themes: [], problems: [] });
   const [windowsDark, setWindowsDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches);
 
-  // Đọc lại khi quay về cửa sổ, nên sửa file theme xong là thấy ngay.
+  // Reload when the window regains focus, so edits to theme files show up immediately.
   const load = () => void ipc.themes().then(setList);
   useEffect(load, [ipc]);
   useWindowEvent("focus", load);
@@ -58,10 +58,10 @@ export function ThemePicker({ ipc, onTheme }: { ipc: Ipc; onTheme?(theme: Theme)
 
   const wanted = list.selected === "system" ? (windowsDark ? "dark" : "light") : list.selected;
   const theme = list.themes.find((t) => t.id === wanted);
-  // Đọc lại cho ra đối tượng mới dù nội dung như cũ, nên so theo nội dung.
+  // Reloading produces new objects even when unchanged, so compare by content.
   const themeKey = theme && JSON.stringify(theme);
   useEffect(() => {
-    // Theme đang chọn bị lỗi thì không đụng đến màu hiện tại.
+    // If the selected theme is broken, leave the current colors untouched.
     if (!theme) return;
     applyTheme(document.documentElement, theme);
     onTheme?.(theme);

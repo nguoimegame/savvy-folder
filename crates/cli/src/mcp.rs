@@ -1,5 +1,5 @@
-//! MCP qua stdio. Công cụ lấy từ danh mục hành động, quyền đọc lại ở mỗi lần gọi.
-//! stdout chỉ dành cho giao thức; mọi log ra stderr.
+//! MCP over stdio. Tools come from the action catalog; permissions are re-read on every call.
+//! stdout is reserved for the protocol; all logs go to stderr.
 
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -56,10 +56,10 @@ impl ServerHandler for Server {
         _context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let registry = self.registry.clone();
-        // Đọc ổ đĩa ngoài luồng async để giao thức vẫn trả lời được.
+        // Perform disk reads off the async thread so the protocol stays responsive.
         let outcome = tokio::task::spawn_blocking(move || {
-            // Đọc lại mỗi lần, nên tắt quyền trong app có hiệu lực ngay. Chỉ đọc: cài đặt
-            // hỏng hay không đọc được thì coi như đang tắt.
+            // Re-read on every call so disabling access in the app takes effect immediately. Read-only:
+            // corrupt or unreadable settings are treated as disabled.
             let caller = Caller::Ai(read_settings(&data_dir()).map(|s| s.ai).unwrap_or_default());
             let input = request.arguments.map_or(Value::Null, Value::Object);
             registry.run(&request.name, &caller, input)

@@ -1,4 +1,4 @@
-//! So dung lượng các thư mục giữa hai lần quét, để thấy chỗ nào vừa phình ra.
+//! Compares folder sizes between two scans to see what grew recently.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -10,17 +10,17 @@ use sha2::{Digest, Sha256};
 use crate::path::key;
 use crate::sync::lock;
 
-/// Thư mục nhỏ hơn thế này không được nhớ, để file ảnh chụp gọn.
+/// Folders smaller than this are not recorded, keeping the snapshot file small.
 pub const REMEMBERED: u64 = 10 << 20;
-/// Tăng ít hơn thế này không đáng kể ra.
+/// Growth smaller than this is not worth reporting.
 const WORTH: u64 = 50 << 20;
-/// Hai lần nhớ cách nhau ít nhất chừng này.
+/// Minimum interval between two recorded snapshots.
 const APART_MS: i64 = 86_400_000;
 const KEPT: usize = 8;
 const SHOWN: usize = 20;
 static SAVING: Mutex<()> = Mutex::new(());
 
-/// Cỡ các thư mục lúc quét; khóa là đường dẫn tính từ gốc, gốc là chuỗi rỗng.
+/// Folder sizes at scan time; keys are paths relative to the root, with the root as an empty string.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
@@ -39,7 +39,7 @@ pub struct Grown {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Growth {
-    /// Lúc của lần quét đem ra so.
+    /// Timestamp of the scan being compared against.
     pub since_ms: i64,
     pub items: Vec<Grown>,
 }
@@ -50,9 +50,10 @@ fn file_of(data: &Path, root: &Path) -> PathBuf {
     data.join("growth").join(format!("{name}.json"))
 }
 
-/// Thư mục tăng nhiều nhất. Thư mục cha chỉ được kể khi phần lớn mức tăng không nằm ở một thư mục con.
+/// Folders that grew the most. A parent folder is only included when most of its growth is not
+/// accounted for by a single subfolder.
 fn grown(before: &Snapshot, now: &Snapshot) -> Vec<Grown> {
-    // Windows không phân biệt hoa thường: đổi `Tai` thành `tai` không phải là thư mục mới.
+    // Windows is case-insensitive: renaming `Tai` to `tai` does not create a new folder.
     let folded: BTreeMap<String, u64> = before.dirs.iter().map(|(path, &size)| (path.to_lowercase(), size)).collect();
     let all: Vec<Grown> = now
         .dirs
@@ -78,17 +79,17 @@ fn grown(before: &Snapshot, now: &Snapshot) -> Vec<Grown> {
     items
 }
 
-/// So lần quét `now` của `root` với lần cũ gần nhất cách đó ít nhất một ngày, rồi nhớ `now`.
-/// `None`: chưa có gì đủ cũ để so.
+/// Compares the `now` scan of `root` against the most recent snapshot at least one day older, then
+/// records `now`. Returns `None` if nothing is old enough to compare.
 pub fn record(data: &Path, root: &Path, now: Snapshot) -> Option<Growth> {
-    // Không có APPDATA thì `data` là đường dẫn tương đối: đừng ghi vào thư mục đang đứng.
+    // Without APPDATA, `data` is a relative path: do not write into the current directory.
     if !data.is_absolute() {
         return None;
     }
     let _saving = lock(&SAVING);
     let file = file_of(data, root);
     let mut history: Vec<Snapshot> = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-    // Đồng hồ từng chạy nhanh rồi được chỉnh lại: mốc ở tương lai sẽ chặn mọi lần nhớ sau.
+    // If the clock ran fast and was later corrected, a future timestamp would block all future saves.
     history.retain(|old| old.taken_ms <= now.taken_ms);
     let found = history
         .iter()
@@ -99,7 +100,7 @@ pub fn record(data: &Path, root: &Path, now: Snapshot) -> Option<Growth> {
         history.push(now);
         let extra = history.len().saturating_sub(KEPT);
         history.drain(..extra);
-        // Ghi không được thì chỉ là lần sau không có gì để so.
+        // If writing fails, the next run simply has nothing to compare against.
         if let (Some(dir), Ok(bytes)) = (file.parent(), serde_json::to_vec(&history)) {
             let _ = std::fs::create_dir_all(dir);
             let temp = file.with_extension(format!("{}.tmp", std::process::id()));

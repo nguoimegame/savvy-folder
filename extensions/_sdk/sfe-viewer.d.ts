@@ -4,15 +4,15 @@ export interface ViewerFile {
   size: number;
 }
 export interface ViewerContext {
-  /** Đọc một đoạn của file đang mở, trong phạm vi `maxBytes` của manifest. */
+  /** Reads a slice of the open file within the manifest's `maxBytes` limit. */
   read(offset: number, len: number): Promise<Uint8Array<ArrayBuffer>>;
-  /** Cả file, hoặc phần đầu nếu file lớn hơn `maxBytes`. */
+  /** Entire file, or the leading portion if the file is larger than `maxBytes`. */
   readAll(): Promise<Uint8Array<ArrayBuffer>>;
-  /** `readAll` giải mã thành chữ: UTF-8, UTF-16 có BOM, cuối cùng là windows-1258. */
+  /** Decodes `readAll` as text: UTF-8, UTF-16 with BOM, and finally windows-1258. */
   text(): Promise<string>;
-  /** Theme lúc mở file. Đổi về sau thì `theme()` được gọi. */
+  /** Theme when the file was opened. If it changes later, `theme()` is called. */
   theme: { appearance: "light" | "dark"; tokens: Record<string, string> };
-  /** Ngôn ngữ giao diện app đang dùng, dạng BCP 47: `vi`, `en`, `pt-BR`, `sr-Latn`… */
+  /** Current app UI language as a BCP 47 tag: `vi`, `en`, `pt-BR`, `sr-Latn`… */
   lang: string;
 }
 export function sfeViewer(viewer: {

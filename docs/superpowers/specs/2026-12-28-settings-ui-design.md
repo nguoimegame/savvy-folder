@@ -1,29 +1,29 @@
-# Màn hình Cài đặt và cài đặt menu chuột phải: bản thiết kế
+# Settings screen and context menu customization: design doc
 
-Ngày 28/12/2026. Trạng thái: Claude tự quyết theo lời dặn không xin duyệt từng đợt.
+2026-12-28. Status: decided autonomously by Claude per instructions not to pause for per-batch approval.
 
-## Mục đích
-Bảng Cài đặt cũ là một cột hẹp dồn mọi thứ, khó tìm. Menu chuột phải dài và không bớt được lệnh không dùng.
+## Purpose
+The old Settings panel was a narrow single column cramming everything together, making items hard to find. The context menu was long and had no way to hide unused commands.
 
-## Làm
-- Cài đặt là hộp thoại lớn ở giữa, danh mục bên trái: Giao diện, Hiển thị, Menu chuột phải, Hệ thống, AI. Cửa sổ hẹp thì danh mục nằm ngang phía trên.
-- Mỗi cài đặt là một dòng: tên, một câu giải thích khi cần, công tắc ở bên phải. Đổi là áp dụng ngay.
-- Theme chọn bằng thẻ có màu xem trước thay cho danh sách thả.
-- Đóng bằng nút, Esc hoặc bấm ra ngoài. Con trỏ vào hộp thoại lúc mở, về chỗ cũ lúc đóng, Tab không ra ngoài.
-- Trình xem lỗi và bản cài đặt hỏng nằm ở Hệ thống; mục này có dấu chấm khi có lỗi.
-- **Menu chuột phải:** bật, tắt từng lệnh của menu file, thư mục (dùng chung cho Danh sách, kết quả tìm kiếm, Bản đồ) và menu vùng trống. Có nút Hiện lại tất cả.
-- "Menu Windows đầy đủ…" luôn hiện, nên lệnh đã ẩn vẫn có đường tới và menu không bao giờ trống.
-- Ẩn "Ứng dụng khác" thì không hỏi lệnh của app khác nữa.
+## Scope
+- Settings is a large centered dialog with categories on the left: Appearance, Display, Context menu, System, AI. On narrow windows, categories move to a horizontal bar at the top.
+- Each setting is one row: label, a one-line explanation when needed, and a toggle on the right. Changes apply immediately.
+- Theme picker uses cards with color previews instead of a dropdown list.
+- Close via button, Esc, or clicking outside. Focus moves into the dialog on open, returns to the previous element on close, and Tab stays trapped inside.
+- Broken viewers and corrupted settings notices live under System; the category shows a dot indicator when issues exist.
+- **Context menu:** toggle individual commands for the file/folder menu (shared across List, search results, and Space map) and the folder background menu. Includes a Show all button.
+- "Show more options…" is always shown, so hidden commands remain reachable and the menu is never empty.
+- Hiding "Other apps" also skips querying third-party app commands.
 
-## Không làm
-Đổi thứ tự lệnh, thêm lệnh riêng, ẩn từng lệnh của app khác, menu của cột trái, Home và Thùng rác. Phím tắt của lệnh đã ẩn vẫn chạy.
+## Non-goals
+Reordering commands, adding custom commands, hiding individual third-party commands, or customizing the sidebar, Home, and Recycle Bin menus. Shortcuts for hidden commands still work.
 
-## Các hướng đã cân nhắc
-| Hướng | Được | Mất |
+## Approaches considered
+| Approach | Pros | Cons |
 |---|---|---|
-| **Hộp thoại có danh mục (đã chọn)** | Thấy hết các nhóm, đủ chỗ cho danh sách lệnh | Che phần giữa cửa sổ |
-| Giữ cột hẹp, thêm mục gập | Ít sửa | Vẫn phải cuộn dài |
-| Trang riêng trong tab | Rộng nhất | Phải thêm một loại trang ảo, mất chỗ đang xem |
+| **Categorized dialog (chosen)** | Shows all groups clearly, enough room for the command list | Covers the center of the window |
+| Keep narrow column, add collapsible sections | Minimal changes | Still requires long scrolling |
+| Dedicated page in a tab | Widest layout | Needs a new virtual page type, loses current place |
 
-## Kỹ thuật
-Lưu danh sách lệnh **bị ẩn** trong `sfe.prefs` (`menuHidden`), nên lệnh thêm về sau mặc định hiện. Lọc ở một chỗ: `menu/commands.ts`, bỏ luôn vạch ngăn thừa.
+## Architecture
+Store the list of **hidden** commands in `sfe.prefs` (`menuHidden`), so commands added in the future are shown by default. Filter in one place: `menu/commands.ts`, also removing redundant separators.

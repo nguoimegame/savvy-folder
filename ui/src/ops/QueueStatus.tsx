@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import type { Ipc } from "../ipc";
 import { usePolled } from "../lib/hooks";
 
-/** Tiến độ hàng đợi ở thanh trạng thái. Chỉ hỏi khi có đợt đang chép. */
+/** Copy queue progress in the status bar. Polls only while a batch is copying. */
 export function QueueStatus({ ipc }: { ipc: Ipc }) {
   const state = usePolled(() => ipc.queueState(), 400, true);
   if (!state) return null;

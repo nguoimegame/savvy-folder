@@ -4,7 +4,7 @@ import { App } from "./App";
 import type { OpSummary, SpaceRow, Tile } from "./ipc";
 import { fakeIpc } from "./listing/fakeIpc";
 
-/** Bấm phải rồi mở menu của Windows. */
+/** Right-click and open the Windows context menu. */
 const windowsMenu = (on: Element) => {
   fireEvent.contextMenu(on);
   fireEvent.click(screen.getByRole("menuitem", { name: "Menu Windows đầy đủ…" }));
@@ -79,11 +79,11 @@ describe("lệnh thao tác file", () => {
     const { ipc, undo } = await open();
     select("f0");
     key("Delete");
-    // Xóa xong thì thư mục được đọc lại thành phiên 2; chờ xong để kết quả không tùy máy nhanh hay chậm.
+    // After delete, the folder refreshes to session 2; wait so the result does not depend on speed.
     await waitFor(() => expect(ipc.opened).toBe(2));
     await act(async () => {});
     fireEvent.click(await screen.findByRole("button", { name: "Hoàn tác" }));
-    // Kèm phiên đang xem, để chỉ tên trong thư mục này được chọn lại.
+    // Include the current session so only names in this folder are reselected.
     expect(undo).toHaveBeenCalledExactlyOnceWith(2);
   });
 

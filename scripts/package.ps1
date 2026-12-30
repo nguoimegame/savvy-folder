@@ -1,5 +1,5 @@
-﻿# Đóng gói bản release thành một file zip kèm trình cài và gỡ, không cần công cụ ngoài.
-# Chạy sau `npm run build` (trong ui) và `cargo build --release --workspace`.
+﻿# Package the release into a zip with install/uninstall scripts, with no external tools.
+# Run after `npm run build` (in ui) and `cargo build --release --workspace`.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $out = Join-Path $root 'target\package'
@@ -9,7 +9,8 @@ New-Item -ItemType Directory -Force $app | Out-Null
 foreach ($exe in 'savvyfolder.exe', 'sfe-shell-host.exe', 'sfe.exe') {
     Copy-Item (Join-Path $root "target\release\$exe") $app
 }
-# Máy Windows sạch không có thư viện Visual C++. File .exe nào còn cần nó thì không chạy được, nên không đóng gói.
+# A clean Windows machine has no Visual C++ runtime. Any .exe that depends on it will fail to
+# run, so refuse to package it.
 foreach ($exe in Get-ChildItem $app -Filter *.exe) {
     $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe.FullName))
     if ($text -match '(?i)(vcruntime|msvcp|concrt|vcomp)\d+[\w]*\.dll') { throw "$($exe.Name) còn cần $($Matches[0]). Xem build.rs của crates/shell và crates/cli." }

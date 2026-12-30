@@ -10,7 +10,7 @@ pub fn print(value: &Value) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// Mã thoát 0 khi hợp lệ, 1 khi có lỗi.
+/// Exit code 0 when valid, 1 on error.
 fn report(result: Result<(), Vec<Issue>>, as_json: bool) -> ExitCode {
     let issues = result.err().unwrap_or_default();
     if as_json {
@@ -26,7 +26,7 @@ fn report(result: Result<(), Vec<Issue>>, as_json: bool) -> ExitCode {
 }
 
 pub fn extension(dir: &Path, as_json: bool) -> ExitCode {
-    // `.` không có tên thư mục để so với `id`, nên đổi thành đường dẫn đầy đủ trước.
+    // `.` has no folder name to compare against `id`, so resolve it to a full path first.
     let dir = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
     let builtin = builtin_dir(&std::env::current_exe().unwrap_or_default());
     report(check_install(&dir, &builtin).map(drop), as_json)

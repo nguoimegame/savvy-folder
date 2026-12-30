@@ -1,15 +1,16 @@
-// Vẽ biểu tượng thư mục ghép từ các ô dung lượng: src-tauri/icons/icon.ico (nhiều cỡ) và drag.png.
+// Draw the folder icon composed of space map tiles: src-tauri/icons/icon.ico (multi-size) and
+// drag.png.
 import { writeFileSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
 
-// Hình vẽ trên khung 256 đơn vị. Mỗi màu là cặp trên/dưới của dải chuyển.
+// Drawn on a 256-unit canvas. Each color is a top/bottom gradient pair.
 const GREEN = [[0x3c, 0xc2, 0x99], [0x15, 0x85, 0x67]];
 const AMBER = [[0xf6, 0xc4, 0x62], [0xdf, 0x9f, 0x2e]];
 const MINT = [[0x8a, 0xe3, 0xc3], [0x8a, 0xe3, 0xc3]];
 const BLUE = [[0x5b, 0x93, 0xe0], [0x5b, 0x93, 0xe0]];
 const ROUND = 24;
 
-// Chữ nhật bo bốn góc.
+// Rounded rectangle.
 function rounded(x, y, x0, y0, x1, y1) {
   if (x < x0 || x >= x1 || y < y0 || y >= y1) return false;
   const dx = Math.max(x0 + ROUND - x, x - (x1 - ROUND), 0);
@@ -19,16 +20,16 @@ function rounded(x, y, x0, y0, x1, y1) {
 
 function png(size) {
   const unit = 256 / size;
-  // Khe và mép ô nằm đúng ranh giới điểm ảnh để cỡ nhỏ không bị nhòe.
+  // Align gaps and tile edges to pixel boundaries so small sizes stay sharp.
   const snap = (v) => Math.round(v / unit) * unit;
   const TOP = snap(32), SHOULDER = snap(62), BOTTOM = snap(224), LEFT = snap(12), RIGHT = 256 - LEFT;
   const gap = Math.max(1, Math.round(10 / unit)) * unit;
   const column = snap(140), row = snap(146);
   const right = column + gap, below = row + gap;
-  // Từ 24 điểm ảnh trở xuống, hai ô dưới gộp làm một.
+  // At 24 px and below, merge the bottom two tiles into one.
   const split = size > 24 ? snap((right + RIGHT - gap) / 2) : Infinity;
 
-  // Bóng thư mục: thân, cộng tai có cạnh phải vát.
+  // Folder silhouette: body plus a tab with a slanted right edge.
   function folder(x, y) {
     if (rounded(x, y, LEFT, SHOULDER, RIGHT, BOTTOM)) return true;
     if (y >= SHOULDER + ROUND) return false;
@@ -88,7 +89,7 @@ head.writeUInt16LE(images.length, 4);
 let offset = head.length;
 images.forEach(({ size, data }, i) => {
   const at = 6 + 16 * i;
-  head.set([size % 256, size % 256], at); // 0 nghĩa là 256
+  head.set([size % 256, size % 256], at); // 0 means 256
   head.writeUInt16LE(1, at + 4);
   head.writeUInt16LE(32, at + 6);
   head.writeUInt32LE(data.length, at + 8);

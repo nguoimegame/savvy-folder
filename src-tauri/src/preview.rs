@@ -1,4 +1,4 @@
-//! Khung xem trước, ảnh thu nhỏ và thuộc tính của một mục.
+//! Preview pane, thumbnails, and item properties.
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -18,8 +18,8 @@ pub fn viewer_for(store: State<'_, Arc<ExtensionStore>>, ext: String) -> Option<
     store.viewer_for(&ext).cloned()
 }
 
-/// Hỏi tiến trình vẽ về một mục; `None` khi không có mục đó. Đông thì phải xếp hàng, nên chờ ở luồng
-/// riêng: chờ ở luồng phục vụ giao diện thì mọi lệnh khác đứng theo.
+/// Queries the rendering process for an item; `None` if it doesn't exist. Requests queue under
+/// load, so wait on a separate thread: blocking the UI command thread stalls all other commands.
 async fn look<T: Send + 'static>(
     sessions: &Sessions,
     thumbs: &Arc<ThumbHost>,
@@ -32,7 +32,7 @@ async fn look<T: Send + 'static>(
     blocking(move || Ok(work(&thumbs, &path))).await
 }
 
-/// Ảnh thu nhỏ hoặc icon thật của một mục; `None` thì giao diện dùng icon của app.
+/// Thumbnail or native icon for an item; `None` tells the UI to use the app's fallback icon.
 #[tauri::command]
 pub async fn thumbnail(
     sessions: State<'_, Sessions>,
@@ -45,7 +45,7 @@ pub async fn thumbnail(
     look(&sessions, &thumbs, session, id, move |thumbs, path| thumbs.image(path, size.clamp(16, 256) as i32, icon_only)).await
 }
 
-/// Kích thước ảnh và tác giả.
+/// Image dimensions and authors.
 #[tauri::command]
 pub async fn item_details(
     sessions: State<'_, Sessions>,
@@ -74,7 +74,7 @@ pub fn office_text(sessions: State<'_, Sessions>, session: u32, id: u32) -> Resu
     sfe_core::office::text(&path)
 }
 
-/// Một đoạn của file đang chọn, cho khung xem. Trả bytes thô, không qua JSON.
+/// A slice of the selected file for the viewer. Returns raw bytes without JSON encoding.
 fn read_at(path: &Path, offset: u64, len: u32) -> Result<Vec<u8>, SfeError> {
     const MAX_READ: u32 = 4 * 1024 * 1024;
     if len > MAX_READ {

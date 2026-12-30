@@ -6,8 +6,8 @@ import { formatSize } from "../listing/format";
 import type { Ipc } from "../ipc";
 import { Dialog, Pending } from "./Dialog";
 
-/** Duyệt đề xuất dọn thư mục. Không có gì chạy cho tới khi bấm Áp dụng. */
-export function CleanupDialog({ ipc, session, rules = false, onApply, onClose }: { ipc: Ipc; session: number; /** Đề xuất theo luật sắp xếp thay vì luật dọn. */ rules?: boolean; onApply(names: string[]): void; onClose(): void }) {
+/** Review folder cleanup suggestions. Nothing runs until Apply is clicked. */
+export function CleanupDialog({ ipc, session, rules = false, onApply, onClose }: { ipc: Ipc; session: number; /** Suggestions from sorting rules instead of cleanup rules. */ rules?: boolean; onApply(names: string[]): void; onClose(): void }) {
   const found = useLoaded(() => (rules ? ipc.rulesPreview(session) : ipc.cleanupSuggest(session)), [ipc, session, rules]);
   const items = found.value;
   const [dropped, setDropped] = useState(new Set<string>());

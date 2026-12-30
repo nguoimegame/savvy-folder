@@ -1,4 +1,4 @@
-//! Bản đồ dung lượng: bộ lọc, cây dung lượng, quét, chia ô và theo dõi thay đổi.
+//! Space map: filter, size tree, scanning, treemap layout, and change watching.
 
 pub mod filter;
 mod layout;

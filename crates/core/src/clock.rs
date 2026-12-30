@@ -1,4 +1,4 @@
-//! Giờ tính bằng mili giây Unix, đơn vị chung của lõi và giao diện.
+//! Time in Unix milliseconds, the shared unit for core and UI.
 
 use std::fs::Metadata;
 use std::os::windows::fs::MetadataExt;
@@ -8,12 +8,12 @@ pub fn now_ms() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
 }
 
-/// Đổi FILETIME (100 ns từ năm 1601) sang mili giây Unix.
+/// Convert FILETIME (100 ns since 1601) to Unix milliseconds.
 pub(crate) fn unix_ms(filetime: u64) -> i64 {
     (filetime / 10_000) as i64 - 11_644_473_600_000
 }
 
-/// Lúc sửa gần nhất. Giờ trước 1970 (ổ không ghi giờ) thì là 0.
+/// Last modified time. Dates before 1970 (drives without timestamps) return 0.
 pub fn modified_ms(meta: &Metadata) -> i64 {
     unix_ms(meta.last_write_time()).max(0)
 }

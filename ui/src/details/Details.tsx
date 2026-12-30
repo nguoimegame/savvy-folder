@@ -13,30 +13,30 @@ import { Hashes } from "./Hashes";
 import { LABELS } from "../ops/labels";
 import { builtIn, Media } from "./Media";
 
-// Bấm vào chữ trong khung phải đưa con trỏ vào đó, để Ctrl A và phím mũi tên không chạy sang danh sách.
+// Clicking text in the pane must move focus there so Ctrl A and arrow keys do not go to the list.
 const pane = { "aria-label": t("Chi tiết"), tabIndex: -1 } as const;
 
 interface Props {
-  /** Bề rộng người dùng đã kéo. */
+  /** Width dragged by the user. */
   width?: number;
   onResize?(width: number): void;
   ipc: Ipc;
   theme?: Theme;
-  /** Dòng duy nhất đang chọn. */
+  /** The single selected row. */
   one?: { session: number; row: Row };
   count: number;
-  /** Ô đang chọn trên Bản đồ; không có khung xem trước. */
+  /** Selected tile on the space map; no preview pane. */
   space?: SpaceRow;
-  /** Đang ở Bản đồ: dòng đang chọn của Danh sách không tính. */
+  /** In space map view: the selected row in List view does not apply. */
   map?: boolean;
-  /** Bản đồ đang lọc: ô chỉ tính phần khớp, còn ở đây là số của cả thư mục. */
+  /** Filtered space map: tiles count only matches; this shows totals for the whole folder. */
   filtered?: boolean;
-  /** Nhãn màu của dòng đang chọn. */
+  /** Color label of the selected row. */
   label?: string;
   onLabel?(color: string | null): void;
 }
 
-/** Mép trái của khung, kéo để đổi bề rộng. */
+/** Left edge of the pane; drag to resize. */
 function Grip({ width, onResize }: { width: number; onResize?(width: number): void }) {
   return (
     <div
@@ -112,7 +112,7 @@ export function Details({ width, onResize, ipc, theme, one, count, space, map, f
   return (
     <aside {...pane} style={{ width }}>
         <Grip width={width ?? 300} onResize={onResize} />
-      {/* Khóa đổi thì khối này gắn lại và hiện dần. */}
+      {/* Changing the key remounts this block and fades it in. */}
       <About key={`${session}:${row.id}`} row={row} />
       {row.kind === "file" && <EditProps key={`p:${session}:${row.id}`} ipc={ipc} session={session} id={row.id} />}
       {onLabel && (

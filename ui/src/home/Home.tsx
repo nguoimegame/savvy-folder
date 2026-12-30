@@ -7,7 +7,7 @@ import { samePath } from "../nav/path";
 
 interface Props {
   ipc: Ipc;
-  /** Đổi thì đọc lại. */
+  /** Reload when this changes. */
   reload: number;
   pins: number;
   onGo(path: string): void;
@@ -16,7 +16,7 @@ interface Props {
   onError(message: string): void;
 }
 
-/** Chỗ bắt đầu: thư mục hay dùng, file Yêu thích, file mở gần đây. */
+/** Starting view: frequent folders, Favorites, and recently opened files. */
 export function Home({ ipc, reload, pins, onGo, onNewTab, onReveal, onError }: Props) {
   const [places, setPlaces] = useState<Places>();
   const [files, setFiles] = useState<HomeFiles>();
@@ -31,7 +31,7 @@ export function Home({ ipc, reload, pins, onGo, onNewTab, onReveal, onError }: P
       ipc.home().then((f) => !closed && setFiles(f), failed);
     };
     load();
-    // Vừa mở file ở app khác rồi quay về: danh sách Gần đây đã đổi.
+    // Returning after opening a file in another app: the Recent list has changed.
     window.addEventListener("focus", load);
     return () => {
       closed = true;
@@ -58,7 +58,7 @@ export function Home({ ipc, reload, pins, onGo, onNewTab, onReveal, onError }: P
             type="button"
             title={file.path}
             onDoubleClick={() => open(file)}
-            // `detail` là 0 khi bấm bằng phím.
+            // `detail` is 0 for keyboard activation.
             onClick={(e) => e.detail === 0 && open(file)}
             onContextMenu={(e) => {
               e.preventDefault();

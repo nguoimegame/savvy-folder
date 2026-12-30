@@ -2,7 +2,7 @@ import { FileTable } from "../listing/FileTable";
 import { sortBy } from "./commands";
 import type { AppApi } from "./useApp";
 
-/** Bảng file của khung chính: thư mục đang mở, hoặc kết quả tìm. */
+/** Main pane file table: current folder or search results. */
 export function ListTable({ app }: { app: AppApi }) {
   const { ipc, prefs, changePrefs, dual, labels, git, selection, actions, explorer } = app;
   const { searching, rows, scroller, selected, setSelected, view, reveal, editing, layout, tabFor, setBlankMenu, openContaining } = explorer;

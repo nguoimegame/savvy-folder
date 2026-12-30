@@ -1,4 +1,4 @@
-/// Kiểm tra bộ đọc JSON và JSONL của trình xem savvy-json.
+/// Tests for the JSON and JSONL parser in the savvy-json viewer.
 import { expect, it } from "vitest";
 import { parseJson, parseLines } from "../../../extensions/savvy-json/parse.js";
 
@@ -58,7 +58,7 @@ it("báo đúng dòng và cột khi có lỗi cú pháp", () => {
 });
 
 it("file bị cắt giữa chừng (cut) trả về phần cây đã đọc và không báo lỗi", () => {
-  // Số 3 đứng cuối có thể còn chữ số nữa, nên bỏ.
+  // The trailing 3 might have more digits, so drop it.
   expect(parseJson('{"a": 1, "b": [2, 3', { cut: true })).toEqual({
     value: {
       type: "object",
@@ -77,7 +77,7 @@ it("file bị cắt giữa chừng (cut) trả về phần cây đã đọc và 
     value: { type: "object", entries: [["a", { type: "string", value: "dở dang" }]] },
     error: undefined,
   });
-  // Lỗi thật ở giữa file vẫn phải báo lỗi dù cut = true.
+  // A real error mid-file must still fail even when cut = true.
   expect(parseJson('{"a": @', { cut: true })).toEqual({ value: undefined, error: { line: 1, column: 7 } });
 });
 
@@ -136,7 +136,7 @@ it("parseLines đọc từng dòng, báo đúng dòng lỗi và bỏ dòng cuố
     error: undefined,
   });
 
-  // Dòng lỗi không phải dòng cuối thì vẫn báo lỗi dù cut = true.
+  // A malformed non-final line must still fail even when cut = true.
   expect(parseLines('{"a": 1}\n{lỗi}\n{"c": ', { cut: true })).toEqual({
     value: undefined,
     error: { line: 2, column: 2 },

@@ -10,34 +10,34 @@ export interface Point {
   y: number;
 }
 export interface Command {
-  /** Có thì người dùng ẩn được lệnh này trong Cài đặt. */
+  /** When set, the user can hide this command in Settings. */
   id?: MenuCommand;
   label: string;
   icon?: IconName;
-  /** Icon của app khác, dạng `data:`. */
+  /** Another app's icon, in `data:` format. */
   image?: string | null;
-  /** Phím tắt, chỉ để đọc. */
+  /** Keyboard shortcut, display-only. */
   keys?: string;
   disabled?: boolean;
   checked?: boolean;
   run?(): void;
-  /** Menu con; chuỗi là lời thay cho danh sách (đang tải, lỗi, trống). */
+  /** Submenu; a string replaces the list (loading, error, empty). */
   items?: Entry[] | string;
 }
 export type Entry = Command | "-";
 
-/** Lề tối thiểu tới mép cửa sổ. */
+/** Minimum margin to the window edge. */
 const MARGIN = 4;
-/** Rê chéo sang menu con thường lướt qua mục bên dưới: chờ một chút rồi mới đổi. */
+/** Moving diagonally to a submenu often crosses the item below: wait briefly before switching. */
 const HOVER_MS = 120;
 
-/** Vị trí của một khung rộng `size`, bắt đầu ở `start`, hoặc kết thúc ở `end` khi hết chỗ. */
+/** Position of a box of size `size`, starting at `start`, or ending at `end` when out of room. */
 export function place(start: number, end: number, size: number, room: number): number {
   const at = start + size <= room - MARGIN ? start : end - size;
   return Math.max(MARGIN, Math.min(at, room - MARGIN - size));
 }
 
-/** Như `place`, cho giao diện viết từ phải sang trái: ưu tiên khung kết thúc ở `end`. */
+/** Like `place`, for right-to-left UI: prefers ending the box at `end`. */
 export function placeBack(start: number, end: number, size: number): number {
   return Math.max(MARGIN, end - size >= MARGIN ? end - size : start);
 }
@@ -45,13 +45,13 @@ export function placeBack(start: number, end: number, size: number): number {
 interface PanelProps {
   label: string;
   entries: Entry[] | string;
-  /** Khung chọn chỗ bắt đầu ở `left`, `top`; hết chỗ thì kết thúc ở `right`, `bottom`. */
+  /** Anchor box starting at `left`, `top`; ends at `right`, `bottom` when out of room. */
   anchor: { left: number; right: number; top: number; bottom: number };
-  /** Mở bằng phím thì vào luôn mục đầu. */
+  /** When opened by keyboard, focus the first item immediately. */
   enter?: boolean;
-  /** Đóng cả menu, trước khi chạy lệnh. */
+  /** Close the entire menu before running the command. */
   close(): void;
-  /** Lùi về menu cha; không có thì đây là menu ngoài cùng. */
+  /** Return to the parent menu; omitted for the root menu. */
   leave?(): void;
 }
 
@@ -62,7 +62,8 @@ function Panel({ label, entries, anchor, enter, close, leave }: PanelProps) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const buttons = () => [...box.current!.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
 
-  // Đo trước khi vẽ để menu không hiện sai chỗ rồi nhảy. Menu con đổi cỡ khi nạp xong thì đo lại.
+  // Measure before painting so the menu doesn't appear in the wrong spot and jump. Remeasure when a
+  // submenu resizes after loading.
   useLayoutEffect(() => {
     const { offsetWidth, offsetHeight } = box.current!;
     setAt({
@@ -73,7 +74,7 @@ function Panel({ label, entries, anchor, enter, close, leave }: PanelProps) {
 
   useEffect(() => {
     if (leave && !enter) return;
-    // Menu con còn đang tải thì chưa có mục nào: đứng ở khung, có mục thì vào mục đầu.
+    // A loading submenu has no items yet: focus the container, then move to the first item once ready.
     const first = enter ? buttons()[0] : undefined;
     if (first) first.focus();
     else box.current!.focus();
@@ -83,7 +84,7 @@ function Panel({ label, entries, anchor, enter, close, leave }: PanelProps) {
   const expand = (index: number, button: HTMLElement, enter: boolean) => {
     clearTimeout(timer.current);
     const { left, right, top, bottom } = button.getBoundingClientRect();
-    // Lệch 5 px (viền và lề của khung) để mục đầu ngang hàng với mục cha.
+    // Offset by 5 px (container border and padding) so the first item aligns with its parent item.
     setOpen({ index, enter, anchor: { left: right, right: left, top: top - 5, bottom: bottom + 5 } });
   };
   const hover = (index: number, button: HTMLElement, item: Command) => {
@@ -110,10 +111,10 @@ function Panel({ label, entries, anchor, enter, close, leave }: PanelProps) {
     } else if (e.key === (rtl ? "ArrowRight" : "ArrowLeft")) leave?.();
     else if (e.key === "Escape") (leave ?? close)();
     else if (e.key === "Tab") close();
-    // Enter và Space để nút tự bấm, nhưng không cho danh sách phía sau nghe thấy.
+    // Let Enter and Space trigger the button itself, but prevent the list behind it from seeing them.
     else if (e.key === "Enter" || e.key === " ") return e.stopPropagation();
     else {
-      // Menu đang mở thì không phím nào tới được danh sách; Ctrl A còn bôi đen cả trang.
+      // While the menu is open, no keys should reach the list; Ctrl A would also select the whole page.
       e.stopPropagation();
       if (e.ctrlKey && e.key.toLowerCase() === "a") e.preventDefault();
       return;
@@ -136,7 +137,7 @@ function Panel({ label, entries, anchor, enter, close, leave }: PanelProps) {
       aria-expanded={item.items ? open?.index === index : undefined}
       onMouseEnter={(e) => hover(index, e.currentTarget, item)}
       onClick={(e) => {
-        // `detail` là 0 khi bấm bằng phím.
+        // `detail` is 0 when triggered by keyboard.
         if (item.items) return expand(index, e.currentTarget, e.detail === 0);
         close();
         item.run?.();
@@ -157,10 +158,10 @@ function Panel({ label, entries, anchor, enter, close, leave }: PanelProps) {
         role="menu"
         aria-label={label}
         tabIndex={-1}
-        // Không ẩn trong lúc chờ đo: phần tử ẩn thì không nhận được con trỏ.
+        // Do not hide while waiting to measure: hidden elements cannot receive focus.
         style={at ?? { left: 0, top: 0 }}
         onKeyDown={keys}
-        // Rê từ mục cha sang menu con thì thôi hẹn đổi menu.
+        // Cancel the pending menu switch when moving from the parent item into the submenu.
         onMouseLeave={() => clearTimeout(timer.current)}
       >
         {typeof entries === "string" ? (
@@ -176,7 +177,7 @@ function Panel({ label, entries, anchor, enter, close, leave }: PanelProps) {
   );
 }
 
-/** Menu bật lên tại `at`, theo theme của app. Lệnh chạy sau khi menu đóng và trả con trỏ về chỗ cũ. */
+/** Popup menu at `at` using the app theme. Commands run after closing and restoring focus. */
 export function Menu({ at, label, entries, onClose }: { at: Point; label: string; entries: Entry[] | string; onClose(): void }) {
   const root = useRef<HTMLDivElement>(null);
   const before = useRef(document.activeElement as HTMLElement | null);
@@ -189,7 +190,7 @@ export function Menu({ at, label, entries, onClose }: { at: Point; label: string
     before.current?.focus({ preventScroll: true });
     onClose();
   };
-  // Ra hẳn `body`: khung kính mờ làm lệch vị trí `fixed` của phần tử bên trong.
+  // Render directly in `body`: frosted glass containers offset `fixed` descendants.
   return createPortal(
     <div ref={root}>
       <Panel label={label} entries={entries} anchor={{ left: at.x, right: at.x, top: at.y, bottom: at.y }} close={close} />

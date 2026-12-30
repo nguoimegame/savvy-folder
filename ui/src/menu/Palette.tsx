@@ -2,10 +2,10 @@ import { useState } from "react";
 import { t } from "../i18n";
 import type { Command } from "./Menu";
 
-/** So chữ không kể hoa thường và dấu tiếng Việt. */
+/** Compare text ignoring case and Vietnamese diacritics. */
 export const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
 
-/** Gõ tên để chạy lệnh. Mọi chữ gõ vào đều phải có trong tên lệnh, thứ tự nào cũng được. */
+/** Type a name to run a command. Every word typed must appear in the command name, in any order. */
 export function Palette({ commands, onClose }: { commands: Command[]; onClose(): void }) {
   const [text, setText] = useState("");
   const [at, setAt] = useState(0);

@@ -19,12 +19,12 @@ export interface AppProps {
   ipc: Ipc;
   initialPath: string;
   saved?: Saved;
-  /** Nhớ các tab cho lần mở sau. */
+  /** Persist tabs for the next launch. */
   keepTabs?: boolean;
 }
 
-/** Toàn bộ trạng thái và việc của app, ghép từ các hook theo việc. Màn hình, menu và phím tắt đều
-    dùng chung một đối tượng này, nên một lệnh chỉ được viết một lần. */
+/** All app state and actions, composed from feature hooks. Screens, menus, and shortcuts all share
+    this single object, so each command is defined only once. */
 export function useApp({ ipc, ...options }: AppProps) {
   const [prefs, setPrefs] = useState(loadPrefs);
   const changePrefs = (change: Partial<Prefs>) => {
@@ -55,7 +55,7 @@ export function useApp({ ipc, ...options }: AppProps) {
 
   const [downloads, setDownloads] = useState<string>();
   useEffect(() => {
-    // Không biết Tải xuống ở đâu thì chỉ là không có nút Tổng kết; lệnh vẫn ở menu Kiểu xem.
+    // If Downloads is unknown, just omit the Round-up button; the command stays in the View menu.
     ipc.places().then((all) => setDownloads(all.folders.find((f) => f.kind === "downloads")?.path), () => {});
   }, [ipc]);
   const inDownloads = !!downloads && samePath(explorer.path, downloads);
