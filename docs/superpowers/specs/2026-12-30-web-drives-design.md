@@ -18,7 +18,7 @@ The user asked for the two websites to be embedded in SavvyFolder "like an ifram
 
 - The page keeps running while another tab is shown, and closes once no tab is on it.
 - A native window always covers HTML, so the page hides while a menu, dialog or suggestion list overlaps it.
-- A bar above the page has Back, Refresh and the current host name, so the user can see where they type a password.
+- The page fills the main pane edge to edge, with the same rounded corners. No bar of its own: the app's Refresh and F5 reload it, and `Alt ←` goes back while the page has focus. The host name is therefore not shown (the user asked to drop the bar).
 - Links that open a new window get a plain WebView2 window sharing the same sign-in.
 
 ## Isolation

@@ -44,13 +44,8 @@ pub struct Area {
     y: i32,
     width: i32,
     height: i32,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Command {
-    Back,
-    Reload,
+    /// Corner radius of the main pane.
+    radius: i32,
 }
 
 /// Only the app's own page may call commands or read `sfe-file` and `sfe-ext`.
@@ -76,7 +71,13 @@ fn allowed(url: &Url) -> bool {
 #[link(name = "user32")]
 unsafe extern "system" {
     fn SetWindowPos(window: *mut c_void, after: *mut c_void, x: i32, y: i32, width: i32, height: i32, flags: u32) -> i32;
+    fn SetWindowRgn(window: *mut c_void, region: *mut c_void, redraw: i32) -> i32;
     fn ShowWindow(window: *mut c_void, command: i32) -> i32;
+}
+
+#[link(name = "gdi32")]
+unsafe extern "system" {
+    fn CreateRoundRectRgn(left: i32, top: i32, right: i32, bottom: i32, width: i32, height: i32) -> *mut c_void;
 }
 
 const HWND_TOP: *mut c_void = std::ptr::null_mut();
@@ -103,20 +104,34 @@ fn build(app: &AppHandle, site: Site) -> Result<WebviewWindow, SfeError> {
         .map_err(failed)
 }
 
+/// The site's window, or `None` if absent. Closing happens on the event loop, so for a moment a
+/// closed window is still listed but has no handle; wait for it to go.
+fn find(app: &AppHandle, site: Site) -> Option<*mut c_void> {
+    for _ in 0..100 {
+        match app.get_webview_window(site.label())?.hwnd() {
+            Ok(handle) => return Some(handle.0),
+            Err(_) => std::thread::sleep(std::time::Duration::from_millis(10)),
+        }
+    }
+    None
+}
+
 /// Building a window inside a synchronous command deadlocks on Windows, hence `async`.
 #[tauri::command(async)]
 pub fn web_show(app: AppHandle, site: Site, area: Area) -> Result<(), SfeError> {
     // Two calls may arrive while the first is still building.
     static BUILDING: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _one = sfe_core::sync::lock(&BUILDING);
-    let window = match app.get_webview_window(site.label()) {
-        Some(window) => window,
-        None => build(&app, site)?,
+    let handle = match find(&app, site) {
+        Some(handle) => handle,
+        None => build(&app, site)?.hwnd().map_err(failed)?.0,
     };
-    let handle = window.hwnd().map_err(failed)?.0;
-    let Area { x, y, width, height } = area;
+    let Area { x, y, width, height, radius } = area;
+    let (width, height) = (width.max(1), height.max(1));
+    // Windows owns the region afterwards. Its right and bottom edges are exclusive.
+    unsafe { SetWindowRgn(handle, CreateRoundRectRgn(0, 0, width + 1, height + 1, radius * 2, radius * 2), 1) };
     // On top of the main webview, which is a sibling window.
-    if unsafe { SetWindowPos(handle, HWND_TOP, x, y, width.max(1), height.max(1), SWP_NOACTIVATE | SWP_SHOWWINDOW) } == 0 {
+    if unsafe { SetWindowPos(handle, HWND_TOP, x, y, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW) } == 0 {
         return Err(SfeError::from_io(&std::io::Error::last_os_error()));
     }
     Ok(())
@@ -124,8 +139,8 @@ pub fn web_show(app: AppHandle, site: Site, area: Area) -> Result<(), SfeError> 
 
 #[tauri::command(async)]
 pub fn web_hide(app: AppHandle, site: Site) -> Result<(), SfeError> {
-    if let Some(window) = app.get_webview_window(site.label()) {
-        unsafe { ShowWindow(window.hwnd().map_err(failed)?.0, SW_HIDE) };
+    if let Some(handle) = find(&app, site) {
+        unsafe { ShowWindow(handle, SW_HIDE) };
     }
     Ok(())
 }
@@ -136,20 +151,8 @@ pub fn web_close(app: AppHandle, site: Site) -> Result<(), SfeError> {
 }
 
 #[tauri::command(async)]
-pub fn web_command(app: AppHandle, site: Site, command: Command) -> Result<(), SfeError> {
-    let Some(window) = app.get_webview_window(site.label()) else { return Ok(()) };
-    match command {
-        Command::Back => window.eval("history.back()"),
-        Command::Reload => window.reload(),
-    }
-    .map_err(failed)
-}
-
-/// Shown above the page so the user knows which site is asking for a password.
-#[tauri::command(async)]
-pub fn web_host(app: AppHandle, site: Site) -> Result<String, SfeError> {
-    let Some(window) = app.get_webview_window(site.label()) else { return Ok(String::new()) };
-    Ok(window.url().map_err(failed)?.host_str().unwrap_or_default().to_owned())
+pub fn web_reload(app: AppHandle, site: Site) -> Result<(), SfeError> {
+    app.get_webview_window(site.label()).map_or(Ok(()), |window| window.reload().map_err(failed))
 }
 
 #[cfg(test)]

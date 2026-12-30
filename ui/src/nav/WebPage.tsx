@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
-import { t } from "../i18n";
-import type { Ipc, SfeError, WebArea } from "../ipc";
-import { useLatest, usePolled } from "../lib/hooks";
+import type { Ipc, SfeError, WebArea, WebSite } from "../ipc";
+import { useLatest } from "../lib/hooks";
 import type { WEBSITES } from "./path";
 
 /** The website is a native window and always covers HTML, so it hides while one of these overlaps. */
@@ -15,20 +14,29 @@ function areaOf(box: HTMLElement): WebArea | undefined {
   if ([...document.querySelectorAll(OVERLAYS)].some((over) => overlaps(rect, over.getBoundingClientRect()))) return undefined;
   const scale = window.devicePixelRatio || 1;
   const [x, y] = [Math.round(rect.left * scale), Math.round(rect.top * scale)];
-  return { x, y, width: Math.round(rect.right * scale) - x, height: Math.round(rect.bottom * scale) - y };
+  return { x, y, width: Math.round(rect.right * scale) - x, height: Math.round(rect.bottom * scale) - y, radius: Math.round((parseFloat(getComputedStyle(box).borderTopLeftRadius) || 0) * scale) };
 }
+
+/**
+ * Calls for one site run one after another: a late "show" must not land after "hide", nor "close"
+ * before the "show" it is meant to undo, which would leave a hidden window behind.
+ */
+const queues = new Map<WebSite, Promise<void>>();
+const inOrder = (site: WebSite, call: () => Promise<void>) => {
+  const done = (queues.get(site) ?? Promise.resolve()).then(call);
+  queues.set(site, done.catch(() => {}));
+  return done;
+};
+export const closeWebsite = (ipc: Ipc, site: WebSite) => void inOrder(site, () => ipc.webClose(site)).catch(() => {});
 
 /** Google Drive or OneDrive, laid over an empty box in the main pane. */
 export function WebPage({ ipc, website: { site, label }, reload, onError }: { ipc: Ipc; website: (typeof WEBSITES)[number]; reload: number; onError(message: string): void }) {
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLElement>(null);
   const fail = useLatest((e: SfeError) => onError(e.message));
-  const host = usePolled(() => ipc.webHost(site), 1000, false);
 
   useEffect(() => {
     let last: string | undefined;
-    // Calls run one after another, so a late "show" never lands after "hide".
-    let queue = Promise.resolve();
-    const send = (call: () => Promise<void>) => void (queue = queue.then(call).catch((e: SfeError) => fail.current(e)));
+    const send = (call: () => Promise<void>) => void inOrder(site, call).catch((e: SfeError) => fail.current(e));
     const place = () => {
       const area = areaOf(box.current!);
       const next = JSON.stringify(area ?? null);
@@ -50,25 +58,11 @@ export function WebPage({ ipc, website: { site, label }, reload, onError }: { ip
     };
   }, [ipc, site]);
 
-  const command = (name: "back" | "reload") => void ipc.webCommand(site, name).catch((e: SfeError) => fail.current(e));
   const first = useRef(reload);
   useEffect(() => {
-    if (first.current !== reload) command("reload");
+    if (first.current !== reload) void ipc.webReload(site).catch((e: SfeError) => fail.current(e));
     first.current = reload;
   }, [reload]);
 
-  return (
-    <section className="bin web" aria-label={label}>
-      <div className="bin-actions">
-        <button type="button" className="secondary" onClick={() => command("back")}>
-          {t("Quay lại")}
-        </button>
-        <button type="button" className="secondary" onClick={() => command("reload")}>
-          {t("Đọc lại")}
-        </button>
-        <span className="mute">{host || t("Đang tải…")}</span>
-      </div>
-      <div className="web-page" ref={box} />
-    </section>
-  );
+  return <section className="web-page" aria-label={label} ref={box} />;
 }

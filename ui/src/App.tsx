@@ -18,6 +18,7 @@ import { SidePane } from "./listing/SidePane";
 import { joinPath, nameOf, parentOf, WEBSITES } from "./nav/path";
 import { Sidebar } from "./nav/Sidebar";
 import { TopBar } from "./nav/TopBar";
+import { closeWebsite } from "./nav/WebPage";
 import { CommandBar } from "./ops/CommandBar";
 import { Shelf } from "./ops/Shelf";
 import { DefaultPrompt } from "./settings/DefaultPrompt";
@@ -38,7 +39,7 @@ export function App(props: AppProps) {
   const open = WEBSITES.filter((w) => explorer.tabs.tabs.some((tab) => tab.history.now.path === w.path)).map((w) => w.site).join();
   const wasOpen = useRef("");
   useEffect(() => {
-    for (const { site } of WEBSITES) if (wasOpen.current.includes(site) && !open.includes(site)) void ipc.webClose(site).catch(() => {});
+    for (const { site } of WEBSITES) if (wasOpen.current.includes(site) && !open.includes(site)) closeWebsite(ipc, site);
     wasOpen.current = open;
   }, [ipc, open]);
 

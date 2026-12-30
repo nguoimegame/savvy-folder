@@ -8,7 +8,7 @@ const box = (left: number, top: number, width: number, height: number) => new DO
 /** The page box is at 200,100; menus open inside it. */
 function start() {
   const ipc = fakeIpc(["a.txt"]);
-  const calls = { show: vi.spyOn(ipc, "webShow"), hide: vi.spyOn(ipc, "webHide"), close: vi.spyOn(ipc, "webClose"), command: vi.spyOn(ipc, "webCommand") };
+  const calls = { show: vi.spyOn(ipc, "webShow"), hide: vi.spyOn(ipc, "webHide"), close: vi.spyOn(ipc, "webClose"), reloaded: vi.spyOn(ipc, "webReload") };
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
     if (this.className === "web-page") return box(200, 100, 600, 400);
     return this.getAttribute("role") === "menu" ? box(150, 150, 220, 200) : box(0, 0, 0, 0);
@@ -23,7 +23,7 @@ it("Web: mở trang Google Drive đúng chỗ trong khung chính", async () => {
   await screen.findByText("a.txt");
   expect(show).not.toHaveBeenCalled();
   fireEvent.click(link("Google Drive"));
-  await waitFor(() => expect(show).toHaveBeenCalledWith("google", { x: 200, y: 100, width: 600, height: 400 }));
+  await waitFor(() => expect(show).toHaveBeenCalledWith("google", { x: 200, y: 100, width: 600, height: 400, radius: 0 }));
   expect(hide).not.toHaveBeenCalled();
 });
 
@@ -50,9 +50,22 @@ it("Web: rời trang thì ẩn và đóng; tab khác thì chỉ ẩn", async () 
 });
 
 it("Web: F5 đọc lại trang", async () => {
-  const { show, command } = start();
+  const { show, reloaded } = start();
   fireEvent.click(link("Google Drive"));
   await waitFor(() => expect(show).toHaveBeenCalled());
   act(() => void fireEvent.keyDown(document.body, { key: "F5" }));
-  await waitFor(() => expect(command).toHaveBeenCalledWith("google", "reload"));
+  await waitFor(() => expect(reloaded).toHaveBeenCalledWith("google"));
+});
+
+it("Web: rời trang khi trang chưa mở xong thì đóng sau khi mở xong", async () => {
+  const { show, close } = start();
+  let opened = () => {};
+  show.mockImplementation(() => new Promise<void>((resolve) => (opened = resolve)));
+  fireEvent.click(link("Google Drive"));
+  await waitFor(() => expect(show).toHaveBeenCalled());
+  fireEvent.click(link("Mạng"));
+  await screen.findByRole("button", { name: "Lên một cấp" });
+  expect(close).not.toHaveBeenCalled();
+  opened();
+  await waitFor(() => expect(close).toHaveBeenCalledWith("google"));
 });
