@@ -1,5 +1,5 @@
-//! Check the app's website for a new version, and install it when the user asks. The check only
-//! runs when enabled in Settings; the download only on a click.
+//! Check the app's website for a new version, and install it when the user asks. The check runs
+//! unless turned off in Settings; the download only on a click.
 
 use std::fs::{self, File};
 use std::io::{self, Read};

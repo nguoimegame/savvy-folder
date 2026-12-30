@@ -2,7 +2,7 @@
 
 2026-12-30. The user wants "strangers to feel safe installing it". Someone on 0.1.0 has no way to know that 0.1.1 with bug fixes is out.
 
-The app promises not to send anything out on its own, so it is **off by default**; users turn it on in Settings > System.
+The app promises not to send anything out on its own, so it is **off by default**; users turn it on in Settings > System. Changed the same day: on by default, see [SYS-23](2026-12-30-tu-cap-nhat-design.md).
 
 | Part | Implementation |
 |---|---|

@@ -4,7 +4,7 @@
 
 | Part | Implementation |
 |---|---|
-| Check | Unchanged from [SYS-21](2026-12-30-bao-ban-moi-design.md): once a day, off by default |
+| Check | Unchanged from [SYS-21](2026-12-30-bao-ban-moi-design.md): once a day. Now **on by default**, decided by the user on 2026-12-30 so that people actually learn about fixes. Can be turned off in Settings > System; a saved "off" is kept |
 | Notice | "Update" button next to savvyfolder.com. Nothing is downloaded before the click |
 | Source | `github.com/nguoimegame/savvy-folder/releases`. The address is built from the checked version number, not read from the network. HTTPS only, including after redirects |
 | Verification | `latest.json` now carries the installer's SHA-256, taken from `RELEASE` in `scripts/build-site.mjs`. The file is hashed back from disk; on a mismatch it is deleted and never run |
@@ -20,6 +20,5 @@ SYS-21 left this feature out because the installer is unsigned. The hash comes f
 ## Non-goals
 
 - Updating without asking: the user decides when the app closes.
-- Turning the check on by default: the app promises not to contact anything on its own.
 - Download percentage: the installer is 8 MB.
 - Updating from 0.2.0 and earlier this way: those versions do not have the button. The first update that uses it is the one after the release containing this change.
