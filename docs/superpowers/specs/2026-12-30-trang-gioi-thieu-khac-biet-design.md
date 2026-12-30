@@ -14,6 +14,7 @@
 - The table is honest in both directions. Where File Explorer does part of a job (numbering when renaming, a preview pane), the cell says so; the line below lists what SavvyFolder does not replace.
 - The rename demo follows `ui/src/ops/renamePlan.ts` (`{name}`, `{date}`, `{n}`, extension kept). If the app syntax changes, update `site/main.js` too.
 - Motion only where it explains something, once, when it comes into view: the light/dark line swings to show it can be dragged, new names are written in row by row, and the speed bars race at the measured ratio. Sections do not fade in. With reduced motion, everything is simply in its final state.
+- The speed table keeps only the four heavy jobs (search, first ZIP open, sorting, 100,000 files), at the user's request. The heading names that scope, and the link below it leads to the full results in the README, including where File Explorer wins.
 - Everything claimed is in release 0.2.0, the version the page offers for download. Screenshots come from that build through `scripts/shots.mjs`.
 
 ## Checked against File Explorer

@@ -63,8 +63,8 @@ for (const row of document.querySelectorAll("tbody tr")) {
   for (const c of cells) c.style.setProperty("--w", c.dataset.v / max);
 }
 // Speed bars race: both start together and grow at the same rate, so the faster app really finishes
-// first. The last row is memory, not time, and stays still.
-onView([...document.querySelectorAll(".bench tbody tr:not(:last-child)")], (row) => [...row.querySelectorAll("td[data-v]")].map((c) =>
+// first.
+onView([...document.querySelectorAll(".bench tbody tr")], (row) => [...row.querySelectorAll("td[data-v]")].map((c) =>
   paused(c, { scale: ["0 1", "1 1"] }, { duration: 1400 * c.style.getPropertyValue("--w"), easing: "linear", pseudoElement: "::before" })));
 
 // Demo search box: name, folder, size (bytes), days since last modified.
