@@ -170,7 +170,7 @@ function Panes({ app }: { app: AppApi }) {
       className={dual.shown ? "dual" : miller ? "miller" : undefined}
       onPointerDownCapture={(e) => dual.focus(!!(e.target as HTMLElement).closest(".side-pane"))}
     >
-      <Sidebar ipc={ipc} path={path} showHidden={view.showHidden} pins={actions.pins} onGo={go} onNewTab={tabFor} onNewWindow={newWindow} onPinned={actions.pinned} onFreeSpace={(drive) => app.dialogs.ask("freeSpace", { path: drive })} onError={setProblem} />
+      <Sidebar ipc={ipc} path={path} showHidden={view.showHidden} pins={actions.pins} onGo={go} onNewTab={tabFor} onNewWindow={newWindow} onPinned={actions.pinned} onFreeSpace={(drive) => app.dialogs.ask("freeSpace", { path: drive })} onApps={() => app.dialogs.ask("apps", true)} onPerformance={() => app.dialogs.ask("performance", true)} onError={setProblem} />
       {above && <Column {...column} path={above} pane={2} current={nameOf(path)} label={t("Cột thư mục cha")} />}
       <MainPane app={app} />
       {dual.shown && (

@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod apps;
 mod compare;
 mod drag_out;
 mod ext_protocol;
@@ -13,6 +14,7 @@ mod manage;
 mod media;
 mod menus;
 mod nav;
+mod performance;
 mod places;
 mod power;
 mod preferences;
@@ -57,6 +59,11 @@ fn main() {
         free_space::free_space_scan,
         free_space::free_space_clean,
         free_space::free_space_system,
+        apps::installed_apps,
+        apps::uninstall_app,
+        performance::performance_look,
+        performance::set_app_sleeping,
+        performance::set_startup_app,
         nav::resolve_address,
         nav::suggest,
         nav::subfolders,
@@ -133,6 +140,7 @@ fn main() {
         fileops::rules::accept_habit,
         fileops::rules::decline_habit,
         fileops::cleanup::delete_duplicates,
+        fileops::cleanup::delete_poor_photos,
         fileops::cleanup::sync_folders,
         fileops::zip::zip_compress,
         fileops::zip::zip_extract,
@@ -148,6 +156,7 @@ fn main() {
         space::space_tiles,
         space::space_row,
         space::space_growth,
+        space::space_types,
         space::space_path,
         space::space_menu,
         space::space_menu_load,
@@ -162,6 +171,8 @@ fn main() {
         manage::file_hashes,
         manage::find_duplicates,
         manage::find_similar,
+        manage::find_poor_photos,
+        manage::poor_photo_thumb,
         manage::find_versions,
         manage::file_source,
         manage::same_source,
@@ -241,6 +252,8 @@ fn main() {
         .manage(Arc::new(ThumbHost::new(host_beside(&exe))))
         .manage(fileops::Files::new(host_beside(&exe)))
         .manage(manage::Duplicates::default())
+        .manage(manage::PoorPhotos::default())
+        .manage(Arc::new(performance::Sleepers::default()))
         .manage(compare::Comparing::default())
         .manage(fileops::roundup::Roundup::default())
         .manage(power::Queue::default())
@@ -248,6 +261,7 @@ fn main() {
             let shell = app.state::<Arc<ShellHost>>().inner().clone();
             std::thread::spawn(move || shell.start());
             index::start();
+            performance::start(app.state::<Arc<performance::Sleepers>>().inner().clone());
             Ok(())
         })
         .manage(space::Spaces::new(space::KEEP))
@@ -259,6 +273,11 @@ fn main() {
             "search_open" => search::search_open(invoke),
             _ => commands(invoke),
         })
-        .run(tauri::generate_context!())
-        .expect("không khởi động được ứng dụng");
+        .build(tauri::generate_context!())
+        .expect("không khởi động được ứng dụng")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                app.state::<Arc<performance::Sleepers>>().end();
+            }
+        });
 }

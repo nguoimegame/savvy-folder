@@ -14,6 +14,8 @@ use crate::support::{Working, blocking};
 pub struct Found {
     kind: Junk,
     bytes: u64,
+    /// The browser owning this cache is running, so part of it is in use.
+    running: bool,
 }
 
 #[derive(Serialize)]
@@ -54,7 +56,10 @@ pub async fn free_space_scan(path: String) -> Result<FreeSpace, SfeError> {
     blocking(move || {
         let now = now_ms();
         let junk = local_on(&root).map_or_else(Vec::new, |local| {
-            Junk::ALL.into_iter().map(|kind| Found { kind, bytes: diskclean::measure(&local, kind, now).bytes }).collect()
+            Junk::ALL.into_iter().map(|kind| {
+                let bytes = diskclean::measure(&local, kind, now).bytes;
+                Found { kind, bytes, running: bytes > 0 && kind.program().is_some_and(sfe_shell::is_running) }
+            }).collect()
         });
         let bin = sfe_shell::recycle_bin_size(Some(&root)).map_or(0, |(bytes, _)| bytes);
         let system = std::env::var_os("SystemDrive").is_some_and(|drive| same_drive(&root, Path::new(&drive)));

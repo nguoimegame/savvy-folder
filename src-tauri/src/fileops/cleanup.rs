@@ -13,7 +13,7 @@ use tauri::{State, WebviewWindow};
 
 use super::engine::{self, OpSummary, Verb, missing, sentence};
 use super::{Files, Operator};
-use crate::manage::{Duplicates, chosen_copies};
+use crate::manage::{Duplicates, PoorPhotos, chosen_copies};
 use crate::sessions::{Sessions, refuse_ambiguous};
 use crate::support::blocking;
 
@@ -99,6 +99,18 @@ pub async fn cleanup_apply(window: WebviewWindow, files: State<'_, Files>, sessi
 #[tauri::command]
 pub async fn delete_duplicates(window: WebviewWindow, files: State<'_, Files>, duplicates: State<'_, Duplicates>, chosen: Vec<(usize, usize)>) -> Result<OpSummary, SfeError> {
     let paths = chosen_copies(&lock(&duplicates.0), &chosen);
+    if paths.is_empty() {
+        return Ok(OpSummary::only("Không có gì để xóa"));
+    }
+    refuse_ambiguous(&paths)?;
+    let operator = files.operator(&window);
+    blocking(move || operator.execute(vec![FileOp::Delete { paths }], Verb::Delete, None)).await
+}
+
+/// Move selected blurry or dark pictures to the Recycle Bin. Unlike duplicates, all may go.
+#[tauri::command]
+pub async fn delete_poor_photos(window: WebviewWindow, files: State<'_, Files>, found: State<'_, PoorPhotos>, chosen: Vec<usize>) -> Result<OpSummary, SfeError> {
+    let paths = found.chosen(&chosen);
     if paths.is_empty() {
         return Ok(OpSummary::only("Không có gì để xóa"));
     }

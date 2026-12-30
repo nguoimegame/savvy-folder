@@ -123,3 +123,42 @@ fn missing_folders_are_empty() {
         assert_eq!(measure(local.path(), junk, later()), Tally::default());
     }
 }
+
+#[test]
+fn only_rebuildable_browser_caches_go_in_every_profile() {
+    let local = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let root = local.path();
+    let keep = [
+        r"Google\Chrome\User Data\Default\Network\Cookies",
+        r"Google\Chrome\User Data\Default\Login Data",
+        r"Google\Chrome\User Data\Default\History",
+        r"Google\Chrome\User Data\Default\Service Worker\CacheStorage\a",
+        r"Google\Chrome\User Data\Local State",
+        r"Microsoft\Edge\User Data\Profile 1\Login Data",
+        r"Mozilla\Firefox\Profiles\a.default\startupCache\a",
+    ];
+    for rel in keep {
+        write(root, rel, 1);
+    }
+    write(root, r"Google\Chrome\User Data\Default\Cache\Cache_Data\f_1", 10);
+    write(root, r"Google\Chrome\User Data\Profile 2\Code Cache\js\a", 20);
+    write(root, r"Google\Chrome\User Data\ShaderCache\data_1", 30);
+    write(root, r"Microsoft\Edge\User Data\Default\GPUCache\data_1", 5);
+    write(root, r"Mozilla\Firefox\Profiles\a.default\cache2\entries\A", 7);
+    // A profile that is a link belongs to somewhere else.
+    write(outside.path(), r"Cache\quan trong", 9);
+    let link = root.join(r"Google\Chrome\User Data\Lien ket");
+    assert!(Command::new("cmd").args(["/c", "mklink", "/J"]).arg(&link).arg(outside.path()).output().unwrap().status.success());
+
+    assert_eq!(measure(root, Junk::Chrome, now_ms()), tally(60, 3, 0));
+    assert_eq!(clean(root, Junk::Chrome, now_ms()), tally(60, 3, 0));
+    assert!(root.join(r"Microsoft\Edge\User Data\Default\GPUCache\data_1").exists());
+    assert_eq!(clean(root, Junk::Edge, now_ms()), tally(5, 1, 0));
+    assert_eq!(clean(root, Junk::Firefox, now_ms()), tally(7, 1, 0));
+    for rel in keep {
+        assert!(root.join(rel).exists(), "{rel}");
+    }
+    assert!(outside.path().join(r"Cache\quan trong").exists());
+    fs::remove_dir(link).unwrap();
+}

@@ -19,8 +19,11 @@ interface Asked {
   images: { session: number; ids: number[] };
   duplicates: { path: string };
   similar: { path: string };
+  poorPhotos: { path: string };
   versions: { path: string };
   freeSpace: { path: string };
+  apps: true;
+  performance: true;
   compare: { left: string; right: string };
   palette: true;
 }

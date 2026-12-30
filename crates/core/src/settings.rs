@@ -27,6 +27,9 @@ pub struct Settings {
     pub label_ids: std::collections::BTreeMap<String, String>,
     /// User-defined custom commands.
     pub commands: Vec<UserCommand>,
+    /// Programs kept in efficiency mode while in the background.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sleepers: Vec<PathBuf>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -74,7 +77,7 @@ pub struct UserCommand {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { theme: "system".into(), ai: AiSettings::default(), pins: Vec::new(), favorites: Vec::new(), model: ModelSettings::default(), index: IndexSettings::default(), rules: Vec::new(), labels: Default::default(), label_ids: Default::default(), commands: Vec::new() }
+        Self { theme: "system".into(), ai: AiSettings::default(), pins: Vec::new(), favorites: Vec::new(), model: ModelSettings::default(), index: IndexSettings::default(), rules: Vec::new(), labels: Default::default(), label_ids: Default::default(), commands: Vec::new(), sleepers: Vec::new() }
     }
 }
 

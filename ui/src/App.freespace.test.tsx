@@ -12,9 +12,9 @@ function fake() {
   ipc.places = vi.fn(async () => ({ folders: [], pinned: [], drives: [{ path: "D:\\", free: 1, total: 10 }], wsl: [] }));
   ipc.freeSpaceScan = vi.fn(async () => ({
     junk: [
-      { kind: "temp" as const, bytes: 2 * GB },
-      { kind: "thumbnails" as const, bytes: 0 },
-      { kind: "reports" as const, bytes: GB },
+      { kind: "temp" as const, bytes: 2 * GB, running: false },
+      { kind: "thumbnails" as const, bytes: 0, running: false },
+      { kind: "reports" as const, bytes: GB, running: false },
     ],
     bin: 4 * GB,
     system: true,
@@ -72,4 +72,15 @@ it("bảng lệnh mở cho ổ của thư mục đang xem", async () => {
   fireEvent.keyDown(box, { key: "Enter" });
   await screen.findByRole("dialog", { name: "Giải phóng dung lượng" });
   expect(ipc.freeSpaceScan).toHaveBeenCalledWith("C:\\");
+});
+
+it("trình duyệt đang mở thì báo và không chọn sẵn", async () => {
+  const ipc = fake();
+  ipc.freeSpaceScan = vi.fn(async () => ({ junk: [{ kind: "chrome" as const, bytes: GB, running: false }, { kind: "edge" as const, bytes: GB, running: true }], bin: 0, system: false }));
+  const dialog = await openFromDrive(ipc);
+  await within(dialog).findByRole("button", { name: "Xóa vĩnh viễn (1,0 GB)" });
+  expect(within(dialog).getByRole("row", { name: /Bộ đệm Edge Đang mở, nên đóng trước khi dọn/ })).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole("checkbox", { name: "Bộ đệm Edge" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Xóa vĩnh viễn (2,0 GB)" }));
+  expect(ipc.freeSpaceClean).toHaveBeenCalledWith("D:\\", ["chrome", "edge"], false);
 });

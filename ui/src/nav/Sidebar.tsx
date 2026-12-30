@@ -29,10 +29,12 @@ interface Props {
   onNewWindow(path: string): void;
   onPinned(): void;
   onFreeSpace(drive: string): void;
+  onApps(): void;
+  onPerformance(): void;
   onError(message: string): void;
 }
 
-export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWindow, onPinned, onFreeSpace, onError }: Props) {
+export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWindow, onPinned, onFreeSpace, onApps, onPerformance, onError }: Props) {
   const [places, setPlaces] = useState<Places>({ folders: [], pinned: [], drives: [], wsl: [] });
   const [menu, setMenu] = useState<{ at: Point; path: string; pinned: boolean }>();
   const [renaming, setRenaming] = useState<string>();
@@ -98,6 +100,8 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
       "-",
       ...(drive.removable ? [{ label: t("Đẩy ổ ra"), run: () => void ipc.driveCommand(at, "Eject").then(() => setChanges((n) => n + 1), fail) }] : []),
       { label: t("Giải phóng dung lượng…"), run: () => onFreeSpace(at) },
+      { label: t("Gỡ ứng dụng…"), run: onApps },
+      { label: t("Tối ưu hiệu năng…"), run: onPerformance },
       { label: t("Đổi tên ổ…"), icon: "rename", run: () => setRenaming(at) },
       // Windows does not allow formatting the system drive.
       ...(at.toUpperCase() === "C:\\" ? [] : [{ label: t("Format…"), run: () => void ipc.driveCommand(at, "Format").catch(fail) }]),

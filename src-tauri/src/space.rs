@@ -15,7 +15,7 @@ use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::growth::{self, Growth, Snapshot};
 use sfe_core::settings::data_dir;
 use sfe_core::path::exact;
-use sfe_core::space::{Space, SpaceEvent, SpaceRow, TileMap, TileRequest};
+use sfe_core::space::{ExtTotal, Space, SpaceEvent, SpaceRow, TileMap, TileRequest};
 use sfe_shell::{LoadedMenu, MenuOutcome, ShellHost};
 use sfe_core::sync::lock;
 use tauri::ipc::{Channel, CommandArg, CommandItem, Invoke, InvokeError};
@@ -283,6 +283,25 @@ pub async fn space_growth(spaces: State<'_, Arc<Spaces>>, sessions: State<'_, Se
     }))
 }
 
+/// Space per file extension beneath a folder of the map, largest first.
+#[tauri::command]
+pub async fn space_types(spaces: State<'_, Arc<Spaces>>, session: u32, id: u32) -> Result<Vec<ExtTotal>, SfeError> {
+    let space = spaces.get(session)?;
+    blocking(move || space.ext_totals(id).map(shortened).ok_or_else(not_found)).await
+}
+
+/// Some programs give every file its own extension: past the largest ones, count the rest together
+/// as having none.
+fn shortened(mut totals: Vec<ExtTotal>) -> Vec<ExtTotal> {
+    const KEPT: usize = 2000;
+    if totals.len() > KEPT {
+        let rest = totals.split_off(KEPT);
+        let (size, files) = rest.iter().fold((0, 0), |sum, t| (sum.0 + t.size, sum.1 + t.files));
+        totals.push(ExtTotal { ext: String::new(), size, files });
+    }
+    totals
+}
+
 /// Windows context menu. Refreshes the tile if the user invokes a command.
 ///
 /// Never call for `rest` or `free` tiles: their `id` is the parent folder (or drive root), so
@@ -388,6 +407,15 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
+
+    #[test]
+    fn many_extensions_are_cut_without_losing_bytes() {
+        let all: Vec<ExtTotal> = (0..2500u64).map(|n| ExtTotal { ext: n.to_string(), size: 5000 - n, files: 1 }).collect();
+        let whole: u64 = all.iter().map(|t| t.size).sum();
+        let cut = shortened(all);
+        assert_eq!((cut.len(), cut.iter().map(|t| t.size).sum::<u64>()), (2001, whole));
+        assert_eq!((cut[2000].ext.as_str(), cut[2000].files), ("", 500));
+    }
 
     const WAIT: Duration = Duration::from_secs(10);
     const LONG: Duration = Duration::from_secs(60);

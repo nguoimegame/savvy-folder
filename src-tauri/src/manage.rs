@@ -201,6 +201,43 @@ pub struct SimilarFound {
     complete: bool,
 }
 
+/// Pictures beneath `root`, with what `read` found in each. Results are cached, so a run cut short
+/// continues where it stopped. The last value tells whether the folder was too large to walk.
+fn read_pictures<T>(
+    root: &Path,
+    cache: &str,
+    read: impl FnOnce(&[PathBuf], &mut dyn FnMut(PathBuf, Option<T>)) -> Result<bool, SfeError>,
+) -> Result<(Vec<smart::Doc>, Cache<Option<T>>, bool), SfeError>
+where
+    T: Serialize + for<'de> serde::Deserialize<'de> + Clone,
+{
+    let pictures: Vec<&str> = smart::PICTURES.iter().copied().filter(|e| *e != "pdf").collect();
+    let (mut docs, cut) = smart::collect(root, &pictures, smart::WALKED, true);
+    // The Shell resolves these names to different files, so never suggest them for deletion.
+    docs.retain(|d| !is_ambiguous(&d.path));
+    let mut cache: Cache<Option<T>> = Cache::open(cache);
+    let unread: Vec<PathBuf> = docs.iter().filter(|d| cache.get(d).is_none()).take(HASHED_AT_ONCE).map(|d| d.path.clone()).collect();
+    if !unread.is_empty() {
+        let by_path: std::collections::HashMap<&Path, &smart::Doc> = docs.iter().map(|d| (d.path.as_path(), d)).collect();
+        let mut got = 0;
+        let done = read(&unread, &mut |path, found| {
+            got += 1;
+            if let Some(doc) = by_path.get(path.as_path()) {
+                cache.put(doc, found);
+            }
+        });
+        // First image hit the timeout: mark it unreadable so we don't stall on it every time.
+        if matches!(done, Ok(false)) && got == 0 {
+            if let Some(doc) = by_path.get(unread[0].as_path()) {
+                cache.put(doc, None);
+            }
+        }
+        cache.save();
+        done?;
+    }
+    Ok((docs, cache, cut))
+}
+
 #[tauri::command]
 pub async fn find_similar(sessions: State<'_, Sessions>, duplicates: State<'_, Duplicates>, path: String) -> Result<SimilarFound, SfeError> {
     let order = duplicates.start();
@@ -210,30 +247,7 @@ pub async fn find_similar(sessions: State<'_, Sessions>, duplicates: State<'_, D
     let (found, complete) = blocking({
         let root = root.clone();
         move || {
-            let pictures: Vec<&str> = smart::PICTURES.iter().copied().filter(|e| *e != "pdf").collect();
-            let (mut docs, cut) = smart::collect(&root, &pictures, smart::WALKED, true);
-            // The Shell resolves these names to different files, so never suggest them for deletion.
-            docs.retain(|d| !is_ambiguous(&d.path));
-            let mut cache: Cache<Option<Print>> = Cache::open("phash.json");
-            let unread: Vec<PathBuf> = docs.iter().filter(|d| cache.get(d).is_none()).take(HASHED_AT_ONCE).map(|d| d.path.clone()).collect();
-            if !unread.is_empty() {
-                let by_path: std::collections::HashMap<&Path, &smart::Doc> = docs.iter().map(|d| (d.path.as_path(), d)).collect();
-                let mut got = 0;
-                let read = sfe_shell::phash(&exe, &unread, Duration::from_secs(90), |path, print| {
-                    got += 1;
-                    if let Some(doc) = by_path.get(path.as_path()) {
-                        cache.put(doc, print);
-                    }
-                });
-                // First image hit the timeout: mark it unreadable so we don't stall on it every time.
-                if matches!(read, Ok(false)) && got == 0 {
-                    if let Some(doc) = by_path.get(unread[0].as_path()) {
-                        cache.put(doc, None);
-                    }
-                }
-                cache.save();
-                read?;
-            }
+            let (docs, cache, cut) = read_pictures(&root, "phash.json", |unread, got| sfe_shell::phash(&exe, unread, Duration::from_secs(90), got))?;
             let prints: Vec<(&smart::Doc, Print)> = docs.iter().filter_map(|d| Some((d, (*cache.get(d)?)?))).collect();
             let complete = !cut && docs.iter().all(|d| cache.get(d).is_some());
             let items: Vec<(Print, u64)> = prints.iter().map(|(doc, print)| (*print, doc.size)).collect();
@@ -248,6 +262,62 @@ pub async fn find_similar(sessions: State<'_, Sessions>, duplicates: State<'_, D
     let shown = |p: &Path| p.strip_prefix(&root).unwrap_or(p).to_string_lossy().into_owned();
     let groups = found.iter().map(|g| g.iter().map(|(path, size, print)| SimilarFile { path: shown(path), size: *size, width: print.width, height: print.height }).collect()).collect();
     Ok(SimilarFound { groups, complete })
+}
+
+/// Most recent list of blurry or dark pictures: delete commands may only target these.
+#[derive(Default)]
+pub struct PoorPhotos(Duplicates);
+
+impl PoorPhotos {
+    pub(crate) fn chosen(&self, chosen: &[usize]) -> Vec<PathBuf> {
+        let held = lock(&self.0.0);
+        let files = held.first().map_or(&[][..], Vec::as_slice);
+        files.iter().enumerate().filter(|(i, _)| chosen.contains(i)).map(|(_, path)| path.clone()).collect()
+    }
+}
+
+#[derive(Serialize)]
+pub struct PoorPhoto {
+    path: String,
+    size: u64,
+    /// Otherwise it is blurry.
+    dark: bool,
+}
+
+#[derive(Serialize)]
+pub struct PoorPhotosFound {
+    photos: Vec<PoorPhoto>,
+    complete: bool,
+}
+
+#[tauri::command]
+pub async fn find_poor_photos(sessions: State<'_, Sessions>, found: State<'_, PoorPhotos>, path: String) -> Result<PoorPhotosFound, SfeError> {
+    let order = found.0.start();
+    let root: PathBuf = plain(&sessions.resolve(&path)).components().collect();
+    let exe = host_exe()?;
+    let (photos, complete) = blocking({
+        let root = root.clone();
+        move || {
+            let (docs, cache, cut) = read_pictures(&root, "quality.json", |unread, got| sfe_shell::quality(&exe, unread, Duration::from_secs(90), got))?;
+            let complete = !cut && docs.iter().all(|d| cache.get(d).is_some());
+            let poor = docs.iter().filter_map(|d| {
+                let look = (*cache.get(d)?)?;
+                (look.dark() || look.blurry()).then(|| (d.path.clone(), d.size, look.dark()))
+            });
+            Ok((poor.collect::<Vec<_>>(), complete))
+        }
+    })
+    .await?;
+    found.0.keep(order, vec![photos.iter().map(|p| p.0.clone()).collect()])?;
+    let shown = |p: &Path| p.strip_prefix(&root).unwrap_or(p).to_string_lossy().into_owned();
+    Ok(PoorPhotosFound { photos: photos.iter().map(|(path, size, dark)| PoorPhoto { path: shown(path), size: *size, dark: *dark }).collect(), complete })
+}
+
+#[tauri::command]
+pub async fn poor_photo_thumb(thumbs: State<'_, std::sync::Arc<ThumbHost>>, found: State<'_, PoorPhotos>, index: usize) -> Result<Option<String>, SfeError> {
+    let Some(path) = found.chosen(&[index]).pop() else { return Ok(None) };
+    let thumbs = thumbs.inner().clone();
+    blocking(move || Ok(thumbs.image(&path, 128, false))).await
 }
 
 /// Thumbnail for a file from the latest scan results.

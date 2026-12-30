@@ -341,6 +341,13 @@ impl Space {
         matches!(state.phase, Phase::Done).then(|| state.tree.folder_sizes(least))
     }
 
+    /// Space per file extension beneath `id`; `None` if that folder is gone.
+    pub fn ext_totals(&self, id: u32) -> Option<Vec<super::ExtTotal>> {
+        let state = self.lock();
+        state.tree.node(id)?;
+        Some(state.tree.ext_totals(id))
+    }
+
     /// Fully scanned, neither stopped nor failed.
     pub fn is_complete(&self) -> bool {
         matches!(self.lock().phase, Phase::Done)

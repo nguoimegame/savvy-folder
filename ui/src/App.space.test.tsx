@@ -402,3 +402,20 @@ it("quét xong mà có chỗ phình ra thì hiện nút, bấm một dòng để
   await waitFor(() => expect(ipc.spaceOpen).toHaveBeenCalledWith("C:\\x\\tải về", false, expect.any(Function)));
   expect(ipc.spaceGrowth).toHaveBeenCalledWith(7);
 });
+
+it("bấm một loại file thì bản đồ chỉ còn loại đó", async () => {
+  const ipc = fakeIpc(["a.txt"]);
+  ipc.spaceOpen = vi.fn(async (_path: string, _force: boolean, onEvent: (e: SpaceEvent) => void) => {
+    queueMicrotask(() => onEvent({ type: "done", version: 1, files: 1, bytes: 1, unreadable: 0 }));
+    return { session: 7, focus: 3, scannedMs: null, gap: false };
+  });
+  ipc.spaceTypes = vi.fn(async () => [{ ext: "csv", size: 3 * 1024 * 1024, files: 2 }]);
+  render(<App ipc={ipc} initialPath="C:\x" />);
+  await screen.findByText("a.txt");
+  fireEvent.click(screen.getByRole("button", { name: "Bản đồ" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Theo loại file" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Bảng tính" }));
+  expect(ipc.spaceTypes).toHaveBeenCalledWith(7, 3);
+  expect(filterBox().value).toBe("*.xls;*.xlsx;*.ods;*.csv");
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
