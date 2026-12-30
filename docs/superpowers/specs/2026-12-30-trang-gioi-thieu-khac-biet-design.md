@@ -8,6 +8,7 @@
 
 ## Design
 
+- Headline, at the user's request: a new file explorer that looks better, is faster, more capable and smarter. The intro below backs each claim with a fact: 12 themes, the measured 3.8×, named tools, move suggestions and text search in images.
 - Order: hero, table, batch rename, quick look and duplicates, space map, search, themes, speed, safety, everyday features, install. Speed is now supporting evidence instead of the headline.
 - English is now the default language, at the root; Vietnamese moved to `/vi/` and `/en/` redirects to the root.
 - The visual identity stays: app colors, app fonts, contour lines. In the table, the SavvyFolder column is one bright panel and File Explorer stays on the page background.

@@ -146,9 +146,9 @@ try {
     .top nav, .langs, .gh, .get, .offer { display: none !important; }
     .wrap { width: 1128px; }
     .hero { padding-bottom: 300px; }
-    .intro { grid-template-columns: 640px 1fr; align-items: center; padding-block: 24px 34px; }
-    .intro h1 { grid-column: 1; font-size: 60px; }
-    .intro .pitch { font-size: 18px; }
+    .intro { padding-block: 20px 40px; }
+    .intro h1 { font-size: 62px; }
+    .intro .pitch { display: none; }
     .compare { margin-top: -300px; }` });
   await page.screenshot({ path: join(IMAGES, "og.png") });
 } finally {

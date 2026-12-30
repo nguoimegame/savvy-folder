@@ -103,6 +103,8 @@ function render({ id, tag, og, dir = "ltr", name, words, path }) {
     langs: pages.map((p) => `<li><a href="${root + p.path || "./"}" lang="${p.tag}" hreflang="${p.tag}"${p.id === id ? ' aria-current="page"' : ""}>${p.name}</a></li>`).join("\n        "),
     hits: HITS.map((i) => `<li><span class="name">${attr(files[i][0])}</span><span class="dir">${attr(files[i][1])}</span><span class="size">${size(files[i][2])}</span></li>`).join("\n        "),
     renames: PHOTOS.map(([old], i) => `<li><span class="old">${old}</span><span class="new" dir="ltr">${attr(words["ren.word"])} ${String(i + 1).padStart(2, "0")}${old.slice(old.lastIndexOf("."))}</span></li>`).join("\n        "),
+    // Each claim stays on one line when it fits.
+    claims: words["h1.b"].split(/(?<=,) |(?<=[、])/).map((s) => `<span>${s}</span>`).join(words["h1.b"].includes("、") ? "" : " "),
     project: words.dirs[0],
     count: fill(words["find.count"], { n: HITS.length, m: FILES.length }),
     words: JSON.stringify(live).replaceAll("<", "\\u003c"),
