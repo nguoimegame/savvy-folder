@@ -60,7 +60,7 @@ export function useTabs(initialPath: string, saved?: Saved) {
       back: () => step(goBack),
       forward: () => step(goForward),
       jump: (by: number) => step((h) => jump(h, by)),
-      /** Past and forward locations, most recent first. */
+      /** Past and forward locations, nearest first. */
       backList: [...now.back].reverse(),
       forwardList: now.forward,
     },

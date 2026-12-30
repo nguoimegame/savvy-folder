@@ -18,7 +18,7 @@ export interface ListingApi {
   row(i: number): Row | undefined;
   /** Row with this `id`, if present in cached pages. */
   find(id: number): Row | undefined;
-  /** Index of `id` in cached pages. Valid only when `id` persists across order changes. */
+  /** Index of `id` in cached pages. Present only when `id` stays valid across order changes. */
   locate?(id: number): number | undefined;
   ensure(start: number, end: number): void;
   /** `id`s at positions `start..=end`, including unloaded rows. */

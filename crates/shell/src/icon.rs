@@ -61,7 +61,7 @@ fn read(bitmap: HBITMAP, largest: i32) -> Option<(u32, u32, Vec<u8>)> {
 
 /// Windows stores premultiplied BGRA; PNG requires straight (unpremultiplied) RGBA.
 fn rgba(mut pixels: Vec<u8>) -> Vec<u8> {
-    // Legacy images without alpha have 0 for every pixel.
+    // Legacy images without alpha have 0 alpha for every pixel.
     let opaque = pixels.chunks_exact(4).all(|p| p[3] == 0);
     for p in pixels.chunks_exact_mut(4) {
         p.swap(0, 2);

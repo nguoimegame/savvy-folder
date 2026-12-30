@@ -147,7 +147,7 @@ pub fn look(dir: &Path, now_ms: i64, programs: &[String]) -> std::io::Result<Vec
     let listed: Vec<(&str, i64)> = documents.iter().map(|(name, modified)| (name.as_str(), *modified)).collect();
     for group in versions::group(&listed) {
         let names: Vec<String> = group.iter().map(|&at| documents[at].0.clone()).collect();
-        // Do not also flag a file kept for a duplicate as stale: deleting it would lose that content.
+        // Do not also flag a file kept for a duplicate as an older version: deleting it would lose that content.
         let old: Vec<String> = names[1..].iter().filter(|name| !copied.contains(*name)).cloned().collect();
         if !old.is_empty() {
             replaced(&mut left, Kind::OldVersion, &names[0], &old);

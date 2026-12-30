@@ -96,7 +96,7 @@ function Bars({ app }: { app: AppApi }) {
         onNew={() => explorer.newTab(path)}
         onMove={tabs.move}
         onTear={(tab) => {
-          // With only one tab, this window is already its own window.
+          // With only one tab, this window is already that tab's window.
           if (tabs.tabs.length < 2) return;
           newWindow(tab.history.now.path);
           explorer.closeTab(tab, true);

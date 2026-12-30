@@ -76,7 +76,7 @@ interface Props {
   fallback: IconName;
 }
 
-/** Thumbnail or icon for an item; falls back to the app icon while loading or on failure. */
+/** Thumbnail or icon for an item; falls back to the app's built-in icon while loading or on failure. */
 export function Thumb({ ipc, session, row, size, content, fallback }: Props) {
   const pictured = content && PICTURED.has(row.ext);
   // Folders keep themed icons. Type icons are shared across all files with the same extension.

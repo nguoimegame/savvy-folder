@@ -308,8 +308,8 @@ impl Space {
     ///
     /// - The root is still the same scanned folder.
     /// - A stopped tree is only reused for the root itself. Scanning is breadth-first, so
-    ///   subfolders are often unread or only partially read at the top level, and a stopped tree is
-    ///   no longer watched.
+    ///   subfolders are often unread or have only their top level read, and a stopped tree is no
+    ///   longer watched.
     ///
     /// Queries disk, so it may block.
     pub fn reusable(&self, path: &Path) -> Option<u32> {

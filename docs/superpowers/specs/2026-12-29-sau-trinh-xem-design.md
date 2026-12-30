@@ -13,7 +13,7 @@
 | PREV-17 | `savvy-sqlite` | `sql.js` (WebAssembly) on an in-memory copy so the source file is never written. Table picker, lazy row loading on scroll |
 | PREV-18 | `savvy-email` | `postal-mime` reads `eml`. Shows sender, body, and attachment list |
 
-- **Untrusted HTML** in emails and ebooks goes through `savvy-email/html.js`: rebuilt via DOM, keeping only presentational tags and stripping all styles and attributes. External links reveal their real URL on hover only.
+- **Untrusted HTML** in emails and ebooks goes through `savvy-email/html.js`: rebuilt via DOM, keeping only presentational tags and stripping all styles and attributes. External links do not open; they only show their real URL on hover.
 - **External images in emails** are not fetched, so senders cannot tell a message was opened. Embedded images still display.
 - **Multi-file libraries** are bundled into a single file by `scripts/vendor-viewers.mjs` using Vite's built-in `rolldown`. The first line records the version, verified against `ui/package.json` by a test.
 - **Licenses:** `libheif` is LGPL-3.0, compatible with a GPL-3.0 app; the rest are MIT or MIT-0.

@@ -18,7 +18,7 @@ use crate::stdio;
 fn convert(source: &[u16], target: &Path, job: &ImageJob) -> windows::core::Result<()> {
     let file = StorageFile::GetFileFromPathAsync(&HSTRING::from_wide(source))?.join()?;
     let decoder = BitmapDecoder::CreateAsync(&file.OpenAsync(FileAccessMode::Read)?.join()?)?.join()?;
-    // Dimensions after EXIF rotation so portrait photos scale along the right edge.
+    // Dimensions after EXIF rotation so portrait photos are not scaled along the wrong side.
     let (width, height) = (decoder.OrientedPixelWidth()?, decoder.OrientedPixelHeight()?);
     let longest = width.max(height);
     let scale = if job.max_side > 0 && longest > job.max_side { f64::from(job.max_side) / f64::from(longest) } else { 1.0 };

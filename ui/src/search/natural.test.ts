@@ -196,7 +196,7 @@ it("lược từ đệm, giữ nguyên dấu tiếng Việt ở phần tên và 
     { term: "reports", label: "tên có “reports”" },
   ]);
 
-  // Uppercase, surrounding punctuation, comparison operators, and the Vietnamese word "in" are kept.
+  // Uppercase, surrounding punctuation, comparison operators, and the Vietnamese word "in" are not dropped.
   expect(understand("ẢNH, lớn hơn 10 MB.")).toEqual([
     { term: "ext:jpg;jpeg;png;gif;webp;bmp;svg;heic;tif;tiff", label: "ảnh" },
     { term: "size:>10mb", label: "lớn hơn 10 MB" },

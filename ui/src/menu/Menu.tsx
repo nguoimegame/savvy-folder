@@ -45,7 +45,7 @@ export function placeBack(start: number, end: number, size: number): number {
 interface PanelProps {
   label: string;
   entries: Entry[] | string;
-  /** Anchor box starting at `left`, `top`; ends at `right`, `bottom` when out of room. */
+  /** The box is placed starting at `left`, `top`, or ending at `right`, `bottom` when out of room. */
   anchor: { left: number; right: number; top: number; bottom: number };
   /** When opened by keyboard, focus the first item immediately. */
   enter?: boolean;

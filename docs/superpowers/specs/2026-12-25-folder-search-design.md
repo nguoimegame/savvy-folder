@@ -126,8 +126,8 @@ The 200 MB figure I mentioned earlier was too low: recalculating based on the Sp
 |---|---|
 | List view, 100,000 files | First row 38 ms, scroll p95 18.4 ms |
 | First result | Downloads 0.13 seconds; 100,000-file folder 216 to 269 ms |
-| Full read of Downloads (63,268 items) | 1.0 seconds cold, 0.5 seconds cached |
-| Full read of `D:\WorkSpace` (2,121,564 items) | 22.8 seconds cold, 14.0 seconds cached |
+| Full read of Downloads (63,268 items) | 1.0 seconds the first time, 0.5 seconds cached |
+| Full read of `D:\WorkSpace` (2,121,564 items) | 22.8 seconds the first time, 14.0 seconds cached |
 | Query change, 2 million items | 10 to 28 ms; query with `\` 45 ms |
 | Keypress to visible results, 100,000 files | 16 ms |
 | Additional RAM for 2 million items | 251 MB; total app 423 MB while searching `D:\WorkSpace` |
@@ -144,7 +144,7 @@ Not yet tested: typing with a real Vietnamese IME, dragging two identically name
 - **In the real app:** search, open, open file location, Back, F5, Stop, context menu, and drag-and-drop.
 
 ## Implementation order
-Start after the `feat/space-map` branch is finished and merged, since both touch the shared tree, scanner, top bar, and main view. At that point, the Space map tree needs to additionally track: hidden files, links, and online-only files. Space map numbers must not regress because of this.
+Start after the `feat/space-map` branch is finished and merged, since both touch the shared tree, scanner, top bar, and main view. At that point, the Space map tree needs to additionally track: hidden files, links, and online-only files. The numbers Space map shows must not change because of this.
 
 ## Left to the implementer
 Name buffer layout, how work is split across threads, how search commands are merged with List commands, and how results are remembered for the Back button.

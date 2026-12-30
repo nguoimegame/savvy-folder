@@ -152,7 +152,7 @@ export function FileTable({ listing, scroller: given, selected, onSelect, onOpen
     anchor.current = at;
     setCursor(at);
   });
-  // When the table unmounts (empty filter), any pending response is stale too.
+  // When the table unmounts (the filter leaves nothing), any pending response is stale too.
   useEffect(() => () => void asked.current++, []);
 
   useEffect(() => {

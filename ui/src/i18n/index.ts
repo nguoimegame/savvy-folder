@@ -26,8 +26,8 @@ export const chosenLang: Lang | "system" = LANGS.find(([code]) => code === readS
 export const lang: Lang = chosenLang === "system" ? systemLang : chosenLang;
 export const rtl = RTL.has(lang);
 /**
- * Date and number locale for `Intl`. If data is missing, falls back to a similar-script locale,
- * the base language, or English.
+ * Date and number locale for `Intl`. If data is missing, falls back to a locale with
+ * similar formatting, the base language, or English.
  */
 export const locales: string[] = [FORMAT_LIKE[lang] ?? lang, BASE[lang] ?? "en", "en"];
 

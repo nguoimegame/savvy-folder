@@ -124,7 +124,7 @@ LangString GetWebView ${LANG_VIETNAMESE} "Trình duyệt đang tải WebView2 t�
     ${IfNot} ${FileExists} "$INSTDIR\${name}"
       ${ExitDo}
     ${EndIf}
-    ; Checking the error flag clears it, so only prompt once.
+    ; Reading the error flag clears it, so check it only once.
     ClearErrors
     FileOpen $0 "$INSTDIR\${name}" a
     ${IfNot} ${Errors}
