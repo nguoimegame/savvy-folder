@@ -2,7 +2,7 @@ import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { rtl, t } from "../i18n";
 import { Backdrop } from "../decor/Backdrop";
 import { Icon, type IconName } from "../Icon";
-import { BIN, crumbs, GALLERY, HOME, NET } from "../nav/path";
+import { BIN, crumbs, GALLERY, HOME, NET, WEBSITES } from "../nav/path";
 import type { Ipc, SfeError } from "../ipc";
 import { useWindowEvent } from "../lib/hooks";
 import type { Tab } from "./useTabs";
@@ -10,7 +10,7 @@ import type { Tab } from "./useTabs";
 /** Dropping this far below the tab bar tears off a new window. */
 const TEAR = 60;
 
-const PAGES = new Map<string, IconName>([[HOME, "home"], [BIN, "trash"], [NET, "apps"], [GALLERY, "image"]]);
+const PAGES = new Map<string, IconName>([[HOME, "home"], [BIN, "trash"], [NET, "apps"], [GALLERY, "image"], ...WEBSITES.map((w): [string, IconName] => [w.path, "cloud"])]);
 const KNOWN = new Map<string, IconName>([["documents", "doc"], ["pictures", "image"], ["music", "audio"], ["videos", "video"], ["desktop", "app"]]);
 
 /**

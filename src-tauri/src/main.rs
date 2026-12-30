@@ -24,6 +24,7 @@ mod space;
 mod support;
 mod system;
 mod update;
+mod web;
 mod window;
 mod zips;
 
@@ -197,6 +198,11 @@ fn main() {
         system::is_default_explorer,
         system::set_default_explorer,
         update::newer_version,
+        web::web_show,
+        web::web_hide,
+        web::web_close,
+        web::web_command,
+        web::web_host,
         update::open_home_page,
         preferences::extension_problems,
         preferences::themes,
@@ -209,10 +215,17 @@ fn main() {
     tauri::Builder::default()
         .manage(extensions)
         .register_uri_scheme_protocol("sfe-ext", |ctx, request| {
+            if !web::is_app(ctx.webview_label()) {
+                return web::refused();
+            }
             let store = ctx.app_handle().state::<Arc<ExtensionStore>>();
             ext_protocol::respond(&store, request.uri().path())
         })
         .register_asynchronous_uri_scheme_protocol("sfe-file", |ctx, request, responder| {
+            // A website must not read files the user has open.
+            if !web::is_app(ctx.webview_label()) {
+                return responder.respond(web::refused());
+            }
             let app = ctx.app_handle().clone();
             std::thread::spawn(move || responder.respond(media::serve(&app.state::<sessions::Sessions>(), &request)));
         })
@@ -234,6 +247,7 @@ fn main() {
         // These two commands need a sequence number on the main thread, so they handle dispatch
         // themselves; see comments there.
         .invoke_handler(move |invoke| match invoke.message.command() {
+            _ if !web::is_app(invoke.message.webview_ref().label()) => false,
             "space_open" => space::space_open(invoke),
             "search_open" => search::search_open(invoke),
             _ => commands(invoke),

@@ -1,4 +1,4 @@
-import type { AiView, CleanupItem, GitStatus, Growth, Habit, NameSuggestion, SimilarFound, VersionsFound, DiffLine, QueueState, RoundupItem, SortRule, UserCommand, Comparison, DuplicateFound, FreeSpace, Freed, Ipc, Junk, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View } from "../ipc";
+import type { AiView, CleanupItem, GitStatus, Growth, Habit, NameSuggestion, SimilarFound, VersionsFound, DiffLine, QueueState, RoundupItem, SortRule, UserCommand, Comparison, DuplicateFound, FreeSpace, Freed, Ipc, Junk, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View, WebArea, WebSite } from "../ipc";
 
 const folder: SpaceRow = { id: 0, name: "x", ext: "", kind: "folder", size: 0, files: 0, modifiedMs: 0, unreadable: false };
 
@@ -88,6 +88,11 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     setDefaultExplorer: async (_on: boolean) => {},
     newerVersion: async (): Promise<string | null> => null,
     openHomePage: async () => {},
+    webShow: async (_site: WebSite, _area: WebArea) => {},
+    webHide: async (_site: WebSite) => {},
+    webClose: async (_site: WebSite) => {},
+    webCommand: async (_site: WebSite, _command: "back" | "reload") => {},
+    webHost: async (_site: WebSite) => "drive.google.com",
     itemProps: async (_session: number, _id: number): Promise<{ title: string; tags: string; stars: number; comment: string } | null> => null,
     setItemProps: async (_session: number, _id: number, _props: { title: string; tags: string; stars: number; comment: string }) => {},
     officeText: async (_session: number, _id: number) => "",

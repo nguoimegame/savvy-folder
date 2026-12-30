@@ -477,6 +477,8 @@ footer { flex: none; min-height: 33px; padding: 6px 18px; border-radius: var(--c
 .stars button { border: 0; background: none; font-size: 20px; cursor: pointer; }
 .bin td .ic { width: 16px; height: 16px; vertical-align: -3px; }
 .bin-actions { flex-wrap: wrap; }
+.web { display: flex; flex-direction: column; padding: 4px 8px 8px; }
+.web-page { flex: 1; min-height: 0; }
 .bin-actions input { padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .zip-progress { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: 8px; }
 .zip-progress { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: 8px; }

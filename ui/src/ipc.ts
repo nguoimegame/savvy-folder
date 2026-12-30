@@ -399,6 +399,14 @@ export interface LoadedMenu {
   items: MenuItem[];
 }
 
+export type WebSite = "google" | "onedrive";
+export interface WebArea {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface Ipc {
   fileDelete(session: number, ids: number[]): Promise<OpSummary>;
   fileClipboard(session: number, ids: number[], cut: boolean): Promise<void>;
@@ -456,6 +464,13 @@ export interface Ipc {
   /** Newer release than the running one from savvyfolder.com; `null` if up to date. */
   newerVersion(): Promise<string | null>;
   openHomePage(): Promise<void>;
+  /** Place a website over the main pane, in physical pixels; opens it the first time. */
+  webShow(site: WebSite, area: WebArea): Promise<void>;
+  webHide(site: WebSite): Promise<void>;
+  webClose(site: WebSite): Promise<void>;
+  webCommand(site: WebSite, command: "back" | "reload"): Promise<void>;
+  /** Host name of the page now shown. */
+  webHost(site: WebSite): Promise<string>;
   itemProps(session: number, id: number): Promise<Props | null>;
   setItemProps(session: number, id: number, props: Props): Promise<void>;
   /** Text content of docx, xlsx, and pptx files. */
@@ -656,6 +671,11 @@ export const tauriIpc: Ipc = {
   setDefaultExplorer: (on) => invoke("set_default_explorer", { on }),
   newerVersion: () => invoke("newer_version"),
   openHomePage: () => invoke("open_home_page"),
+  webShow: (site, area) => invoke("web_show", { site, area }),
+  webHide: (site) => invoke("web_hide", { site }),
+  webClose: (site) => invoke("web_close", { site }),
+  webCommand: (site, command) => invoke("web_command", { site, command }),
+  webHost: (site) => invoke("web_host", { site }),
   itemProps: (session, id) => invoke("item_props", { session, id }),
   setItemProps: (session, id, props) => invoke("set_item_props", { session, id, props }),
   officeText: (session, id) => invoke("office_text", { session, id }),

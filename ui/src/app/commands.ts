@@ -5,7 +5,7 @@ import type { SortKey } from "../ipc";
 import { hasColumns, type Layout, LAYOUTS } from "../listing/layouts";
 import type { Command, Entry } from "../menu/Menu";
 import { ACTIONS } from "../nav/hotkeys";
-import { BIN, GALLERY, HOME, NET, parentOf } from "../nav/path";
+import { BIN, GALLERY, HOME, NET, parentOf, WEBSITES } from "../nav/path";
 import { LABELS } from "../ops/labels";
 import { READABLE } from "./useActions";
 import type { AppApi } from "./useApp";
@@ -242,6 +242,7 @@ export function paletteCommands(app: AppApi): Command[] {
     { label: t("Thùng rác"), run: () => go(BIN) },
     { label: t("Thư viện ảnh"), run: () => go(GALLERY) },
     { label: t("Mạng"), run: () => go(NET) },
+    ...WEBSITES.map((w) => ({ label: w.label, run: () => go(w.path) })),
     { label: t("Giải phóng dung lượng ổ {0}…", drive.slice(0, 2)), run: () => app.dialogs.ask("freeSpace", { path: drive }) },
     ...files,
     { label: t("Cài đặt"), run: () => setSettingsOpen(true) },

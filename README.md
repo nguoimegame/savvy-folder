@@ -60,7 +60,7 @@ node scripts/bench-explorer.mjs
 | Preview | Space for quick look; images, video, audio, PDF, highlighted source code, Markdown, CSV, JSON, fonts, HEIC, TIFF, Photoshop, EPUB, 3D models, SQLite, email; text from Word, Excel and PowerPoint; MD5 and SHA-256 |
 | Advanced | Command palette, custom shortcuts, custom commands, Git status, color labels, batch image conversion, open Terminal here |
 | Appearance | 12 built-in themes (6 light, 6 dark), can follow Windows, or write your own; 88 languages |
-| System | Right-click commands from other apps, Recycle Bin, network drives, FTP, WSL, OneDrive status, can be the default for folders and Win E |
+| System | Right-click commands from other apps, Recycle Bin, network drives, FTP, WSL, OneDrive status, Google Drive and OneDrive websites in the main pane, can be the default for folders and Win E |
 
 ### Search syntax
 
@@ -138,7 +138,7 @@ Most general shortcuts can be changed in Settings.
 
 ## Privacy and safety
 
-- **Nothing is sent out on its own.** The interface has no network access. Semantic search and AI summaries are off by default; when on, they only call a model running on your own machine (LM Studio, Ollama). Update notices are also off by default; when on, the app asks savvyfolder.com for the latest version number once a day.
+- **Nothing is sent out on its own.** The interface has no network access. The Google Drive and OneDrive pages in the sidebar are the real websites: they connect only when you open them, and run apart from the app, without access to your files or its commands. Semantic search and AI summaries are off by default; when on, they only call a model running on your own machine (LM Studio, Ollama). Update notices are also off by default; when on, the app asks savvyfolder.com for the latest version number once a day.
 - **Normal deletes go to the Recycle Bin** and can be undone. `Shift Delete` and the disk cleanup tool delete permanently.
 - **Commands from other apps run in a separate process.** If a right-click extension hangs, SavvyFolder keeps working.
 - **Third-party file viewers are sandboxed:** no network, and they can read only the file being viewed.

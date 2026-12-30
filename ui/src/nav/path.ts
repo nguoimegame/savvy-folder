@@ -1,4 +1,5 @@
 import { lang, t } from "../i18n";
+import type { WebSite } from "../ipc";
 
 /** Windows folder path, for rendering breadcrumb segments and navigating up to the parent. */
 interface Crumb {
@@ -25,6 +26,13 @@ export function deviceOf(path: string): { name: string; parsing: string } | unde
 }
 /** All photos in the Pictures folder. */
 export const GALLERY = "sfe:gallery";
+/** Websites shown in the main pane. */
+const WEB = "sfe:web:";
+export const WEBSITES: { site: WebSite; label: string; path: string }[] = [
+  { site: "google", label: "Google Drive", path: `${WEB}google` },
+  { site: "onedrive", label: "OneDrive", path: `${WEB}onedrive` },
+];
+export const websiteOf = (path: string) => WEBSITES.find((w) => w.path === path);
 /** The Vietnamese locale keeps these two names as in File Explorer. */
 export const HOME_LABEL = lang === "vi" ? "Home" : t("Trang chủ");
 export const GALLERY_LABEL = lang === "vi" ? "Gallery" : t("Thư viện ảnh");
@@ -34,6 +42,8 @@ export function crumbs(path: string): Crumb[] {
   if (path === BIN) return [{ label: t("Thùng rác"), path }];
   if (path === NET) return [{ label: t("Mạng"), path }];
   if (path === GALLERY) return [{ label: GALLERY_LABEL, path }];
+  const website = websiteOf(path);
+  if (website) return [{ label: website.label, path }];
   const device = deviceOf(path);
   if (device) return [{ label: device.name, path }];
   const text = path.replace(/\//g, "\\");
