@@ -23,7 +23,7 @@ Bản 0.1.0 và 0.1.1 build trên máy cá nhân, nên không có chứng nhận
 
 ```powershell
 node scripts/winget.mjs
-winget validate target/winget/0.1.1
+winget validate target/winget/0.2.0
 ```
 
 Chép thư mục đó vào `manifests/n/nguoimegame/SavvyFolder/<bản>` trong bản fork của [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) rồi mở PR. Lần đầu Microsoft yêu cầu chủ tài khoản ký CLA. Chỉ gửi sau khi file cài đã phát hành công khai.
