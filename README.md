@@ -147,7 +147,7 @@ Settings, themes and your own viewers are stored in `%APPDATA%\SavvyFolder`.
 
 ### Code signing policy
 
-Releases are not code-signed yet, so Windows SmartScreen may warn you. Compare the SHA-256 on the release page with your download.
+Releases are not code-signed yet, so Windows SmartScreen may warn you. Compare the SHA-256 on the release page with your download. We are applying to the [SignPath Foundation](https://signpath.org) for free code signing; the application has not been approved yet.
 
 - Committer, reviewer and release approver: [nguoimegame](https://github.com/nguoimegame).
 - Privacy: this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
