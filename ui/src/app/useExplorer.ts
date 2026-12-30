@@ -9,7 +9,7 @@ import type { Mode } from "../nav/TopBar";
 import { remember as rememberTyped } from "../nav/typed";
 import { useSearch } from "../search/useSearch";
 import { DEFAULT_VIEW, type FolderView, folderView, rememberView } from "../settings/folderViews";
-import { type Saved, save } from "../tabs/saved";
+import { joined, load, save, type Saved } from "../tabs/saved";
 import { type Kept, type Tab, useTabs } from "../tabs/useTabs";
 
 /** Action to replay once folder `path` finishes loading in a new session. */
@@ -386,16 +386,27 @@ export function useExplorer({ ipc, initialPath, saved, keepTabs, showSystem }: E
     setProblem("");
     ipc.newWindow(at).catch(failed);
   };
+  /** Tab list from before an update started. The app reopens without arguments, so a window that
+      normally keeps no tabs saves them too, after the ones already there. */
+  const before = useRef<Saved>(undefined);
+  const [updating, setUpdating] = useState(false);
+  const handover = (on: boolean) => {
+    if (keepTabs) return;
+    if (on) before.current = load();
+    else save(before.current);
+    setUpdating(on);
+  };
   useEffect(() => {
-    if (!keepTabs) return;
-    save({
+    if (!keepTabs && !updating) return;
+    const now: Saved = {
       active: tabs.tabs.findIndex((t) => t.id === tabs.active),
       tabs: tabs.tabs.map((t) => {
         const { key, desc, showHidden } = t.id === tabs.active ? view : t.kept;
         return { path: t.history.now.path, key, desc, showHidden, layout: t.id === tabs.active ? layout : t.kept.layout };
       }),
-    });
-  }, [keepTabs, tabs.tabs, tabs.active, view.key, view.desc, view.showHidden, layout]);
+    };
+    save(keepTabs ? now : joined(before.current, now));
+  }, [keepTabs, updating, tabs.tabs, tabs.active, view.key, view.desc, view.showHidden, layout]);
 
   /** Open a result's containing folder and preselect it. */
   const openContaining = (row: Row) => {
@@ -447,7 +458,7 @@ export function useExplorer({ ipc, initialPath, saved, keepTabs, showSystem }: E
     homeReload, mapReload, mapFilter, setMapFilter, spaceRow, setSpaceRow, spaceSession, setSpaceSession,
     reload, rereadTo, rereadHere, markOutdated, topOf,
     search, closeSearch, show, go, up, back, forward, jumpTo, goTyped, openContaining, revealIn,
-    switchTo, newTab, tabFor, reopenTab, canReopen: () => shut.current.length > 0, closeTab, closeActiveTab, stepTab, newWindow,
+    switchTo, newTab, tabFor, reopenTab, canReopen: () => shut.current.length > 0, closeTab, closeActiveTab, stepTab, newWindow, handover,
   };
 }
 export type Explorer = ReturnType<typeof useExplorer>;

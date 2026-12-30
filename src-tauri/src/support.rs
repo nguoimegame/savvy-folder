@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use sfe_core::error::{ErrorCode, SfeError};
 use sfe_core::settings::{Settings, data_dir, update_settings};
@@ -22,6 +23,28 @@ pub(crate) async fn on_shell<T: Send + 'static>(
 ) -> Result<T, SfeError> {
     let shell = shell.inner().clone();
     blocking(move || work(&shell)).await
+}
+
+static WORKING: AtomicU32 = AtomicU32::new(0);
+
+/// Held while files are being written, so an update does not close the app midway.
+pub(crate) struct Working(());
+
+impl Working {
+    pub(crate) fn start() -> Self {
+        WORKING.fetch_add(1, Ordering::SeqCst);
+        Self(())
+    }
+
+    pub(crate) fn any() -> bool {
+        WORKING.load(Ordering::SeqCst) > 0
+    }
+}
+
+impl Drop for Working {
+    fn drop(&mut self) {
+        WORKING.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 /// App executable path.

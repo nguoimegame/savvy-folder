@@ -149,7 +149,7 @@ function Bars({ app }: { app: AppApi }) {
         onMode={explorer.show}
       />
       <DefaultPrompt explorer={app.defaultExplorer} />
-      <UpdatePrompt ipc={ipc} on={!!app.prefs.updates} />
+      <UpdatePrompt ipc={ipc} on={!!app.prefs.updates} onUpdating={explorer.handover} />
       {!explorer.atHome && <CommandBar ops={actions.ops} types={actions.newTypes} actions={barEntries(app)} onRename={actions.startRename} menus={barMenus(app)} />}
     </>
   );

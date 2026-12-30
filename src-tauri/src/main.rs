@@ -198,6 +198,8 @@ fn main() {
         system::is_default_explorer,
         system::set_default_explorer,
         update::newer_version,
+        update::install_update,
+        update::cancel_update,
         web::web_show,
         web::web_hide,
         web::web_close,

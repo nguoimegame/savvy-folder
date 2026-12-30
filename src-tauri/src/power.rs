@@ -15,7 +15,7 @@ use tauri::State;
 
 use crate::fileops::{Files, record_copies};
 use crate::sessions::Sessions;
-use crate::support::{blocking, change_settings, host_exe};
+use crate::support::{Working, blocking, change_settings, host_exe};
 
 fn invalid(what: &str) -> SfeError {
     SfeError::new(ErrorCode::Invalid, what)
@@ -120,6 +120,7 @@ pub async fn queue_paste(
         if cut {
             return Err(invalid("Hàng đợi chỉ sao chép. Mục đang cắt thì dán thường."));
         }
+        let _working = Working::start();
         waiting.fetch_add(1, Ordering::Relaxed);
         let _turn = lock(&turn);
         waiting.fetch_sub(1, Ordering::Relaxed);
@@ -149,6 +150,7 @@ pub async fn convert_images(sessions: State<'_, Sessions>, session: u32, ids: Ve
     let paths = sessions.shell_paths(session, &ids)?;
     let exe = host_exe()?;
     blocking(move || {
+        let _working = Working::start();
         let sources = paths.iter().map(|p| wide::encode(&plain(p))).collect();
         let (made, failed) = sfe_shell::convert_images(&exe, &ImageJob { sources, format, max_side })?;
         let mut message = format!("Đã tạo {} ảnh", made.len());

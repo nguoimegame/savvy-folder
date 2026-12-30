@@ -601,6 +601,11 @@
 "Báo khi có bản mới": "Láta mig vita af nýjum útgáfum",
 "Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Spyr savvyfolder.com einu sinni á dag. Ekkert um þig eða skrárnar þínar er sent.",
 "Đã có SavvyFolder {0}.": "SavvyFolder {0} er í boði.",
+"Cập nhật": "Uppfæra",
+"SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder mun sækja nýju útgáfuna, setja hana upp og opnast aftur.",
+"Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Ekki tókst að uppfæra sjálfkrafa. Þú getur sótt hana á savvyfolder.com.",
+"File tải về không khớp mã SHA-256 nên đã bị xóa.": "Sótta skráin samsvaraði ekki SHA-256 tætigildi sínu og henni var eytt.",
+"Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Enn er verið að afrita, eyða eða þjappa skrám. Uppfærðu þegar því er lokið.",
 "{0} trình xem lỗi": {
 "one": "{0} bilaður skoðari",
 "other": "{0} bilaðir skoðarar"

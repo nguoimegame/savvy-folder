@@ -1,4 +1,4 @@
-import type { AiView, CleanupItem, GitStatus, Growth, Habit, NameSuggestion, SimilarFound, VersionsFound, DiffLine, QueueState, RoundupItem, SortRule, UserCommand, Comparison, DuplicateFound, FreeSpace, Freed, Ipc, Junk, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View, WebArea, WebSite } from "../ipc";
+import type { AiView, CleanupItem, GitStatus, Growth, Habit, NameSuggestion, SimilarFound, VersionsFound, DiffLine, QueueState, RoundupItem, SortRule, UserCommand, Comparison, DuplicateFound, FreeSpace, Freed, Ipc, Junk, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, NewVersion, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View, WebArea, WebSite } from "../ipc";
 
 const folder: SpaceRow = { id: 0, name: "x", ext: "", kind: "folder", size: 0, files: 0, modifiedMs: 0, unreadable: false };
 
@@ -86,7 +86,9 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     // Already default so the prompt does not interfere with other tests.
     isDefaultExplorer: async () => true,
     setDefaultExplorer: async (_on: boolean) => {},
-    newerVersion: async (): Promise<string | null> => null,
+    newerVersion: async (): Promise<NewVersion | null> => null,
+    installUpdate: async () => {},
+    cancelUpdate: async () => {},
     openHomePage: async () => {},
     webShow: async (_site: WebSite, _area: WebArea) => {},
     webHide: async (_site: WebSite) => {},

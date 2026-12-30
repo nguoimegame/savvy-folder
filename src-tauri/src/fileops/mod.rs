@@ -30,7 +30,7 @@ use engine::{OpSummary, Verb, same_path};
 
 use crate::sessions::{Sessions, refuse_ambiguous};
 use crate::space::Spaces;
-use crate::support::blocking;
+use crate::support::{Working, blocking};
 use crate::zips;
 
 /// Shared operation log and helper process location.
@@ -72,6 +72,7 @@ struct Operator {
 impl Operator {
     /// Run in the helper process without logging.
     fn run(&self, request: &OpRequest) -> Result<Report, SfeError> {
+        let _working = Working::start();
         run_op(&self.exe, &OpRequest { ops: request.ops.clone(), owner: self.owner, ..*request })
     }
 
@@ -293,6 +294,8 @@ pub fn cut_ids(sessions: State<'_, Sessions>, session: u32) -> Result<Vec<u32>, 
 async fn paste_into(files: &Files, window: &WebviewWindow, dest: PathBuf) -> Result<OpSummary, SfeError> {
     let operator = files.operator(window);
     blocking(move || {
+        // Also covers rewriting the ZIP after its items have been pasted.
+        let _working = Working::start();
         let held = clipboard::read();
         let seen = clipboard::sequence();
         if let Some((paths, true)) = &held

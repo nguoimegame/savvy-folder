@@ -652,6 +652,11 @@
 "Báo khi có bản mới": "Паведамляць пра новыя версіі",
 "Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Раз на дзень запытвае savvyfolder.com. Ніякія звесткі пра вас ці вашы файлы не адпраўляюцца.",
 "Đã có SavvyFolder {0}.": "Даступна версія SavvyFolder {0}.",
+"Cập nhật": "Абнавіць",
+"SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder спампуе новую версію, усталюе яе і адкрыецца зноў.",
+"Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Не ўдалося абнавіць аўтаматычна. Вы можаце спампаваць яе з savvyfolder.com.",
+"File tải về không khớp mã SHA-256 nên đã bị xóa.": "Спампаваны файл не адпавядае сваёй кантрольнай суме SHA-256 і быў выдалены.",
+"Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Файлы ўсё яшчэ капіруюцца, выдаляюцца або сціскаюцца. Абнавіце, калі гэта завершыцца.",
 "{0} trình xem lỗi": {
 "one": "{0} пашкоджаны сродак прагляду",
 "few": "{0} пашкоджаныя сродкі прагляду",

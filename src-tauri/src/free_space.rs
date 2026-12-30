@@ -8,7 +8,7 @@ use sfe_core::diskclean::{self, Junk, Tally};
 use sfe_core::error::SfeError;
 
 use crate::places::drive_root;
-use crate::support::blocking;
+use crate::support::{Working, blocking};
 
 #[derive(Serialize)]
 pub struct Found {
@@ -68,6 +68,7 @@ pub async fn free_space_scan(path: String) -> Result<FreeSpace, SfeError> {
 pub async fn free_space_clean(path: String, kinds: Vec<Junk>, bin: bool) -> Result<Freed, SfeError> {
     let root = drive_root(&path)?;
     blocking(move || {
+        let _working = Working::start();
         let now = now_ms();
         let mut total = Tally::default();
         if let Some(local) = local_on(&root) {

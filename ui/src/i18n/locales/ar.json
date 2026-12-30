@@ -688,6 +688,11 @@
 "Báo khi có bản mới": "إعلامي عند توفر إصدار جديد",
 "Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "يسأل savvyfolder.com مرة واحدة يوميًا. لا يُرسل أي شيء عنك أو عن ملفاتك.",
 "Đã có SavvyFolder {0}.": "يتوفر SavvyFolder {0}.",
+"Cập nhật": "تحديث",
+"SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "سينزّل SavvyFolder الإصدار الجديد ويثبّته ثم يعاد فتحه.",
+"Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "تعذّر التحديث تلقائيًا. يمكنك تنزيله من savvyfolder.com.",
+"File tải về không khớp mã SHA-256 nên đã bị xóa.": "لم يتطابق الملف الذي تم تنزيله مع قيمة تجزئة SHA-256 الخاصة به وتم حذفه.",
+"Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "لا تزال هناك ملفات قيد النسخ أو الحذف أو الضغط. قم بالتحديث بعد انتهاء ذلك.",
 "{0} trình xem lỗi": {
 "zero": "{0} عارضات تالفة",
 "one": "عارض واحد تالف",

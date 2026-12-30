@@ -616,6 +616,11 @@
 "Báo khi có bản mới": "Teavita mind uutest versioonidest",
 "Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Küsib kord päevas saidilt savvyfolder.com. Teie ega teie failide kohta ei saadeta midagi.",
 "Đã có SavvyFolder {0}.": "SavvyFolder {0} on saadaval.",
+"Cập nhật": "Uuenda",
+"SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder laadib uue versiooni alla, paigaldab selle ja avaneb uuesti.",
+"Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Automaatne uuendamine ebaõnnestus. Saad selle alla laadida aadressilt savvyfolder.com.",
+"File tải về không khớp mã SHA-256 nên đã bị xóa.": "Allalaaditud fail ei vastanud oma SHA-256 räsile ja kustutati.",
+"Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Faile veel kopeeritakse, kustutatakse või pakitakse. Uuenda, kui see on lõppenud.",
 "{0} trình xem lỗi": {
 "other": "{0} vigast vaaturit",
 "one": "{0} vigane vaatur"

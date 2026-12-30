@@ -650,6 +650,11 @@
 "Báo khi có bản mới": "Paziņot par jaunām versijām",
 "Mỗi ngày hỏi savvyfolder.com một lần. Không gửi thông tin về bạn hay file của bạn.": "Reizi dienā jautā vietnei savvyfolder.com. Par jums vai jūsu failiem nekas netiek nosūtīts.",
 "Đã có SavvyFolder {0}.": "Ir pieejams SavvyFolder {0}.",
+"Cập nhật": "Atjaunināt",
+"SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder lejupielādēs jauno versiju, instalēs to un atvērsies no jauna.",
+"Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Neizdevās atjaunināt automātiski. Varat to lejupielādēt no savvyfolder.com.",
+"File tải về không khớp mã SHA-256 nên đã bị xóa.": "Lejupielādētais fails neatbilda savai SHA-256 kontrolsummai un tika izdzēsts.",
+"Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Faili joprojām tiek kopēti, dzēsti vai saspiesti. Atjauniniet, kad tas būs pabeigts.",
 "{0} trình xem lỗi": {
 "zero": "{0} bojātu skatītāju",
 "one": "{0} bojāts skatītājs",

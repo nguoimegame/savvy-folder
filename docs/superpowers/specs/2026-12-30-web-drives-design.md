@@ -4,7 +4,7 @@ The user asked for the two websites to be embedded in SavvyFolder "like an ifram
 
 | Code | Implementation |
 |---|---|
-| SYS-23 | A **Web** group in the sidebar with Google Drive and OneDrive. Each opens the real website in the main pane, as a virtual page (`sfe:web:google`, `sfe:web:onedrive`) with tabs and history like Home |
+| SYS-24 | A **Web** group in the sidebar with Google Drive and OneDrive. Each opens the real website in the main pane, as a virtual page (`sfe:web:google`, `sfe:web:onedrive`) with tabs and history like Home |
 
 ## Approaches
 

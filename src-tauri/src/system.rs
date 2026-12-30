@@ -15,7 +15,7 @@ use sfe_shell::{BrowseRequest, ShellEntry, browse, browse_detached};
 use tauri::State;
 
 use crate::sessions::Sessions;
-use crate::support::{app_exe, blocking, host_exe};
+use crate::support::{Working, app_exe, blocking, host_exe};
 
 const CREATE_NEW_CONSOLE: u32 = 0x10;
 
@@ -114,11 +114,19 @@ pub async fn shell_paste(browsed: State<'_, Browsed>, place: String) -> Result<S
         return Ok("Không có file nào để dán. Hãy sao chép file trước.".into());
     };
     if is_sftp(&place) {
-        let sent = blocking(move || Client::default().upload(&place, &paths)).await?;
+        let sent = blocking(move || {
+            let _working = Working::start();
+            Client::default().upload(&place, &paths)
+        })
+        .await?;
         return Ok(format!("Đã gửi {sent} mục lên máy chủ"));
     }
     if place.to_ascii_lowercase().starts_with("ftp://") {
-        let sent = blocking(move || sfe_core::upload::ftp(&place, &paths, || false)).await?;
+        let sent = blocking(move || {
+            let _working = Working::start();
+            sfe_core::upload::ftp(&place, &paths, || false)
+        })
+        .await?;
         return Ok(format!("Đã gửi {sent} file lên máy chủ"));
     }
     let items = paths.iter().map(|p| p.to_string_lossy().into_owned()).collect();
@@ -134,7 +142,11 @@ pub async fn shell_copy_to_downloads(browsed: State<'_, Browsed>, items: Vec<Str
     let dest = PathBuf::from(profile).join("Downloads").to_string_lossy().into_owned();
     if items.iter().any(|i| is_sftp(i)) {
         let into = PathBuf::from(&dest);
-        blocking(move || Client::default().download(&items, &into)).await?;
+        blocking(move || {
+            let _working = Working::start();
+            Client::default().download(&items, &into)
+        })
+        .await?;
         return Ok(dest);
     }
     browse_detached(&host_exe()?, &BrowseRequest::Copy { items, dest: dest.clone(), silent: false })?;

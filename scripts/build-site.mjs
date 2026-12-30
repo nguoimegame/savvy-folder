@@ -125,6 +125,6 @@ for (const page of pages) {
   mkdirSync(join(OUT, page.path), { recursive: true });
   writeFileSync(join(OUT, page.path, "index.html"), render(page));
 }
-// The app reads this file to notify about new versions.
-writeFileSync(join(OUT, "latest.json"), JSON.stringify({ version: RELEASE.version }));
+// The app reads this file to notify about new versions and to verify the installer it downloads.
+writeFileSync(join(OUT, "latest.json"), JSON.stringify({ version: RELEASE.version, sha256: RELEASE.sha }));
 console.log(`${pages.length} ngôn ngữ, ra ${OUT}`);
