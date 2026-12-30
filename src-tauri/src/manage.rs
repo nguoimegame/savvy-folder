@@ -396,22 +396,6 @@ pub(crate) fn chosen_copies(groups: &[Vec<PathBuf>], chosen: &[(usize, usize)]) 
         .collect()
 }
 
-#[tauri::command]
-pub async fn compare_folders(sessions: State<'_, Sessions>, left: String, right: String) -> Result<Comparison, SfeError> {
-    let (left, right) = (sessions.resolve(&left), sessions.resolve(&right));
-    blocking(move || {
-        let found = sfe_core::compare::compare(&left, &right, &AtomicBool::new(false)).map_err(|e| SfeError::from_io(&e))?;
-        Ok(Comparison { diffs: found.diffs, complete: found.complete })
-    })
-    .await
-}
-
-#[derive(Serialize)]
-pub struct Comparison {
-    diffs: Vec<sfe_core::compare::Diff>,
-    complete: bool,
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

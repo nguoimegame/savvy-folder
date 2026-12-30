@@ -8,8 +8,34 @@ use std::sync::atomic::AtomicBool;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::json;
-use sfe_core::compare::{Diff, Status, compare};
+use sfe_core::compare::{Compared, Options, Status};
 use tempfile::tempdir;
+
+/// `Diff` without the times, which these tests check through the status.
+#[derive(Debug, PartialEq)]
+struct Diff {
+    rel: String,
+    status: Status,
+    is_folder: bool,
+    left_size: Option<u64>,
+    right_size: Option<u64>,
+}
+
+#[derive(Debug)]
+struct KetQua {
+    diffs: Vec<Diff>,
+    complete: bool,
+}
+
+fn compare(left: &Path, right: &Path, stop: &AtomicBool) -> std::io::Result<KetQua> {
+    compare_as(left, right, Options::default(), stop)
+}
+
+fn compare_as(left: &Path, right: &Path, options: Options, stop: &AtomicBool) -> std::io::Result<KetQua> {
+    let Compared { diffs, complete } = sfe_core::compare::compare(left, right, options, stop)?;
+    let diffs = diffs.into_iter().map(|d| Diff { rel: d.rel, status: d.status, is_folder: d.is_folder, left_size: d.left_size, right_size: d.right_size }).collect();
+    Ok(KetQua { diffs, complete })
+}
 
 const ATTR_HIDDEN: u32 = 0x2;
 const ATTR_SYSTEM: u32 = 0x4;
@@ -348,7 +374,7 @@ fn dung_som_khi_stop_duoc_bat() {
 }
 
 #[test]
-fn loi_khi_goc_khong_doc_duoc_va_bo_qua_thu_muc_con_khong_doc_duoc() {
+fn loi_khi_goc_khong_doc_duoc_va_bao_thu_muc_con_khong_doc_duoc() {
     let trai = tempdir().unwrap();
     let phai = tempdir().unwrap();
     let moc = moc_thoi_gian();
@@ -365,7 +391,7 @@ fn loi_khi_goc_khong_doc_duoc_va_bo_qua_thu_muc_con_khong_doc_duoc() {
     ghi_file(&file_goc, b"x", moc);
     assert!(compare(&file_goc, phai.path(), &stop).is_err());
 
-    // Unreadable subfolder is skipped while the rest is compared normally.
+    // Unreadable subfolder is reported as such while the rest is compared normally.
     let trai_goc = tempdir().unwrap();
     let phai_goc = tempdir().unwrap();
     ghi_file(&trai_goc.path().join("hop_le.txt"), b"ok", moc);
@@ -380,43 +406,55 @@ fn loi_khi_goc_khong_doc_duoc_va_bo_qua_thu_muc_con_khong_doc_duoc() {
         assert!(ket_qua.complete);
         assert_eq!(
             ket_qua.diffs,
-            vec![Diff {
-                rel: "hop_le.txt".into(),
-                status: Status::OnlyLeft,
-                is_folder: false,
-                left_size: Some(2),
-                right_size: None,
-            }]
+            vec![
+                Diff { rel: "bi_khoa".into(), status: Status::Unknown, is_folder: true, left_size: None, right_size: None },
+                Diff { rel: "hop_le.txt".into(), status: Status::OnlyLeft, is_folder: false, left_size: Some(2), right_size: None },
+            ]
         );
     }
 }
 
 #[test]
-fn tuan_tu_hoa_json_dung_dinh_dang() {
-    let mau = [
-        (Status::OnlyLeft, "onlyLeft"),
-        (Status::OnlyRight, "onlyRight"),
-        (Status::NewerLeft, "newerLeft"),
-        (Status::NewerRight, "newerRight"),
-        (Status::Different, "different"),
-    ];
-    for (status, ten_json) in mau {
-        let diff = Diff {
-            rel: r"con\a.txt".into(),
-            status,
-            is_folder: false,
-            left_size: Some(10),
-            right_size: None,
-        };
-        assert_eq!(
-            serde_json::to_value(&diff).unwrap(),
-            json!({
-                "rel": r"con\a.txt",
-                "status": ten_json,
-                "isFolder": false,
-                "leftSize": 10,
-                "rightSize": null
-            })
-        );
+fn liet_ke_ca_muc_giong_nhau_khi_duoc_yeu_cau() {
+    let (trai, phai) = (tempdir().unwrap(), tempdir().unwrap());
+    let moc = moc_thoi_gian();
+    for goc in [trai.path(), phai.path()] {
+        ghi_file(&goc.join("con").join("a.txt"), b"1", moc);
+        fs::create_dir(goc.join("rong")).unwrap();
     }
+    let ket_qua = compare_as(trai.path(), phai.path(), Options { same: true, content: false }, &AtomicBool::new(false)).unwrap();
+    let thay: Vec<_> = ket_qua.diffs.iter().map(|d| (d.rel.as_str(), d.status, d.is_folder)).collect();
+    assert_eq!(thay, [("con", Status::Same, true), (r"con\a.txt", Status::Same, false), ("rong", Status::Same, true)]);
+}
+
+#[test]
+fn so_noi_dung_khong_tin_gio_sua() {
+    let (trai, phai) = (tempdir().unwrap(), tempdir().unwrap());
+    let moc = moc_thoi_gian();
+    let sau = moc + Duration::from_secs(60);
+    // Same bytes, different time; then different bytes, same time; then both different.
+    for (ten, a, b, gio) in [("a", b"xx", b"xx", sau), ("b", b"xx", b"xy", moc), ("c", b"xx", b"xy", sau)] {
+        ghi_file(&trai.path().join(ten), a, moc);
+        ghi_file(&phai.path().join(ten), b, gio);
+    }
+    ghi_file(&trai.path().join("khoa"), b"xx", moc);
+    ghi_file(&phai.path().join("khoa"), b"xx", moc);
+    let _giu = OpenOptions::new().write(true).share_mode(0).open(trai.path().join("khoa")).unwrap();
+
+    let ket_qua = compare_as(trai.path(), phai.path(), Options { same: true, content: true }, &AtomicBool::new(false)).unwrap();
+    let thay: Vec<_> = ket_qua.diffs.iter().map(|d| (d.rel.as_str(), d.status)).collect();
+    assert_eq!(thay, [("a", Status::Same), ("b", Status::Different), ("c", Status::NewerRight), ("khoa", Status::Unknown)]);
+}
+
+#[test]
+fn json_co_gio_sua_theo_mili_giay_unix() {
+    let (trai, phai) = (tempdir().unwrap(), tempdir().unwrap());
+    let moc = moc_thoi_gian();
+    ghi_file(&trai.path().join("a.txt"), b"1", moc);
+    let ket_qua = sfe_core::compare::compare(trai.path(), phai.path(), Options::default(), &AtomicBool::new(false)).unwrap();
+    let ms = moc.duration_since(UNIX_EPOCH).unwrap().as_millis() as i64;
+    assert_eq!(
+        serde_json::to_value(&ket_qua.diffs[0]).unwrap(),
+        json!({ "rel": "a.txt", "status": "onlyLeft", "isFolder": false, "leftSize": 1, "rightSize": null, "leftModifiedMs": ms, "rightModifiedMs": null })
+    );
 }

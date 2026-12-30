@@ -55,7 +55,8 @@ node scripts/bench-explorer.mjs
 | Search | All subfolders, accent-insensitive; filters for extension, size and date; file contents and text inside images and PDFs; plain-language queries in English or Vietnamese, such as `docs under 1gb` |
 | Space map | See which folder takes up space, then delete or move it right there; shows which folders grew since the last scan |
 | File operations | Undo and redo, suggested destination folders, batch rename with preview, rules that sort folders after you approve, file name suggestions based on content, a copy queue with pause, a shelf for collecting files from several places |
-| Cleanup | Free up disk space, find duplicates and similar photos, group versions of a document and compare their text, review Downloads, compare two folders. Files change only after you choose and confirm |
+| Cleanup | Free up disk space, find duplicates and similar photos, group versions of a document and compare their text, and review Downloads. Files change only after you choose and confirm |
+| Compare | Two files or two folders side by side: changed lines and words, contents of equal-looking files, copying either way. Built as an extension, so you can replace it |
 | Archives | Browse ZIP files like folders, drop files into a ZIP, password-protected ZIP; extract RAR, 7z and TAR |
 | Preview | Space for quick look; images, video, audio, PDF, highlighted source code, Markdown, CSV, JSON, fonts, HEIC, TIFF, Photoshop, EPUB, 3D models, SQLite, email; text from Word, Excel and PowerPoint; MD5 and SHA-256 |
 | Advanced | Command palette, custom shortcuts, custom commands, Git status, color labels, batch image conversion, open Terminal here |
@@ -141,7 +142,7 @@ Most general shortcuts can be changed in Settings.
 - **Your files stay on your PC.** The interface has no network access. The Google Drive, OneDrive, Dropbox, MEGA and TeraBox pages in the sidebar are the real websites: they connect only when you open them, and run apart from the app, without access to your files or its commands. Your sign-ins stay on this PC so you need not repeat them; to remove them, sign out on the site or uninstall the app. On these pages Microsoft SmartScreen warns about dangerous sites, which involves sending addresses to Microsoft, as in Edge. Semantic search and AI summaries are off by default; when on, they only call a model running on your own machine (LM Studio, Ollama). Once a day the app asks savvyfolder.com for the latest version number. The request carries nothing about you or your files; as with any website, the server sees your IP address. Turn it off in Settings > System. It downloads the new installer from GitHub only when you click Update, and checks its SHA-256 before running it.
 - **Normal deletes go to the Recycle Bin** and can be undone. `Shift Delete` and the disk cleanup tool delete permanently.
 - **Commands from other apps run in a separate process.** If a right-click extension hangs, SavvyFolder keeps working.
-- **Third-party file viewers are sandboxed:** no network, and they can read only the file being viewed.
+- **Third-party file viewers are sandboxed:** no network, and they can read only the file being viewed, or the two items being compared.
 
 Settings, themes and your own viewers are stored in `%APPDATA%\SavvyFolder`.
 

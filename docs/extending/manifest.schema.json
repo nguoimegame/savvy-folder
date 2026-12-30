@@ -12,6 +12,11 @@
       "required": [
         "commands"
       ]
+    },
+    {
+      "required": [
+        "compare"
+      ]
     }
   ],
   "properties": {
@@ -41,6 +46,24 @@
       },
       "minItems": 1,
       "type": "array"
+    },
+    "compare": {
+      "properties": {
+        "entry": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxBytes": {
+          "maximum": 536870912,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "entry",
+        "maxBytes"
+      ],
+      "type": "object"
     },
     "entry": {
       "minLength": 1,

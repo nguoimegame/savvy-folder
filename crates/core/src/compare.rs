@@ -2,7 +2,8 @@
 
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
-use std::io;
+use std::fs::File;
+use std::io::{self, Read};
 use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering as Atomic};
@@ -24,6 +25,18 @@ pub enum Status {
     NewerLeft,
     NewerRight,
     Different,
+    /// Same size and time, or same bytes when comparing contents; folders present on both sides.
+    Same,
+    /// A side could not be read, so nothing can be claimed about it.
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Options {
+    /// Also list items that are the same on both sides.
+    pub same: bool,
+    /// Compare the bytes of files of equal size instead of trusting the modification time.
+    pub content: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -34,6 +47,9 @@ pub struct Diff {
     pub is_folder: bool,
     pub left_size: Option<u64>,
     pub right_size: Option<u64>,
+    /// Modification time in Unix milliseconds; `None` for folders and missing items.
+    pub left_modified_ms: Option<i64>,
+    pub right_modified_ms: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -52,35 +68,39 @@ struct Entry {
 }
 
 /// Compare folders `left` and `right`, recursing into subfolders present on both sides.
-/// Skips links (symlinks, junctions), hidden items, system items, online-only files, and
-/// unreadable subfolders. Fails if a root folder is unreadable; `complete` is `false` if stopped
+/// Skips links (symlinks, junctions), hidden items, system items, and online-only files; unreadable
+/// items are `Unknown`. Fails if a root folder is unreadable; `complete` is `false` if stopped
 /// via `stop` or after visiting more than 100,000 items.
-pub fn compare(left: &Path, right: &Path, stop: &AtomicBool) -> io::Result<Compared> {
-    compare_with_limit(left, right, stop, MAX_ENTRIES)
+pub fn compare(left: &Path, right: &Path, options: Options, stop: &AtomicBool) -> io::Result<Compared> {
+    compare_with_limit(left, right, options, stop, MAX_ENTRIES)
 }
 
 fn compare_with_limit(
     left: &Path,
     right: &Path,
+    options: Options,
     stop: &AtomicBool,
     max_entries: usize,
 ) -> io::Result<Compared> {
     let left_root = std::fs::read_dir(exact(left))?;
     let right_root = std::fs::read_dir(exact(right))?;
 
-    let mut walker = Walker::new(stop, max_entries);
+    let mut walker = Walker::new(options, stop, max_entries);
     if !walker.stopped() && walker.compare_pair(left, right, "", left_root, right_root) {
         while let Some((left_dir, right_dir, prefix)) = walker.pending.pop() {
             if walker.stopped() {
                 break;
             }
-            // Skip unreadable subfolders.
             let (Ok(left_entries), Ok(right_entries)) = (
                 std::fs::read_dir(exact(&left_dir)),
                 std::fs::read_dir(exact(&right_dir)),
             ) else {
+                walker.diffs.push(Diff::folder(prefix, Status::Unknown));
                 continue;
             };
+            if options.same {
+                walker.diffs.push(Diff::folder(prefix.clone(), Status::Same));
+            }
             if !walker.compare_pair(&left_dir, &right_dir, &prefix, left_entries, right_entries) {
                 break;
             }
@@ -91,7 +111,29 @@ fn compare_with_limit(
     Ok(Compared { diffs: walker.diffs, complete: walker.complete })
 }
 
+impl Diff {
+    fn new(rel: String, status: Status, left: Option<&Entry>, right: Option<&Entry>) -> Self {
+        let size = |e: Option<&Entry>| e.filter(|e| !e.is_dir).map(|e| e.size);
+        let time = |e: Option<&Entry>| e.filter(|e| !e.is_dir).map(|e| unix_ms(e.modified));
+        Self {
+            rel,
+            status,
+            is_folder: left.or(right).is_some_and(|e| e.is_dir) && left.zip(right).is_none(),
+            left_size: size(left),
+            right_size: size(right),
+            left_modified_ms: time(left),
+            right_modified_ms: time(right),
+        }
+    }
+
+    /// Folder present on both sides.
+    fn folder(rel: String, status: Status) -> Self {
+        Self { is_folder: true, ..Self::new(rel, status, None, None) }
+    }
+}
+
 struct Walker<'a> {
+    options: Options,
     stop: &'a AtomicBool,
     max_entries: usize,
     visited: usize,
@@ -101,8 +143,9 @@ struct Walker<'a> {
 }
 
 impl<'a> Walker<'a> {
-    fn new(stop: &'a AtomicBool, max_entries: usize) -> Self {
+    fn new(options: Options, stop: &'a AtomicBool, max_entries: usize) -> Self {
         Self {
+            options,
             stop,
             max_entries,
             visited: 0,
@@ -177,44 +220,28 @@ impl<'a> Walker<'a> {
             }
             let rel = join_rel(prefix, &left.name);
             match right_map.remove(&key) {
-                None => {
-                    self.diffs.push(Diff {
-                        rel,
-                        status: Status::OnlyLeft,
-                        is_folder: left.is_dir,
-                        left_size: (!left.is_dir).then_some(left.size),
-                        right_size: None,
-                    });
+                None => self.diffs.push(Diff::new(rel, Status::OnlyLeft, Some(&left), None)),
+                Some(right) if left.is_dir && right.is_dir => {
+                    self.pending.push((left_dir.join(&left.name), right_dir.join(&right.name), rel));
                 }
-                Some(right) => match (left.is_dir, right.is_dir) {
-                    (true, true) => {
-                        self.pending.push((
-                            left_dir.join(&left.name),
-                            right_dir.join(&right.name),
-                            rel,
-                        ));
-                    }
-                    (false, false) => {
-                        if let Some(status) = compare_files(&left, &right) {
-                            self.diffs.push(Diff {
-                                rel,
-                                status,
-                                is_folder: false,
-                                left_size: Some(left.size),
-                                right_size: Some(right.size),
-                            });
+                Some(right) if left.is_dir != right.is_dir => {
+                    self.diffs.push(Diff::new(rel, Status::Different, Some(&left), Some(&right)));
+                }
+                Some(right) => {
+                    let mut status = compare_files(&left, &right);
+                    if self.options.content && left.size == right.size {
+                        match same_bytes(&left_dir.join(&left.name), &right_dir.join(&right.name), self.stop) {
+                            Ok(true) => status = Status::Same,
+                            Ok(false) if status == Status::Same => status = Status::Different,
+                            Ok(false) => {}
+                            Err(_) if self.stopped() => return false,
+                            Err(_) => status = Status::Unknown,
                         }
                     }
-                    _ => {
-                        self.diffs.push(Diff {
-                            rel,
-                            status: Status::Different,
-                            is_folder: false,
-                            left_size: (!left.is_dir).then_some(left.size),
-                            right_size: (!right.is_dir).then_some(right.size),
-                        });
+                    if status != Status::Same || self.options.same {
+                        self.diffs.push(Diff::new(rel, status, Some(&left), Some(&right)));
                     }
-                },
+                }
             }
         }
 
@@ -222,13 +249,7 @@ impl<'a> Walker<'a> {
             if self.stopped() {
                 return false;
             }
-            self.diffs.push(Diff {
-                rel: join_rel(prefix, &right.name),
-                status: Status::OnlyRight,
-                is_folder: right.is_dir,
-                left_size: None,
-                right_size: (!right.is_dir).then_some(right.size),
-            });
+            self.diffs.push(Diff::new(join_rel(prefix, &right.name), Status::OnlyRight, None, Some(&right)));
         }
 
         true
@@ -245,15 +266,42 @@ fn join_rel(prefix: &str, name: &OsStr) -> String {
     }
 }
 
+/// FILETIME (100 ns since 1601) to Unix milliseconds.
+fn unix_ms(filetime: u64) -> i64 {
+    (filetime / 10_000) as i64 - 11_644_473_600_000
+}
+
 /// Compare two files with the same name: equal if same size and modification times differ by at
 /// most 2 seconds.
-fn compare_files(left: &Entry, right: &Entry) -> Option<Status> {
+fn compare_files(left: &Entry, right: &Entry) -> Status {
     if left.modified.abs_diff(right.modified) <= TIME_TOLERANCE_100NS {
-        (left.size != right.size).then_some(Status::Different)
+        if left.size == right.size { Status::Same } else { Status::Different }
     } else if left.modified > right.modified {
-        Some(Status::NewerLeft)
+        Status::NewerLeft
     } else {
-        Some(Status::NewerRight)
+        Status::NewerRight
+    }
+}
+
+/// Whether two files hold the same bytes. Fails with `Interrupted` when `stop` is set midway.
+fn same_bytes(left: &Path, right: &Path, stop: &AtomicBool) -> io::Result<bool> {
+    const CHUNK: u64 = 1 << 20;
+    let (mut left, mut right) = (File::open(exact(left))?, File::open(exact(right))?);
+    let (mut a, mut b) = (Vec::new(), Vec::new());
+    loop {
+        if stop.load(Atomic::Relaxed) {
+            return Err(io::ErrorKind::Interrupted.into());
+        }
+        a.clear();
+        b.clear();
+        left.by_ref().take(CHUNK).read_to_end(&mut a)?;
+        right.by_ref().take(CHUNK).read_to_end(&mut b)?;
+        if a != b {
+            return Ok(false);
+        }
+        if a.is_empty() {
+            return Ok(true);
+        }
     }
 }
 
@@ -268,22 +316,22 @@ mod tests {
     #[test]
     fn so_sanh_file_theo_bien_2_giay() {
         let base = 130_000_000_000_000_000u64;
-        assert_eq!(compare_files(&file_entry(10, base), &file_entry(10, base)), None);
+        assert_eq!(compare_files(&file_entry(10, base), &file_entry(10, base)), Status::Same);
         assert_eq!(
             compare_files(&file_entry(10, base), &file_entry(10, base + TIME_TOLERANCE_100NS)),
-            None
+            Status::Same
         );
         assert_eq!(
             compare_files(&file_entry(10, base), &file_entry(20, base + TIME_TOLERANCE_100NS)),
-            Some(Status::Different)
+            Status::Different
         );
         assert_eq!(
             compare_files(&file_entry(10, base + TIME_TOLERANCE_100NS + 1), &file_entry(10, base)),
-            Some(Status::NewerLeft)
+            Status::NewerLeft
         );
         assert_eq!(
             compare_files(&file_entry(10, base), &file_entry(20, base + TIME_TOLERANCE_100NS + 1)),
-            Some(Status::NewerRight)
+            Status::NewerRight
         );
     }
 
@@ -296,11 +344,11 @@ mod tests {
         }
         let stop = AtomicBool::new(false);
 
-        let vua_du = compare_with_limit(trai.path(), phai.path(), &stop, 4).unwrap();
+        let vua_du = compare_with_limit(trai.path(), phai.path(), Options::default(), &stop, 4).unwrap();
         assert!(vua_du.complete);
         assert_eq!(vua_du.diffs.len(), 4);
 
-        let vuot_qua = compare_with_limit(trai.path(), phai.path(), &stop, 3).unwrap();
+        let vuot_qua = compare_with_limit(trai.path(), phai.path(), Options::default(), &stop, 3).unwrap();
         assert!(!vuot_qua.complete);
     }
 }

@@ -75,7 +75,7 @@ pub fn office_text(sessions: State<'_, Sessions>, session: u32, id: u32) -> Resu
 }
 
 /// A slice of the selected file for the viewer. Returns raw bytes without JSON encoding.
-fn read_at(path: &Path, offset: u64, len: u32) -> Result<Vec<u8>, SfeError> {
+pub(crate) fn read_at(path: &Path, offset: u64, len: u32) -> Result<Vec<u8>, SfeError> {
     const MAX_READ: u32 = 4 * 1024 * 1024;
     if len > MAX_READ {
         return Err(SfeError::new(ErrorCode::TooLarge, "Đọc quá nhiều trong một lần."));

@@ -1,4 +1,4 @@
-import type { AiView, CleanupItem, GitStatus, Growth, Habit, NameSuggestion, SimilarFound, VersionsFound, DiffLine, QueueState, RoundupItem, SortRule, UserCommand, Comparison, DuplicateFound, FreeSpace, Freed, Ipc, Junk, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, NewVersion, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View, WebArea, WebSite } from "../ipc";
+import type { AiView, CleanupItem, GitStatus, Growth, Habit, NameSuggestion, SimilarFound, VersionsFound, DiffLine, QueueState, RoundupItem, SortRule, UserCommand, ComparedItem, Comparison, DuplicateFound, FreeSpace, Freed, Ipc, Junk, LoadedMenu, MenuOutcome, OpSummary, ListEvent, Manifest, Page, HomeFiles, Named, NewVersion, Places, Row, SearchEvent, SearchOpened, SearchStatus, SearchView, SfeError, SpaceEvent, SpaceOpened, SpaceRow, ThemeList, TileMap, TileRequest, View, WebArea, WebSite } from "../ipc";
 
 const folder: SpaceRow = { id: 0, name: "x", ext: "", kind: "folder", size: 0, files: 0, modifiedMs: 0, unreadable: false };
 
@@ -156,7 +156,11 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     fileHashes: async (_session: number, _id: number) => ({ md5: "", sha256: "" }),
     findDuplicates: async (_path: string): Promise<DuplicateFound> => ({ groups: [], complete: true }),
     deleteDuplicates: async (_chosen: [number, number][]) => ({ message: "", names: [], undoable: false }),
-    compareFolders: async (_left: string, _right: string): Promise<Comparison> => ({ diffs: [], complete: true }),
+    comparer: async (): Promise<Manifest | null> => null,
+    comparePair: async (_left: string, _right: string): Promise<[ComparedItem, ComparedItem]> => [{ name: "a", isFolder: true, size: 0 }, { name: "b", isFolder: true, size: 0 }],
+    compareFolders: async (_left: string, _right: string, _content: boolean): Promise<Comparison> => ({ diffs: [], complete: true }),
+    compareStop: async () => {},
+    readCompared: async (_root: string, _rel: string, _offset: number, len: number) => new ArrayBuffer(len),
     syncFolders: async (_from: string, _to: string, _rels: string[]) => ({ message: "", names: [], undoable: false }),
     findInImages: async (_query: string, _path: string) => ({ files: [], complete: true }),
     indexSettings: async () => ({ enabled: false, roots: [] as string[], progress: { images: 0, imagesTotal: 0, documents: 0, documentsTotal: 0 } }),

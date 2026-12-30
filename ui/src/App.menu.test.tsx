@@ -20,12 +20,12 @@ it("menu có lệnh hợp với thứ đang chọn, và không chờ Windows", a
   const ipc = await open();
   ipc.menuLoad = () => new Promise(() => {});
   fireEvent.contextMenu(rowOf("f1"));
-  expect(labels()).toEqual(["Mở", "Thêm vào Yêu thích", "Cắt", "Sao chép", "Chuyển đến", "Đổi tên", "Nén thành ZIP", "Xóa", ...SHELL]);
+  expect(labels()).toEqual(["Mở", "Thêm vào Yêu thích", "Cắt", "Sao chép", "Chuyển đến", "Chọn để so sánh", "Đổi tên", "Nén thành ZIP", "Xóa", ...SHELL]);
   fireEvent.contextMenu(rowOf("kho"));
-  expect(labels()).toEqual(["Mở", "Mở trong tab mới", "Mở trong cửa sổ mới", "Ghim vào cột trái", "Cắt", "Sao chép", "Dán vào thư mục này", "Chuyển đến", "Đổi tên", "Nén thành ZIP", "Xóa", ...SHELL]);
+  expect(labels()).toEqual(["Mở", "Mở trong tab mới", "Mở trong cửa sổ mới", "Ghim vào cột trái", "Cắt", "Sao chép", "Dán vào thư mục này", "Chuyển đến", "Chọn để so sánh", "Đổi tên", "Nén thành ZIP", "Xóa", ...SHELL]);
   fireEvent.click(rowOf("f1"), { ctrlKey: true });
   fireEvent.contextMenu(rowOf("f1"));
-  expect(labels()).toEqual(["Cắt", "Sao chép", "Chuyển đến", "Nén thành ZIP", "Xóa", ...SHELL]);
+  expect(labels()).toEqual(["Cắt", "Sao chép", "Chuyển đến", "So sánh hai mục đang chọn", "Nén thành ZIP", "Xóa", ...SHELL]);
 });
 
 it("lệnh trong menu chạy đúng mục", async () => {

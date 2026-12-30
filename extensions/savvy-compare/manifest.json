@@ -1,0 +1,7 @@
+{
+  "api": 1,
+  "id": "savvy-compare",
+  "name": "So sánh",
+  "version": "1.0.0",
+  "compare": { "entry": "index.html", "maxBytes": 16777216 }
+}
