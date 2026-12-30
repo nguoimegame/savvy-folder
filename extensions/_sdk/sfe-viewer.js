@@ -13,23 +13,27 @@ export function decodeText(bytes, truncated) {
   }
 }
 
-/** Reader for one file; `ask(offset, len)` fetches at most `CHUNK` bytes. */
-function reader(size, maxBytes, ask) {
-  const limit = Math.min(size, maxBytes);
+/** Reader for the first `limit` bytes of a file expected to hold `size`; `ask(offset, len)` fetches at most `CHUNK` bytes. */
+function reader(size, limit, ask) {
   const read = async (offset, len) => {
-    const end = Math.min(offset + len, limit);
-    const out = new Uint8Array(Math.max(0, end - offset));
+    const wanted = Math.max(0, Math.min(offset + len, limit) - offset);
+    let out = new Uint8Array(Math.min(wanted, Math.max(0, size - offset)));
     let at = 0;
-    while (at < out.length) {
-      const part = new Uint8Array(await ask(offset + at, Math.min(CHUNK, out.length - at)));
-      if (!part.length) break; // file shrank
+    while (at < wanted) {
+      const part = new Uint8Array(await ask(offset + at, Math.min(CHUNK, wanted - at)));
+      if (!part.length) break; // end of file
+      if (at + part.length > out.length) {
+        // The file grew since its size was recorded.
+        const larger = new Uint8Array(Math.min(wanted, Math.max(at + part.length, out.length * 2)));
+        larger.set(out.subarray(0, at));
+        out = larger;
+      }
       out.set(part, at);
       at += part.length;
     }
     return out.subarray(0, at);
   };
-  const readAll = () => read(0, limit);
-  return { read, readAll, text: async () => decodeText(await readAll(), size > limit) };
+  return { read, readAll: () => read(0, limit) };
 }
 
 /** Conversation with the app. `args(message, ask, post)` turns the "open" message into arguments for `page.open`. */
@@ -93,10 +97,10 @@ function connect(page, args) {
 }
 
 export function sfeViewer(viewer) {
-  connect(viewer, ({ file, maxBytes, theme, lang }, ask) => [
-    file,
-    { ...reader(file.size, maxBytes, (offset, len) => ask({ type: "read", offset, len })), theme, lang },
-  ]);
+  connect(viewer, ({ file, maxBytes, theme, lang }, ask) => {
+    const access = reader(file.size, Math.min(file.size, maxBytes), (offset, len) => ask({ type: "read", offset, len }));
+    return [file, { ...access, text: async () => decodeText(await access.readAll(), file.size > maxBytes), theme, lang }];
+  });
 }
 
 /** Page declared under `compare` in the manifest. */
@@ -108,7 +112,18 @@ export function sfeCompare(page) {
       file(side, entry) {
         const size = (entry ? entry[`${side}Size`] : { left, right }[side].size) ?? 0;
         const rel = entry?.rel ?? "";
-        return { size, ...reader(size, maxBytes, (offset, len) => ask({ type: "read", side, rel, offset, len })) };
+        // Reads to the real end: a file that changed since it was listed must not look identical.
+        const access = reader(size, maxBytes, (offset, len) => ask({ type: "read", side, rel, offset, len }));
+        const isCut = (bytes) => bytes.length === maxBytes && size !== maxBytes;
+        return {
+          size,
+          ...access,
+          isCut,
+          text: async () => {
+            const bytes = await access.readAll();
+            return decodeText(bytes, isCut(bytes));
+          },
+        };
       },
       list: ({ content = false } = {}) => ask({ type: "list", content }),
       copy: (to, rels) => ask({ type: "copy", to, rels }),

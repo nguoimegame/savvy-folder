@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { changeStarts, firstDifference, isBinary, matches, nearChanges, pairLines, pairWords, splitLines } from "../../../extensions/savvy-compare/diff.js";
+import { LONG_LINE, changeStarts, clip, firstDifference, isBinary, matches, nearChanges, pairLines, pairWords, splitLines, splitsAt } from "../../../extensions/savvy-compare/diff.js";
 import { buildTree, canOpen, flatten, toCopy } from "../../../extensions/savvy-compare/tree.js";
 
 const show = (left, right, options) => {
@@ -58,6 +58,17 @@ it("đánh dấu đúng chữ khác trong dòng", () => {
   const [left, right] = pairWords("giá là 10 đồng", "giá là 20 đồng");
   expect(left.filter((p) => p.changed).map((p) => p.text)).toEqual(["10"]);
   expect(right.map((p) => p.text).join("")).toBe("giá là 20 đồng");
+});
+
+it("dòng rất dài: chỉ vẽ một đoạn, bắt đầu gần chỗ khác", () => {
+  const [a, b] = ["1", "2"].map((x) => "a".repeat(50_000) + x + "b".repeat(50_000));
+  const pieces = pairWords(a, b)[1];
+  expect(pieces.map((p) => p.changed)).toEqual([false, true, false]);
+  const drawn = clip(pieces, splitsAt(a, b));
+  expect(drawn.find((p) => p.changed).text).toBe("2");
+  expect(drawn.reduce((n, p) => n + p.text.length, 0)).toBe(LONG_LINE + 2);
+  expect(drawn[0].text + drawn.at(-1).text).toBe("……");
+  expect(clip([{ text: "ngắn" }])).toEqual([{ text: "ngắn" }]);
 });
 
 it("nhận file nhị phân và chỗ khác đầu tiên", () => {

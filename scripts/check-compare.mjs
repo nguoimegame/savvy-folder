@@ -1,6 +1,6 @@
 // Launch the real app and drive the compare extension: folders, text files, binary files, copying.
 // Run after `cargo build --release --workspace`, with the variables from the verify-app skill set.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { launch, sleep } from "./app.mjs";
@@ -26,6 +26,14 @@ put("trai/chi-trai.txt", "x");
 put("phai/chi-phai/con.txt", "y");
 put("trai/xuong-dong.txt", "a\r\nb");
 put("phai/xuong-dong.txt", "a\nb");
+put("trai/moc.log", "một\n");
+put("phai/moc.log", "một\n");
+const wide = (x) => `{"a":"${"x".repeat(5_000_000)}","b":${x},"c":"${"y".repeat(100_000)}"}`;
+put("trai/dai.json", wide(1));
+put("phai/dai.json", wide(2));
+const tall = Array.from({ length: 2_000_000 }, (_, i) => i % 1_000_000);
+put("trai/nhieu-dong.txt", tall.join("\n"));
+put("phai/nhieu-dong.txt", tall.with(-2, "cuối").join("\n"));
 put("trai/may.bin", Buffer.from([1, 0, 2, 3]));
 put("phai/may.bin", Buffer.from([1, 0, 9, 3, 4]));
 
@@ -76,10 +84,33 @@ try {
   expect("nói rõ khi chỉ khác cách xuống dòng", true);
   await page.keyboard.press("Escape");
 
+  await row("dai.json").dblclick();
+  await inside.locator("mark", { hasText: /^2$/ }).waitFor();
+  expect("file một dòng 5 MB: thấy ngay chỗ khác", true);
+  await page.keyboard.press("Escape");
+  await row("nhieu-dong.txt").dblclick();
+  await inside.getByText("Khác nhau: 1").waitFor();
+  await page.keyboard.press("F8");
+  await inside.locator("mark", { hasText: "cuối" }).waitFor();
+  const seen = await inside.locator("mark", { hasText: "cuối" }).evaluate((e) => {
+    const [mark, pane] = [e, e.closest(".pane")].map((x) => x.getBoundingClientRect());
+    return mark.top >= pane.top && mark.bottom <= pane.bottom;
+  });
+  expect("2 triệu dòng: F8 tới được dòng gần cuối", seen);
+  await page.keyboard.press("Escape");
+  appendFileSync(join(root, "phai/moc.log"), "hai\n");
+  await inside.getByText("Chỉ chỗ khác nhau").click();
+  await row("moc.log").dblclick();
+  await inside.locator(".row.changed, .row.missing").first().waitFor();
+  expect("file dài thêm sau khi liệt kê: vẫn thấy khác", !(await note.innerText()).includes("giống"));
+  await page.keyboard.press("Escape");
+  await inside.getByText("Chỉ chỗ khác nhau").click();
+
   await row("chi-trai.txt").click();
   await inside.getByRole("button", { name: "Chép sang phải ▶" }).click();
   const confirm = page.getByRole("dialog", { name: "Chép sang phải 1 ▶" });
   await confirm.waitFor();
+  expect("hộp hỏi ghi tên file sẽ chép", (await confirm.innerText()).includes("chi-trai.txt"));
   expect("chưa bấm đồng ý thì chưa chép", !existsSync(join(root, "phai/chi-trai.txt")));
   await shoot("hoi-chep");
   await confirm.getByRole("button", { name: "Sao chép" }).click();

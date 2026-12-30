@@ -197,7 +197,7 @@ sfeCompare({
 ```
 
 - `left`, `right`: `{ name, isFolder, size }`. Both are files or both are folders.
-- `ctx.file(side, entry?)`: `read`, `readAll`, and `text` as for viewers, plus `size`. For folders, pass an entry returned by `list`; no other file can be read.
+- `ctx.file(side, entry?)`: `read`, `readAll`, and `text` as for viewers, plus `size`. They read to the current end of the file, which may differ from `size` if it changed after listing; `isCut(bytes)` tells whether `maxBytes` cut the result of `readAll` short. For folders, pass an entry returned by `list`; no other file can be read.
 - `ctx.list({ content })`: `{ diffs, complete }`. Each entry has `rel`, `status`, `isFolder`, and the size and modification time of each side. `status` is `same`, `onlyLeft`, `onlyRight`, `newerLeft`, `newerRight`, `different`, or `unknown` (could not be read). By default files of equal size and time count as `same`; `content: true` compares their bytes. Hidden, system, linked, and online-only items are left out. `complete` is `false` after 100,000 items.
 - `ctx.copy(to, rels)`: asks to copy listed items to side `to`. The app shows its own confirmation; resolves to `false` if the user declines.
 - `ctx.close()`: closes the comparison. The page has the keyboard, so call this on Escape.

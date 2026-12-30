@@ -29,9 +29,12 @@ export function CompareDialog({ ipc, theme, left, right, onClose }: { ipc: Ipc; 
   const [manifest, pair] = loaded.value ?? [];
   const folders = !!pair?.[0].isFolder;
 
+  const lists = useRef(0);
   const list = async (content: boolean) => {
+    const turn = ++lists.current;
     const found = await ipc.compareFolders(left, right, content);
-    listed.current = new Map(found.diffs.map((d) => [d.rel, d]));
+    // A newer request stopped this one, so its result is incomplete.
+    if (turn === lists.current) listed.current = new Map(found.diffs.map((d) => [d.rel, d]));
     return found;
   };
   const copy = async (to: CompareSide, rels: string[]) => {
@@ -97,6 +100,7 @@ export function CompareDialog({ ipc, theme, left, right, onClose }: { ipc: Ipc; 
         <ConfirmDialog
           title={asked.to === "left" ? t("◀ Chép sang trái {0}", asked.rels.length) : t("Chép sang phải {0} ▶", asked.rels.length)}
           text={asked.to === "left" ? t("Trái: {0}", left) : t("Phải: {0}", right)}
+          items={asked.rels}
           action={t("Sao chép")}
           onConfirm={() => asked.answer(true)}
           onClose={() => asked.answer(false)}

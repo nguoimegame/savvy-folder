@@ -88,6 +88,7 @@ it("hai thư mục: chỉ đọc file đã liệt kê, chép phải qua hộp h�
 
   const no = await ask({ type: "copy", to: "right", rels: ["moi.txt"] });
   const confirm = await screen.findByRole("dialog", { name: "Chép sang phải 1 ▶" });
+  expect(within(confirm).getByText("moi.txt")).toBeTruthy();
   expect(ipc.syncFolders).not.toHaveBeenCalled();
   fireEvent.click(within(confirm).getByRole("button", { name: "Hủy" }));
   expect((await no.reply()).value).toBe(false);
@@ -102,6 +103,21 @@ it("hai thư mục: chỉ đọc file đã liệt kê, chép phải qua hộp h�
   await send({ type: "close" });
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "So sánh" })).toBeNull());
   expect(ipc.compareStop).toHaveBeenCalled();
+});
+
+it("lần so đã bị thay không ghi đè danh sách của lần mới", async () => {
+  const ipc = await start(true);
+  fireEvent.click(screen.getByText("a.txt"));
+  fireEvent.click(screen.getByText("b.txt"), { ctrlKey: true });
+  await menu("b.txt", "So sánh hai mục đang chọn");
+  const { ask, reply } = await page();
+  let finish!: (found: { diffs: never[]; complete: boolean }) => void;
+  vi.mocked(ipc.compareFolders).mockReturnValueOnce(new Promise((done) => (finish = done)));
+  const old = await ask({ type: "list", content: true });
+  await reply({ type: "list", content: false });
+  finish({ diffs: [], complete: false });
+  await old.reply();
+  expect((await reply({ type: "read", side: "left", rel: "moi.txt", offset: 0, len: 1 })).type).toBe("data");
 });
 
 it("so sánh hai khung mở đúng hai thư mục", async () => {

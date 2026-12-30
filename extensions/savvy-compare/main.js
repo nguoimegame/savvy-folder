@@ -1,9 +1,11 @@
 import { decodeText, sfeCompare } from "/_sdk/sfe-viewer.js";
 import { loadWords } from "/_sdk/words.js";
-import { changeStarts, firstDifference, isBinary, nearChanges, pairLines, pairWords, splitLines } from "./diff.js";
+import { LONG_LINE, changeStarts, clip, firstDifference, isBinary, nearChanges, pairLines, pairWords, splitLines, splitsAt } from "./diff.js";
 import { buildTree, canOpen, flatten, toCopy } from "./tree.js";
 
 const ROW = 20;
+/** Chromium cannot make an element taller than about 33.5 million screen pixels: this fits up to 400% scaling. */
+const TALLEST = 8_000_000;
 const SIDES = ["left", "right"];
 const [bar, note, view] = ["#bar", "#note", "#view"].map((id) => document.querySelector(id));
 
@@ -32,15 +34,20 @@ function toggle(label, checked, onChange) {
 /** Scrolling list that only builds the rows in view. `draw(i)` returns the element of row `i`. */
 function windowed(pane, count, draw) {
   const long = make("div", "long");
-  long.style.height = `${count * ROW}px`;
+  const height = count * ROW;
+  const shown = Math.min(height, TALLEST);
+  long.style.height = `${shown}px`;
   pane.replaceChildren(long);
+  // In a list taller than that, one pixel of scrolling stands for more than one pixel of rows.
+  const scale = () => (height > shown ? (height - pane.clientHeight) / (shown - pane.clientHeight) : 1);
   const paint = () => {
-    const first = Math.max(0, Math.floor(pane.scrollTop / ROW) - 10);
-    const last = Math.min(count, Math.ceil((pane.scrollTop + pane.clientHeight) / ROW) + 10);
+    const top = pane.scrollTop * scale();
+    const first = Math.max(0, Math.floor(top / ROW) - 10);
+    const last = Math.min(count, Math.ceil((top + pane.clientHeight) / ROW) + 10);
     long.replaceChildren(
       ...Array.from({ length: Math.max(0, last - first) }, (_, i) => {
         const row = draw(first + i);
-        row.style.top = `${(first + i) * ROW}px`;
+        row.style.top = `${(first + i) * ROW - top + pane.scrollTop}px`;
         return row;
       }),
     );
@@ -49,7 +56,8 @@ function windowed(pane, count, draw) {
   const resized = new ResizeObserver(paint);
   resized.observe(pane);
   paint();
-  return { paint, long, stop: () => resized.disconnect() };
+  const scrollTo = (row) => (pane.scrollTop = Math.max(0, row * ROW - pane.clientHeight / 3) / scale());
+  return { paint, long, scrollTo, stop: () => resized.disconnect() };
 }
 
 /** Whatever the current screen must stop, and its keys. */
@@ -79,7 +87,7 @@ async function compareFiles(files, ctx, say, back, rel) {
   }
   if (gone) return;
 
-  const cut = files.some((file, i) => bytes[i].length < file.size);
+  const cut = files.some((file, i) => file.isCut(bytes[i]));
   const cutText = cut ? say("cut", Math.floor(ctx.maxBytes / 1048576)) : "";
   const notes = (...texts) => (note.textContent = texts.filter(Boolean).join(" "));
   const at = firstDifference(...bytes);
@@ -91,7 +99,7 @@ async function compareFiles(files, ctx, say, back, rel) {
     return;
   }
 
-  const lines = bytes.map((b, i) => splitLines(decodeText(b, b.length < files[i].size)));
+  const lines = bytes.map((b, i) => splitLines(decodeText(b, files[i].isCut(b))));
   let ignoreSpace = false;
   let onlyDifferences = false;
   let rows;
@@ -99,7 +107,7 @@ async function compareFiles(files, ctx, say, back, rel) {
   let now = -1;
   // Same width on both sides, so they scroll together. Tabs and wide letters take more than one column.
   const columns = (line) => line.length + (line.match(/\t/g)?.length ?? 0) * 3 + (line.match(/[\u1100-\uffdc]/g)?.length ?? 0);
-  const widest = lines.reduce((most, side) => side.reduce((m, line) => Math.max(m, columns(line)), most), 0);
+  const widest = lines.reduce((most, side) => side.reduce((m, line) => Math.max(m, columns(line.slice(0, LONG_LINE))), most), 0);
   const panes = SIDES.map(() => make("div", "pane code"));
   view.replaceChildren(...panes);
   panes.forEach((pane, i) => {
@@ -113,6 +121,11 @@ async function compareFiles(files, ctx, say, back, rel) {
   });
 
   let lists = [];
+  const words = (row) => {
+    const pair = [lines[0][row.left], lines[1][row.right]];
+    // Kept, because both sides and every scroll step draw the same row.
+    return (row.words ??= pairWords(...pair).map((pieces) => clip(pieces, splitsAt(...pair))));
+  };
   const line = (side) => (i) => {
     const row = rows[i];
     const number = side ? row.right : row.left;
@@ -120,14 +133,14 @@ async function compareFiles(files, ctx, say, back, rel) {
     if (number < 0) return element;
     element.append(make("span", "number", number + 1));
     if (row.changed && row.left >= 0 && row.right >= 0)
-      element.append(...pairWords(lines[0][row.left], lines[1][row.right])[side].map((p) => (p.changed ? make("mark", "", p.text) : p.text)));
-    else element.append(lines[side][number]);
+      element.append(...words(row)[side].map((p) => (p.changed ? make("mark", "", p.text) : p.text)));
+    else element.append(...clip([{ text: lines[side][number] }]).map((p) => p.text));
     return element;
   };
   const go = (step) => {
     if (!starts.length) return;
     now = now < 0 ? (step > 0 ? 0 : starts.length - 1) : Math.min(starts.length - 1, Math.max(0, now + step));
-    panes[0].scrollTop = Math.max(0, starts[now] * ROW - panes[0].clientHeight / 3);
+    lists[0].scrollTo(starts[now]);
     lists.forEach((list) => list.paint());
     count.textContent = `${now + 1} / ${starts.length}`;
   };
@@ -208,7 +221,7 @@ async function compareFolders(ctx, say) {
   const describe = (failure) => {
     const differing = found.diffs.filter((d) => d.status !== "same").length;
     count.textContent = say("count", differing.toLocaleString(ctx.lang));
-    note.textContent = [failure, !found.complete && say("part"), found.complete && !differing && say(content ? "same" : "quick"), say("skipped")].filter(Boolean).join(" ");
+    note.textContent = [failure, !found.complete && say("part"), found.complete && !differing && say(found.content ? "same" : "quick"), say("skipped")].filter(Boolean).join(" ");
   };
   const item = (i) => {
     const node = nodes[i];
@@ -283,10 +296,12 @@ async function compareFolders(ctx, say) {
   const load = async () => {
     const turn = ++loading;
     note.textContent = say("wait");
-    const next = await ctx.list({ content });
+    const asked = content;
+    const next = await ctx.list({ content: asked });
     // A newer request stopped this one, so its result is incomplete.
     if (turn !== loading) return;
-    found = next;
+    // The checkbox may change before the next result arrives.
+    found = { ...next, content: asked };
     tree = buildTree(found.diffs);
     if (pane?.isConnected) {
       describe();

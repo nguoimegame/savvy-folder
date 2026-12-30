@@ -40,7 +40,8 @@ export interface CompareEntry {
 }
 export interface CompareContext {
   /** One of the two files, or a file of a folder returned by `list`. */
-  file(side: CompareSide, entry?: CompareEntry): Pick<ViewerContext, "read" | "readAll" | "text"> & { size: number };
+  /** Reads go to the current end of the file; `isCut` tells whether `maxBytes` cut the result of `readAll` short. */
+  file(side: CompareSide, entry?: CompareEntry): Pick<ViewerContext, "read" | "readAll" | "text"> & { size: number; isCut(bytes: Uint8Array): boolean };
   /** Items of the two folders. `content` compares bytes instead of modification times. */
   list(options?: { content?: boolean }): Promise<{ diffs: CompareEntry[]; complete: boolean }>;
   /** Asks the user, then copies to side `to`. Resolves to `false` if the user declines. */

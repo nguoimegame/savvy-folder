@@ -509,6 +509,7 @@ footer { flex: none; min-height: 33px; padding: 6px 18px; border-radius: var(--c
 .peek iframe, .peek video { flex: 1; width: 100%; min-height: 0; border: 0; }
 
 /* Compare two items */
+.confirm-items { max-height: 30vh; margin: 0; overflow: auto; font: inherit; direction: ltr; }
 .compare > [role="dialog"] { display: flex; flex-direction: column; gap: 8px; width: calc(100vw - 48px); height: calc(100vh - 48px); padding: 14px; }
 .compare header { flex: none; display: flex; align-items: center; gap: 12px; }
 .compare h2 { margin: 0; font-size: 15px; }

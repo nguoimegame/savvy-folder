@@ -123,12 +123,50 @@ export function nearChanges(rows, around = 3) {
   return rows.filter((_, i) => keep[i]);
 }
 
-/** Longer lines are marked as changed without looking for the changed words. */
-const LONG_LINE = 2000;
+/** Longer lines are compared only from both ends, and drawn in part. */
+export const LONG_LINE = 2000;
+
+/** Pieces of two long lines: the same start, the middle that differs, the same end. */
+function pairEnds(left, right) {
+  const shared = Math.min(left.length, right.length);
+  const start = splitsAt(left, right);
+  let end = 0;
+  while (end < shared - start && left[left.length - 1 - end] === right[right.length - 1 - end]) end++;
+  return [left, right].map((line) =>
+    [
+      { text: line.slice(0, start), changed: false },
+      { text: line.slice(start, line.length - end), changed: true },
+      { text: line.slice(line.length - end), changed: false },
+    ].filter((p) => p.text),
+  );
+}
+
+/** At most `LONG_LINE` characters of `pieces`, from shortly before character `start`; "…" marks what is left out. */
+export function clip(pieces, start = 0) {
+  const total = pieces.reduce((sum, p) => sum + p.text.length, 0);
+  if (total <= LONG_LINE) return pieces;
+  const from = Math.max(0, Math.min(start - 60, total - LONG_LINE));
+  const out = from ? [{ text: "…", changed: false }] : [];
+  let at = 0;
+  for (const { text, changed } of pieces) {
+    const part = text.slice(Math.max(0, from - at), Math.max(0, from + LONG_LINE - at));
+    if (part) out.push({ text: part, changed });
+    at += text.length;
+  }
+  if (from + LONG_LINE < total) out.push({ text: "…", changed: false });
+  return out;
+}
+
+/** Where two lines start to differ. */
+export function splitsAt(left, right) {
+  let i = 0;
+  while (i < left.length && i < right.length && left[i] === right[i]) i++;
+  return i;
+}
 
 /** Pieces `{ text, changed }` of two lines, word by word. */
 export function pairWords(left, right) {
-  if (left.length > LONG_LINE || right.length > LONG_LINE) return [[{ text: left, changed: true }], [{ text: right, changed: true }]];
+  if (left.length > LONG_LINE || right.length > LONG_LINE) return pairEnds(left, right);
   const words = (line) => line.match(/[\p{L}\p{N}\p{M}_]+|\s+|[^]/gu) ?? [];
   const [a, b] = [words(left), words(right)];
   const same = matches(a, b);
