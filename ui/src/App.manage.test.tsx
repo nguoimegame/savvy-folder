@@ -45,20 +45,6 @@ it("file trùng: chọn sẵn mọi bản trừ bản đầu, bấm mới xóa",
   await waitFor(() => expect(ipc.deleteDuplicates).toHaveBeenCalledWith([[0, 1]]));
 });
 
-it("so sánh hai khung rồi chép dòng đã chọn sang phải", async () => {
-  const ipc = fakeIpc(["a.txt"]);
-  ipc.compareFolders = vi.fn(async () => ({ diffs: [{ rel: "moi.txt", status: "onlyLeft" as const, isFolder: false, leftSize: 1, rightSize: null }], complete: true }));
-  ipc.syncFolders = vi.fn(async () => done);
-  await open(ipc);
-  fireEvent.keyDown(document.body, { key: "d", ctrlKey: true, shiftKey: true });
-  await screen.findByRole("region", { name: "Khung thứ hai" });
-  await command("so sanh hai khung");
-  const dialog = await screen.findByRole("dialog", { name: "So sánh hai thư mục" });
-  fireEvent.click(await within(dialog).findByRole("checkbox", { name: "moi.txt" }));
-  fireEvent.click(within(dialog).getByRole("button", { name: /Chép sang phải/ }));
-  await waitFor(() => expect(ipc.syncFolders).toHaveBeenCalledWith("C:\\x", "C:\\x", ["moi.txt"]));
-});
-
 it("giá tạm gom mục rồi chuyển vào thư mục đang mở", async () => {
   const ipc = fakeIpc(["a.txt"]);
   ipc.rowPath = async () => "D:\\khac\\a.txt";

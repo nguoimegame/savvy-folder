@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod compare;
 mod drag_out;
 mod ext_protocol;
 mod fileops;
@@ -166,7 +167,11 @@ fn main() {
         manage::same_source,
         manage::diff_versions,
         manage::similar_thumb,
-        manage::compare_folders,
+        compare::comparer,
+        compare::compare_pair,
+        compare::compare_folders,
+        compare::compare_stop,
+        compare::read_compared,
         gallery::gallery,
         gallery::photo_thumb,
         smart::find_in_images,
@@ -236,6 +241,7 @@ fn main() {
         .manage(Arc::new(ThumbHost::new(host_beside(&exe))))
         .manage(fileops::Files::new(host_beside(&exe)))
         .manage(manage::Duplicates::default())
+        .manage(compare::Comparing::default())
         .manage(fileops::roundup::Roundup::default())
         .manage(power::Queue::default())
         .setup(|app| {

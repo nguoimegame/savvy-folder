@@ -157,6 +157,17 @@ export function useActions(ipc: Ipc, explorer: Explorer, dialogs: Dialogs, clipb
     if (ids.length) dialogs.ask("images", { session, ids });
     else setProblem(t("Chọn ảnh cần đổi trước."));
   };
+  /** Item waiting for the other side of a comparison. */
+  const [compareLeft, setCompareLeft] = useState<{ path: string; name: string }>();
+  const markCompare = (session: number, row: Row) => void ipc.rowPath(session, row.id).then((path) => setCompareLeft({ path, name: row.name }), failed);
+  /** Compare two items, or one item with the marked one. */
+  const compare = (session: number, ids: number[]) => {
+    setProblem("");
+    rowPaths(ipc, session, ids).then((paths) => {
+      const [left, right] = paths.length === 2 ? paths : [compareLeft?.path, paths[0]];
+      if (left) dialogs.ask("compare", { left, right });
+    }, failed);
+  };
   const copyPaths = () => {
     if (rows.session === undefined || !selected.size) return;
     void rowPaths(ipc, rows.session, selected).then(copyPathText).catch(() => setProblem(t("Không chép được đường dẫn.")));
@@ -236,6 +247,6 @@ export function useActions(ipc: Ipc, explorer: Explorer, dialogs: Dialogs, clipb
   return {
     ops, inZip, newTypes, sendTargets, userCommands, setUserCommands, pins, pinned, dropped, setDropped, queued,
     canRenameMany, canTerminal, open, openFile, openSelected, withFolder, startRename, finishRename, askRenameMany, askDestroy, askConvert, askNames,
-    copyPaths, contextMenu, shellCommand, dragOut, terminal, runUserCommand, queuePaste, report,
+    compareLeft, markCompare, compare, copyPaths, contextMenu, shellCommand, dragOut, terminal, runUserCommand, queuePaste, report,
   };
 }

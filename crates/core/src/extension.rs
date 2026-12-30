@@ -20,6 +20,16 @@ pub struct Manifest {
     /// Suggested command. The app never runs it automatically: the user reviews and adds it to their
     /// commands.
     pub commands: Vec<UserCommand>,
+    /// Page that compares two files or two folders.
+    pub compare: Option<ComparePage>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ComparePage {
+    pub entry: String,
+    /// Leading bytes the page may read from each file.
+    pub max_bytes: u64,
 }
 
 pub struct Asset {
@@ -76,8 +86,9 @@ pub fn check_extension(dir: &Path) -> Result<Manifest, Vec<Issue>> {
         issues.push(issue("version", "Cần số phiên bản, ví dụ \"1.0.0\"."));
     }
     let commands = commands(&root["commands"], &mut issues);
-    // Extensions that only suggest commands do not need a viewer.
-    let viewer = commands.is_empty() || ["entry", "extensions", "maxBytes"].iter().any(|key| !root[*key].is_null());
+    let compare = compare_page(dir, &root["compare"], &mut issues);
+    // Extensions that only suggest commands or compare do not need a viewer.
+    let viewer = (commands.is_empty() && root["compare"].is_null()) || ["entry", "extensions", "maxBytes"].iter().any(|key| !root[*key].is_null());
     let entry = root["entry"].as_str().unwrap_or_default();
     if viewer && resolve(dir, entry).is_none() {
         issues.push(issue("entry", "Cần tên một file HTML có trong thư mục extension."));
@@ -98,7 +109,23 @@ pub fn check_extension(dir: &Path) -> Result<Manifest, Vec<Issue>> {
     if !issues.is_empty() {
         return Err(issues);
     }
-    Ok(Manifest { api: 1, id: id.into(), name: name.into(), version: version.into(), entry: entry.into(), extensions, max_bytes, commands })
+    Ok(Manifest { api: 1, id: id.into(), name: name.into(), version: version.into(), entry: entry.into(), extensions, max_bytes, commands, compare })
+}
+
+/// `compare` section: the page and how much of each file it may read.
+fn compare_page(dir: &Path, value: &Value, issues: &mut Vec<Issue>) -> Option<ComparePage> {
+    if value.is_null() {
+        return None;
+    }
+    let entry = value["entry"].as_str().unwrap_or_default();
+    if resolve(dir, entry).is_none() {
+        issues.push(issue("compare.entry", "Cần tên một file HTML có trong thư mục extension."));
+    }
+    let max_bytes = value["maxBytes"].as_u64().unwrap_or(0);
+    if !(1..=MAX_BYTES).contains(&max_bytes) {
+        issues.push(issue("compare.maxBytes", "Cần số từ 1 đến 536870912."));
+    }
+    Some(ComparePage { entry: entry.into(), max_bytes })
 }
 
 /// `commands` section: each command has `name`, `program`, and optional `args`.
@@ -191,6 +218,11 @@ impl ExtensionStore {
         self.installed.iter().map(|i| &i.manifest).find(|m| m.extensions.contains(&ext))
     }
 
+    /// Extension that compares two items; the user's own comes before the built-in one.
+    pub fn comparer(&self) -> Option<&Manifest> {
+        self.installed.iter().map(|i| &i.manifest).find(|m| m.compare.is_some())
+    }
+
     /// File belonging to extension `id` (or `_sdk`), never escaping that folder.
     pub fn asset(&self, id: &str, rel: &str) -> Result<Asset, SfeError> {
         let missing = || SfeError::new(ErrorCode::NotFound, "Extension không có file này.");
@@ -243,7 +275,7 @@ pub fn schema() -> Value {
         "title": "SavvyFolder viewer manifest",
         "type": "object",
         "required": ["api", "id", "name", "version"],
-        "anyOf": [{ "required": ["entry", "extensions", "maxBytes"] }, { "required": ["commands"] }],
+        "anyOf": [{ "required": ["entry", "extensions", "maxBytes"] }, { "required": ["commands"] }, { "required": ["compare"] }],
         "properties": {
             "api": { "const": 1 },
             "id": { "type": "string", "pattern": "^[a-z0-9-]{2,40}$" },
@@ -252,6 +284,11 @@ pub fn schema() -> Value {
             "entry": { "type": "string", "minLength": 1 },
             "extensions": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^[^.A-Z]+$" } },
             "maxBytes": { "type": "integer", "minimum": 1, "maximum": MAX_BYTES },
+            "compare": {
+                "type": "object",
+                "required": ["entry", "maxBytes"],
+                "properties": { "entry": { "type": "string", "minLength": 1 }, "maxBytes": { "type": "integer", "minimum": 1, "maximum": MAX_BYTES } }
+            },
             "commands": {
                 "type": "array",
                 "minItems": 1,

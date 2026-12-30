@@ -177,11 +177,8 @@ export function Dialogs({ app }: { app: AppApi }) {
           ipc={ipc}
           left={compare.left}
           right={compare.right}
+          theme={app.theme}
           onClose={() => dialogs.close("compare")}
-          onSync={(from, to, rels) => {
-            dialogs.close("compare");
-            report(ipc.syncFolders(from, to, rels).then((summary) => summary.message));
-          }}
         />
       )}
       {renameMany && (

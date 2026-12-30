@@ -57,7 +57,7 @@ Theme colors are available as `--sfe-<token>` CSS variables, such as `var(--sfe-
 - **No network.** No `fetch`, and no loading external images, fonts, or scripts.
 - **No inline scripts in HTML.** Put code in a `.js` file and load it with `<script type="module" src="main.js">`. `<style>` tags are allowed.
 - Cannot call app commands, read the app's page, use `localStorage`, or open new windows.
-- Can only read the currently open file. There is no way to specify another file.
+- Can only read the currently open file. There is no way to specify another file. Compare pages read only the two compared items, see below.
 - Images: use `blob:` or `data:`.
 - Display file contents with `textContent`; do not interpolate into `innerHTML`.
 - Third-party libraries (PDF, Excel readers, etc.) must be copied into the extension folder.
@@ -165,3 +165,40 @@ Exit code 0 when valid, 1 on error. With `--json`: `{ "ok": false, "issues": [{ 
 ```
 
 The app **never runs** any extension command automatically. They appear under Settings > Custom commands along with their program and arguments; only when the user clicks "Add" do they become custom commands. `{path}`, `{paths}`, and `{dir}` work the same as in custom commands.
+
+## Compare extensions
+
+`compare` in `manifest.json` declares a page that compares two files or two folders. The app opens it from **Compare** in the context menu and **Compare panes...**. A compare-only extension omits `entry`, `extensions`, and `maxBytes` at the top level. Your extension is used instead of the built-in `savvy-compare`; with several installed, the first by `id` wins.
+
+```json
+{
+  "api": 1,
+  "id": "so-sanh",
+  "name": "So sánh",
+  "version": "1.0.0",
+  "compare": { "entry": "index.html", "maxBytes": 1048576 }
+}
+```
+
+```js
+import { sfeCompare } from "/_sdk/sfe-viewer.js";
+
+sfeCompare({
+  async open(left, right, ctx) {
+    if (left.isFolder) {
+      const { diffs } = await ctx.list();
+      document.body.textContent = diffs.filter((d) => d.status !== "same").map((d) => `${d.rel}: ${d.status}`).join("\n");
+    } else {
+      const [a, b] = await Promise.all([ctx.file("left").text(), ctx.file("right").text()]);
+      document.body.textContent = a === b ? "=" : "≠";
+    }
+  },
+});
+```
+
+- `left`, `right`: `{ name, isFolder, size }`. Both are files or both are folders.
+- `ctx.file(side, entry?)`: `read`, `readAll`, and `text` as for viewers, plus `size`. They read to the current end of the file, which may differ from `size` if it changed after listing; `isCut(bytes)` tells whether `maxBytes` cut the result of `readAll` short. For folders, pass an entry returned by `list`; no other file can be read.
+- `ctx.list({ content })`: `{ diffs, complete }`. Each entry has `rel`, `status`, `isFolder`, and the size and modification time of each side. `status` is `same`, `onlyLeft`, `onlyRight`, `newerLeft`, `newerRight`, `different`, or `unknown` (could not be read). By default files of equal size and time count as `same`; `content: true` compares their bytes. Hidden, system, linked, and online-only items are left out. `complete` is `false` after 100,000 items.
+- `ctx.copy(to, rels)`: asks to copy listed items to side `to`. The app shows its own confirmation; resolves to `false` if the user declines.
+- `ctx.close()`: closes the comparison. The page has the keyboard, so call this on Escape.
+- `ctx.theme`, `ctx.lang`, `theme()`, the 5-second limit, and the sandbox are the same as for viewers.

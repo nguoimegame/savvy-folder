@@ -135,6 +135,30 @@ fn an_extension_may_only_suggest_commands() {
 }
 
 #[test]
+fn an_extension_may_only_compare() {
+    let (_d, builtin, user) = roots();
+    let compare = |root: &Path, id: &str, page: &str| {
+        let dir = root.join(id);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("index.html"), "x").unwrap();
+        fs::write(dir.join("manifest.json"), format!(r#"{{"api":1,"id":"{id}","name":"S","version":"1","compare":{page}}}"#)).unwrap();
+        dir
+    };
+    assert!(ExtensionStore::load(&builtin, &user).comparer().is_none());
+    compare(&builtin, "savvy-compare", r#"{"entry":"index.html","maxBytes":10}"#);
+    let store = ExtensionStore::load(&builtin, &user);
+    assert!(store.problems().is_empty());
+    assert_eq!(store.comparer().unwrap().compare.as_ref().unwrap().max_bytes, 10);
+
+    let mine = compare(&user, "cua-toi", r#"{"entry":"index.html","maxBytes":5}"#);
+    assert_eq!(ExtensionStore::load(&builtin, &user).comparer().unwrap().id, "cua-toi");
+
+    compare(&user, "cua-toi", r#"{"entry":"../thoat.html","maxBytes":0}"#);
+    let paths: Vec<String> = check_extension(&mine).unwrap_err().into_iter().map(|i| i.path).collect();
+    assert_eq!(paths, ["compare.entry", "compare.maxBytes"]);
+}
+
+#[test]
 fn shipped_viewers_load_and_never_claim_the_same_format() {
     let shipped = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../extensions");
     let store = ExtensionStore::load(&shipped, Path::new("khong-co"));
@@ -150,4 +174,5 @@ fn shipped_viewers_load_and_never_claim_the_same_format() {
     for (ext, id) in [("rs", "savvy-code"), ("md", "savvy-markdown"), ("csv", "savvy-csv"), ("woff2", "savvy-font"), ("json", "savvy-json"), ("heic", "savvy-photo"), ("epub", "savvy-epub"), ("stl", "savvy-3d"), ("db", "savvy-sqlite"), ("eml", "savvy-email"), ("txt", "text")] {
         assert_eq!(store.viewer_for(ext).unwrap().id, id);
     }
+    assert_eq!(store.comparer().unwrap().id, "savvy-compare");
 }

@@ -21,7 +21,7 @@ const modal = (onClose: () => void) => ({
 });
 
 /** Confirm an irreversible action. Focus starts on Cancel so pressing Enter cannot lose data. */
-export function ConfirmDialog({ title, text, action, onConfirm, onClose }: { title: string; text: string; action: string; onConfirm(): void; onClose(): void }) {
+export function ConfirmDialog({ title, text, items, action, onConfirm, onClose }: { title: string; text: string; /** Names of what the action touches. */ items?: string[]; action: string; onConfirm(): void; onClose(): void }) {
   const cancel = useRef<HTMLButtonElement>(null);
   useEffect(() => cancel.current?.focus(), []);
   return (
@@ -29,6 +29,7 @@ export function ConfirmDialog({ title, text, action, onConfirm, onClose }: { tit
       <div role="dialog" aria-modal="true" aria-label={title}>
         <h2>{title}</h2>
         <p>{text}</p>
+        {items && <pre className="confirm-items">{items.join("\n")}</pre>}
         <div className="confirm-actions">
           <button type="button" className="danger" onClick={onConfirm}>
             {action}

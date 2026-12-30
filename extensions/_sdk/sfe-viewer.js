@@ -13,40 +13,45 @@ export function decodeText(bytes, truncated) {
   }
 }
 
-export function sfeViewer(viewer) {
+/** Reader for the first `limit` bytes of a file expected to hold `size`; `ask(offset, len)` fetches at most `CHUNK` bytes. */
+function reader(size, limit, ask) {
+  const read = async (offset, len) => {
+    const wanted = Math.max(0, Math.min(offset + len, limit) - offset);
+    let out = new Uint8Array(Math.min(wanted, Math.max(0, size - offset)));
+    let at = 0;
+    while (at < wanted) {
+      const part = new Uint8Array(await ask(offset + at, Math.min(CHUNK, wanted - at)));
+      if (!part.length) break; // end of file
+      if (at + part.length > out.length) {
+        // The file grew since its size was recorded.
+        const larger = new Uint8Array(Math.min(wanted, Math.max(at + part.length, out.length * 2)));
+        larger.set(out.subarray(0, at));
+        out = larger;
+      }
+      out.set(part, at);
+      at += part.length;
+    }
+    return out.subarray(0, at);
+  };
+  return { read, readAll: () => read(0, limit) };
+}
+
+/** Conversation with the app. `args(message, ask, post)` turns the "open" message into arguments for `page.open`. */
+function connect(page, args) {
   const openId = Number(new URLSearchParams(location.search).get("openId"));
   const post = (message) => parent.postMessage({ sfe: 1, openId, ...message }, "*");
   const waiting = new Map();
   let requests = 0;
-  let maxBytes = 0;
 
-  const ask = (offset, len) =>
+  const ask = (message) =>
     new Promise((resolve, reject) => {
       const req = ++requests;
       waiting.set(req, { resolve, reject });
-      post({ type: "read", req, offset, len });
+      post({ ...message, req });
     });
 
-  function context(file) {
-    const limit = Math.min(file.size, maxBytes);
-    const read = async (offset, len) => {
-      const end = Math.min(offset + len, limit);
-      const out = new Uint8Array(Math.max(0, end - offset));
-      let at = 0;
-      while (at < out.length) {
-        const part = new Uint8Array(await ask(offset + at, Math.min(CHUNK, out.length - at)));
-        if (!part.length) break; // file shrank
-        out.set(part, at);
-        at += part.length;
-      }
-      return out.subarray(0, at);
-    };
-    const readAll = () => read(0, limit);
-    return { read, readAll, text: async () => decodeText(await readAll(), file.size > limit) };
-  }
-
   let theme;
-  let known; // theme already known to the viewer
+  let known; // theme already known to the page
   let opened = false;
 
   function paint(next) {
@@ -60,7 +65,7 @@ export function sfeViewer(viewer) {
     const now = JSON.stringify(theme);
     if (!opened || now === known) return;
     known = now;
-    viewer.theme?.(theme);
+    page.theme?.(theme);
   }
 
   addEventListener("message", async (e) => {
@@ -69,18 +74,17 @@ export function sfeViewer(viewer) {
     if (message.type === "data" || message.type === "denied") {
       const request = waiting.get(message.req);
       waiting.delete(message.req);
-      if (message.type === "data") request?.resolve(message.bytes);
+      if (message.type === "data") request?.resolve(message.value);
       else request?.reject(new Error(message.message));
     } else if (message.type === "theme") {
       paint(message.theme);
       tell();
     } else if (message.type === "open") {
       try {
-        maxBytes = message.maxBytes;
         paint(message.theme);
         known = JSON.stringify(message.theme);
         document.documentElement.lang = message.lang;
-        await viewer.open(message.file, { ...context(message.file), theme: message.theme, lang: message.lang });
+        await page.open(...args(message, ask, post));
         post({ type: "shown" });
         opened = true;
         tell();
@@ -90,4 +94,43 @@ export function sfeViewer(viewer) {
     }
   });
   post({ type: "ready" });
+}
+
+export function sfeViewer(viewer) {
+  connect(viewer, ({ file, maxBytes, theme, lang }, ask) => {
+    const access = reader(file.size, Math.min(file.size, maxBytes), (offset, len) => ask({ type: "read", offset, len }));
+    return [file, { ...access, text: async () => decodeText(await access.readAll(), file.size > maxBytes), theme, lang }];
+  });
+}
+
+/** Page declared under `compare` in the manifest. */
+export function sfeCompare(page) {
+  connect(page, ({ left, right, maxBytes, theme, lang }, ask, post) => [
+    left,
+    right,
+    {
+      file(side, entry) {
+        const size = (entry ? entry[`${side}Size`] : { left, right }[side].size) ?? 0;
+        const rel = entry?.rel ?? "";
+        // Reads to the real end: a file that changed since it was listed must not look identical.
+        const access = reader(size, maxBytes, (offset, len) => ask({ type: "read", side, rel, offset, len }));
+        const isCut = (bytes) => bytes.length === maxBytes && size !== maxBytes;
+        return {
+          size,
+          ...access,
+          isCut,
+          text: async () => {
+            const bytes = await access.readAll();
+            return decodeText(bytes, isCut(bytes));
+          },
+        };
+      },
+      list: ({ content = false } = {}) => ask({ type: "list", content }),
+      copy: (to, rels) => ask({ type: "copy", to, rels }),
+      close: () => post({ type: "close" }),
+      maxBytes,
+      theme,
+      lang,
+    },
+  ]);
 }

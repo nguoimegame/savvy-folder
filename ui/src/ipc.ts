@@ -168,9 +168,15 @@ export interface DuplicateFound {
   groups: { size: number; files: string[] }[];
   complete: boolean;
 }
-export type DiffStatus = "onlyLeft" | "onlyRight" | "newerLeft" | "newerRight" | "different";
+export type CompareSide = "left" | "right";
+export type DiffStatus = "same" | "onlyLeft" | "onlyRight" | "newerLeft" | "newerRight" | "different" | "unknown";
+export interface ComparedItem {
+  name: string;
+  isFolder: boolean;
+  size: number;
+}
 export interface Comparison {
-  diffs: { rel: string; status: DiffStatus; isFolder: boolean; leftSize: number | null; rightSize: number | null }[];
+  diffs: { rel: string; status: DiffStatus; isFolder: boolean; leftSize: number | null; rightSize: number | null; leftModifiedMs: number | null; rightModifiedMs: number | null }[];
   complete: boolean;
 }
 export interface UserCommand {
@@ -240,6 +246,8 @@ export interface Manifest {
   entry: string;
   extensions: string[];
   maxBytes: number;
+  /** Page that compares two files or two folders. */
+  compare?: { entry: string; maxBytes: number } | null;
 }
 export interface AiView {
   enabled: boolean;
@@ -503,7 +511,14 @@ export interface Ipc {
   fileHashes(session: number, id: number): Promise<{ md5: string; sha256: string }>;
   findDuplicates(path: string): Promise<DuplicateFound>;
   deleteDuplicates(chosen: [number, number][]): Promise<OpSummary>;
-  compareFolders(left: string, right: string): Promise<Comparison>;
+  comparer(): Promise<Manifest | null>;
+  /** Fails unless both are files or both are folders. */
+  comparePair(left: string, right: string): Promise<[ComparedItem, ComparedItem]>;
+  compareFolders(left: string, right: string, content: boolean): Promise<Comparison>;
+  /** Stop a running folder comparison. */
+  compareStop(): Promise<void>;
+  /** `rel` is empty when `root` is the file itself. */
+  readCompared(root: string, rel: string, offset: number, len: number): Promise<ArrayBuffer>;
   syncFolders(from: string, to: string, rels: string[]): Promise<OpSummary>;
   cleanupSuggest(session: number): Promise<CleanupItem[]>;
   cleanupApply(session: number, names: string[]): Promise<OpSummary>;
@@ -723,7 +738,11 @@ export const tauriIpc: Ipc = {
   fileHashes: (session, id) => invoke("file_hashes", { session, id }),
   findDuplicates: (path) => invoke("find_duplicates", { path }),
   deleteDuplicates: (chosen) => invoke("delete_duplicates", { chosen }),
-  compareFolders: (left, right) => invoke("compare_folders", { left, right }),
+  comparer: () => invoke("comparer"),
+  comparePair: (left, right) => invoke("compare_pair", { left, right }),
+  compareFolders: (left, right, content) => invoke("compare_folders", { left, right, content }),
+  compareStop: () => invoke("compare_stop"),
+  readCompared: (root, rel, offset, len) => invoke("read_compared", { root, rel, offset, len }),
   syncFolders: (from, to, rels) => invoke("sync_folders", { from, to, rels }),
   findInImages: (query, path) => invoke("find_in_images", { query, path }),
   indexSettings: () => invoke("index_settings"),

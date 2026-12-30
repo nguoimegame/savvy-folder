@@ -1,7 +1,6 @@
 {
 "Xóa vĩnh viễn {0}? Việc này không qua Thùng rác và không hoàn tác được.": "Supprimer définitivement {0}? Cela ignore la Corbeille et ne peut pas être annulé.",
 "Thư mục quá lớn, mới xét được một phần.": "Le dossier est trop volumineux; analyse partielle uniquement.",
-"Thư mục quá lớn, mới so được một phần.": "Le dossier est trop volumineux; comparaison partielle uniquement.",
 "Dọn sạch Thùng rác?": "Vider la Corbeille?",
 "Tên model chat. Để trống thì app tự trích câu.": "Nom du modèle de clavardage. Laissez vide pour extraire les phrases automatiquement.",
 "Nếu AI bạn dùng chạy trên đám mây, nội dung file nó đọc sẽ rời khỏi máy này.": "Si votre IA s'exécute dans le nuage, le contenu des fichiers qu'elle lit quittera ce PC."

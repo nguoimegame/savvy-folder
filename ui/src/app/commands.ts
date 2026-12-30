@@ -141,7 +141,7 @@ export function barMenus(app: AppApi): { label: string; entries: Entry[] }[] {
 
 /** App commands in the context menu for items `ids`. */
 export function itemEntries(app: AppApi, session: number, ids: number[], targets?: string[]): Entry[] {
-  const { ipc, explorer: { rows, searching, tabFor, newWindow, setEditing, failed }, actions: { ops, inZip, open, withFolder, pinned, askNames } } = app;
+  const { ipc, explorer: { rows, searching, tabFor, newWindow, setEditing, failed }, actions: { ops, inZip, open, withFolder, pinned, askNames, compareLeft, markCompare, compare } } = app;
   const one = ids.length === 1 ? rows.find(ids[0]) : undefined;
   return [
     ...(one ? [{ id: "open", label: t("Mở"), icon: "open", keys: "Enter", run: () => open(one) } as const] : []),
@@ -169,6 +169,9 @@ export function itemEntries(app: AppApi, session: number, ids: number[], targets
           } as const,
         ]
       : []),
+    ...(!inZip && ids.length === 2 ? [{ id: "compare", label: t("So sánh hai mục đang chọn"), run: () => compare(session, ids) } as const] : []),
+    ...(!inZip && one && compareLeft ? [{ id: "compare", label: t("So sánh với {0}", compareLeft.name), run: () => compare(session, ids) } as const] : []),
+    ...(!inZip && one ? [{ id: "compare", label: t("Chọn để so sánh"), run: () => markCompare(session, one) } as const] : []),
     "-",
     ...(one ? [{ id: "rename", label: t("Đổi tên"), icon: "rename", keys: "F2", run: () => setEditing(one.id) } as const] : []),
     ...(!searching && !inZip && ids.some((id) => READABLE.includes(rows.find(id)?.ext.toLowerCase() ?? "")) ? [{ id: "suggestName", label: t("Gợi ý tên theo nội dung…"), run: () => askNames(ids) } as const] : []),
@@ -208,6 +211,7 @@ export function paletteCommands(app: AppApi): Command[] {
         { label: t("Hoàn tác"), keys: "Ctrl Z", run: ops.undo },
         { label: t("Làm lại"), keys: "Ctrl Y", run: ops.redo },
         { label: t("Chép đường dẫn"), keys: "Ctrl Shift C", disabled: onMap || !selected.size, run: copyPaths },
+        { label: t("So sánh hai mục đang chọn"), disabled: onMap || actions.inZip || selected.size !== 2, run: () => actions.compare(explorer.rows.session!, [...selected]) },
         { label: t("Thêm vào giá tạm"), disabled: onMap || !selected.size, run: shelf.add },
         ...LABELS.map(([color, name]) => ({ label: t("Nhãn: {0}", t(name)), disabled: onMap || !selected.size, run: () => labels.set(color) })),
         { label: t("Bỏ nhãn"), disabled: onMap || !selected.size, run: () => labels.set(null) },

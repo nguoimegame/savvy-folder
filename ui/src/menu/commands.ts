@@ -12,6 +12,7 @@ export const ITEM_COMMANDS = [
   { id: "copy", label: t("Sao chép") },
   { id: "pasteInto", label: t("Dán vào thư mục này") },
   { id: "moveTo", label: t("Chuyển đến") },
+  { id: "compare", label: t("So sánh") },
   { id: "rename", label: t("Đổi tên") },
   { id: "suggestName", label: t("Gợi ý tên theo nội dung…") },
   { id: "compress", label: t("Nén thành ZIP") },
