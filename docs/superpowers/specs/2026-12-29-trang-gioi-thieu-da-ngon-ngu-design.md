@@ -18,7 +18,7 @@
 |---|---|
 | Template and strings | `site/template.html` and `site/i18n/<code>.json` |
 | Assembly | `node scripts/build-site.mjs` outputs `target/site`; `pages.yml` runs this exact command. Missing strings, invalid tags, or bad placeholders abort the build, leaving the old site intact |
-| URLs | Vietnamese remains at root, other languages at `/en/`, `/ja/`…; each has its own `hreflang` and `canonical` |
+| URLs | English at root (since 2026-12-30, at the user's request; Vietnamese before that), other languages at `/vi/`, `/ja/`…; `/en/` redirects to the root; each has its own `hreflang` and `canonical` |
 | Language switcher | List at the top of the page, each name written in that language |
 | Different browser language | A single banner at the top in the visitor's language. Clicking or dismissing it prevents showing it again |
 | Interactive search box | Sample files are translated per language. Languages with accents demonstrate accent-insensitive search (`отчет` matches `Отчёт`); languages without accents demonstrate matching two words in a name |
@@ -28,7 +28,7 @@
 
 ## Non-goals
 
-- Auto-redirecting based on browser language: Google crawls in English, so the Vietnamese root page could drop out of search results, and visitors could not return to the page they just opened.
+- Auto-redirecting based on browser language: visitors could not return to the page they just opened.
 - Capturing separate app screenshots for each language: all pages and the README share one English screenshot set.
 - Translating the README and documentation on GitHub: links from the page still point to the Vietnamese versions.
 

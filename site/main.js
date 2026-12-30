@@ -28,11 +28,44 @@ const slide = () => $(".split").style.setProperty("--at", `${range.value}%`);
 range.addEventListener("input", slide);
 slide();
 
+// Motion that explains something, played once when it comes into view. `prepare` returns paused
+// animations as soon as an element's edge appears, so nothing flashes; they play once most of it is
+// visible. Without support, or with reduced motion, the finished state simply stays.
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+function onView(elements, prepare) {
+  if (calm.matches || !window.IntersectionObserver) return;
+  const ready = new Map();
+  const watch = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting, intersectionRatio } of entries) {
+      if (isIntersecting && !ready.has(target)) ready.set(target, prepare(target));
+      if (!ready.has(target)) continue;
+      if (isIntersecting && intersectionRatio < 0.6) continue;
+      for (const a of ready.get(target)) isIntersecting ? a.play() : a.finish();
+      watch.unobserve(target);
+    }
+  }, { threshold: [0, 0.6] });
+  for (const el of elements) watch.observe(el);
+}
+const paused = (el, frames, options) => {
+  const a = el.animate(frames, { fill: "backwards", ...options });
+  a.pause();
+  return a;
+};
+
+// The light/dark line swings once to show it can be dragged; grabbing it stops the swing.
+const split = $(".split");
+onView([split], () => [paused(split, { "--at": ["62%", "42%", "62%"] }, { duration: 1500, delay: 350, easing: "cubic-bezier(.45, 0, .2, 1)" })]);
+for (const type of ["pointerdown", "keydown", "input"]) range.addEventListener(type, () => split.getAnimations().forEach((a) => a.cancel()));
+
 for (const row of document.querySelectorAll("tbody tr")) {
   const cells = [...row.querySelectorAll("td[data-v]")];
   const max = Math.max(...cells.map((c) => +c.dataset.v));
   for (const c of cells) c.style.setProperty("--w", c.dataset.v / max);
 }
+// Speed bars race: both start together and grow at the same rate, so the faster app really finishes
+// first.
+onView([...document.querySelectorAll(".bench tbody tr")], (row) => [...row.querySelectorAll("td[data-v]")].map((c) =>
+  paused(c, { scale: ["0 1", "1 1"] }, { duration: 1400 * c.style.getPropertyValue("--w"), easing: "linear", pseudoElement: "::before" })));
 
 // Demo search box: name, folder, size (bytes), days since last modified.
 const FILES = WORDS.files.map(([name, dir, size, days]) => ({ name: name.normalize("NFC"), dir, size, days }));
@@ -105,7 +138,7 @@ const number = new Intl.NumberFormat(WORDS.number, { maximumFractionDigits: 1 })
 const bytes = (b) => (b < 1e3 ? `\u2066${b} B\u2069` : b < 1e6 ? `${number.format(n(b / 1e3))} ${WORDS.kb}` : `${number.format(b / 1e6)} ${WORDS.mb}`);
 const span = (className, textContent) => Object.assign(document.createElement("span"), { className, textContent });
 const box = $("#q");
-const tries = [...document.querySelectorAll(".tries button")];
+const tries = [...document.querySelectorAll(".find .tries button")];
 
 // Icons by file type, colored from the active theme.
 const KINDS = { doc: ["md", "txt", "pdf", "docx"], sheet: ["xlsx"], img: ["jpg", "png", "psd"], vid: ["mp4", "pptx"], folder: ["zip"] };
@@ -136,8 +169,47 @@ function search() {
 }
 box.addEventListener("input", search);
 for (const b of tries) b.addEventListener("click", () => { box.value = b.dataset.q; search(); });
-$(".tries").hidden = false;
+$(".find .tries").hidden = false;
 search();
+
+// Demo batch rename, same rules as ui/src/ops/renamePlan.ts: {name}, {date}, {n} with more n's for
+// zero padding; the extension never changes.
+const pattern = $("#mau");
+const patterns = [...document.querySelectorAll(".ren .tries button")];
+function rename() {
+  const names = WORDS.photos.map(([old, date], i) => {
+    const dot = old.lastIndexOf(".");
+    const stem = pattern.value.replace(/\{(name|date|n+)\}/g, (_, k) => (k === "name" ? old.slice(0, dot) : k === "date" ? date : String(i + 1).padStart(k.length, "0")));
+    return stem.trim() && stem + old.slice(dot);
+  });
+  const problem = names.some((x) => !x) ? WORDS.empty
+    : names.some((x) => /[\\/:*?"<>|]/.test(x)) ? WORDS.bad
+    : new Set(names.map((x) => x.toLowerCase())).size < names.length ? WORDS.same : "";
+  $(".oops").textContent = problem;
+  pattern.setAttribute("aria-invalid", !!problem);
+  $(".renames").classList.toggle("stale", !!problem);
+  if (!problem) document.querySelectorAll(".renames .new").forEach((el, i) => (el.textContent = names[i]));
+  for (const b of patterns) b.setAttribute("aria-pressed", b.dataset.q === pattern.value);
+}
+pattern.addEventListener("input", rename);
+// New names are written in row after row. Only for whole-list changes: while
+// typing, names update at once.
+const wipes = () => [...document.querySelectorAll(".renames li")].map((li, i) => {
+  const name = li.querySelector(".new");
+  return paused(name, { clipPath: name.closest('[dir="rtl"]') ? ["inset(0 0 0 100%)", "inset(0)"] : ["inset(0 100% 0 0)", "inset(0)"] }, { duration: 420, delay: i * 70, easing: "cubic-bezier(.16, 1, .3, 1)" });
+});
+const stopWipes = () => document.querySelectorAll(".renames .new").forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
+pattern.addEventListener("input", stopWipes);
+for (const b of patterns) b.addEventListener("click", () => {
+  if (pattern.value === b.dataset.q) return;
+  pattern.value = b.dataset.q;
+  rename();
+  stopWipes();
+  if (!calm.matches) wipes().forEach((a) => a.play());
+});
+$(".ren .tries").hidden = false;
+rename();
+onView([$(".renames")], wipes);
 
 if (navigator.clipboard) {
   for (const copy of document.querySelectorAll(".copy")) {
@@ -239,7 +311,7 @@ function wear(theme) {
 
 // Ripple the new theme outward from the clicked swatch.
 function change(apply, from) {
-  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return apply();
+  if (!document.startViewTransition || calm.matches) return apply();
   const r = from.getBoundingClientRect();
   const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
   const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));

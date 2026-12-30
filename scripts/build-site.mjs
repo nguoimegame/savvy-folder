@@ -12,10 +12,11 @@ const HOME = "https://savvyfolder.com/";
 const RELEASE = { version: "0.2.0", mb: 8, sha: "4f0e1dff4924c3a796201e8334655982c82914be416ea84c0c27d7f508eff8e6" };
 const MEASURED = new Date(Date.UTC(2026, 11, 29));
 
-// id is the string filename and site subdirectory; Vietnamese lives at the root.
+// id is the string filename and site subdirectory. The default language lives at the root.
+const DEFAULT = "en";
 const LANGS = [
-  { id: "vi", tag: "vi", og: "vi_VN", name: "Tiếng Việt" },
   { id: "en", tag: "en", og: "en_US", name: "English" },
+  { id: "vi", tag: "vi", og: "vi_VN", name: "Tiếng Việt" },
   { id: "zh", tag: "zh-Hans", og: "zh_CN", name: "简体中文" },
   { id: "hi", tag: "hi", og: "hi_IN", name: "हिन्दी" },
   { id: "es", tag: "es", og: "es_ES", name: "Español" },
@@ -37,6 +38,12 @@ const FILES = [
 ];
 const HITS = [0, 16, 17, 18, 21];
 const EXCLUDED = 18;
+
+// Demo batch rename: camera file name, date modified.
+const PHOTOS = [
+  ["IMG_2041.jpg", "2026-12-12"], ["IMG_2042.jpg", "2026-12-12"], ["IMG_2057.jpg", "2026-12-13"],
+  ["DSC_0113.jpg", "2026-12-13"], ["DSC_0127.jpg", "2026-12-14"], ["VID_0007.mp4", "2026-12-14"],
+];
 
 const attr = (s) => s.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 const fill = (s, values) => s.replace(/\{(\w+)\}/g, (all, k) => values[k] ?? all);
@@ -70,7 +77,7 @@ function check(id, words) {
 }
 
 const template = readFileSync(join(SITE, "template.html"), "utf8");
-const pages = LANGS.map((lang) => ({ ...lang, words: read(lang.id), path: lang.id === "vi" ? "" : `${lang.id}/` }));
+const pages = LANGS.map((lang) => ({ ...lang, words: read(lang.id), path: lang.id === DEFAULT ? "" : `${lang.id}/` }));
 for (const { id, words } of pages) check(id, words);
 const extra = readdirSync(join(SITE, "i18n")).map((f) => basename(f, ".json")).filter((id) => !LANGS.some((l) => l.id === id));
 if (extra.length) throw new Error(`Chưa khai báo trong LANGS: ${extra}`);
@@ -87,6 +94,7 @@ function render({ id, tag, og, dir = "ltr", name, words, path }) {
   const live = {
     number: `${tag}-u-nu-latn`, kb: words["unit.kb"], mb: words["unit.mb"], count: words["find.count"], all: words["find.all"], none: words["find.none"],
     copied: words.copied, fail: words["copy.fail"], close: words.close, themes: words["themes.names"], files,
+    photos: PHOTOS, empty: words["ren.empty"], bad: words["ren.bad"], same: words["ren.same"],
     offers: pages.filter((p) => p.id !== id).map((p) => ({ tag: p.tag, dir: p.dir ?? "ltr", href: root + p.path || "./", text: p.words["lang.offer"] })),
   };
   const special = {
@@ -94,6 +102,9 @@ function render({ id, tag, og, dir = "ltr", name, words, path }) {
     alternates: pages.map((p) => `<link rel="alternate" hreflang="${p.tag}" href="${HOME}${p.path}">`).concat(`<link rel="alternate" hreflang="x-default" href="${HOME}">`).join("\n"),
     langs: pages.map((p) => `<li><a href="${root + p.path || "./"}" lang="${p.tag}" hreflang="${p.tag}"${p.id === id ? ' aria-current="page"' : ""}>${p.name}</a></li>`).join("\n        "),
     hits: HITS.map((i) => `<li><span class="name">${attr(files[i][0])}</span><span class="dir">${attr(files[i][1])}</span><span class="size">${size(files[i][2])}</span></li>`).join("\n        "),
+    renames: PHOTOS.map(([old], i) => `<li><span class="old">${old}</span><span class="new" dir="ltr">${attr(words["ren.word"])} ${String(i + 1).padStart(2, "0")}${old.slice(old.lastIndexOf("."))}</span></li>`).join("\n        "),
+    // Each claim stays on one line when it fits.
+    claims: words["h1.b"].split(/(?<=,) |(?<=[、])/).map((s) => `<span>${s}</span>`).join(words["h1.b"].includes("、") ? "" : " "),
     project: words.dirs[0],
     count: fill(words["find.count"], { n: HITS.length, m: FILES.length }),
     words: JSON.stringify(live).replaceAll("<", "\\u003c"),
@@ -125,6 +136,18 @@ for (const page of pages) {
   mkdirSync(join(OUT, page.path), { recursive: true });
   writeFileSync(join(OUT, page.path, "index.html"), render(page));
 }
+// English lived at /en/ until it became the default: keep old links working.
+mkdirSync(join(OUT, DEFAULT), { recursive: true });
+writeFileSync(join(OUT, DEFAULT, "index.html"), `<!doctype html>
+<html lang="${DEFAULT}">
+<meta charset="utf-8">
+<title>SavvyFolder</title>
+<link rel="canonical" href="${HOME}">
+<script>location.replace("../" + location.hash)</script>
+<meta http-equiv="refresh" content="0; url=../">
+<a href="../">SavvyFolder</a>
+</html>
+`);
 // The app reads this file to notify about new versions and to verify the installer it downloads.
 writeFileSync(join(OUT, "latest.json"), JSON.stringify({ version: RELEASE.version, sha256: RELEASE.sha }));
 console.log(`${pages.length} ngôn ngữ, ra ${OUT}`);
