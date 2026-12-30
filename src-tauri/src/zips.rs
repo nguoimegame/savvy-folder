@@ -21,7 +21,7 @@ pub(crate) fn password() -> Option<String> {
 }
 
 /// Active job; cleared on drop. If two jobs run at once, the progress bar tracks the later one.
-pub(crate) struct Running(pub Arc<Job>, #[expect(dead_code, reason = "held until drop")] Working);
+pub(crate) struct Running(pub Arc<Job>, Working);
 
 impl Running {
     pub(crate) fn start() -> Self {
