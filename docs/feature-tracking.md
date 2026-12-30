@@ -221,7 +221,7 @@ Compared against Files, File Pilot, OneCommander, XYplorer, Directory Opus, Tota
 [Design](superpowers/specs/2026-12-30-web-drives-design.md)
 
 - [x] **SYS-24** Google Drive and OneDrive websites inside the main pane ([PR 110](https://github.com/nguoimegame/savvy-folder/pull/110), [PR 111](https://github.com/nguoimegame/savvy-folder/pull/111))
-- [ ] **SYS-25** Dropbox, MEGA and TeraBox websites inside the main pane (in progress: feat/more-web-drives)
+- [ ] **SYS-25** Dropbox, MEGA and TeraBox websites inside the main pane ([PR 112](https://github.com/nguoimegame/savvy-folder/pull/112))
 
 ## Won't do
 - Replacing Windows Open/Save dialogs, desktop, or taskbar: excluded in the [original design](superpowers/specs/2026-12-25-smart-file-explorer-design.md), section 2.
