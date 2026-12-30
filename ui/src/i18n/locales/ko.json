@@ -566,6 +566,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder가 새 버전을 다운로드하여 설치한 다음 다시 열립니다.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "자동으로 업데이트할 수 없습니다. savvyfolder.com에서 다운로드할 수 있습니다.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "다운로드한 파일이 SHA-256 해시와 일치하지 않아 삭제되었습니다.",
+"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "업데이트하면 열려 있는 Google Drive 및 OneDrive 페이지가 닫힙니다. 업로드 중인 파일은 중단됩니다.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "파일을 아직 복사, 삭제 또는 압축하는 중입니다. 작업이 완료된 후 업데이트하세요.",
 "{0} trình xem lỗi": "오류 뷰어 {0}개",
 "File cài đặt hỏng": "손상된 설정 파일",

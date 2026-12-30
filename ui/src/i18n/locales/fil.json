@@ -617,6 +617,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "Kukunin ng SavvyFolder ang bagong bersyon, ilalagay ito, at muling magbubukas.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Hindi naisapanahon nang awtomatiko. Maaari mo itong kunin mula sa savvyfolder.com.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Hindi tumugma ang nakuhang talaksan sa SHA-256 na kodigo ng pagsusuri nito at binura ito.",
+"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Isasara ng pag-update ang mga bukas na pahina ng Google Drive at OneDrive. Hihinto ang mga file na ina-upload.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Kinokopya, binubura, o sinisiksik pa ang mga talaksan. Isapanahon kapag natapos na iyon.",
 "{0} trình xem lỗi": {
 "one": "{0} sirang viewer",

@@ -469,7 +469,7 @@ export interface Ipc {
   /** Newer release than the running one from savvyfolder.com; `null` if up to date. */
   newerVersion(): Promise<NewVersion | null>;
   /** Download, verify, and run the installer; the app closes and reopens as the new version. */
-  installUpdate(): Promise<void>;
+  installUpdate(closePages: boolean): Promise<void>;
   /** Stop the download; `installUpdate` then rejects. */
   cancelUpdate(): Promise<void>;
   openHomePage(): Promise<void>;
@@ -677,7 +677,7 @@ export const tauriIpc: Ipc = {
   isDefaultExplorer: () => invoke("is_default_explorer"),
   setDefaultExplorer: (on) => invoke("set_default_explorer", { on }),
   newerVersion: () => invoke("newer_version"),
-  installUpdate: () => invoke("install_update"),
+  installUpdate: (closePages) => invoke("install_update", { closePages }),
   cancelUpdate: () => invoke("cancel_update"),
   openHomePage: () => invoke("open_home_page"),
   webShow: (site, area) => invoke("web_show", { site, area }),

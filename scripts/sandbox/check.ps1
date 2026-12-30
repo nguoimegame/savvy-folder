@@ -180,6 +180,7 @@ Test-Row 'Gỡ' 'Đã trả thư mục, ổ đĩa và Win E cho File Explorer' {
 }
 # %APPDATA%\SavvyFolder only exists after changing settings; this folder exists from first launch.
 Test-Row 'Gỡ' 'Giữ thiết lập của người dùng' { Test-Path (Join-Path $env:LOCALAPPDATA 'app.savvyfolder\EBWebView') }
+Test-Row 'Gỡ' 'Không để lại đăng nhập Google Drive và OneDrive' { -not (Test-Path (Join-Path $env:LOCALAPPDATA 'app.savvyfolder\web')) }
 Ask 'Gỡ' 'Bấm đúp một thư mục: mở lại bằng File Explorer, không báo lỗi?'
 
 # 6. Any crashes during testing

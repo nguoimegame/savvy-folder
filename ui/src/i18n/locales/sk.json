@@ -638,6 +638,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder stiahne novú verziu, nainštaluje ju a znova sa otvorí.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Automatická aktualizácia zlyhala. Môžete si ju stiahnuť zo savvyfolder.com.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Stiahnutý súbor sa nezhodoval so svojím kontrolným súčtom SHA-256 a bol odstránený.",
+"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Aktualizácia zatvorí otvorené stránky Google Drive a OneDrive. Prebiehajúce nahrávanie súborov sa zastaví.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Súbory sa ešte kopírujú, odstraňujú alebo komprimujú. Aktualizujte, keď sa to skončí.",
 "{0} trình xem lỗi": {
 "one": "{0} poškodený zobrazovač",

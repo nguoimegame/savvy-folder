@@ -566,6 +566,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder se jniżżel il-verżjoni l-ġdida, jinstallaha u jerġa' jinfetaħ.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Ma setax jiġi aġġornat awtomatikament. Tista' tniżżilha minn savvyfolder.com.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Il-fajl imniżżel ma qabilx mal-hash SHA-256 tiegħu u tħassar.",
+"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "L-aġġornament jagħlaq il-paġni miftuħa ta' Google Drive u OneDrive. Il-fajls li qed jittellgħu jieqfu.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Għad hemm fajls qed jiġu kkupjati, imħassra jew ikkompressati. Aġġorna meta jitlesta dan.",
 "{0} trình xem lỗi": "Viewers bil-ħsara: {0}",
 "File cài đặt hỏng": "Fajl tas-settings bil-ħsara",

@@ -566,6 +566,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder яңа версияне йөкләп алып урнаштырачак һәм кабат ачылачак.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Автомат рәвештә яңартып булмады. Аны savvyfolder.com сайтыннан йөкләп ала аласыз.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Йөкләнгән файл үзенең SHA-256 хэшына туры килмәде һәм бетерелде.",
+"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Яңарту ачык Google Drive һәм OneDrive битләрен ябачак. Йөкләнә торган файллар туктатылачак.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Файллар әле күчерелә, бетерелә яки кысыла. Бу тәмамлангач яңартыгыз.",
 "{0} trình xem lỗi": "{0} бозылган караучы",
 "File cài đặt hỏng": "Көйләүләр файлы бозылган",

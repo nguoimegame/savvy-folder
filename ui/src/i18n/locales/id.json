@@ -566,6 +566,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder akan mengunduh versi baru, memasangnya, lalu membuka kembali.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Tidak dapat memperbarui secara otomatis. Anda dapat mengunduhnya dari savvyfolder.com.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Berkas yang diunduh tidak cocok dengan jumlah periksa SHA-256-nya dan telah dihapus.",
+"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Pembaruan akan menutup halaman Google Drive dan OneDrive yang terbuka. File yang sedang diunggah akan berhenti.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Berkas masih sedang disalin, dihapus, atau dikompresi. Perbarui setelah selesai.",
 "{0} trình xem lỗi": "{0} penampil rusak",
 "File cài đặt hỏng": "File pengaturan rusak",

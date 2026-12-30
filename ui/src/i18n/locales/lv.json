@@ -654,6 +654,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder lejupielādēs jauno versiju, instalēs to un atvērsies no jauna.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Neizdevās atjaunināt automātiski. Varat to lejupielādēt no savvyfolder.com.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Lejupielādētais fails neatbilda savai SHA-256 kontrolsummai un tika izdzēsts.",
+"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Atjaunināšana aizvērs atvērtās Google Drive un OneDrive lapas. Notiekošā failu augšupielāde tiks pārtraukta.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Faili joprojām tiek kopēti, dzēsti vai saspiesti. Atjauniniet, kad tas būs pabeigts.",
 "{0} trình xem lỗi": {
 "zero": "{0} bojātu skatītāju",

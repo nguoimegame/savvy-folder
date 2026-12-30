@@ -16,16 +16,21 @@ The user asked for the two websites to be embedded in SavvyFolder "like an ifram
 
 ## Behavior
 
-- The page keeps running while another tab is shown, and closes once no tab is on it.
+- The page keeps running, uploads included, while any tab shows it or can return to it with Back or Forward. It closes with the last such tab.
+- Returning to the app without a click (`Alt Tab`) gives focus back to the page if it had it.
+- Updating closes the app, so with a page open it asks first.
 - A native window always covers HTML, so the page hides while a menu, dialog or suggestion list overlaps it.
 - The page fills the main pane edge to edge, with the same rounded corners. No bar of its own: the app's Refresh and F5 reload it, and `Alt ←` goes back while the page has focus. The host name is therefore not shown (the user asked to drop the bar).
-- Links that open a new window get a plain WebView2 window sharing the same sign-in.
+- Links that open a new window get a window of the app sharing the same sign-in, with the real host in its title. It outlives the main window, so an open document is not lost.
+- Word, Excel, PowerPoint and mail links go to those programs; WebView2 asks first.
 
 ## Isolation
 
 - Separate WebView2 profile in `%LOCALAPPDATA%\app.savvyfolder\web`. The main webview keeps its network block; CSP, `additionalBrowserArgs` and `capabilities/main.json` are unchanged.
 - App commands are refused unless the caller is the `main` webview. So are `sfe-file` and `sfe-ext`, which would otherwise let a website read open files.
-- Only `https` pages can be navigated to.
+- Only `https` and `http` pages can be navigated to, never `localhost` over `http`; `file:` and other program links are refused, except the Office and mail ones above.
+- SmartScreen stays on, unlike in the main webview, which has no network.
+- Uninstalling removes the profile, and with it the sign-ins.
 - Nothing is contacted until the user opens one of the pages.
 
 ## Non-goals

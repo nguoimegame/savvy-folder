@@ -605,6 +605,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder mun sækja nýju útgáfuna, setja hana upp og opnast aftur.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Ekki tókst að uppfæra sjálfkrafa. Þú getur sótt hana á savvyfolder.com.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Sótta skráin samsvaraði ekki SHA-256 tætigildi sínu og henni var eytt.",
+"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Uppfærslan lokar opnum síðum Google Drive og OneDrive. Upphleðsla skráa sem er í gangi stöðvast.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Enn er verið að afrita, eyða eða þjappa skrám. Uppfærðu þegar því er lokið.",
 "{0} trình xem lỗi": {
 "one": "{0} bilaður skoðari",

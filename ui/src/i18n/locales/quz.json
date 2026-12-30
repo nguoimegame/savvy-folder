@@ -566,6 +566,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder musuq kaqta uraykachinqa, churanqa, chaymanta kichakunqa.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Mana kikinmanta musuqyachiyta atikurqanchu. savvyfolder.com nisqamanta uraykachiyta atinki.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Uraykachisqa willañiqi SHA-256 nisqawan mana tupasqanrayku pichasqa karqan.",
+"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Musuqchayqa kichasqa Google Drive, OneDrive p'anqakunata wisq'anqa. Wicharichisqa kashaq willañiqikunaqa sayanqa.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Willañiqikuna kopiakuchkanraqmi, pichakuchkanraqmi utaq ñit'ikuchkanraqmi. Chay tukuptin musuqyachiy.",
 "{0} trình xem lỗi": "{0} pantasqa qhawana",
 "File cài đặt hỏng": "P'akisqa churanakuna willañiqi",

@@ -597,6 +597,7 @@ export const en: Record<string, string> = {
   "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder will download the new version, install it, and reopen.",
   "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Could not update automatically. You can download it from savvyfolder.com.",
   "File tải về không khớp mã SHA-256 nên đã bị xóa.": "The downloaded file did not match its SHA-256 hash and was deleted.",
+  "Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Updating will close the open Google Drive and OneDrive pages. Files still uploading will stop.",
   "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Files are still being copied, deleted, or compressed. Update once that finishes.",
   "{0} trình xem lỗi": "{0} broken viewers",
   "File cài đặt hỏng": "Corrupted settings file",

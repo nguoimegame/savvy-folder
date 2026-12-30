@@ -620,6 +620,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder ќе ја преземе новата верзија, ќе ја инсталира и повторно ќе се отвори.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Автоматското ажурирање не успеа. Можете да ја преземете од savvyfolder.com.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Преземената датотека не се совпадна со својата SHA-256 контролна сума и е избришана.",
+"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Ажурирањето ќе ги затвори отворените страници на Google Drive и OneDrive. Прикачувањето датотеки ќе запре.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Сè уште се копираат, бришат или компресираат датотеки. Ажурирајте кога ќе заврши тоа.",
 "{0} trình xem lỗi": {
 "one": "{0} оштетен прегледувач",

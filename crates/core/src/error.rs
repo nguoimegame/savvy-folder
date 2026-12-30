@@ -16,6 +16,8 @@ pub enum ErrorCode {
     /// User clicked Cancel.
     Cancelled,
     Invalid,
+    /// A website is open that closing the app would cut off.
+    PagesOpen,
     Io,
 }
 

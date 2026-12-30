@@ -566,6 +566,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder নতুন সংস্করণটি ডাউনলোড করবে, ইনস্টল করবে এবং আবার খুলবে।",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "স্বয়ংক্রিয়ভাবে আপডেট করা যায়নি। আপনি savvyfolder.com থেকে এটি ডাউনলোড করতে পারেন।",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "ডাউনলোড করা ফাইলটি এর SHA-256 হ্যাশের সাথে মেলেনি এবং মুছে ফেলা হয়েছে।",
+"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "আপডেট করলে খোলা Google Drive ও OneDrive পৃষ্ঠাগুলি বন্ধ হবে। আপলোড হতে থাকা ফাইলগুলি থেমে যাবে।",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "ফাইলগুলো এখনও কপি, মুছে ফেলা বা সংকুচিত করা হচ্ছে। এটি শেষ হলে আপডেট করুন।",
 "{0} trình xem lỗi": "{0}টি ত্রুটিপূর্ণ ভিউয়ার",
 "File cài đặt hỏng": "ক্ষতিগ্রস্ত সেটিংস ফাইল",

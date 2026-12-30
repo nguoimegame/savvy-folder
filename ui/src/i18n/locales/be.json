@@ -656,6 +656,7 @@
 "SavvyFolder sẽ tải bản mới, cài rồi mở lại.": "SavvyFolder спампуе новую версію, усталюе яе і адкрыецца зноў.",
 "Không tự cập nhật được. Bạn có thể tải từ savvyfolder.com.": "Не ўдалося абнавіць аўтаматычна. Вы можаце спампаваць яе з savvyfolder.com.",
 "File tải về không khớp mã SHA-256 nên đã bị xóa.": "Спампаваны файл не адпавядае сваёй кантрольнай суме SHA-256 і быў выдалены.",
+"Cập nhật sẽ đóng các trang Google Drive và OneDrive đang mở. File đang tải lên sẽ bị dừng.": "Абнаўленне закрые адкрытыя старонкі Google Drive і OneDrive. Запампоўка файлаў на іх спыніцца.",
 "Đang có file được chép, xóa hoặc nén. Đợi xong rồi cập nhật.": "Файлы ўсё яшчэ капіруюцца, выдаляюцца або сціскаюцца. Абнавіце, калі гэта завершыцца.",
 "{0} trình xem lỗi": {
 "one": "{0} пашкоджаны сродак прагляду",
