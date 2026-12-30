@@ -227,7 +227,7 @@ Compared against Files, File Pilot, OneCommander, XYplorer, Directory Opus, Tota
 ## Comparing
 [Design](superpowers/specs/2026-12-30-extension-so-sanh-design.md)
 
-- [ ] **OPS-28** Compare two files or two folders side by side, as an extension (in progress: feat/extension-so-sanh)
+- [ ] **OPS-28** Compare two files or two folders side by side, as an extension ([PR 114](https://github.com/nguoimegame/savvy-folder/pull/114))
 
 ## Won't do
 - Replacing Windows Open/Save dialogs, desktop, or taskbar: excluded in the [original design](superpowers/specs/2026-12-25-smart-file-explorer-design.md), section 2.
