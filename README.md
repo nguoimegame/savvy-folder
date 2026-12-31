@@ -10,7 +10,7 @@ It aims to replace the File Explorer window for everyday use: large folders open
 
 SavvyFolder is open source. If you find it useful, please [give it a star on GitHub](https://github.com/nguoimegame/savvy-folder) ⭐ to help more people discover it.
 
-**Status:** version 1.0.0. Windows only. The interface comes in 88 languages.
+**Status:** version 1.1.0. Windows only. The interface comes in 88 languages.
 
 - [Install](#install)
 - [Features](#features)
@@ -35,7 +35,7 @@ To make SavvyFolder the default for opening folders, turn it on in the app's Set
 Each release page lists the SHA-256 of the installer. GitHub Actions builds the installer from the source code in this repo, and you can verify that with the [GitHub CLI](https://cli.github.com). Run this in the folder that holds the file, with the version you downloaded:
 
 ```powershell
-gh attestation verify SavvyFolder-1.0.0-setup.exe -R nguoimegame/savvy-folder
+gh attestation verify SavvyFolder-1.1.0-setup.exe -R nguoimegame/savvy-folder
 ```
 
 ## Features
@@ -55,6 +55,7 @@ gh attestation verify SavvyFolder-1.0.0-setup.exe -R nguoimegame/savvy-folder
 
 | Area | What you get |
 |---|---|
+| Home | Drives with free space, recent folders, recent files grouped by day with thumbnails and a type filter, a filter box for the whole page, cleanup tools |
 | Navigation | Tabs (reorder, detach into a window, reopen closed ones), dual pane, nested columns, pinned folders, folder tree, address bar with suggestions that understands `%APPDATA%` and `shell:` |
 | File list | 8 views, thumbnails, sorting by any column, grouping by name, date, type or size, folder sizes in the list, automatic refresh when other apps change files |
 | Search | All subfolders, accent-insensitive; filters for extension, size and date; file contents and text inside images and PDFs; plain-language queries in English or Vietnamese, such as `docs under 1gb` |
