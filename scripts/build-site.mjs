@@ -9,7 +9,7 @@ const OUT = join(SITE, "..", "target", "site");
 const HOME = "https://savvyfolder.com/";
 
 // Only update here when cutting a new release.
-const RELEASE = { version: "1.0.0", mb: 8, sha: "ebdf9b277a7e43171984bb358afe35a7dfbc2ccb7de2cf620079c792706acfa0" };
+const RELEASE = { version: "1.1.0", mb: 8, sha: "4eb8cdf60e8acae5d20f9337eff14f86f1ea6afdab8803472da06248e267678a" };
 const MEASURED = new Date(Date.UTC(2026, 11, 29));
 
 // id is the string filename and site subdirectory. The default language lives at the root.
