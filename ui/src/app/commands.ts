@@ -58,15 +58,16 @@ function shareEntries({ ipc, explorer: { searching, onMap, rows, selected, faile
 const sendEntries = ({ ipc, explorer: { rows, selected, failed }, actions: { sendTargets } }: AppApi): Entry[] =>
   sendTargets.map((target) => ({
     label: target.replace(/\.[^.]+$/, ""),
+    icon: "send",
     run: () => {
       if (rows.session !== undefined) void ipc.sendTo(rows.session, [...selected], target).catch(failed);
     },
   }));
 
 const pickEntries = ({ explorer: { selected, setSelected }, selection: { selectAll } }: AppApi): Entry[] => [
-  { label: t("Chọn tất cả"), keys: "Ctrl A", run: () => selectAll(false) },
-  { label: t("Bỏ chọn"), keys: "Esc", disabled: !selected.size, run: () => setSelected(new Set()) },
-  { label: t("Đảo lựa chọn"), run: () => selectAll(true) },
+  { label: t("Chọn tất cả"), icon: "selectAll", keys: "Ctrl A", run: () => selectAll(false) },
+  { label: t("Bỏ chọn"), icon: "deselect", keys: "Esc", disabled: !selected.size, run: () => setSelected(new Set()) },
+  { label: t("Đảo lựa chọn"), icon: "invert", run: () => selectAll(true) },
 ];
 
 function viewEntries(app: AppApi): Entry[] {
@@ -93,15 +94,15 @@ function viewEntries(app: AppApi): Entry[] {
     ...GROUPS.map(([group, label]) => ({ label: t(label), checked: view.group === group, run: () => choose({ group }) })),
     "-",
     { label: t("Dung lượng thư mục"), checked: !!prefs.folderSizes, run: () => changePrefs({ folderSizes: !prefs.folderSizes }) },
-    { label: t("Dọn thư mục này…"), disabled: !ops.can.create, run: () => dialogs.ask("cleanup", { session: rows.session! }) },
-    { label: t("Tổng kết thư mục này…"), disabled: !ops.can.create, run: () => dialogs.ask("roundup", { session: rows.session! }) },
-    { label: t("Tìm file trùng…"), disabled: atHome, run: () => dialogs.ask("duplicates", { path }) },
-    { label: t("Tìm ảnh gần giống…"), disabled: atHome, run: () => dialogs.ask("similar", { path }) },
-    { label: t("Tìm ảnh mờ, thiếu sáng…"), disabled: atHome, run: () => dialogs.ask("poorPhotos", { path }) },
-    { label: t("Tìm phiên bản tài liệu…"), disabled: atHome, run: () => dialogs.ask("versions", { path }) },
-    { label: t("Xem phẳng cả thư mục con"), disabled: atHome, run: results.flatten },
-    { label: t("Mục có nhãn trong thư mục này"), disabled: atHome, run: results.showLabelled },
-    { label: t("So sánh hai khung…"), disabled: !dual.shown, run: compare },
+    { label: t("Dọn thư mục này…"), icon: "clean", disabled: !ops.can.create, run: () => dialogs.ask("cleanup", { session: rows.session! }) },
+    { label: t("Tổng kết thư mục này…"), icon: "chart", disabled: !ops.can.create, run: () => dialogs.ask("roundup", { session: rows.session! }) },
+    { label: t("Tìm file trùng…"), icon: "duplicate", disabled: atHome, run: () => dialogs.ask("duplicates", { path }) },
+    { label: t("Tìm ảnh gần giống…"), icon: "images", disabled: atHome, run: () => dialogs.ask("similar", { path }) },
+    { label: t("Tìm ảnh mờ, thiếu sáng…"), icon: "dim", disabled: atHome, run: () => dialogs.ask("poorPhotos", { path }) },
+    { label: t("Tìm phiên bản tài liệu…"), icon: "clock", disabled: atHome, run: () => dialogs.ask("versions", { path }) },
+    { label: t("Xem phẳng cả thư mục con"), icon: "layers", disabled: atHome, run: results.flatten },
+    { label: t("Mục có nhãn trong thư mục này"), icon: "label", disabled: atHome, run: results.showLabelled },
+    { label: t("So sánh hai khung…"), icon: "compare", disabled: !dual.shown, run: compare },
     { label: t("Trạng thái Git"), checked: !!prefs.git, run: () => changePrefs({ git: !prefs.git }) },
     { label: t("Cột lồng nhau"), checked: !!prefs.miller, run: () => changePrefs({ miller: !prefs.miller }) },
   ];
@@ -148,13 +149,13 @@ export function itemEntries(app: AppApi, session: number, ids: number[], targets
     ...(one ? [{ id: "open", label: t("Mở"), icon: "open", keys: "Enter", run: () => open(one) } as const] : []),
     ...(one?.kind === "folder"
       ? ([
-          { id: "newTab", label: t("Mở trong tab mới"), icon: "open", run: () => withFolder(one, tabFor) },
-          { id: "newWindow", label: t("Mở trong cửa sổ mới"), icon: "apps", run: () => withFolder(one, newWindow) },
-          { id: "pin", label: t("Ghim vào cột trái"), icon: "home", run: () => withFolder(one, (full) => void ipc.pin(full).then(pinned, failed)) },
+          { id: "newTab", label: t("Mở trong tab mới"), icon: "tab", run: () => withFolder(one, tabFor) },
+          { id: "newWindow", label: t("Mở trong cửa sổ mới"), icon: "window", run: () => withFolder(one, newWindow) },
+          { id: "pin", label: t("Ghim vào cột trái"), icon: "pin", run: () => withFolder(one, (full) => void ipc.pin(full).then(pinned, failed)) },
         ] as Entry[])
       : []),
     ...(one?.kind === "file"
-      ? ([{ id: "favorite", label: t("Thêm vào Yêu thích"), icon: "home", run: () => void ipc.rowPath(session, one.id).then(ipc.favorite).catch(failed) }] as Entry[])
+      ? ([{ id: "favorite", label: t("Thêm vào Yêu thích"), icon: "star", run: () => void ipc.rowPath(session, one.id).then(ipc.favorite).catch(failed) }] as Entry[])
       : []),
     ...(one ? (["-"] as Entry[]) : []),
     { id: "cut", label: t("Cắt"), icon: "cut", keys: "Ctrl X", run: () => ops.copy(true, ids) },
@@ -166,22 +167,23 @@ export function itemEntries(app: AppApi, session: number, ids: number[], targets
           {
             id: "moveTo",
             label: t("Chuyển đến"),
-            items: !targets ? t("Đang tải…") : targets.length ? targets.map((dest) => ({ label: dest, run: () => ops.moveTo(session, ids, dest) })) : t("Chưa có nơi nào để gợi ý"),
+            icon: "moveTo",
+            items: !targets ? t("Đang tải…") : targets.length ? targets.map((dest) => ({ label: dest, icon: "folder" as const, run: () => ops.moveTo(session, ids, dest) })) : t("Chưa có nơi nào để gợi ý"),
           } as const,
         ]
       : []),
-    ...(!inZip && ids.length === 2 ? [{ id: "compare", label: t("So sánh hai mục đang chọn"), run: () => compare(session, ids) } as const] : []),
-    ...(!inZip && one && compareLeft ? [{ id: "compare", label: t("So sánh với {0}", compareLeft.name), run: () => compare(session, ids) } as const] : []),
-    ...(!inZip && one ? [{ id: "compare", label: t("Chọn để so sánh"), run: () => markCompare(session, one) } as const] : []),
+    ...(!inZip && ids.length === 2 ? [{ id: "compare", label: t("So sánh hai mục đang chọn"), icon: "compare", run: () => compare(session, ids) } as const] : []),
+    ...(!inZip && one && compareLeft ? [{ id: "compare", label: t("So sánh với {0}", compareLeft.name), icon: "compare", run: () => compare(session, ids) } as const] : []),
+    ...(!inZip && one ? [{ id: "compare", label: t("Chọn để so sánh"), icon: "selectAll", run: () => markCompare(session, one) } as const] : []),
     "-",
     ...(one ? [{ id: "rename", label: t("Đổi tên"), icon: "rename", keys: "F2", run: () => setEditing(one.id) } as const] : []),
-    ...(!searching && !inZip && ids.some((id) => READABLE.includes(rows.find(id)?.ext.toLowerCase() ?? "")) ? [{ id: "suggestName", label: t("Gợi ý tên theo nội dung…"), run: () => askNames(ids) } as const] : []),
+    ...(!searching && !inZip && ids.some((id) => READABLE.includes(rows.find(id)?.ext.toLowerCase() ?? "")) ? [{ id: "suggestName", label: t("Gợi ý tên theo nội dung…"), icon: "sparkle", run: () => askNames(ids) } as const] : []),
     ...(searching
       ? []
       : ([
-          { id: "compress", label: t("Nén thành ZIP"), run: () => ops.compress(ids) },
+          { id: "compress", label: t("Nén thành ZIP"), icon: "archive", run: () => ops.compress(ids) },
           ...((one && isArchive(one.ext)) || inZip
-            ? [{ id: "extract", label: t(inZip ? "Giải nén mục đã chọn" : "Giải nén tất cả"), run: () => ops.extract(ids) }]
+            ? [{ id: "extract", label: t(inZip ? "Giải nén mục đã chọn" : "Giải nén tất cả"), icon: "extract", run: () => ops.extract(ids) }]
             : []),
         ] as Entry[])),
     { id: "delete", label: t("Xóa"), icon: "trash", keys: "Delete", run: () => ops.remove(ids) },

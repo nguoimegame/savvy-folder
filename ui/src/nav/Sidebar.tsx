@@ -99,21 +99,21 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
     if (!drive) return [];
     return [
       "-",
-      ...(drive.removable ? [{ label: t("Đẩy ổ ra"), run: () => void ipc.driveCommand(at, "Eject").then(() => setChanges((n) => n + 1), fail) }] : []),
-      { label: t("Giải phóng dung lượng…"), run: () => onFreeSpace(at) },
-      { label: t("Gỡ ứng dụng…"), run: onApps },
-      { label: t("Tối ưu hiệu năng…"), run: onPerformance },
+      ...(drive.removable ? [{ label: t("Đẩy ổ ra"), icon: "eject" as const, run: () => void ipc.driveCommand(at, "Eject").then(() => setChanges((n) => n + 1), fail) }] : []),
+      { label: t("Giải phóng dung lượng…"), icon: "clean", run: () => onFreeSpace(at) },
+      { label: t("Gỡ ứng dụng…"), icon: "uninstall", run: onApps },
+      { label: t("Tối ưu hiệu năng…"), icon: "speed", run: onPerformance },
       { label: t("Đổi tên ổ…"), icon: "rename", run: () => setRenaming(at) },
       // Windows does not allow formatting the system drive.
-      ...(at.toUpperCase() === "C:\\" ? [] : [{ label: t("Format…"), run: () => void ipc.driveCommand(at, "Format").catch(fail) }]),
+      ...(at.toUpperCase() === "C:\\" ? [] : [{ label: t("Format…"), icon: "eraser" as const, run: () => void ipc.driveCommand(at, "Format").catch(fail) }]),
     ];
   };
   const entries = ({ path: at, pinned }: { path: string; pinned: boolean }): Entry[] => [
-    { label: t("Mở trong tab mới"), icon: "open", run: () => onNewTab(at) },
-    { label: t("Mở trong cửa sổ mới"), icon: "apps", run: () => onNewWindow(at) },
+    { label: t("Mở trong tab mới"), icon: "tab", run: () => onNewTab(at) },
+    { label: t("Mở trong cửa sổ mới"), icon: "window", run: () => onNewWindow(at) },
     ...driveEntries(at),
     ...(pinned
-      ? (["-", { label: t("Bỏ ghim"), icon: "trash", run: () => void ipc.unpin(at).then(onPinned, (e: SfeError) => onError(e.message)) }] as Entry[])
+      ? (["-", { label: t("Bỏ ghim"), icon: "unpin", run: () => void ipc.unpin(at).then(onPinned, (e: SfeError) => onError(e.message)) }] as Entry[])
       : []),
   ];
 

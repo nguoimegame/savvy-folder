@@ -54,7 +54,7 @@ export function ShellBrowser({ ipc, reload, onGo, onNewTab, onError, device }: P
       const one = chosen.length === 1 ? entry(chosen[0]) : undefined;
       return [
         ...(one ? [{ label: t("Mở"), icon: "open" as const, keys: "Enter", run: () => open(one) }] : []),
-        ...(one?.folder && onDisk(one.parsing) ? [{ label: t("Mở trong tab mới"), icon: "open" as const, run: () => onNewTab(one.parsing) }] : []),
+        ...(one?.folder && onDisk(one.parsing) ? [{ label: t("Mở trong tab mới"), icon: "tab" as const, run: () => onNewTab(one.parsing) }] : []),
         { label: t("Chép vào Tải xuống"), icon: "copy", run: () => copy(chosen) },
       ];
     },

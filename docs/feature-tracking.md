@@ -246,5 +246,9 @@ Compared against Files, File Pilot, OneCommander, XYplorer, Directory Opus, Tota
 - [ ] **NAV-26** Recent files grouped by day, with thumbnails and a type filter; remove from Recent ([PR 118](https://github.com/nguoimegame/savvy-folder/pull/118))
 - [ ] **NAV-27** Filter box, cleanup tools and collapsible sections on Home ([PR 118](https://github.com/nguoimegame/savvy-folder/pull/118))
 
+## Icons
+
+- [ ] **VIEW-24** An icon for every menu command, and a different one for each Settings page (in progress: fix/icon-menu)
+
 ## Won't do
 - Replacing Windows Open/Save dialogs, desktop, or taskbar: excluded in the [original design](superpowers/specs/2026-12-25-smart-file-explorer-design.md), section 2.

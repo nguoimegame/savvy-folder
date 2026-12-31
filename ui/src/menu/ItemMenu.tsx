@@ -66,7 +66,7 @@ export function ItemMenu({ at, commands, shell, hidden = [], onClose }: { at: Po
     "-",
     { id: "properties", label: t("Thuộc tính"), icon: "info", run: shell.properties },
     { id: "others", label: t("Ứng dụng khác"), icon: "apps", items: others },
-    { label: t("Menu Windows đầy đủ…"), run: shell.full },
+    { label: t("Menu Windows đầy đủ…"), icon: "more", run: shell.full },
   ];
   return <Menu at={at} label={t("Lệnh cho mục đang chọn")} entries={visibleEntries(entries, hidden)} onClose={onClose} />;
 }
