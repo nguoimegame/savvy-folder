@@ -189,7 +189,7 @@ Compared against Files, File Pilot, OneCommander, XYplorer, Directory Opus, Tota
 - [x] **SYS-22** Installer built on GitHub with provenance attestation; ready for winget and code signing ([how-to](releasing.md)) ([PR 102](https://github.com/nguoimegame/savvy-folder/pull/102))
 - [x] **SYS-23** Update from inside the app: download, verify, install, reopen ([design](superpowers/specs/2026-12-30-tu-cap-nhat-design.md)) ([PR 109](https://github.com/nguoimegame/savvy-folder/pull/109))
 - [x] **SYS-26** Landing page leads with the tools File Explorer lacks: comparison table, batch rename demo, quick look and duplicate finder screenshots ([design](superpowers/specs/2026-12-30-trang-gioi-thieu-khac-biet-design.md)) ([PR 113](https://github.com/nguoimegame/savvy-folder/pull/113))
-- [ ] **SYS-28** 40-second intro video on the landing page and in the README (in progress: feat/video-gioi-thieu)
+- [ ] **SYS-28** 40-second intro video on the landing page and in the README ([PR 124](https://github.com/nguoimegame/savvy-folder/pull/124))
 - [x] **PREV-9** Source code viewer: syntax highlighting, line numbers (https://github.com/nguoimegame/savvy-folder/pull/62)
 - [x] **PREV-10** Formatted Markdown viewer (https://github.com/nguoimegame/savvy-folder/pull/62)
 - [x] **PREV-11** Table CSV viewer with column sorting (https://github.com/nguoimegame/savvy-folder/pull/62)
