@@ -1052,5 +1052,8 @@
 "Mục này áp dụng cho mọi người dùng, hãy đổi trong Task Manager.": "See üksus kehtib kõigile kasutajatele. Muutke seda Tegumihalduris.",
 "Không cho ngủ được ứng dụng này.": "Seda rakendust ei saa uinutada.",
 "Không mở được trình gỡ: {0}": "Desinstallijat ei saanud avada: {0}",
-"Không đổi được mục khởi động: {0}": "Käivitusüksust ei saanud muuta: {0}"
+"Không đổi được mục khởi động: {0}": "Käivitusüksust ei saanud muuta: {0}",
+"Thư mục gần đây": "Hiljutised kaustad",
+"Bỏ khỏi Gần đây": "Eemalda hiljutistest",
+"Tất cả": "Kõik"
 }

@@ -309,6 +309,8 @@ export interface HomeFile {
   path: string;
   /** Parent folder. */
   folder: string;
+  /** When it was last opened; `null` for Favorites. */
+  openedMs: number | null;
 }
 export interface HomeFiles {
   favorites: HomeFile[];
@@ -465,6 +467,10 @@ export interface Ipc {
   /** Expand `%VAR%` and `shell:` typed in the address bar into a path. */
   resolveAddress(text: string): Promise<string>;
   home(): Promise<HomeFiles>;
+  /** Only draws files `home` has listed. */
+  homeThumb(path: string, size: number, iconOnly: boolean): Promise<string | null>;
+  /** Removes a file from Windows' recent list; the file itself stays. */
+  forgetRecent(path: string): Promise<void>;
   favorite(path: string): Promise<void>;
   unfavorite(path: string): Promise<void>;
   openPath(path: string): Promise<void>;
@@ -704,6 +710,8 @@ export const tauriIpc: Ipc = {
   unpin: (path) => invoke("unpin", { path }),
   resolveAddress: (text) => invoke("resolve_address", { text }),
   home: () => invoke("home"),
+  homeThumb: (path, size, iconOnly) => invoke("home_thumb", { path, size, iconOnly }),
+  forgetRecent: (path) => invoke("forget_recent", { path }),
   favorite: (path) => invoke("favorite", { path }),
   unfavorite: (path) => invoke("unfavorite", { path }),
   openPath: (path) => invoke("open_path", { path }),

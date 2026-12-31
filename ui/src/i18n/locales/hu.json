@@ -923,5 +923,8 @@
 "Mục này áp dụng cho mọi người dùng, hãy đổi trong Task Manager.": "Ez az elem minden felhasználóra vonatkozik. Módosítsa a Feladatkezelőben.",
 "Không cho ngủ được ứng dụng này.": "Ez az alkalmazás nem helyezhető alvó állapotba.",
 "Không mở được trình gỡ: {0}": "Nem sikerült megnyitni az eltávolítót: {0}",
-"Không đổi được mục khởi động: {0}": "Nem sikerült módosítani az indítási elemet: {0}"
+"Không đổi được mục khởi động: {0}": "Nem sikerült módosítani az indítási elemet: {0}",
+"Thư mục gần đây": "Legutóbbi mappák",
+"Bỏ khỏi Gần đây": "Eltávolítás a Legutóbbiakból",
+"Tất cả": "Összes"
 }

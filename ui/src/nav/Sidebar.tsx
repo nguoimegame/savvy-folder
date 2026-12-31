@@ -10,7 +10,8 @@ import { PromptDialog } from "../ops/ConfirmDialog";
 import { BIN, devicePath, GALLERY, GALLERY_LABEL, HOME, HOME_LABEL, NET, samePath, WEBSITES } from "./path";
 import { Tree } from "./Tree";
 
-const ICONS: Record<Folder["kind"], IconName> = { downloads: "folder", documents: "doc", desktop: "app", pictures: "image", music: "audio", videos: "video", onedrive: "folder", cloud: "folder", home: "folder" };
+/** Icons of the known folders, also used on Home. */
+export const FOLDER_ICONS: Record<Folder["kind"], IconName> = { downloads: "folder", documents: "doc", desktop: "app", pictures: "image", music: "audio", videos: "video", onedrive: "folder", cloud: "folder", home: "folder" };
 
 /** Drives at or above this usage level are highlighted with color. */
 const NEARLY_FULL = 0.9;
@@ -164,7 +165,7 @@ export function Sidebar({ ipc, path, showHidden, pins, onGo, onNewTab, onNewWind
             f.path,
             label,
             <button className="place" {...place(f.path)}>
-              <Icon name={ICONS[f.kind] ?? "folder"} />
+              <Icon name={FOLDER_ICONS[f.kind] ?? "folder"} />
               <span>{label}</span>
             </button>,
           );

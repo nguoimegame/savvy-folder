@@ -90,6 +90,15 @@ export function Thumb({ ipc, session, row, size, content, fallback }: Props) {
   return image ? <img className="thumb" src={image} alt="" draggable={false} width={size} height={size} /> : <Icon name={fallback} />;
 }
 
+/** Like `Thumb`, for a file on the Home page, which has no session. `stamp` changes when it is reopened. */
+export function FileThumb({ ipc, path, ext, stamp, fallback }: { ipc: Ipc; path: string; ext: string; stamp: number | null; fallback: IconName }) {
+  const size = 32;
+  const pictured = PICTURED.has(ext);
+  const key = pictured || OWN_ICON.has(ext) || !ext ? `${path}:${stamp}:${size}` : `.${ext}:${size}`;
+  const image = useAsked(cache, key, () => ipc.homeThumb(path, size, !pictured));
+  return image ? <img className="thumb" src={image} alt="" draggable={false} /> : <Icon name={fallback} />;
+}
+
 /** A property that requires opening the file to read; requested only for visible rows. */
 export function Detail({ ipc, session, row, field }: { ipc: Ipc; session: number; row: Row; field: keyof Details }) {
   const key = row.kind === "file" ? `${session}:${row.id}:${row.modifiedMs}` : undefined;

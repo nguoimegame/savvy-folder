@@ -47,6 +47,8 @@ export function fakeIpc(names: string[], opts: { fail?: SfeError; folders?: stri
     unpin: async (_path: string) => {},
     resolveAddress: async (text: string) => text,
     home: async (): Promise<HomeFiles> => ({ favorites: [], recent: [] }),
+    homeThumb: async (_path: string, _size: number, _iconOnly: boolean): Promise<string | null> => null,
+    forgetRecent: async (_path: string) => {},
     favorite: async (_path: string) => {},
     unfavorite: async (_path: string) => {},
     openPath: async (_path: string) => {},

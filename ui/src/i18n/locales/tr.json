@@ -923,5 +923,8 @@
 "Mục này áp dụng cho mọi người dùng, hãy đổi trong Task Manager.": "Bu öğe tüm kullanıcılar için geçerlidir. Görev Yöneticisi'nden değiştirin.",
 "Không cho ngủ được ứng dụng này.": "Bu uygulama uyutulamaz.",
 "Không mở được trình gỡ: {0}": "Kaldırıcı açılamadı: {0}",
-"Không đổi được mục khởi động: {0}": "Başlangıç öğesi değiştirilemedi: {0}"
+"Không đổi được mục khởi động: {0}": "Başlangıç öğesi değiştirilemedi: {0}",
+"Thư mục gần đây": "Son kullanılan klasörler",
+"Bỏ khỏi Gần đây": "Son kullanılanlardan kaldır",
+"Tất cả": "Tümü"
 }
