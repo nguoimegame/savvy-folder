@@ -1115,5 +1115,8 @@
 "Mục này áp dụng cho mọi người dùng, hãy đổi trong Task Manager.": "Tato položka platí pro všechny uživatele. Změňte ji ve Správci úloh.",
 "Không cho ngủ được ứng dụng này.": "Tuto aplikaci nelze uspat.",
 "Không mở được trình gỡ: {0}": "Nepodařilo se otevřít odinstalační program: {0}",
-"Không đổi được mục khởi động: {0}": "Nepodařilo se změnit položku po spuštění: {0}"
+"Không đổi được mục khởi động: {0}": "Nepodařilo se změnit položku po spuštění: {0}",
+"Thư mục gần đây": "Poslední složky",
+"Bỏ khỏi Gần đây": "Odebrat z Posledních",
+"Tất cả": "Vše"
 }

@@ -923,5 +923,8 @@
 "Mục này áp dụng cho mọi người dùng, hãy đổi trong Task Manager.": "此項目套用至所有使用者。請在工作管理員中變更。",
 "Không cho ngủ được ứng dụng này.": "此應用程式無法進入休眠狀態。",
 "Không mở được trình gỡ: {0}": "無法開啟解除安裝程式：{0}",
-"Không đổi được mục khởi động: {0}": "無法變更啟動項目：{0}"
+"Không đổi được mục khởi động: {0}": "無法變更啟動項目：{0}",
+"Thư mục gần đây": "最近的資料夾",
+"Bỏ khỏi Gần đây": "從最近移除",
+"Tất cả": "全部"
 }

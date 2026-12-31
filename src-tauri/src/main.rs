@@ -69,6 +69,8 @@ fn main() {
         nav::subfolders,
         nav::link_folder,
         home::home,
+        home::home_thumb,
+        home::forget_recent,
         home::favorite,
         home::unfavorite,
         home::open_path,
@@ -249,6 +251,7 @@ fn main() {
         .manage(Arc::new(ShellHost::new(host_beside(&exe))))
         .manage(sessions::Sessions::default())
         .manage(system::Browsed::default())
+        .manage(home::Listed::default())
         .manage(Arc::new(ThumbHost::new(host_beside(&exe))))
         .manage(fileops::Files::new(host_beside(&exe)))
         .manage(manage::Duplicates::default())

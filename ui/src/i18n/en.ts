@@ -103,6 +103,9 @@ export const en: Record<string, string> = {
   "Bỏ khỏi Yêu thích": "Remove from Favorites",
   "Chưa có. Bấm phải vào một file rồi chọn “Thêm vào Yêu thích”.": "None yet. Right-click a file and choose “Add to Favorites”.",
   "Gần đây": "Recent",
+  "Thư mục gần đây": "Recent folders",
+  "Bỏ khỏi Gần đây": "Remove from Recent",
+  "Tất cả": "All",
   "Chưa có file nào mở gần đây.": "No recently opened files.",
   "Lệnh cho {0}": "Actions for {0}",
 

@@ -1070,5 +1070,8 @@
 "Mục này áp dụng cho mọi người dùng, hãy đổi trong Task Manager.": "Dieser Eintrag gilt für alle Benutzer. Ändern Sie ihn im Task-Manager.",
 "Không cho ngủ được ứng dụng này.": "Diese App kann nicht in den Ruhezustand versetzt werden.",
 "Không mở được trình gỡ: {0}": "Deinstallationsprogramm konnte nicht geöffnet werden: {0}",
-"Không đổi được mục khởi động: {0}": "Autostart-Eintrag konnte nicht geändert werden: {0}"
+"Không đổi được mục khởi động: {0}": "Autostart-Eintrag konnte nicht geändert werden: {0}",
+"Thư mục gần đây": "Zuletzt verwendete Ordner",
+"Bỏ khỏi Gần đây": "Aus „Zuletzt verwendet“ entfernen",
+"Tất cả": "Alle"
 }

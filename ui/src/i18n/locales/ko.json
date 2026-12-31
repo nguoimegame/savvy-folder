@@ -923,5 +923,8 @@
 "Mục này áp dụng cho mọi người dùng, hãy đổi trong Task Manager.": "이 항목은 모든 사용자에게 적용됩니다. 작업 관리자에서 변경하세요.",
 "Không cho ngủ được ứng dụng này.": "이 앱은 절전 상태로 전환할 수 없습니다.",
 "Không mở được trình gỡ: {0}": "제거 프로그램을 열 수 없습니다: {0}",
-"Không đổi được mục khởi động: {0}": "시작 항목을 변경할 수 없습니다: {0}"
+"Không đổi được mục khởi động: {0}": "시작 항목을 변경할 수 없습니다: {0}",
+"Thư mục gần đây": "최근 폴더",
+"Bỏ khỏi Gần đây": "최근 항목에서 제거",
+"Tất cả": "모두"
 }

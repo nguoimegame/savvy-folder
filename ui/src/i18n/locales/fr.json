@@ -1123,5 +1123,8 @@
 "Mục này áp dụng cho mọi người dùng, hãy đổi trong Task Manager.": "Cet élément s'applique à tous les utilisateurs. Modifiez-le dans le Gestionnaire des tâches.",
 "Không cho ngủ được ứng dụng này.": "Cette application ne peut pas être mise en veille.",
 "Không mở được trình gỡ: {0}": "Impossible d'ouvrir le programme de désinstallation : {0}",
-"Không đổi được mục khởi động: {0}": "Impossible de modifier l'élément de démarrage : {0}"
+"Không đổi được mục khởi động: {0}": "Impossible de modifier l'élément de démarrage : {0}",
+"Thư mục gần đây": "Dossiers récents",
+"Bỏ khỏi Gần đây": "Supprimer des Récents",
+"Tất cả": "Tout"
 }

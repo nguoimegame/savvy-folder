@@ -238,5 +238,13 @@ Compared against Files, File Pilot, OneCommander, XYplorer, Directory Opus, Tota
 - [x] **FIND-12** Find blurry or dark pictures ([#115](https://github.com/nguoimegame/savvy-folder/pull/115))
 - [x] **SYS-27** Performance: sleeping background apps, startup apps ([#115](https://github.com/nguoimegame/savvy-folder/pull/115))
 
+## Home page
+[Design](superpowers/specs/2026-12-31-home-moi-design.md)
+
+- [ ] **NAV-24** Drives with free space on Home; folder and drive commands on right-click (in progress: feat/home-moi)
+- [ ] **NAV-25** Recent folders on Home (in progress: feat/home-moi)
+- [ ] **NAV-26** Recent files grouped by day, with thumbnails and a type filter; remove from Recent (in progress: feat/home-moi)
+- [ ] **NAV-27** Filter box, cleanup tools and collapsible sections on Home (in progress: feat/home-moi)
+
 ## Won't do
 - Replacing Windows Open/Save dialogs, desktop, or taskbar: excluded in the [original design](superpowers/specs/2026-12-25-smart-file-explorer-design.md), section 2.

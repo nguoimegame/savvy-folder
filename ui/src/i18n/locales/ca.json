@@ -1135,5 +1135,8 @@
 "Mục này áp dụng cho mọi người dùng, hãy đổi trong Task Manager.": "Aquest element s'aplica a tots els usuaris. Canvieu-ho a l'Administrador de tasques.",
 "Không cho ngủ được ứng dụng này.": "Aquesta aplicació no es pot suspendre.",
 "Không mở được trình gỡ: {0}": "No s'ha pogut obrir el desinstal·lador: {0}",
-"Không đổi được mục khởi động: {0}": "No s'ha pogut canviar l'element d'inici: {0}"
+"Không đổi được mục khởi động: {0}": "No s'ha pogut canviar l'element d'inici: {0}",
+"Thư mục gần đây": "Carpetes recents",
+"Bỏ khỏi Gần đây": "Elimina dels Recents",
+"Tất cả": "Tot"
 }

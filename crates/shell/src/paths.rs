@@ -4,6 +4,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use sfe_core::error::{ErrorCode, SfeError};
+use sfe_core::path::same_place;
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize,
     IPersistFile, STGM_READ,
@@ -39,17 +40,23 @@ pub fn link_target(link: &Path) -> Option<PathBuf> {
     apartment(|| read_link(link))
 }
 
-/// Targets of shortcuts accepted by `keep` in order, up to `limit`, without duplicates.
-pub fn link_targets(links: &[PathBuf], limit: usize, keep: impl Fn(&Path) -> bool + Send) -> Vec<PathBuf> {
+/// Shortcuts whose target is accepted by `keep`, each with that target, in order, up to `limit`,
+/// without repeating a target.
+pub fn link_targets(links: &[PathBuf], limit: usize, keep: impl Fn(&Path) -> bool + Send) -> Vec<(PathBuf, PathBuf)> {
     apartment(move || {
         let mut seen = std::collections::HashSet::new();
         links
             .iter()
-            .filter_map(|link| read_link(link))
-            .filter(|target| seen.insert(target.to_string_lossy().to_lowercase()) && keep(target))
+            .filter_map(|link| Some((link.clone(), read_link(link)?)))
+            .filter(|(_, target)| seen.insert(target.to_string_lossy().to_lowercase()) && keep(target))
             .take(limit)
             .collect()
     })
+}
+
+/// Every shortcut that points to `target`.
+pub fn links_to(links: &[PathBuf], target: &Path) -> Vec<PathBuf> {
+    apartment(|| links.iter().filter(|link| read_link(link).is_some_and(|found| same_place(&found, target))).cloned().collect())
 }
 
 fn read_link(link: &Path) -> Option<PathBuf> {
@@ -200,7 +207,11 @@ mod tests {
             .collect();
         assert_eq!(link_targets(&links, 10, |_| true).len(), 2);
         assert_eq!(link_targets(&links, 1, |_| true).len(), 1);
-        assert_eq!(link_targets(&links, 10, |p| p.ends_with("b.txt")).len(), 1);
+        let kept = link_targets(&links, 10, |p| p.ends_with("b.txt"));
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].0, links[2]);
+        let target = link_target(&links[0]).unwrap();
+        assert_eq!(links_to(&links, &target), links[..2]);
     }
 
     #[test]

@@ -7,6 +7,7 @@ import type { Point } from "../menu/Menu";
 import { crumbs, HOME, parentOf, samePath } from "../nav/path";
 import type { Mode } from "../nav/TopBar";
 import { remember as rememberTyped } from "../nav/typed";
+import { rememberVisit } from "../nav/visited";
 import { useSearch } from "../search/useSearch";
 import { DEFAULT_VIEW, type FolderView, folderView, rememberView } from "../settings/folderViews";
 import { joined, load, save, type Saved } from "../tabs/saved";
@@ -63,6 +64,10 @@ export function useExplorer({ ipc, initialPath, saved, keepTabs, showSystem }: E
   // Home, Network, and Recycle Bin are virtual pages: no listing, command bar, or details pane.
   const atHome = path.startsWith("sfe:");
   const listing = useListing(ipc, atHome ? undefined : path, { ...view, showSystem });
+  // Only folders that were read successfully; a failed one never finishes.
+  useEffect(() => {
+    if (!atHome && listing.done && listing.session !== undefined) rememberVisit(path);
+  }, [listing.session, listing.done]);
   const found = useSearch(ipc, searching ? path : undefined, { query, key: view.key, desc: view.desc, showHidden: view.showHidden });
   const rows: ListingApi = searching ? found : listing;
 
@@ -210,6 +215,11 @@ export function useExplorer({ ipc, initialPath, saved, keepTabs, showSystem }: E
     if (samePath(next, path)) return searching ? closeSearch() : reload();
     leave();
     history.push(next);
+  };
+  /** Open the Space map of another folder. */
+  const goMap = (next: string) => {
+    go(next);
+    setMode("map");
   };
   const up = () => {
     const parent = parentOf(path);
@@ -457,7 +467,7 @@ export function useExplorer({ ipc, initialPath, saved, keepTabs, showSystem }: E
     problem, setProblem, failed, requests, request,
     homeReload, mapReload, mapFilter, setMapFilter, spaceRow, setSpaceRow, spaceSession, setSpaceSession,
     reload, rereadTo, rereadHere, markOutdated, topOf,
-    search, closeSearch, show, go, up, back, forward, jumpTo, goTyped, openContaining, revealIn,
+    search, closeSearch, show, go, goMap, up, back, forward, jumpTo, goTyped, openContaining, revealIn,
     switchTo, newTab, tabFor, reopenTab, canReopen: () => shut.current.length > 0, closeTab, closeActiveTab, stepTab, newWindow, handover,
   };
 }

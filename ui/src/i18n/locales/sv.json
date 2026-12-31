@@ -995,5 +995,8 @@
 "Mục này áp dụng cho mọi người dùng, hãy đổi trong Task Manager.": "Det här objektet gäller alla användare. Ändra det i Aktivitetshanteraren.",
 "Không cho ngủ được ứng dụng này.": "Den här appen kan inte försättas i viloläge.",
 "Không mở được trình gỡ: {0}": "Det gick inte att öppna avinstallationsprogrammet: {0}",
-"Không đổi được mục khởi động: {0}": "Det gick inte att ändra startobjektet: {0}"
+"Không đổi được mục khởi động: {0}": "Det gick inte att ändra startobjektet: {0}",
+"Thư mục gần đây": "Senaste mappar",
+"Bỏ khỏi Gần đây": "Ta bort från Senaste",
+"Tất cả": "Alla"
 }

@@ -13,7 +13,7 @@ import type { AppApi } from "./useApp";
 
 /** Main pane: a virtual page, Space map, search results, or the current folder listing. */
 export function MainPane({ app }: { app: AppApi }) {
-  const { ipc, explorer, actions } = app;
+  const { ipc, explorer, actions, dialogs } = app;
   const { path, atHome, onMap, searching, listing, rows, view, homeReload, go, tabFor, revealIn, setProblem, setBlankMenu } = explorer;
   if (atHome) {
     const page = { ipc, reload: homeReload, onError: setProblem };
@@ -23,7 +23,23 @@ export function MainPane({ app }: { app: AppApi }) {
     if (path === NET || device) return <ShellBrowser key={path} {...page} device={device} onGo={go} onNewTab={tabFor} />;
     if (path === GALLERY) return <Gallery {...page} onReveal={revealIn} />;
     if (path === BIN) return <RecycleBin {...page} />;
-    return <Home {...page} pins={actions.pins} onGo={go} onNewTab={tabFor} onReveal={revealIn} />;
+    return (
+      <Home
+        {...page}
+        pins={actions.pins}
+        filterRequest={explorer.requests.filter}
+        onGo={go}
+        onNewTab={tabFor}
+        onNewWindow={explorer.newWindow}
+        onMap={explorer.goMap}
+        onReveal={revealIn}
+        onPinned={actions.pinned}
+        onDuplicates={(folder) => dialogs.ask("duplicates", { path: folder })}
+        onFreeSpace={(drive) => dialogs.ask("freeSpace", { path: drive })}
+        onApps={() => dialogs.ask("apps", true)}
+        onPerformance={() => dialogs.ask("performance", true)}
+      />
+    );
   }
   // Both Space map and the table listen for keys on `window`, so never mount them together.
   if (onMap) return <MapPane app={app} />;

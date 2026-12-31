@@ -1061,5 +1061,8 @@
 "Mục này áp dụng cho mọi người dùng, hãy đổi trong Task Manager.": "Tämä kohde koskee kaikkia käyttäjiä. Muuta sitä Tehtävienhallinnassa.",
 "Không cho ngủ được ứng dụng này.": "Tätä sovellusta ei voi asettaa lepotilaan.",
 "Không mở được trình gỡ: {0}": "Asennuksen poisto-ohjelmaa ei voitu avata: {0}",
-"Không đổi được mục khởi động: {0}": "Käynnistyskohdetta ei voitu muuttaa: {0}"
+"Không đổi được mục khởi động: {0}": "Käynnistyskohdetta ei voitu muuttaa: {0}",
+"Thư mục gần đây": "Viimeisimmät kansiot",
+"Bỏ khỏi Gần đây": "Poista viimeisimmistä",
+"Tất cả": "Kaikki"
 }

@@ -1127,5 +1127,8 @@
 "Mục này áp dụng cho mọi người dùng, hãy đổi trong Task Manager.": "Este elemento se aplica a todos los usuarios. Cámbialo en el Administrador de tareas.",
 "Không cho ngủ được ứng dụng này.": "Esta aplicación no se puede suspender.",
 "Không mở được trình gỡ: {0}": "No se pudo abrir el desinstalador: {0}",
-"Không đổi được mục khởi động: {0}": "No se pudo cambiar el elemento de inicio: {0}"
+"Không đổi được mục khởi động: {0}": "No se pudo cambiar el elemento de inicio: {0}",
+"Thư mục gần đây": "Carpetas recientes",
+"Bỏ khỏi Gần đây": "Quitar de Recientes",
+"Tất cả": "Todo"
 }
