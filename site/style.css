@@ -115,6 +115,11 @@ img { display: block; max-width: 100%; height: auto; }
 .split input:focus-visible ~ .handle svg { outline: 3px solid var(--amber); outline-offset: 2px; }
 figcaption { margin-top: 18px; color: var(--mute); font-size: .95rem; }
 
+/* Intro video */
+.clip { padding-top: var(--pad); }
+.clip video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 12px; background: var(--deep); box-shadow: 0 30px 60px -28px #04201880, 0 4px 14px -6px #04201840; }
+.clip .fine { margin-top: 18px; }
+
 /* What File Explorer lacks: the SavvyFolder column is one lit panel, File Explorer stays on the page */
 .diff { padding-block: var(--pad) calc(var(--pad) * .8); }
 .diff .lead { margin-bottom: 2em; }

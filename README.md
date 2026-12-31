@@ -8,6 +8,10 @@ It aims to replace the File Explorer window for everyday use: large folders open
 
 ![SavvyFolder showing a folder, with a Markdown preview on the right](docs/images/app.png)
 
+**Watch the 40-second intro** (English narration):
+
+[![Play the SavvyFolder intro video](site/images/intro.webp)](site/video/intro.mp4)
+
 SavvyFolder is open source. If you find it useful, please [give it a star on GitHub](https://github.com/nguoimegame/savvy-folder) ⭐ to help more people discover it.
 
 **Status:** version 1.1.0. Windows only. The interface comes in 88 languages.
