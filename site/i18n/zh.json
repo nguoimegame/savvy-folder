@@ -19,6 +19,7 @@
   "get": "下载 Windows 11 版",
   "source": "查看源代码",
   "note": "版本 {version}，仍在开发中。安装程序 {size}，免费，采用 GPL-3.0 许可证。",
+  "star": "SavvyFolder 是开源项目。如果觉得好用，欢迎<a>在 GitHub 上点个星标</a>，让更多人发现它。",
   "shot.light": "浅色主题下的 SavvyFolder 窗口，分为左右两个窗格：左侧是项目文件夹，显示了每个子文件夹的大小；右侧是照片文件夹。",
   "shot.dark": "深色主题下的同一窗口。",
   "shot.range": "拖动以对比浅色和深色主题",

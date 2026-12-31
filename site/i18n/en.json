@@ -19,6 +19,7 @@
   "get": "Download for Windows 11",
   "source": "View the source",
   "note": "Version {version}, still in development. {size} installer, free, GPL-3.0 license.",
+  "star": "SavvyFolder is open source. If you find it useful, <a>give it a star on GitHub</a> to help more people discover it.",
   "shot.light": "The SavvyFolder window in the light theme, split into two panes: a project folder with the size of each subfolder on the left, a photo folder on the right.",
   "shot.dark": "The same window in the dark theme.",
   "shot.range": "Drag to compare the light and dark themes",

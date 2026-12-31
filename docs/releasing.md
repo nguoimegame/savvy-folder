@@ -2,7 +2,7 @@
 
 ## Publishing a new release
 
-1. Bump the version in `Cargo.toml`, `src-tauri/tauri.conf.json`, the **Status** line of the README, and `.github/ISSUE_TEMPLATE/bug.yml`. Merge into `main`.
+1. Bump the version in `Cargo.toml`, `src-tauri/tauri.conf.json`, the **Status** line and the `gh attestation verify` command in the README, and `.github/ISSUE_TEMPLATE/bug.yml`. Merge into `main`.
 2. Push tag `savvyfolder-<version>` on that exact commit. The `release` workflow builds the installer on GitHub's runner and creates a **draft** release with SHA-256 hashes.
 3. Download the file from the draft release and test on a clean machine: `scripts/sandbox/start.ps1 -Setup <file>` ([guide](gates/may-sach.md)).
 4. Write release notes and publish.
