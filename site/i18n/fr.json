@@ -19,6 +19,7 @@
   "get": "Télécharger pour Windows 11",
   "source": "Voir le code source",
   "note": "Version {version}, encore en développement. Installateur de {size}, gratuit, licence GPL-3.0.",
+  "star": "SavvyFolder est open source. S’il vous est utile, <a>donnez-lui une étoile sur GitHub</a> pour le faire connaître.",
   "shot.light": "La fenêtre de SavvyFolder en thème clair, divisée en deux volets : à gauche un dossier de projet avec la taille de chaque sous-dossier, à droite un dossier de photos.",
   "shot.dark": "La même fenêtre en thème sombre.",
   "shot.range": "Glissez pour comparer les thèmes clair et sombre",

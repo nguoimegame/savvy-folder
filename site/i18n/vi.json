@@ -19,6 +19,7 @@
   "get": "Tải cho Windows 11",
   "source": "Xem mã nguồn",
   "note": "Bản {version}, đang phát triển. File cài {size}, miễn phí, giấy phép GPL-3.0.",
+  "star": "SavvyFolder là mã nguồn mở. Nếu bạn thấy hữu ích, hãy <a>tặng dự án một sao trên GitHub</a> để nhiều người biết đến hơn.",
   "shot.light": "Cửa sổ SavvyFolder ở theme sáng, chia hai khung: bên trái là thư mục dự án có dung lượng của từng thư mục con, bên phải là thư mục ảnh.",
   "shot.dark": "Cùng cửa sổ đó ở theme tối.",
   "shot.range": "Kéo để so theme sáng và theme tối",

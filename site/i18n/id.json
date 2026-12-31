@@ -19,6 +19,7 @@
   "get": "Unduh untuk Windows 11",
   "source": "Lihat kode sumber",
   "note": "Versi {version}, masih dalam pengembangan. Penginstal {size}, gratis, lisensi GPL-3.0.",
+  "star": "SavvyFolder bersifat sumber terbuka. Jika bermanfaat, <a>beri bintang di GitHub</a> agar lebih banyak orang menemukannya.",
   "shot.light": "Jendela SavvyFolder dalam tema terang, terbagi menjadi dua panel: folder proyek beserta ukuran tiap subfolder di kiri, dan folder foto di kanan.",
   "shot.dark": "Jendela yang sama dalam tema gelap.",
   "shot.range": "Seret untuk membandingkan tema terang dan gelap",
