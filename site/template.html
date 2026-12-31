@@ -69,6 +69,15 @@
     <figcaption>{{shot.caption}}</figcaption>
   </figure>
 
+  <section class="wrap clip" id="video">
+    <h2>{{video.h}}</h2>
+    <video controls playsinline preload="none" poster="{{=root}}images/intro.webp" width="1920" height="1080" aria-label="{{@video.label}}">
+      <source src="{{=root}}video/intro.mp4" type="video/mp4">
+      <track kind="captions" src="{{=root}}video/intro.en.vtt" srclang="en" label="English">
+    </video>
+    <p class="fine">{{video.p}}</p>
+  </section>
+
   <section class="wrap diff" id="khac-biet">
     <h2>{{diff.h}}</h2>
     <p class="lead">{{diff.lead}}</p>
