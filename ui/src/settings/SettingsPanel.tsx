@@ -75,7 +75,7 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, expl
     {
       id: "look",
       title: t("Giao diện"),
-      icon: "image",
+      icon: "palette",
       body: (
         <>
           <ThemePicker ipc={ipc} onTheme={onTheme} />
@@ -123,16 +123,16 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, expl
       },
     );
   }
-  if (prefs) pages.push({ id: "keys", title: t("Phím tắt"), icon: "list", body: <ShortcutsPage keys={prefs.keys ?? {}} onChange={(keys) => onPrefs?.({ ...prefs, keys })} /> });
-  pages.push({ id: "commands", title: t("Lệnh tự đặt"), icon: "app", body: <CommandsPage ipc={ipc} commands={userCommands} onChange={(next) => onUserCommands?.(next)} /> });
-  pages.push({ id: "rules", title: t("Luật sắp xếp"), icon: "list", body: <RulesPage ipc={ipc} currentFolder={currentFolder} open={open && shown === "rules"} onChange={() => onRules?.()} /> });
-  pages.push({ id: "model", title: t("Model trên máy"), icon: "app", body: <ModelPage ipc={ipc} /> });
-  pages.push({ id: "index", title: t("Chỉ mục"), icon: "list", body: <IndexPage ipc={ipc} currentFolder={currentFolder} open={open && shown === "index"} /> });
+  if (prefs) pages.push({ id: "keys", title: t("Phím tắt"), icon: "keyboard", body: <ShortcutsPage keys={prefs.keys ?? {}} onChange={(keys) => onPrefs?.({ ...prefs, keys })} /> });
+  pages.push({ id: "commands", title: t("Lệnh tự đặt"), icon: "terminal", body: <CommandsPage ipc={ipc} commands={userCommands} onChange={(next) => onUserCommands?.(next)} /> });
+  pages.push({ id: "rules", title: t("Luật sắp xếp"), icon: "funnel", body: <RulesPage ipc={ipc} currentFolder={currentFolder} open={open && shown === "rules"} onChange={() => onRules?.()} /> });
+  pages.push({ id: "model", title: t("Model trên máy"), icon: "chip", body: <ModelPage ipc={ipc} /> });
+  pages.push({ id: "index", title: t("Chỉ mục"), icon: "database", body: <IndexPage ipc={ipc} currentFolder={currentFolder} open={open && shown === "index"} /> });
   pages.push(
     {
       id: "system",
       title: t("Hệ thống"),
-      icon: "app",
+      icon: "monitor",
       alert: viewers.length > 0 || !!ai?.broken,
       body: (
         <>
@@ -184,7 +184,7 @@ export function SettingsPanel({ ipc, open, currentFolder, onClose, onTheme, expl
     {
       id: "ai",
       title: "AI",
-      icon: "cloud",
+      icon: "sparkle",
       body: ai && (
         <>
           <Group title={t("Quyền đọc")}>

@@ -133,23 +133,23 @@ export function Home({ ipc, reload, pins, filterRequest, onGo, onNewTab, onNewWi
       { label: t("Mở thư mục chứa"), icon: "folder", run: () => onReveal(file.folder, file.name) },
       copyPath(file.path),
       "-",
-      { label: t(liked ? "Bỏ khỏi Yêu thích" : "Thêm vào Yêu thích"), icon: "home", run: () => void (liked ? ipc.unfavorite(file.path) : ipc.favorite(file.path)).then(again, failed) },
+      { label: t(liked ? "Bỏ khỏi Yêu thích" : "Thêm vào Yêu thích"), icon: "star", run: () => void (liked ? ipc.unfavorite(file.path) : ipc.favorite(file.path)).then(again, failed) },
       ...(file.openedMs === null ? [] : [{ label: t("Bỏ khỏi Gần đây"), icon: "close", run: () => void ipc.forgetRecent(file.path).then(again, failed) } as const]),
     ];
   };
   const folderEntries = (path: string, from: "quick" | "recent" | "drive"): Entry[] => {
     const pinned = places?.pinned.some((p) => samePath(p.path, path));
     return [
-      { label: t("Mở trong tab mới"), icon: "open", run: () => onNewTab(path) },
-      { label: t("Mở trong cửa sổ mới"), icon: "apps", run: () => onNewWindow(path) },
+      { label: t("Mở trong tab mới"), icon: "tab", run: () => onNewTab(path) },
+      { label: t("Mở trong cửa sổ mới"), icon: "window", run: () => onNewWindow(path) },
       copyPath(path),
       "-",
       { label: t("Bản đồ dung lượng"), icon: "map", run: () => onMap(path) },
-      { label: t("Tìm file trùng…"), run: () => onDuplicates(path) },
-      ...(from === "drive" ? [{ label: t("Giải phóng dung lượng…"), run: () => onFreeSpace(path) }] : []),
+      { label: t("Tìm file trùng…"), icon: "duplicate", run: () => onDuplicates(path) },
+      ...(from === "drive" ? [{ label: t("Giải phóng dung lượng…"), icon: "clean" as const, run: () => onFreeSpace(path) }] : []),
       ...(from === "drive" || (from === "quick" && !pinned)
         ? []
-        : (["-", { label: t(pinned ? "Bỏ ghim" : "Ghim vào cột trái"), icon: "pin", run: () => void (pinned ? ipc.unpin(path) : ipc.pin(path)).then(onPinned, failed) }] as Entry[])),
+        : (["-", { label: t(pinned ? "Bỏ ghim" : "Ghim vào cột trái"), icon: pinned ? "unpin" : "pin", run: () => void (pinned ? ipc.unpin(path) : ipc.pin(path)).then(onPinned, failed) }] as Entry[])),
       ...(from === "recent" ? [{ label: t("Bỏ khỏi Gần đây"), icon: "close", run: () => (forgetVisit(path), again()) } as const] : []),
     ];
   };

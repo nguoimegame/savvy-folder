@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { msg, t } from "../i18n";
+import type { IconName } from "../Icon";
 import { ItemMenu } from "../menu/ItemMenu";
 import { type Entry, Menu } from "../menu/Menu";
 import type { DropEffect } from "../ipc";
@@ -7,10 +8,10 @@ import { BlankMenu } from "../ops/BlankMenu";
 import { itemEntries } from "./commands";
 import type { AppApi } from "./useApp";
 
-const DROPS: [DropEffect, string][] = [
-  ["copy", msg("Chép vào đây")],
-  ["move", msg("Di chuyển vào đây")],
-  ["link", msg("Tạo lối tắt ở đây")],
+const DROPS: [DropEffect, string, IconName][] = [
+  ["copy", msg("Chép vào đây"), "copy"],
+  ["move", msg("Di chuyển vào đây"), "moveTo"],
+  ["link", msg("Tạo lối tắt ở đây"), "link"],
 ];
 
 /** Popup menus: for selected items, empty background, and after a right-click drag drop. */
@@ -59,9 +60,9 @@ export function Menus({ app }: { app: AppApi }) {
           at={dropped.at}
           label={t("Thả vào đây")}
           entries={[
-            ...DROPS.map(([effect, label]): Entry => ({ label: t(label), run: () => ops.drop(dropped.paths, dropped.target, effect) })),
+            ...DROPS.map(([effect, label, icon]): Entry => ({ label: t(label), icon, run: () => ops.drop(dropped.paths, dropped.target, effect) })),
             "-",
-            { label: t("Hủy"), run: () => {} },
+            { label: t("Hủy"), icon: "close", run: () => {} },
           ]}
           onClose={() => setDropped(undefined)}
         />

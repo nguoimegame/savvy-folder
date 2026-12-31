@@ -241,10 +241,14 @@ Compared against Files, File Pilot, OneCommander, XYplorer, Directory Opus, Tota
 ## Home page
 [Design](superpowers/specs/2026-12-31-home-moi-design.md)
 
-- [ ] **NAV-24** Drives with free space on Home; folder and drive commands on right-click ([PR 118](https://github.com/nguoimegame/savvy-folder/pull/118))
-- [ ] **NAV-25** Recent folders on Home ([PR 118](https://github.com/nguoimegame/savvy-folder/pull/118))
-- [ ] **NAV-26** Recent files grouped by day, with thumbnails and a type filter; remove from Recent ([PR 118](https://github.com/nguoimegame/savvy-folder/pull/118))
-- [ ] **NAV-27** Filter box, cleanup tools and collapsible sections on Home ([PR 118](https://github.com/nguoimegame/savvy-folder/pull/118))
+- [x] **NAV-24** Drives with free space on Home; folder and drive commands on right-click ([PR 118](https://github.com/nguoimegame/savvy-folder/pull/118))
+- [x] **NAV-25** Recent folders on Home ([PR 118](https://github.com/nguoimegame/savvy-folder/pull/118))
+- [x] **NAV-26** Recent files grouped by day, with thumbnails and a type filter; remove from Recent ([PR 118](https://github.com/nguoimegame/savvy-folder/pull/118))
+- [x] **NAV-27** Filter box, cleanup tools and collapsible sections on Home ([PR 118](https://github.com/nguoimegame/savvy-folder/pull/118))
+
+## Icons
+
+- [x] **VIEW-24** An icon for every menu command, and a different one for each Settings page ([PR 119](https://github.com/nguoimegame/savvy-folder/pull/119))
 
 ## Won't do
 - Replacing Windows Open/Save dialogs, desktop, or taskbar: excluded in the [original design](superpowers/specs/2026-12-25-smart-file-explorer-design.md), section 2.

@@ -15,8 +15,8 @@ export function RecycleBin({ ipc, reload, onError }: { ipc: Ipc; reload: number;
     keys: items?.map((i) => i.id) ?? [],
     label: t("Mục trong Thùng rác"),
     entries: (ids) => [
-      { label: t("Khôi phục"), run: () => restore(ids) },
-      { label: t("Chọn tất cả"), keys: "Ctrl A", run: () => list.selectAll() },
+      { label: t("Khôi phục"), icon: "undo", run: () => restore(ids) },
+      { label: t("Chọn tất cả"), icon: "selectAll", keys: "Ctrl A", run: () => list.selectAll() },
     ],
   });
   const load = useCallback(() => {
