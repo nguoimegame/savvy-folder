@@ -248,7 +248,7 @@ Compared against Files, File Pilot, OneCommander, XYplorer, Directory Opus, Tota
 
 ## Icons
 
-- [ ] **VIEW-24** An icon for every menu command, and a different one for each Settings page (in progress: fix/icon-menu)
+- [ ] **VIEW-24** An icon for every menu command, and a different one for each Settings page ([PR 119](https://github.com/nguoimegame/savvy-folder/pull/119))
 
 ## Won't do
 - Replacing Windows Open/Save dialogs, desktop, or taskbar: excluded in the [original design](superpowers/specs/2026-12-25-smart-file-explorer-design.md), section 2.
